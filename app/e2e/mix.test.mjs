@@ -113,6 +113,24 @@ export default async function ({ page, shot }) {
   assert.deepEqual([record.gain_db, record.note, record.status, record.renderer], [-6, 'under the voice', 'hunch', 'obr-3oa-ambient']);
   assert.equal(records.findLast((r) => r.sound === 'vox').gain_db, -9);
 
+  // Render both files and save them.
+  await page.getByRole('button', { name: 'Render WAV files' }).click();
+  await page.getByRole('button', { name: 'Save binaural' }).waitFor({ timeout: 120000 });
+  for (const kind of ['binaural', 'stereo']) {
+    const saving = page.waitForEvent('download');
+    await page.getByRole('button', { name: `Save ${kind}` }).click();
+    const wavFile = await saving;
+    assert.equal(wavFile.suggestedFilename(), `Song 1 ${kind}.wav`);
+    const bytes = await (await import('node:fs/promises')).readFile(await wavFile.path());
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    // 12 s of song and half a second of tail, 24-bit stereo at 48 kHz.
+    assert.deepEqual([bytes.readUInt32LE(24), bytes.readUInt16LE(34), bytes.length], [48000, 24, 44 + 48000 * 12.5 * 6]);
+    let peak = 0;
+    for (let at = 44; at < bytes.length; at += 3) peak = Math.max(peak, Math.abs(bytes.readIntLE(at, 3)) / 8388608);
+    assert.ok(peak > 0.01 && peak < 0.87, `${kind} peaks at ${peak}`);
+  }
+  await shot('export');
+
   // Saved by itself: still there after a reload.
   await page.getByLabel('Level of vox').fill('-60');
   await page.getByText('off', { exact: true }).waitFor();

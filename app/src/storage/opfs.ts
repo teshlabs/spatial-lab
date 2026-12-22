@@ -15,6 +15,12 @@ export async function audioFile(projectId: string, soundId: string): Promise<Fil
   return (await audioHandle(projectId, soundId)).getFile();
 }
 
+/** Where a rendered WAV file is built before it is saved out of the browser. */
+export async function exportHandle(projectId: string, name: string): Promise<FileSystemFileHandle> {
+  const exports = await (await projectDir(projectId)).getDirectoryHandle('exports', { create: true });
+  return exports.getFileHandle(`${name}.wav`, { create: true });
+}
+
 /** A writable replaces the file only when closed, so a crash leaves the last good copy. */
 export async function saveProject(project: Project): Promise<void> {
   const handle = await (await projectDir(project.id)).getFileHandle('project.json', { create: true });

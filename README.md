@@ -25,6 +25,9 @@ Two fingers tapped together undo. Everything saves by itself.
 After a change, one tap records why: Clearer, Wider, Softer, Space for vox or Fun, with an optional
 note. "Save decision file" writes the changes and their reasons as JSON.
 
+"Render WAV files" makes a binaural and a stereo file, 24-bit at 48 kHz, at matched loudness, with
+the full room even on a device that mixes with the short filters.
+
 ## Build and test
 
 You need a C++17 compiler, CMake, Node 22 and Emscripten 7.0.5. Once:

@@ -59,6 +59,7 @@ export interface Exports {
   ): void;
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
+  sl_latency(): number;
   sl_path_buffer(): number;
   sl_set_path(index: number, count: number): void;
   sl_set_time(seconds: number): void;
@@ -118,6 +119,11 @@ export class Engine {
     this.left = view(this.wasm.sl_output(0));
     this.right = view(this.wasm.sl_output(1));
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
+  }
+
+  /** Samples by which the output trails the input. */
+  get latency(): number {
+    return this.wasm.sl_latency();
   }
 
   /** `packed` holds t, x, y, z for each point; empty removes the path. */

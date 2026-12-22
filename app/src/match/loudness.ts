@@ -1,8 +1,8 @@
 // Measures how loud each side of the Stereo | Space switch is, by rendering both with the
 // engine that plays them.
-import { CHUNK, fillInputs, type Chunk } from '../audio/chunks.ts';
+import type { Chunk } from '../audio/chunks.ts';
 import { BLOCK, RATE, type Engine } from '../audio/engine.ts';
-import { pack } from '../motion.ts';
+import { renderBlocks } from '../audio/offline.ts';
 import type { Render } from '../project.ts';
 
 const PIECE = 10 * RATE;
@@ -34,40 +34,15 @@ export async function measure(
   report: (done: number, lufs: number[]) => void,
 ): Promise<number[]> {
   const meters = engines.map((e) => e.meter());
-  const chunks = new Map<number, Chunk>();
-  const find = (index: number) => chunks.get(index) ?? null;
   const order = spread(Math.ceil(length / PIECE));
   let lufs = meters.map(() => -Infinity);
 
   for (const [n, piece] of order.entries()) {
     const start = piece * PIECE;
-    const end = Math.min(length, start + PIECE);
-    engines.forEach((engine, e) => {
-      const { layout, settings, paths } = renders[e]!;
-      engine.reset();
-      engine.setLayout(layout);
-      settings.forEach((s, i) => {
-        engine.setSource(i, channels[i]!, s);
-        engine.setPath(i, pack(paths[i] ?? []));
-      });
-      meters[e]!.restart();
+    for (const meter of meters) meter.restart();
+    await renderBlocks(engines, renders, channels, length, load, Math.max(0, start - RUN_UP), Math.min(length, start + PIECE), (position) => {
+      if (position >= start) for (const meter of meters) meter.add();
     });
-    for (let position = Math.max(0, start - RUN_UP); position < end; position += BLOCK) {
-      const first = Math.floor(position / CHUNK);
-      const last = Math.floor((Math.min(length, position + BLOCK) - 1) / CHUNK);
-      for (let index = first; index <= last; index++) {
-        if (chunks.has(index)) continue;
-        // Only the pieces in use are held, however long the song is.
-        for (const old of chunks.keys()) if (old !== first) chunks.delete(old);
-        chunks.set(index, await load(index));
-      }
-      engines.forEach((engine, e) => {
-        fillInputs(engine, channels, find, position, length, false);
-        engine.setTime(position);
-        engine.process();
-        if (position >= start) meters[e]!.add();
-      });
-    }
     lufs = meters.map((m) => m.lufs());
     report((n + 1) / order.length, lufs);
   }

@@ -120,5 +120,12 @@ never touched have no record. Undo removes records with the changes they describ
 `width` is 0 for a mono sound that is not in Wide mode. A sound turned off has `gain_db` -120. With a
 speaker layout other than Free, `renderer` ends in `-vbap-` and the layout.
 
+## Export
+The export worker drives the same engine as playback from the first frame, and a test runs the audio
+thread's code against it: they agree to within 24-bit rounding. The limiter's look-ahead is cut from
+the start, and each file runs half a second past the song so tails are not clipped off. Both files
+use the loudness match, ignore solo and respect mute. There is no dither, so the same project gives
+the same bytes every time; the rounding noise at 24 bits is far below hearing.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

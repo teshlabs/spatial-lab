@@ -32,7 +32,10 @@
         aria-label="Note about {name}"
         placeholder="What did you hear?"
         value={open.note}
-        onchange={(e) => edit((p) => (openDecision(p)!.note = e.currentTarget.value.trim()))}
+        onchange={(e) => {
+          edit((p) => (openDecision(p)!.note = e.currentTarget.value.trim()));
+          noting = false;
+        }}
       />
     {/if}
   </div>

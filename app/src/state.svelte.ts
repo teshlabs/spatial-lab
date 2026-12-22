@@ -6,9 +6,10 @@ import { MAX_SOUNDS, RATE } from './audio/engine.ts';
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
 import { History } from './history.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
-import { Matcher, type Matched } from './match/matcher.ts';
+import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
+import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import { applyMix, captureMix, newSound, songFrames, type Project, type Side } from './project.ts';
-import { deleteAudio, deleteProject, listProjects, loadProject, saveProject } from './storage/opfs.ts';
+import { deleteAudio, deleteProject, exportHandle, listProjects, loadProject, saveProject } from './storage/opfs.ts';
 
 export const player = new Player();
 
@@ -25,6 +26,8 @@ export const app = $state({
   /** The loudness match in use, in dB for each side. */
   trim: { space: 0, stereo: 0 },
   undoable: false,
+  /** A render under way, or the files it made. Any change to the song discards both. */
+  export: null as null | { done: number; files: { kind: string; file: File }[] },
 });
 
 player.onTransport = (t) => (app.transport = t);
@@ -87,6 +90,7 @@ export function listen(side: Side) {
 }
 
 function changed() {
+  forgetExport();
   hear();
   save();
   matcher.update(current);
@@ -127,6 +131,53 @@ export function recallSnapshot(slot: number) {
   if (mix) edit((p) => applyMix(p, mix));
 }
 
+let exporter: Worker | null = null;
+
+function forgetExport() {
+  exporter?.terminate();
+  exporter = null;
+  app.export = null;
+}
+
+export async function exportSong() {
+  forgetExport();
+  app.problems = [];
+  player.pause();
+  app.transport.playing = false;
+  const work = workFor(current());
+  const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
+  app.export = { done: 0, files: [] };
+  const { wasm, filters } = await engineAssets();
+  if (!app.export) return;
+  const worker = new Worker(new URL('./export/worker.ts', import.meta.url), { type: 'module' });
+  exporter = worker;
+  const failed = (reason: string) => {
+    forgetExport();
+    app.problems.push(`not exported: ${reason}`);
+  };
+  worker.onerror = (e) => failed(e.message);
+  worker.onmessage = async (event: MessageEvent<ExportReply>) => {
+    const reply = event.data;
+    if (reply.type === 'failed') return failed(reply.reason);
+    if (reply.type === 'progress') {
+      app.export = { done: reply.done, files: [] };
+      return;
+    }
+    const files = await Promise.all(
+      FILES.map(async (kind) => ({ kind, file: await (await exportHandle(work.projectId, kind)).getFile() })),
+    );
+    if (exporter !== worker) return;
+    worker.terminate();
+    // What is heard from here on is what was written.
+    app.trim = reply.trim;
+    hear();
+    app.export = { done: 1, files };
+  };
+  worker.postMessage({ ...work, wasm, filters, trim } satisfies ExportRequest);
+}
+
+export const saveExport = (file: File, kind: string) => download(file, `${app.project!.name} ${kind}.wav`);
+
 function forgetHistory() {
   history.clear();
   app.undoable = false;
@@ -165,6 +216,7 @@ export async function open(id: string) {
 export async function close() {
   player.stop();
   matcher.stop();
+  forgetExport();
   await flush();
   app.project = null;
   app.problems = [];

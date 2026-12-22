@@ -1,7 +1,7 @@
 <script lang="ts">
   import { MODES, type Mode } from '../audio/engine.ts';
   import { ROLES, type Role, type Sound } from '../project.ts';
-  import { addSounds, app, downloadDecisions, edit, seconds, setReference } from '../state.svelte.ts';
+  import { addSounds, app, downloadDecisions, edit, exportSong, saveExport, seconds, setReference } from '../state.svelte.ts';
   import FileButton from './FileButton.svelte';
 
   const QUIETEST = -60;
@@ -79,6 +79,17 @@
       ? 'Stereo plays your stereo mix.'
       : 'Without a stereo mix, Stereo plays the sounds at these levels with nothing placed.'}
   </p>
+
+  <h2>Export</h2>
+  <div class="row">
+    <button disabled={!!app.export && app.export.done < 1} onclick={exportSong}>
+      {app.export && app.export.done < 1 ? `Rendering ${Math.floor(app.export.done * 100)}%` : 'Render WAV files'}
+    </button>
+    {#each app.export?.files ?? [] as { kind, file }}
+      <button class="primary" onclick={() => saveExport(file, kind)}>Save {kind}</button>
+    {/each}
+  </div>
+  <p class="muted">24-bit, 48 kHz, with the full room, at matched loudness.</p>
 
   <h2>Research</h2>
   <button onclick={downloadDecisions}>Save decision file</button>

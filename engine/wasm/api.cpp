@@ -60,6 +60,8 @@ void SL_EXPORT(sl_set_layout)(int layout) {
   if (layout >= 0 && layout <= int(Layout::Immersive714)) engine->setLayout(static_cast<Layout>(layout));
 }
 
+// Samples by which the output trails the input.
+int SL_EXPORT(sl_latency)() { return Limiter::kLatency; }
 void SL_EXPORT(sl_set_short_filters)(int on) { engine->setShortFilters(on != 0); }
 void SL_EXPORT(sl_reset)() { engine->reset(); }
 void SL_EXPORT(sl_process)() { engine->process(output[0], output[1]); }

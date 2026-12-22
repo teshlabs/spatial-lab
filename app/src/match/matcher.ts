@@ -14,9 +14,10 @@ export interface Matched {
   stereo: number;
 }
 
-type Work = Omit<MatchRequest, 'wasm' | 'filters'>;
+/** What is compared and exported: the whole mix, on both sides of the switch. */
+export type Work = Omit<MatchRequest, 'wasm' | 'filters'>;
 
-function workFor(project: Project): Work {
+export function workFor(project: Project): Work {
   // Solo is for listening to one part; the comparison is always between whole mixes.
   const whole = { ...project, sounds: project.sounds.map((s) => ({ ...s, solo: false })) };
   return {
