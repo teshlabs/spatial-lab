@@ -34,27 +34,44 @@ class CheckProcessor extends AudioWorkletProcessor {
     output[1]!.set(this.engine.right);
   }
 
+  /** Waits for the next tick, so the reading is fresh. Returns -1 if the clock is stuck. */
+  private tick(clock: Int32Array): number {
+    const seen = Atomics.load(clock, 1);
+    for (let i = 0; i < 20000; i++) {
+      const now = Atomics.load(clock, 1);
+      if (now !== seen) return now;
+    }
+    return -1;
+  }
+
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const clock = this.clock;
     if (clock) {
       const running = Atomics.load(clock, 0) === 1;
-      const from = Atomics.load(clock, 1);
+      const coarseFrom = Date.now();
+      const from = running ? this.tick(clock) : -1;
       this.work(outputs[0]!);
-      const to = Atomics.load(clock, 1);
-      // Equal readings mean the clock was not running, as the work always takes longer.
-      if (running && to > from) this.timing.add((to - from) / 1000);
+      const to = from >= 0 ? this.tick(clock) : -1;
+      if (to >= 0) {
+        // The system can pause the clock's thread, which makes a block look slow. The
+        // block cannot have taken longer than the coarse clock allows.
+        const measured = (to - from) / 1000;
+        const limit = Date.now() - coarseFrom + 1;
+        this.timing.add(Math.min(measured, limit));
+      }
     } else {
       const from = Date.now();
       this.work(outputs[0]!);
       // Whole milliseconds only, but right on average over thousands of blocks.
       this.timing.add(Date.now() - from);
     }
-    // Twice a second, and the first second is thrown away while the engine warms up.
+    // The first second is thrown away while the engine warms up.
     if (++this.blocks === 375) {
       this.timing.bins.fill(0);
       this.timing.count = this.timing.sum = this.timing.worst = this.timing.over = 0;
     }
-    if (this.blocks % 188 === 0 && this.blocks > 375) this.port.postMessage(this.timing);
+    // Sent seldom, because every copy is memory the audio thread must later tidy up.
+    if (this.blocks % 750 === 0) this.port.postMessage(this.timing);
     return true;
   }
 }
