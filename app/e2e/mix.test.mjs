@@ -95,6 +95,24 @@ export default async function ({ page, shot }) {
   assert.equal(project.sounds.find((s) => s.name === 'keys').gainDb, 0, 'the level change was undone');
   assert.equal(project.sounds.find((s) => s.name === 'vox').mute, false, 'and nothing was pressed');
 
+  // Say why, then save the decision file.
+  await page.getByLabel('Level of keys').fill('-6');
+  await page.getByRole('button', { name: 'Clearer' }).click();
+  await page.getByRole('button', { name: 'Space for vox' }).click();
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  await page.getByLabel('Note about keys').fill('under the voice');
+  await page.getByLabel('Note about keys').press('Enter');
+  await shot('reasons');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save decision file' }).click();
+  const download = await downloading;
+  assert.equal(download.suggestedFilename(), 'Song 1 decisions.json');
+  const records = JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'));
+  const record = records.findLast((r) => r.sound === 'keys');
+  assert.deepEqual(record.reason, ['clearer', 'space for vox']);
+  assert.deepEqual([record.gain_db, record.note, record.status, record.renderer], [-6, 'under the voice', 'hunch', 'obr-3oa-ambient']);
+  assert.equal(records.findLast((r) => r.sound === 'vox').gain_db, -9);
+
   // Saved by itself: still there after a reload.
   await page.getByLabel('Level of vox').fill('-60');
   await page.getByText('off', { exact: true }).waitFor();

@@ -109,5 +109,16 @@ Undo keeps the last 100 changes of the open song; one gesture is one step. Addin
 mix starts the history again, because it changes files. A snapshot holds placement, level, mode,
 mute, solo, movement and layout, not names or roles.
 
+## The decision file
+A JSON array of records with the fields of the study plan's format. One record covers a run of
+changes to one sound: `before` is where it stood when the run began, the rest is where it ended. The
+run ends when another sound is changed, or at the first change after a reason or note was given.
+Recalling a snapshot is a comparison, not a choice, so it is not logged; when the file is saved, any
+sound that differs from its last record gets one more, so the file ends with what is heard. Sounds
+never touched have no record. Undo removes records with the changes they describe.
+
+`width` is 0 for a mono sound that is not in Wide mode. A sound turned off has `gain_db` -120. With a
+speaker layout other than Free, `renderer` ends in `-vbap-` and the layout.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

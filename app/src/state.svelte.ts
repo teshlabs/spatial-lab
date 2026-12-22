@@ -3,6 +3,7 @@
 import { Player, type Transport } from './audio/player.ts';
 import { engineAssets } from './audio/assets.ts';
 import { MAX_SOUNDS, RATE } from './audio/engine.ts';
+import { closeDecision, decisionFile, glance, track } from './decisions.ts';
 import { History } from './history.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { Matcher, type Matched } from './match/matcher.ts';
@@ -99,7 +100,9 @@ export function edit(change: (project: Project) => void, key = '', within?: numb
   if (!app.project) return;
   history.record(key, performance.now(), current, within);
   app.undoable = true;
+  const before = glance(app.project);
   change(app.project);
+  track(app.project, before);
   changed();
 }
 
@@ -152,6 +155,8 @@ async function show(project: Project) {
 export async function open(id: string) {
   app.problems = [];
   const project = await loadProject(id);
+  // What was left open last time belongs to that session.
+  closeDecision(project);
   project.session += 1;
   await saveProject(project);
   await show(project);
@@ -221,6 +226,7 @@ export async function createSong(list: FileList) {
     reference: null,
     layout: 'free',
     snapshots: [null, null, null, null],
+    decisions: [],
   };
   // Saved before the audio, so that an import cut short still shows up and can be deleted.
   await saveProject(project);
@@ -266,6 +272,20 @@ export const seconds = (frames: number) => {
   const s = Math.floor(frames / RATE);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+export function downloadDecisions() {
+  const project = current();
+  const json = JSON.stringify(decisionFile(project), null, 2);
+  download(new Blob([json], { type: 'application/json' }), `${project.name} decisions.json`);
+}
+
+function download(file: Blob, name: string) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
 
 // Nothing should be lost when the phone is locked or the app is put away.
 document.addEventListener('visibilitychange', () => {

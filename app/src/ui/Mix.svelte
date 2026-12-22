@@ -1,7 +1,7 @@
 <script lang="ts">
   import { MODES, type Mode } from '../audio/engine.ts';
   import { ROLES, type Role, type Sound } from '../project.ts';
-  import { addSounds, app, edit, seconds, setReference } from '../state.svelte.ts';
+  import { addSounds, app, downloadDecisions, edit, seconds, setReference } from '../state.svelte.ts';
   import FileButton from './FileButton.svelte';
 
   const QUIETEST = -60;
@@ -79,6 +79,9 @@
       ? 'Stereo plays your stereo mix.'
       : 'Without a stereo mix, Stereo plays the sounds at these levels with nothing placed.'}
   </p>
+
+  <h2>Research</h2>
+  <button onclick={downloadDecisions}>Save decision file</button>
 {/if}
 
 <style>

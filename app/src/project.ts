@@ -1,5 +1,6 @@
 // A song as it is saved: the imported sounds and every mixing decision applied to them.
 import type { Layout, Mode, SourceSettings } from './audio/engine.ts';
+import type { Decision } from './decisions.ts';
 import type { MotionPoint } from './motion.ts';
 
 /** The roles used by published work on automatic upmixing, so mixes can be compared. */
@@ -42,6 +43,7 @@ export interface Project {
   layout: Layout;
   /** Whole mixes kept under A, B, C and D. */
   snapshots: (Mix | null)[];
+  decisions: Decision[];
 }
 
 /** Everything about how a song is mixed, apart from what its sounds are called and are. */
@@ -56,6 +58,7 @@ const MIXED = ['azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'l
 export function upgrade(p: Project): Project {
   p.layout ??= 'free';
   p.snapshots ??= [null, null, null, null];
+  p.decisions ??= [];
   for (const s of p.sounds) s.motion ??= null;
   return p;
 }

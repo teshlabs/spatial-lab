@@ -22,6 +22,9 @@ compares the mix with your own stereo mix at matched loudness. Without one, Ster
 with nothing placed. Snapshots A to D hold whole mixes: tap to keep or recall, hold to replace.
 Two fingers tapped together undo. Everything saves by itself.
 
+After a change, one tap records why: Clearer, Wider, Softer, Space for vox or Fun, with an optional
+note. "Save decision file" writes the changes and their reasons as JSON.
+
 ## Build and test
 
 You need a C++17 compiler, CMake, Node 22 and Emscripten 7.0.5. Once:

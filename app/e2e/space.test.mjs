@@ -18,9 +18,16 @@ export default async function ({ page, shot }) {
   ]);
   const space = page.getByTestId('space');
   await space.waitFor();
-  const box = await space.boundingBox();
-  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const radius = box.width / 2 - 16;
+  let centre;
+  let radius;
+  // The screen may have scrolled to reach a control, so look again before touching the view.
+  const look = async () => {
+    await space.scrollIntoViewIfNeeded();
+    const box = await space.boundingBox();
+    centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    radius = box.width / 2 - 16;
+  };
+  await look();
   // A point on screen for an azimuth (positive left) and a distance in the 3 m view.
   const spot = (azimuth, metres) => ({
     x: centre.x - (metres / 3) * radius * Math.sin((azimuth * Math.PI) / 180),
@@ -52,7 +59,8 @@ export default async function ({ page, shot }) {
   await shot('space');
 
   // Record a sweep from the left to the right behind the head while the song plays.
-  await page.getByRole('button', { name: '● Record' }).click();
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await look();
   await page.mouse.move(...Object.values(spot(90, 2)));
   await page.mouse.down();
   await page.waitForTimeout(700);   // held still first
@@ -80,6 +88,7 @@ export default async function ({ page, shot }) {
 
   // Double-tap puts the sound back in front.
   vox = (await saved(page)).sounds.find((s) => s.name === 'vox');
+  await look();
   const at = spot(vox.azimuth, vox.distance);
   await page.mouse.click(at.x, at.y);
   await page.mouse.click(at.x, at.y);

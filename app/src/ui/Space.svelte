@@ -325,6 +325,18 @@
         onpointerup={up}
         onpointercancel={up}
       ></canvas>
+      <button
+        class="lock"
+        aria-label="Lock level"
+        aria-pressed={sound.lockLevel}
+        onclick={() => edit((p) => (p.sounds[index]!.lockLevel = !p.sounds[index]!.lockLevel))}>Lock</button
+      >
+      <button
+        class={['record', { armed: recording }]}
+        aria-label="Record"
+        aria-pressed={recording}
+        onclick={() => (recording = !recording)}>● Rec</button
+      >
     </div>
     <label class="rail">
       <span>up</span>
@@ -372,15 +384,6 @@
         />
       </label>
     {/if}
-    <div class="row">
-      <button
-        aria-pressed={sound.lockLevel}
-        onclick={() => edit((p) => (p.sounds[index]!.lockLevel = !p.sounds[index]!.lockLevel))}>Lock level</button
-      >
-      <button class={{ armed: recording }} aria-pressed={recording} onclick={() => (recording = !recording)}>
-        ● Record
-      </button>
-    </div>
     {#if recording}<p class="muted">Drag {sound.name} while the song plays.</p>{/if}
     {#if sound.motion}
       <div class="paths" role="group" aria-label="Recorded path">
@@ -407,17 +410,28 @@
   }
   /* In the corners, outside the circle. */
   .layout,
-  .view {
+  .view,
+  .lock,
+  .record {
     position: absolute;
-    top: 0;
     width: 64px;
     padding: 0 4px;
     font-size: 13px;
   }
-  .layout {
+  .layout,
+  .view {
+    top: 0;
+  }
+  .lock,
+  .record {
+    bottom: 0;
+  }
+  .layout,
+  .lock {
     left: -4px;
   }
-  .view {
+  .view,
+  .record {
     right: 0;
   }
   canvas {
@@ -472,9 +486,6 @@
   .slider input {
     flex: 1;
   }
-  .row {
-    margin-bottom: 4px;
-  }
   .paths {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -484,7 +495,7 @@
     padding-left: 4px;
     padding-right: 4px;
   }
-  .armed {
+  button.armed {
     background: var(--bad);
     border-color: var(--bad);
     color: var(--bg);

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, close, edit, undo } from '../state.svelte.ts';
   import Mix from './Mix.svelte';
+  import Reasons from './Reasons.svelte';
   import Snapshots from './Snapshots.svelte';
   import Space from './Space.svelte';
   import Switch from './Switch.svelte';
@@ -75,6 +76,7 @@
     </main>
 
     <footer>
+      <Reasons />
       <Transport />
       <nav aria-label="Screens">
         <button aria-current={tab === 'space'} onclick={() => (tab = 'space')}>Space</button>
