@@ -1,0 +1,195 @@
+// The whole engine runs here, on the audio thread. process() reads no files, waits for
+// nothing and creates no objects, apart from the short messages it sends now and then.
+import { CHUNK, fillInputs, type Chunk } from './chunks.ts';
+import { BLOCK, Engine } from './engine.ts';
+import type { FilterSet } from './filters.ts';
+import type { FromWorklet, ReaderToWorklet, ToWorklet, WorkletToReader } from './messages.ts';
+
+const FADE_STEP = BLOCK / 480;   // 10 ms in and out, so that play and pause never click
+
+interface Slot {
+  index: number;
+  data: Chunk | null;
+}
+
+class EngineProcessor extends AudioWorkletProcessor {
+  private readonly engine: Engine;
+  private reader: MessagePort | null = null;
+  private readonly slots: Slot[] = [0, 1, 2].map(() => ({ index: -1, data: null }));
+  private channels: number[] = [];
+  private sources = 0;
+  private length = 0;
+  private generation = 0;
+  private position = 0;
+  private seekTo = -1;
+  private playing = false;
+  private started = false;
+  private loop = true;
+  private fade = 0;
+  private stalls = 0;
+  private waiting = false;
+  private blocks = 0;
+  private readonly find = (index: number): Chunk | null => {
+    for (const slot of this.slots) if (slot.index === index) return slot.data;
+    return null;
+  };
+
+  constructor(options: { processorOptions: { wasm: ArrayBuffer; filters: FilterSet } }) {
+    super();
+    const { wasm, filters } = options.processorOptions;
+    this.engine = new Engine(new WebAssembly.Module(wasm), filters);
+    this.port.onmessage = (event: MessageEvent<ToWorklet>) => this.receive(event.data);
+  }
+
+  private receive(message: ToWorklet) {
+    switch (message.type) {
+      case 'reader':
+        this.reader = message.port;
+        this.reader.onmessage = (event: MessageEvent<ReaderToWorklet>) => this.receiveChunk(event.data);
+        break;
+      case 'load':
+        for (let i = 0; i < this.sources; i++) this.engine.removeSource(i);
+        this.engine.reset();
+        this.sources = 0;
+        for (const slot of this.slots) this.release(slot);
+        this.generation = message.generation;
+        this.channels = message.channels;
+        this.length = message.length;
+        this.position = this.stalls = this.fade = 0;
+        this.seekTo = -1;
+        this.playing = false;
+        break;
+      case 'sources': {
+        const n = Math.min(message.settings.length, this.channels.length);
+        for (let i = 0; i < n; i++) this.engine.setSource(i, this.channels[i]!, message.settings[i]!);
+        for (let i = n; i < this.sources; i++) this.engine.removeSource(i);
+        this.sources = n;
+        break;
+      }
+      case 'play':
+        this.playing = true;
+        this.started = false;
+        break;
+      case 'pause':
+        this.playing = false;
+        break;
+      case 'seek':
+        this.seekTo = Math.max(0, Math.min(Math.floor(message.frame), this.length - 1));
+        break;
+      case 'loop':
+        this.loop = message.on;
+        break;
+    }
+  }
+
+  private receiveChunk(message: ReaderToWorklet) {
+    const slot = this.slots.find((s) => s.index === message.index && !s.data);
+    if (slot && message.generation === this.generation) slot.data = message.data;
+    else this.give(message.data);
+  }
+
+  private give(data: Chunk) {
+    const buffers = data.map((d) => d.buffer as ArrayBuffer);
+    this.reader?.postMessage({ type: 'recycle', buffers } satisfies WorkletToReader, buffers);
+  }
+
+  private release(slot: Slot) {
+    if (slot.data) this.give(slot.data);
+    slot.data = null;
+    slot.index = -1;
+  }
+
+  /** Keeps the current piece and the next two on hand. */
+  private request() {
+    const count = Math.ceil(this.length / CHUNK);
+    const current = Math.floor(this.position / CHUNK);
+    for (let ahead = 0; ahead < 3 && ahead < count; ahead++) {
+      let index = current + ahead;
+      if (index >= count) {
+        if (!this.loop) break;
+        index -= count;
+      }
+      if (this.slots.some((s) => s.index === index)) continue;
+      for (const slot of this.slots) {
+        const distance = (slot.index - current + count) % count;
+        if (slot.index >= 0 && distance < 3) continue;
+        this.release(slot);
+        slot.index = index;
+        this.reader?.postMessage({ type: 'need', generation: this.generation, index } satisfies WorkletToReader);
+        break;
+      }
+    }
+  }
+
+  private silenceInputs() {
+    for (let s = 0; s < this.sources; s++) {
+      this.engine.inputs[s]![0].fill(0);
+      this.engine.inputs[s]![1].fill(0);
+    }
+  }
+
+  private fillFromSong() {
+    if (this.seekTo >= 0 && this.fade === 0) {
+      this.position = this.seekTo;
+      this.seekTo = -1;
+      this.started = false;
+    }
+    if (this.length === 0 || this.sources === 0) return this.silenceInputs();
+    this.request();
+    const target = this.playing && this.seekTo < 0 ? 1 : 0;
+    this.waiting = false;
+    if (target === 0 && this.fade === 0) return this.silenceInputs();
+    if (!fillInputs(this.engine, this.channels, this.find, this.position, this.length, this.loop)) {
+      // The piece has not arrived. Waiting keeps every sound in step.
+      if (this.started) this.stalls++;
+      this.started = false;
+      this.waiting = true;
+      this.fade = 0;
+      return this.silenceInputs();
+    }
+    this.started = true;
+    // A song played from the very start comes out exactly as it is exported.
+    const from = this.position === 0 && this.fade === 0 && target === 1 ? 1 : this.fade;
+    const to = target === 1 ? Math.min(1, from + FADE_STEP) : Math.max(0, from - FADE_STEP);
+    this.fade = to;
+    if (from !== 1 || to !== 1) {
+      for (let s = 0; s < this.sources; s++) {
+        for (let c = 0; c < this.channels[s]!; c++) {
+          const input = this.engine.inputs[s]![c]!;
+          for (let i = 0; i < BLOCK; i++) input[i]! *= from + ((to - from) * (i + 1)) / BLOCK;
+        }
+      }
+    }
+    this.position += BLOCK;
+    if (this.position >= this.length) {
+      if (this.loop) this.position -= this.length;
+      else {
+        this.position = 0;
+        this.playing = false;
+        this.fade = 0;
+        this.port.postMessage({ type: 'ended' } satisfies FromWorklet);
+      }
+    }
+  }
+
+  process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+    this.fillFromSong();
+    this.engine.process();
+    const output = outputs[0]!;
+    output[0]!.set(this.engine.left);
+    output[1]!.set(this.engine.right);
+    if (++this.blocks >= 16) {
+      this.blocks = 0;
+      this.port.postMessage({
+        type: 'position',
+        frame: this.seekTo >= 0 ? this.seekTo : this.position,
+        playing: this.playing,
+        waiting: this.waiting,
+        stalls: this.stalls,
+      } satisfies FromWorklet);
+    }
+    return true;
+  }
+}
+
+registerProcessor('engine', EngineProcessor);

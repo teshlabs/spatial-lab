@@ -43,5 +43,20 @@ Look-ahead of 5 ms, peaks between samples estimated at 4x with 48 taps per phase
 -1.25 dBTP. Against a much finer meter it stays under -1 dBTP for material with little energy near
 24 kHz, and under -0.8 dBTP for flat noise. It adds 263 samples of delay.
 
+## Stored audio
+Imports are converted once to 32-bit float at 48 kHz and read back in two-second pieces. The
+converter is a windowed-sinc filter in the engine, flat to 20 kHz from 44.1 kHz. A stereo file
+whose two channels are identical (within -80 dB) is stored as mono, because many programs export
+mono sounds that way. Files with more than two channels are refused.
+
+## Where a new sound starts
+Every sound starts straight ahead at 1 m in Near mode. Guessing a placement from the file name would
+put the app's choices into the mixer's decisions. Only the role is guessed, and it can be changed.
+
+## Playback
+The audio thread asks for the current piece and the next two. If one is late, the whole song waits,
+so sounds never drift apart. Play and pause fade over 10 ms, except from the very start, which is
+left exactly as it will be exported.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

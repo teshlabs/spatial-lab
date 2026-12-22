@@ -1,30 +1,28 @@
 <script lang="ts">
-  import { Engine } from './audio/engine.ts';
-  import { fetchFilters } from './audio/filters.ts';
+  import { onMount } from 'svelte';
+  import { app, refresh } from './state.svelte.ts';
+  import Home from './ui/Home.svelte';
+  import Song from './ui/Song.svelte';
 
-  // Until there are screens, the page proves that the engine and its filters load.
-  async function load() {
-    const [module, filters] = await Promise.all([
-      WebAssembly.compileStreaming(fetch('engine.wasm')),
-      fetchFilters(document.baseURI),
-    ]);
-    new Engine(module, filters).process();
-  }
+  const supported = !!navigator.storage?.getDirectory && !!window.AudioWorkletNode;
+
+  onMount(() => {
+    if (supported) refresh().catch((e: Error) => app.problems.push(e.message));
+  });
 </script>
 
-<main>
-  <h1>Spatial Lab</h1>
-  {#await load()}
-    <p>Loading the engine.</p>
-  {:then}
-    <p data-testid="engine">Engine ready.</p>
-  {:catch error}
-    <p data-testid="engine">Engine failed to load: {error.message}</p>
-  {/await}
-</main>
+{#if !supported}
+  <main><p>This browser lacks private file storage or audio worklets. Current Chrome has both.</p></main>
+{:else if app.project}
+  <Song />
+{:else}
+  <Home />
+{/if}
 
-<style>
-  main {
-    padding: 24px 16px;
-  }
-</style>
+{#if app.busy || app.problems.length}
+  <div class="notices" role="status">
+    {#if app.busy}<p>{app.busy}</p>{/if}
+    {#each app.problems as problem}<p class="bad">{problem}</p>{/each}
+    {#if !app.busy}<button onclick={() => (app.problems = [])}>OK</button>{/if}
+  </div>
+{/if}

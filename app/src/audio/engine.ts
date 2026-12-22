@@ -27,7 +27,19 @@ export interface SourceSettings extends Placement {
   lockLevel: boolean;
 }
 
-interface Exports {
+export function instantiate(module: WebAssembly.Module): Exports {
+  // The C++ library imports a few file functions for its crash message. Nothing calls them
+  // while the engine is healthy, so empty ones will do.
+  const imports: WebAssembly.Imports = {};
+  for (const { module: from, name } of WebAssembly.Module.imports(module)) {
+    (imports[from] ??= {})[name] = () => 0;
+  }
+  const wasm = new WebAssembly.Instance(module, imports).exports as unknown as Exports;
+  wasm._initialize();
+  return wasm;
+}
+
+export interface Exports {
   memory: WebAssembly.Memory;
   _initialize(): void;
   sl_create(): void;
@@ -44,6 +56,11 @@ interface Exports {
   sl_set_short_filters(on: number): void;
   sl_reset(): void;
   sl_process(): void;
+  sl_resampler_new(inRate: number): number;
+  sl_resampler_delete(handle: number): void;
+  sl_resampler_output(handle: number): number;
+  sl_resampler_push(handle: number, input: number, frames: number): number;
+  sl_resampler_finish(handle: number): number;
 }
 
 const RADIANS = Math.PI / 180;
@@ -57,8 +74,7 @@ export class Engine {
 
   /** Synchronous, because the audio thread cannot wait. */
   constructor(module: WebAssembly.Module, filters: FilterSet) {
-    this.wasm = new WebAssembly.Instance(module).exports as unknown as Exports;
-    this.wasm._initialize();
+    this.wasm = instantiate(module);
     this.wasm.sl_create();
 
     const pointers = [filters.directLeft, filters.directRight, filters.ambientLeft, filters.ambientRight].map(

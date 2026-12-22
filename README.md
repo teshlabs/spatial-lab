@@ -7,7 +7,8 @@ Binaural filters come from Google's Open Binaural Renderer (`third_party/obr`, w
 
 What works today: the engine mixes up to 32 sounds into a third-order sound field, filters it to
 two ears by partitioned convolution, keeps a dry stereo path in time with it and ends in a true-peak
-limiter. The page loads the engine; it has no controls yet.
+limiter. In the browser you can import WAV stems, give each a role and play the song. Stems stay in
+the browser's private storage on the device and are read two seconds at a time.
 
 ## Build and test
 

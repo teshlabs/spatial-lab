@@ -1,0 +1,16 @@
+// The engine and its filters, fetched once and shared by everything that renders.
+import { fetchFilters, type FilterSet } from './filters.ts';
+
+let loading: Promise<{ wasm: ArrayBuffer; filters: FilterSet }> | null = null;
+
+export function engineAssets() {
+  loading ??= Promise.all([
+    fetch(new URL('engine.wasm', document.baseURI)).then((r) => {
+      if (!r.ok) throw new Error('could not load the engine');
+      return r.arrayBuffer();
+    }),
+    fetchFilters(document.baseURI),
+  ]).then(([wasm, filters]) => ({ wasm, filters }));
+  loading.catch(() => (loading = null));
+  return loading;
+}
