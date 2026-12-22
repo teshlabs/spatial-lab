@@ -232,12 +232,13 @@ void Engine::process(float* left, float* right) {
   shortBlocks_ = shortFilters_ ? std::min(shortBlocks_ + 1, room_.partitions() + 1) : 0;
   const bool roomRuns = shortBlocks_ <= room_.partitions();
   if (roomRuns) room_.push(fft_, roomBus_);
+  float spectrum[2][2 * kPadded] = {};
+  direct_.accumulate(spectrum);
+  if (roomRuns) room_.accumulate(spectrum);
   float* out[2] = {left, right};
   for (int ear = 0; ear < 2; ++ear) {
-    float re[kBins] = {}, im[kBins] = {}, time[kFftSize];
-    direct_.accumulate(ear, re, im);
-    if (roomRuns) room_.accumulate(ear, re, im);
-    fft_.inverse(re, im, time);
+    float time[kFftSize];
+    fft_.inverse(spectrum[ear], spectrum[ear] + kPadded, time);
     for (int i = 0; i < kBlock; ++i) {
       dryDelay_[ear].push(dryBus_[ear][i]);
       out[ear][i] = dryDelay_[ear].read(kDryDelay) + kBinauralGain * time[kBlock + i];

@@ -5,6 +5,7 @@
 
 constexpr int kBlock = kFftSize / 2;   // 128 samples, one browser audio quantum
 constexpr int kField = 16;             // third-order ambisonic channels
+constexpr int kPadded = kBins + 3;     // whole groups of four, so the multiply fills SIMD registers
 
 // Uniformly partitioned overlap-save convolution of a 16-channel field with one filter per
 // channel and ear. It adds no delay. Both ears share the input spectra, so each input block
@@ -25,7 +26,7 @@ class FieldConvolver {
       const int start = p * kBlock;
       for (int i = 0; i < kBlock && start + i < length; ++i) block[i] = taps[start + i];
       float* f = filterAt(p, channel, ear);
-      fft.forward(block, f, f + kBins);
+      fft.forward(block, f, f + kPadded);
     }
   }
 
@@ -46,28 +47,38 @@ class FieldConvolver {
       std::copy(field[c], field[c] + kBlock, block + kBlock);
       std::copy(field[c], field[c] + kBlock, last);
       float* x = inputAt(head_, c);
-      fft.forward(block, x, x + kBins);
+      fft.forward(block, x, x + kPadded);
     }
   }
 
-  // Adds this filter set's output spectrum for one ear. The caller runs one inverse FFT
+  // Adds this filter set's output spectrum for both ears; `spectrum` holds the real then the
+  // imaginary part for the left and then the right. The caller runs one inverse FFT per ear
   // over the sum and keeps the second half of the result.
-  void accumulate(int ear, float* re, float* im) const {
+  void accumulate(float spectrum[2][2 * kPadded]) const {
+    float* __restrict lr = spectrum[0];
+    float* __restrict li = spectrum[0] + kPadded;
+    float* __restrict rr = spectrum[1];
+    float* __restrict ri = spectrum[1] + kPadded;
     for (int p = 0; p < partitions_; ++p) {
       const int slot = (head_ - p + partitions_) % partitions_;
       for (int c = 0; c < kField; ++c) {
         const float* __restrict x = inputAt(slot, c);
-        const float* __restrict f = filterAt(p, c, ear);
-        for (int k = 0; k < kBins; ++k) {
-          re[k] += x[k] * f[k] - x[k + kBins] * f[k + kBins];
-          im[k] += x[k] * f[k + kBins] + x[k + kBins] * f[k];
+        const float* __restrict l = filterAt(p, c, 0);
+        const float* __restrict r = filterAt(p, c, 1);
+        // Both ears in one pass, so each input value is loaded once.
+        for (int k = 0; k < kPadded; ++k) {
+          const float a = x[k], b = x[k + kPadded];
+          lr[k] += a * l[k] - b * l[k + kPadded];
+          li[k] += a * l[k + kPadded] + b * l[k];
+          rr[k] += a * r[k] - b * r[k + kPadded];
+          ri[k] += a * r[k + kPadded] + b * r[k];
         }
       }
     }
   }
 
  private:
-  static constexpr int kStride = 2 * kBins;
+  static constexpr int kStride = 2 * kPadded;
   float* inputAt(int slot, int c) { return &in_[(size_t(slot) * kField + c) * kStride]; }
   const float* inputAt(int slot, int c) const { return &in_[(size_t(slot) * kField + c) * kStride]; }
   float* filterAt(int p, int c, int ear) { return &filter_[((size_t(p) * kField + c) * 2 + ear) * kStride]; }

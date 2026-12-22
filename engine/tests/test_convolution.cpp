@@ -23,10 +23,11 @@ int main() {
     for (int c = 0; c < kField; ++c)
       for (int i = 0; i < kBlock; ++i) field[c][i] = in[size_t(c) * n + b * kBlock + i];
     convolver->push(fft, field);
+    float spectrum[2][2 * kPadded] = {};
+    convolver->accumulate(spectrum);
     for (int ear = 0; ear < 2; ++ear) {
-      float re[kBins] = {}, im[kBins] = {}, time[kFftSize];
-      convolver->accumulate(ear, re, im);
-      fft.inverse(re, im, time);
+      float time[kFftSize];
+      fft.inverse(spectrum[ear], spectrum[ear] + kPadded, time);
       for (int i = 0; i < kBlock; ++i) fast[ear][b * kBlock + i] = time[kBlock + i];
     }
   }
