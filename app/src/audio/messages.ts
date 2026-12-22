@@ -10,7 +10,8 @@ export type ToWorklet =
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }
-  | { type: 'loop'; on: boolean };
+  | { type: 'loop'; on: boolean }
+  | { type: 'short'; on: boolean };
 
 export type FromWorklet =
   | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number }

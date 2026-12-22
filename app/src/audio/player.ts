@@ -1,6 +1,7 @@
 // The page's side of playback: owns the audio context, the audio thread and the reader.
 import type { Project } from '../project.ts';
 import { songFrames, sourceSettings } from '../project.ts';
+import { loadSettings } from '../settings.ts';
 import { engineAssets } from './assets.ts';
 import { RATE } from './engine.ts';
 import type { FromReader, FromWorklet, ToReader, ToWorklet } from './messages.ts';
@@ -86,6 +87,7 @@ export class Player {
       } satisfies ToReader);
     });
     if (generation !== this.generation) return;
+    this.send({ type: 'short', on: loadSettings().shortFilters });
     this.send({ type: 'load', generation, channels: project.sounds.map((s) => s.channels), length: songFrames(project) });
     this.apply(project);
   }

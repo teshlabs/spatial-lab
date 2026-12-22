@@ -132,7 +132,9 @@ void Engine::render(Source& s) {
   const float wet = std::min(1.f, std::max(0.f, distance - 5.f));
   for (int c = 0; c < s.channels; ++c)
     for (int i = 0; i < kBlock; ++i) {
-      const float x = std::fabs(s.in[c][i]) < 1e4f ? s.in[c][i] : 0.f;
+      // The tiny offset keeps fading filter states out of the denormal range, where some
+      // processors run many times slower.
+      const float x = (std::fabs(s.in[c][i]) < 1e4f ? s.in[c][i] : 0.f) + 1e-18f;
       s.air[c] += a * (x - s.air[c]);
       signal[c][i] = x + wet * (s.air[c] - x);
     }

@@ -79,6 +79,9 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'loop':
         this.loop = message.on;
         break;
+      case 'short':
+        this.engine.setShortFilters(message.on);
+        break;
     }
   }
 

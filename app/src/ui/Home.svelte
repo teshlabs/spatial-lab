@@ -3,6 +3,8 @@
   import { songFrames } from '../project.ts';
   import FileButton from './FileButton.svelte';
 
+  let { oncheck }: { oncheck: () => void } = $props();
+
   let confirming = $state('');
 </script>
 
@@ -10,7 +12,10 @@
 
 <main>
   <p class="muted">Choose one WAV file for each sound, all starting at the same moment. They stay on this device.</p>
-  <FileButton label="New song" multiple testid="new-song" onfiles={createSong} />
+  <div class="row">
+    <FileButton label="New song" multiple testid="new-song" onfiles={createSong} />
+    <button onclick={oncheck}>Engine check</button>
+  </div>
 
   {#if app.projects.length}
     <h2>Songs</h2>

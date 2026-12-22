@@ -10,6 +10,9 @@ two ears by partitioned convolution, keeps a dry stereo path in time with it and
 limiter. In the browser you can import WAV stems, give each a role and play the song. Stems stay in
 the browser's private storage on the device and are read two seconds at a time.
 
+"Engine check" runs sixteen moving sounds for ten minutes and reports the time per block and any gaps
+in the sound, to show whether a device can mix with the full room.
+
 ## Build and test
 
 You need a C++17 compiler, CMake, Node 22 and Emscripten 7.0.5. Once:

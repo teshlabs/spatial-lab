@@ -149,3 +149,14 @@ input[type='range'] {
 .bad {
   color: var(--bad);
 }
+
+button.primary,
+button[aria-pressed='true'] {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--bg);
+}
+
+button:disabled {
+  opacity: 0.5;
+}

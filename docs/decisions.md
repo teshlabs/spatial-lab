@@ -58,5 +58,21 @@ The audio thread asks for the current piece and the next two. If one is late, th
 so sounds never drift apart. Play and pause fade over 10 ms, except from the very start, which is
 left exactly as it will be exported.
 
+## Timing on the audio thread
+Chrome's audio thread has no clock finer than 1 ms. When the page is cross-origin isolated a
+worker writes `performance.now()` (5 µs resolution) into shared memory and the audio thread reads
+it. Static hosts cannot send the two headers this needs, so a service worker adds them; they take
+effect from the second load. Without them only the average can be judged. The clock worker spins,
+so it runs 2 seconds in every 8 to limit the heat it adds.
+
+## When the engine check passes
+No gap in the sound, average under half of the 2.67 ms a block has, and 999 blocks in 1000 under
+half. The single worst block is shown but does not decide, because a phone interrupts any program
+now and then. Gaps come from the browser's own count (`AudioContext.playbackStats`) where it has one.
+
+## After a failed check
+The device switches to the short filters for mixing. The choice is stored on the device, can be
+changed by hand, and never affects an export.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.
