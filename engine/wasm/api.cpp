@@ -9,6 +9,7 @@
 namespace {
 Engine* engine;
 float output[2][kBlock];
+PathPoint pathScratch[Engine::kMaxPathPoints];
 
 struct Converter {
   Resampler resampler;
@@ -46,6 +47,16 @@ void SL_EXPORT(sl_set_source)(int index, int channels, float azimuth, float elev
 
 void SL_EXPORT(sl_remove_source)(int index) {
   if (index >= 0 && index < Engine::kMaxSources) engine->removeSource(index);
+}
+
+// Fill sl_path_buffer with t, x, y, z for each point, then call sl_set_path.
+float* SL_EXPORT(sl_path_buffer)() { return &pathScratch[0].t; }
+void SL_EXPORT(sl_set_path)(int index, int count) {
+  if (index >= 0 && index < Engine::kMaxSources) engine->setPath(index, pathScratch, count);
+}
+void SL_EXPORT(sl_set_time)(double seconds) { engine->setTime(seconds); }
+void SL_EXPORT(sl_set_layout)(int layout) {
+  if (layout >= 0 && layout <= int(Layout::Immersive714)) engine->setLayout(static_cast<Layout>(layout));
 }
 
 void SL_EXPORT(sl_set_short_filters)(int on) { engine->setShortFilters(on != 0); }

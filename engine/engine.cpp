@@ -54,7 +54,23 @@ void Engine::setSource(int index, int channels, const SourceParams& params) {
   s.params = params;
 }
 
-void Engine::removeSource(int index) { sources_[index].active = false; }
+void Engine::removeSource(int index) {
+  sources_[index].active = false;
+  sources_[index].pathCount = 0;
+}
+
+void Engine::setPath(int index, const PathPoint* points, int count) {
+  Source& s = sources_[index];
+  count = std::min(count, kMaxPathPoints);
+  int kept = 0;
+  for (int i = 0; i < count; ++i) {
+    const PathPoint& p = points[i];
+    // Points that are not numbers or do not move forward in time would break the curve.
+    if (!std::isfinite(p.t + p.x + p.y + p.z) || (kept && p.t <= s.path[kept - 1].t)) continue;
+    s.path[kept++] = p;
+  }
+  s.pathCount = kept;
+}
 
 void Engine::clear(Source& s) {
   s.fresh = true;
@@ -97,9 +113,10 @@ void Engine::addGlide(const float* signal, float& now, float target, float* out)
 
 void Engine::render(Source& s) {
   const SourceParams& p = s.params;
-  const float want[3] = {p.distance * std::cos(p.azimuth) * std::cos(p.elevation),
-                         p.distance * std::sin(p.azimuth) * std::cos(p.elevation),
-                         p.distance * std::sin(p.elevation)};
+  float want[3] = {p.distance * std::cos(p.azimuth) * std::cos(p.elevation),
+                   p.distance * std::sin(p.azimuth) * std::cos(p.elevation),
+                   p.distance * std::sin(p.elevation)};
+  if (s.pathCount) pathAt(s.path, s.pathCount, time_, want);
   // A sound that starts playing begins where it is put. One added mid-play fades in.
   const bool jump = s.fresh;
   const float posStep = jump ? 1.f : smoothing(kPositionSeconds);
@@ -142,7 +159,7 @@ void Engine::render(Source& s) {
   Gains to = {};
   auto place = [&](int voice, float offset, float directGain, float roomGain) {
     float g[kField];
-    encode3(azimuth + offset, elevation, g);
+    panner_.encode(layout_, azimuth + offset, elevation, g);
     for (int h = 0; h < kField; ++h) {
       to.direct[voice][h] = g[h] * directGain;
       to.room[voice][h] = g[h] * roomGain;

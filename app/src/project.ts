@@ -1,5 +1,6 @@
 // A song as it is saved: the imported sounds and every mixing decision applied to them.
-import type { Mode, SourceSettings } from './audio/engine.ts';
+import type { Layout, Mode, SourceSettings } from './audio/engine.ts';
+import type { MotionPoint } from './motion.ts';
 
 /** The roles used by published work on automatic upmixing, so mixes can be compared. */
 export const ROLES = ['spotlight', 'foundation', 'percussion', 'accompanying_parts', 'atmosphere', 'others'] as const;
@@ -24,6 +25,8 @@ export interface Sound extends AudioRef {
   lockLevel: boolean;
   mute: boolean;
   solo: boolean;
+  /** Recorded movement. While present it decides where the sound is. */
+  motion: MotionPoint[] | null;
 }
 
 export interface Project {
@@ -36,6 +39,7 @@ export interface Project {
   sounds: Sound[];
   /** The producer's own stereo mix, if one was added. */
   reference: AudioRef | null;
+  layout: Layout;
 }
 
 export function guessRole(name: string): Role {
@@ -66,6 +70,7 @@ export function newSound(ref: AudioRef, name: string): Sound {
     lockLevel: false,
     mute: false,
     solo: false,
+    motion: null,
   };
 }
 

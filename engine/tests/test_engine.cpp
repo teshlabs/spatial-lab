@@ -332,6 +332,44 @@ static void badSettings(Engine& e) {
   expect(std::isfinite(total) && total > 0, "a NaN setting is ignored");
 }
 
+// A path overrides the set position and follows song time.
+static void paths(Engine& e) {
+  const auto x = noise(4096, 0.05f);
+  const PathPoint path[] = {{0, 0, 1, 0}, {1, 0, -1, 0}};   // from the left to the right
+  auto balance = [&](double seconds) {
+    e.reset();
+    e.setSource(0, 1, at(0, 0));
+    e.setPath(0, path, 2);
+    e.setTime(seconds);
+    float l[kBlock], r[kBlock];
+    double left = 0, right = 0;
+    for (int b = 0; b < 32; ++b) {
+      for (int i = 0; i < kBlock; ++i) e.input(0, 0)[i] = x[b * kBlock + i];
+      e.process(l, r);
+      for (int i = 0; i < kBlock; ++i) { left += double(l[i]) * l[i]; right += double(r[i]) * r[i]; }
+    }
+    return 10 * std::log10(left / right);
+  };
+  const double start = balance(0), end = balance(1);
+  expect(start > 10 && end < -10, "a recorded sound is where the song time says");
+  e.setPath(0, path, 0);
+  e.setTime(0);
+}
+
+// The plan's own figure: a layout narrows what the ears hear compared with a free sound.
+static void layouts(Engine& e) {
+  const auto x = noise(8192, 0.05f);
+  auto ild = [&](Layout layout) {
+    e.setLayout(layout);
+    const Ears ears = render(e, x, at(60, 0), 9600);
+    return 10 * std::log10(energy(ears.l) / energy(ears.r));
+  };
+  const double free = ild(Layout::Free), speakers = ild(Layout::Surround71);
+  e.setLayout(Layout::Free);
+  std::printf("      at 60 degrees: %.1f dB between the ears free, %.1f dB from 7.1 speakers\n", free, speakers);
+  expect(free - speakers > 1, "speakers at 30 and 90 give less difference than a free sound at 60");
+}
+
 static void repeatable(Engine& e) {
   const auto x = noise(4096, 0.2f);
   SourceParams p = at(70, 30, Mode::Wide, 3);
@@ -353,6 +391,8 @@ int main() {
   shortFiltersHaveNoTail(*engine);
   shortFiltersComeBackClean(*engine);
   badSettings(*engine);
+  paths(*engine);
+  layouts(*engine);
   repeatable(*engine);
   return result();
 }

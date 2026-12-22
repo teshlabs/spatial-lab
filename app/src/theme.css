@@ -160,3 +160,21 @@ button[aria-pressed='true'] {
 button:disabled {
   opacity: 0.5;
 }
+
+nav {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin-top: 4px;
+}
+
+nav button {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+nav button[aria-current='true'] {
+  color: var(--amber);
+}

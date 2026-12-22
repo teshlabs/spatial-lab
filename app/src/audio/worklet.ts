@@ -66,6 +66,12 @@ class EngineProcessor extends AudioWorkletProcessor {
         this.sources = n;
         break;
       }
+      case 'path':
+        if (message.index < this.channels.length) this.engine.setPath(message.index, message.packed);
+        break;
+      case 'layout':
+        this.engine.setLayout(message.layout);
+        break;
       case 'play':
         this.playing = true;
         this.started = false;
@@ -176,6 +182,8 @@ class EngineProcessor extends AudioWorkletProcessor {
   }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+    // Paths are read at the song time of the block about to be filled.
+    this.engine.setTime(this.seekTo >= 0 && this.fade === 0 ? this.seekTo : this.position);
     this.fillFromSong();
     this.engine.process();
     const output = outputs[0]!;

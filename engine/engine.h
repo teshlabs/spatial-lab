@@ -6,6 +6,8 @@
 #include "core/limiter.h"
 #include "space/convolver.h"
 #include "space/encode.h"
+#include "space/layout.h"
+#include "space/path.h"
 
 enum class Mode { Dry, Near, Room, Wide };
 
@@ -27,6 +29,7 @@ class Engine {
  public:
   static constexpr int kMaxSources = 32;
   static constexpr int kDirectTaps = 256;
+  static constexpr int kMaxPathPoints = 256;
   static constexpr int kAmbientTaps = 8192;
   static constexpr int kDryDelay = 104;   // where the front filter peaks, so both paths line up
   // The ambient filters are the direct filters turned down by 0.2 dB plus a room tail.
@@ -45,6 +48,15 @@ class Engine {
   void setSource(int index, int channels, const SourceParams& params);
   void removeSource(int index);
   float* input(int index, int channel) { return sources_[index].in[channel]; }
+
+  // A sound with a path follows it instead of its azimuth, elevation and distance.
+  // Times must rise. A count of 0 removes the path.
+  void setPath(int index, const PathPoint* points, int count);
+
+  // Where in the song the next block starts, which is where paths are read.
+  void setTime(double seconds) { time_ = seconds; }
+
+  void setLayout(Layout layout) { layout_ = layout; }
 
   // Short filters leave out the room, for devices that cannot keep up with it.
   void setShortFilters(bool on) { shortFilters_ = on; }
@@ -78,6 +90,8 @@ class Engine {
     DelayLine<2048> reflections;
     int reflectionDelay = 0;
     float in[2][kBlock] = {};
+    PathPoint path[kMaxPathPoints];
+    int pathCount = 0;
   };
 
   void clear(Source& source);
@@ -90,6 +104,9 @@ class Engine {
   FieldConvolver direct_{kDirectTaps};
   FieldConvolver room_{kAmbientTaps};
   Limiter limiter_;
+  SpeakerPanner panner_;
+  Layout layout_ = Layout::Free;
+  double time_ = 0;
   std::array<Source, kMaxSources> sources_;
   float directBus_[kField][kBlock] = {};
   float roomBus_[kField][kBlock] = {};

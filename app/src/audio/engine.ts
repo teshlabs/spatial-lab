@@ -9,6 +9,9 @@ export const MAX_SOURCES = 32;
 export const MODES = ['dry', 'near', 'room', 'wide'] as const;
 export type Mode = (typeof MODES)[number];
 
+export const LAYOUTS = ['free', '5.1', '7.1', '7.1.4'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+
 export interface Placement {
   /** Degrees, positive is left. */
   azimuth: number;
@@ -54,6 +57,10 @@ export interface Exports {
   ): void;
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
+  sl_path_buffer(): number;
+  sl_set_path(index: number, count: number): void;
+  sl_set_time(seconds: number): void;
+  sl_set_layout(layout: number): void;
   sl_reset(): void;
   sl_process(): void;
   sl_resampler_new(inRate: number): number;
@@ -71,6 +78,7 @@ export class Engine {
   readonly inputs: [Float32Array, Float32Array][] = [];
   readonly left: Float32Array;
   readonly right: Float32Array;
+  private readonly pathBuffer: Float32Array;
 
   /** Synchronous, because the audio thread cannot wait. */
   constructor(module: WebAssembly.Module, filters: FilterSet) {
@@ -94,6 +102,22 @@ export class Engine {
     }
     this.left = view(this.wasm.sl_output(0));
     this.right = view(this.wasm.sl_output(1));
+    this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
+  }
+
+  /** `packed` holds t, x, y, z for each point; empty removes the path. */
+  setPath(index: number, packed: Float32Array): void {
+    this.pathBuffer.set(packed);
+    this.wasm.sl_set_path(index, packed.length / 4);
+  }
+
+  /** Where in the song the next block starts. */
+  setTime(frame: number): void {
+    this.wasm.sl_set_time(frame / RATE);
+  }
+
+  setLayout(layout: Layout): void {
+    this.wasm.sl_set_layout(LAYOUTS.indexOf(layout));
   }
 
   setSource(index: number, channels: number, s: SourceSettings): void {

@@ -74,5 +74,23 @@ now and then. Gaps come from the browser's own count (`AudioContext.playbackStat
 The device switches to the short filters for mixing. The choice is stored on the device, can be
 changed by hand, and never affects an export.
 
+## The top view
+Front is up. A sound's distance on screen is its real distance from the head, whatever its height, so
+moving the height rail does not move the dot. Height changes the dot's size and is written in words.
+The view shows 3, 6 or 10 m.
+
+## Recorded movement
+Record is a switch, not a button to hold, so the screen still works with one hand. The finger's trail
+is sampled every screen frame and reduced to points whose curve stays within 12 cm of every sample
+(more only if a path would need over 256 points). Both the engine and the
+drawing join them with the same Catmull-Rom curve in x, y and z. Dragging a sound that moves carries
+its whole path. Times are those of the audio being heard, corrected for the device's output delay.
+
+## Speaker layouts
+5.1, 7.1 and 7.1.4 use the BS.2051 angles and pan each sound between virtual speakers (VBAP) held in
+the same sound field. 5.1 and 7.1 have no height, so a raised sound sits at ear level; 7.1.4 has
+nothing below ear level, and a sound overhead is shared by the four height speakers. Dry sounds
+bypass the sound field, so a layout does not change them.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

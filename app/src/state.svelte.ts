@@ -132,6 +132,7 @@ export async function createSong(list: FileList) {
     session: 1,
     sounds: [],
     reference: null,
+    layout: 'free',
   };
   // Saved before the audio, so that an import cut short still shows up and can be deleted.
   await saveProject(project);

@@ -1,5 +1,6 @@
 // The page's side of playback: owns the audio context, the audio thread and the reader.
 import type { Project } from '../project.ts';
+import { pack } from '../motion.ts';
 import { songFrames, sourceSettings } from '../project.ts';
 import { loadSettings } from '../settings.ts';
 import { engineAssets } from './assets.ts';
@@ -26,6 +27,9 @@ export class Player {
   private samples = new Float32Array(2048);
   private idle: ReturnType<typeof setTimeout> | undefined;
   private superseded: () => void = () => {};
+  /** What the audio thread was last told, so unchanged paths are not sent on every touch. */
+  private sentPaths: string[] = [];
+  private lastFrame = { frame: 0, at: 0, running: false };
 
   onTransport: (t: Transport) => void = () => {};
   onError: (reason: string) => void = () => {};
@@ -64,6 +68,7 @@ export class Player {
     this.analyser!.getFloatTimeDomainData(this.samples);
     let peak = 0;
     for (const v of this.samples) peak = Math.max(peak, Math.abs(v));
+    this.lastFrame = { frame: message.frame, at: performance.now(), running: message.playing && !message.waiting };
     this.onTransport({ ...message, peakDb: 20 * Math.log10(Math.max(peak, 1e-6)) });
   }
 
@@ -88,6 +93,8 @@ export class Player {
     });
     if (generation !== this.generation) return;
     this.send({ type: 'short', on: loadSettings().shortFilters });
+    this.sentPaths = [];
+    this.lastFrame = { frame: 0, at: 0, running: false };
     this.send({ type: 'load', generation, channels: project.sounds.map((s) => s.channels), length: songFrames(project) });
     this.apply(project);
   }
@@ -95,6 +102,22 @@ export class Player {
   /** Sends the current settings of every sound. Cheap enough to call on every touch. */
   apply(project: Project): void {
     this.send({ type: 'sources', settings: sourceSettings(project) });
+    this.send({ type: 'layout', layout: project.layout });
+    project.sounds.forEach((sound, index) => {
+      const packed = pack(sound.motion ?? []);
+      const key = packed.join();
+      if ((this.sentPaths[index] ?? '') === key) return;
+      this.sentPaths[index] = key;
+      this.send({ type: 'path', index, packed });
+    });
+  }
+
+  /** The frame being heard right now, for drawing and for timing a recorded movement. */
+  heardFrame(): number {
+    const { frame, at, running } = this.lastFrame;
+    if (!running) return frame;
+    const delay = (this.context?.outputLatency ?? 0) + (this.context?.baseLatency ?? 0);
+    return Math.max(0, frame + Math.min(0.1, (performance.now() - at) / 1000) * RATE - delay * RATE);
   }
 
   async play(): Promise<void> {

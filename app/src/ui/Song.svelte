@@ -2,8 +2,10 @@
   import { ROLES, type Role } from '../project.ts';
   import { addSounds, app, close, edit, seconds, setReference } from '../state.svelte.ts';
   import FileButton from './FileButton.svelte';
+  import Space from './Space.svelte';
   import Transport from './Transport.svelte';
 
+  let tab = $state<'space' | 'sounds'>('space');
   const roleName = (role: Role) => (role === 'accompanying_parts' ? 'accompaniment' : role);
 </script>
 
@@ -19,6 +21,9 @@
   </header>
 
   <main>
+    {#if tab === 'space'}
+      <Space />
+    {:else}
     <ul class="list">
       {#each app.project.sounds as sound, i (sound.id)}
         <li class="card sound" data-testid="sound">
@@ -45,9 +50,16 @@
         onfiles={setReference}
       />
     </div>
+    {/if}
   </main>
 
-  <footer><Transport /></footer>
+  <footer>
+    <Transport />
+    <nav aria-label="Screens">
+      <button aria-current={tab === 'space'} onclick={() => (tab = 'space')}>Space</button>
+      <button aria-current={tab === 'sounds'} onclick={() => (tab = 'sounds')}>Sounds</button>
+    </nav>
+  </footer>
 {/if}
 
 <style>

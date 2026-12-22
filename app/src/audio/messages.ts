@@ -1,12 +1,14 @@
 // What the page, the audio thread and the reader worker say to each other.
 import type { Chunk } from './chunks.ts';
-import type { SourceSettings } from './engine.ts';
+import type { Layout, SourceSettings } from './engine.ts';
 import type { AudioRef } from '../project.ts';
 
 export type ToWorklet =
   | { type: 'reader'; port: MessagePort }
   | { type: 'load'; generation: number; channels: number[]; length: number }
   | { type: 'sources'; settings: SourceSettings[] }
+  | { type: 'path'; index: number; packed: Float32Array }
+  | { type: 'layout'; layout: Layout }
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }
