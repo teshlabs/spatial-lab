@@ -12,14 +12,13 @@ the browser's private storage on the device and are read two seconds at a time.
 
 ## Build and test
 
-Engine tests, with any C++17 compiler and CMake:
+You need a C++17 compiler, CMake, Node 22 and Emscripten 7.0.5. Once:
 
-    cmake -S engine -B build && cmake --build build && ctest --test-dir build --output-on-failure
+    cd app && npm ci
 
-The app needs Node 22 and Emscripten 7.0.5:
+Then this runs everything CI runs:
 
-    tools/build-engine.sh
-    cd app && npm ci && npm test && npm run build && npm run e2e
+    tools/check.sh
 
 ## Layout
 

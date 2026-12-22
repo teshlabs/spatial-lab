@@ -9,7 +9,7 @@
   } = $props();
 </script>
 
-<label class="button" class:off={!!app.busy}>
+<label class={["button", app.busy && "off"]}>
   {label}
   <input
     type="file"
