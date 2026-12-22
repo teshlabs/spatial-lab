@@ -1,0 +1,12 @@
+# Working rules
+
+- One idea per pull request. main always works.
+- The engine is C++17 with no outside libraries and no browser code.
+- Audio code never allocates, locks, reads files or waits.
+- Every effect has a test with a known answer. Every bug fix gets a test that would have caught it.
+- The same project file always renders the same WAV.
+- Comments explain why. No emojis.
+- Stems never leave the phone and never go into the repo.
+- Third-party licences stay beside their files.
+- UI: dark and warm, amber accents, no blue, 44 px touch targets, plain words.
+- The README describes only what works today.
