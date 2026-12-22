@@ -1,0 +1,22 @@
+:root {
+  --bg: #171512;
+  --panel: #23201b;
+  --raised: #322d26;
+  --line: #463f35;
+  --text: #f1ebe0;
+  --muted: #a79e8f;
+  --amber: #e8a33d;
+  --teal: #7fc4b0;
+  --violet: #b7a6e0;
+  --bad: #e5735f;
+  --good: #9cc46a;
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}

@@ -1,11 +1,27 @@
 # Spatial Lab
 
-A spatial mixing tool from Tesh Labs.
+A tool from Tesh Labs for mixing stems in three dimensions on headphones.
 
-What is here now is the set of DSP building blocks in `engine/dsp.h`: third-order ambisonic encoding,
-a gain ramp, a bell EQ, a compressor, a saturator and a 16-line reverb. `third_party/obr` holds the
-binaural filters from Google's Open Binaural Renderer, with their licence.
+The sound engine is C++17 with no outside libraries, compiled to WebAssembly for the browser.
+Binaural filters come from Google's Open Binaural Renderer (`third_party/obr`, with its licences).
 
-Run the tests:
+What works today: the engine's building blocks (`engine/`) with their tests, and a page that loads
+the engine.
 
-    cd engine/tests && g++ -std=c++17 -O2 test_dsp.cpp -o t && ./t
+## Build and test
+
+Engine tests, with any C++17 compiler and CMake:
+
+    cmake -S engine -B build && cmake --build build && ctest --test-dir build --output-on-failure
+
+The app needs Node 22 and Emscripten 7.0.5:
+
+    tools/build-engine.sh
+    cd app && npm ci && npm run build && npm run e2e
+
+## Layout
+
+    engine/       sound engine and its tests
+    app/          the interface
+    docs/         decisions taken and work left for later
+    third_party/  binaural filters and their licences

@@ -1,0 +1,47 @@
+// Runs every *.test.mjs against the built app in headless Chromium.
+import { readdir, mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { serve } from './serve.mjs';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const shots = fileURLToPath(new URL('shots', import.meta.url));
+await mkdir(shots, { recursive: true });
+
+const sizes = [
+  { width: 360, height: 800 },
+  { width: 412, height: 915 },
+];
+const only = process.argv[2];
+const files = (await readdir(here)).filter((f) => f.endsWith('.test.mjs') && (!only || f.includes(only))).sort();
+const server = await serve();
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+let failed = 0;
+
+for (const file of files) {
+  const test = await import(`./${file}`);
+  for (const size of test.sizes ?? sizes) {
+    const context = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true, acceptDownloads: true });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    const name = `${file.replace('.test.mjs', '')} ${size.width}x${size.height}`;
+    const started = Date.now();
+    try {
+      await page.goto(server.url);
+      await test.default({ page, context, url: server.url, size, shot: (label) => page.screenshot({ path: `${shots}/${label}-${size.width}.png` }) });
+      if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
+      console.log(`ok    ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
+    } catch (error) {
+      failed++;
+      console.log(`FAIL  ${name}\n${error.stack}`);
+      await page.screenshot({ path: `${shots}/fail-${file}-${size.width}.png` }).catch(() => {});
+    }
+    await context.close();
+  }
+}
+
+await browser.close();
+server.close();
+process.exit(failed ? 1 : 0);

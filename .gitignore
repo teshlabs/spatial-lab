@@ -1,0 +1,5 @@
+build/
+node_modules/
+app/dist/
+app/public/engine.wasm
+app/e2e/shots/
