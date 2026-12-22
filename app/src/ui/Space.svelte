@@ -52,9 +52,12 @@
     y: number;
   }
   let drag: Drag | null = null;
+  let gesture = 0;
+  /** One key for everything a finger does between touching and lifting. */
+  const dragKey = () => `drag:${gesture}`;
   let lastTap = { index: -1, at: 0 };
 
-  function place(i: number, xyz: [number, number, number], from: Drag) {
+  function place(i: number, xyz: [number, number, number], from: Drag, key = dragKey(), within = Infinity) {
     edit((p) => {
       const s = p.sounds[i]!;
       if (from.path && !from.trail) {
@@ -64,7 +67,7 @@
       } else {
         Object.assign(s, fromXyz(...xyz));
       }
-    });
+    }, key, within);
   }
 
   function hit(x: number, y: number): number {
@@ -90,6 +93,7 @@
     const i = hit(x, y);
     if (i < 0) return;
     selected = i;
+    gesture++;
     canvas!.setPointerCapture(event.pointerId);
     const s = sounds[i]!;
     const start = xyzNow(s);
@@ -105,7 +109,7 @@
       }
       drag.trail = [];
       // While recording, the finger decides where the sound is, not the old path.
-      edit((p) => (p.sounds[i]!.motion = null));
+      edit((p) => (p.sounds[i]!.motion = null), dragKey(), Infinity);
     }
   }
 
@@ -152,7 +156,7 @@
         const s = p.sounds[done.index]!;
         s.motion = points.length > 1 ? points : done.path;
         if (points.length > 1) Object.assign(s, fromXyz(points[0]!.x, points[0]!.y, points[0]!.z));
-      });
+      }, dragKey(), Infinity);
       if (points.length > 1) recording = false;
       return;
     }
@@ -167,7 +171,7 @@
     const s = sound!;
     const now = fromXyz(...xyzNow(s));
     const from = { start: xyzNow(s), path: s.motion ? $state.snapshot(s.motion) : null, trail: null } as Drag;
-    place(index, toXyz({ ...now, elevation }), from);
+    place(index, toXyz({ ...now, elevation }), from, `height:${index}`, 1000);
   }
 
   function draw() {
@@ -293,23 +297,23 @@
   }
 
   const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', wide: 'Wide' };
-  const layoutName: Record<Layout, string> = { free: 'Free', '5.1': '5.1 speakers', '7.1': '7.1 speakers', '7.1.4': '7.1.4 speakers' };
+  const layoutName: Record<Layout, string> = { free: 'Free', '5.1': '5.1', '7.1': '7.1', '7.1.4': '7.1.4' };
 </script>
 
 {#if app.project && sound && now}
-  <div class="tools">
+  <div class="stage">
+    <div class="plan" bind:clientWidth={size}>
     <select
+      class="layout"
       aria-label="Speaker layout"
       value={app.project.layout}
       onchange={(e) => edit((p) => (p.layout = e.currentTarget.value as Layout))}
     >
       {#each LAYOUTS as layout}<option value={layout}>{layoutName[layout]}</option>{/each}
     </select>
-    <button onclick={() => (view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>{view} m view</button>
-  </div>
-
-  <div class="stage">
-    <div class="plan" bind:clientWidth={size}>
+    <button class="view" aria-label="{view} m view" onclick={() => (view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>
+      {view} m
+    </button>
       <canvas
         bind:this={canvas}
         data-testid="space"
@@ -364,7 +368,7 @@
         <span>Width {sound.width}°</span>
         <input
           type="range" min="0" max="180" value={sound.width}
-          oninput={(e) => edit((p) => (p.sounds[index]!.width = Number(e.currentTarget.value)))}
+          oninput={(e) => edit((p) => (p.sounds[index]!.width = Number(e.currentTarget.value)), `width:${index}`)}
         />
       </label>
     {/if}
@@ -392,19 +396,29 @@
 {/if}
 
 <style>
-  .tools {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-  }
   .stage {
     display: flex;
     gap: 4px;
-    margin-top: 6px;
   }
   .plan {
+    position: relative;
     flex: 1;
     min-width: 0;
+  }
+  /* In the corners, outside the circle. */
+  .layout,
+  .view {
+    position: absolute;
+    top: 0;
+    width: 64px;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .layout {
+    left: -4px;
+  }
+  .view {
+    right: 0;
   }
   canvas {
     display: block;

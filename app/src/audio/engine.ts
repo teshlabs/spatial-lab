@@ -4,7 +4,9 @@ import type { FilterSet } from './filters.ts';
 
 export const BLOCK = 128;
 export const RATE = 48000;
-export const MAX_SOURCES = 32;
+export const MAX_SOUNDS = 32;
+/** The sounds, and the stereo mix they are compared with. */
+export const MAX_SOURCES = MAX_SOUNDS + 1;
 
 export const MODES = ['dry', 'near', 'room', 'wide'] as const;
 export type Mode = (typeof MODES)[number];
@@ -61,6 +63,11 @@ export interface Exports {
   sl_set_path(index: number, count: number): void;
   sl_set_time(seconds: number): void;
   sl_set_layout(layout: number): void;
+  sl_meter_new(): number;
+  sl_meter_delete(meter: number): void;
+  sl_meter_add_output(meter: number): void;
+  sl_meter_restart(meter: number): void;
+  sl_meter_lufs(meter: number): number;
   sl_reset(): void;
   sl_process(): void;
   sl_resampler_new(inRate: number): number;
@@ -71,6 +78,14 @@ export interface Exports {
 }
 
 const RADIANS = Math.PI / 180;
+
+export interface Meter {
+  add(): void;
+  /** Call before audio that does not follow on from what was added last. */
+  restart(): void;
+  /** Integrated loudness so far; -Infinity if there has been only silence. */
+  lufs(): number;
+}
 
 export class Engine {
   private readonly wasm: Exports;
@@ -141,5 +156,15 @@ export class Engine {
 
   process(): void {
     this.wasm.sl_process();
+  }
+
+  /** A loudness meter fed from this engine's output, one processed block at a time. */
+  meter(): Meter {
+    const meter = this.wasm.sl_meter_new();
+    return {
+      add: () => this.wasm.sl_meter_add_output(meter),
+      restart: () => this.wasm.sl_meter_restart(meter),
+      lufs: () => this.wasm.sl_meter_lufs(meter),
+    };
   }
 }

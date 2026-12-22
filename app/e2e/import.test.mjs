@@ -28,7 +28,7 @@ export default async function ({ page, shot }) {
     file('dual mono.wav', wav({ channels: 2, frames: 48000, sample: tone(300) })),
     file('broken.wav', Buffer.from('this is not audio')),
   ]);
-  await page.getByRole('button', { name: 'Sounds' }).click();
+  await page.getByRole('button', { name: 'Mix', exact: true }).click();
   await page.getByTestId('sound').nth(3).waitFor();
   await page.getByText('broken: not a WAV file').waitFor();
   await page.getByRole('button', { name: 'OK' }).click();
@@ -67,6 +67,6 @@ export default async function ({ page, shot }) {
   // Everything is still there after a reload.
   await page.reload();
   await page.getByText('4 sounds, 0:07').click();
-  await page.getByRole('button', { name: 'Sounds' }).click();
+  await page.getByRole('button', { name: 'Mix', exact: true }).click();
   await page.getByTestId('sound').nth(3).waitFor();
 }

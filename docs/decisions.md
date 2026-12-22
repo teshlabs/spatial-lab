@@ -92,5 +92,22 @@ the same sound field. 5.1 and 7.1 have no height, so a raised sound sits at ear 
 nothing below ear level, and a sound overhead is shared by the four height speakers. Dry sounds
 bypass the sound field, so a layout does not change them.
 
+## Stereo against Space
+Stereo plays the producer's own mix through the engine's dry path, so both sides have the same
+delay and limiter. Without one it plays each sound at its fader level with nothing placed: mono in
+the centre, stereo as recorded.
+
+Loudness is matched by rendering both sides of the whole song with the engine in a background
+worker and measuring them by BS.1770. Only the louder side is turned down. Solo is ignored, mute is
+not. Pieces from across the song are rendered first, so a rough match is ready early.
+
+Trims change when the switch is tapped, or to finish a match that was still running at the tap, so
+levels do not move while mixing.
+
+## Undo and snapshots
+Undo keeps the last 100 changes of the open song; one gesture is one step. Adding sounds or a stereo
+mix starts the history again, because it changes files. A snapshot holds placement, level, mode,
+mute, solo, movement and layout, not names or roles.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

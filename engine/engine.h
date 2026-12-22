@@ -27,7 +27,8 @@ struct SourceParams {
 // The host fills input(i, ch) for each sound, then calls process().
 class Engine {
  public:
-  static constexpr int kMaxSources = 32;
+  // 32 sounds and the stereo mix they are compared with.
+  static constexpr int kMaxSources = 33;
   static constexpr int kDirectTaps = 256;
   static constexpr int kMaxPathPoints = 256;
   static constexpr int kAmbientTaps = 8192;
@@ -99,6 +100,7 @@ class Engine {
   static void addField(const float* signal, float now[kField], const float target[kField],
                        float bus[kField][kBlock]);
   static void addGlide(const float* signal, float& now, float target, float* out);
+  static bool convolve(FieldConvolver& filter, RealFft& fft, const float bus[kField][kBlock], int& quiet);
 
   RealFft fft_;
   FieldConvolver direct_{kDirectTaps};
@@ -115,5 +117,5 @@ class Engine {
   float reflectionGains_[2][kField] = {};
   bool shortFilters_ = false;
   bool resetPending_ = true;
-  int shortBlocks_ = 0;
+  int quietDirect_ = 0, quietRoom_ = 0;
 };

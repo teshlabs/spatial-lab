@@ -1,7 +1,6 @@
 // The page's side of playback: owns the audio context, the audio thread and the reader.
-import type { Project } from '../project.ts';
 import { pack } from '../motion.ts';
-import { songFrames, sourceSettings } from '../project.ts';
+import { render, songFrames, tracks, type Project, type Side } from '../project.ts';
 import { loadSettings } from '../settings.ts';
 import { engineAssets } from './assets.ts';
 import { RATE } from './engine.ts';
@@ -88,23 +87,23 @@ export class Player {
         type: 'load',
         generation,
         projectId: project.id,
-        sounds: project.sounds.map(({ id, channels, frames }) => ({ id, channels, frames })),
+        sounds: tracks(project).map(({ id, channels, frames }) => ({ id, channels, frames })),
       } satisfies ToReader);
     });
     if (generation !== this.generation) return;
     this.send({ type: 'short', on: loadSettings().shortFilters });
     this.sentPaths = [];
     this.lastFrame = { frame: 0, at: 0, running: false };
-    this.send({ type: 'load', generation, channels: project.sounds.map((s) => s.channels), length: songFrames(project) });
-    this.apply(project);
+    this.send({ type: 'load', generation, channels: tracks(project).map((s) => s.channels), length: songFrames(project) });
   }
 
   /** Sends the current settings of every sound. Cheap enough to call on every touch. */
-  apply(project: Project): void {
-    this.send({ type: 'sources', settings: sourceSettings(project) });
-    this.send({ type: 'layout', layout: project.layout });
-    project.sounds.forEach((sound, index) => {
-      const packed = pack(sound.motion ?? []);
+  apply(project: Project, side: Side, trimDb: number): void {
+    const { layout, settings, paths } = render(project, side, trimDb);
+    this.send({ type: 'sources', settings });
+    this.send({ type: 'layout', layout });
+    paths.forEach((path, index) => {
+      const packed = pack(path ?? []);
       const key = packed.join();
       if ((this.sentPaths[index] ?? '') === key) return;
       this.sentPaths[index] = key;

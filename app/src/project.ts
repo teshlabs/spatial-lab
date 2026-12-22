@@ -40,7 +40,43 @@ export interface Project {
   /** The producer's own stereo mix, if one was added. */
   reference: AudioRef | null;
   layout: Layout;
+  /** Whole mixes kept under A, B, C and D. */
+  snapshots: (Mix | null)[];
 }
+
+/** Everything about how a song is mixed, apart from what its sounds are called and are. */
+export interface Mix {
+  layout: Layout;
+  sounds: Pick<Sound, 'id' | (typeof MIXED)[number]>[];
+}
+
+const MIXED = ['azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'lockLevel', 'mute', 'solo', 'motion'] as const;
+
+/** Fills in what songs saved by earlier versions do not have. */
+export function upgrade(p: Project): Project {
+  p.layout ??= 'free';
+  p.snapshots ??= [null, null, null, null];
+  for (const s of p.sounds) s.motion ??= null;
+  return p;
+}
+
+export function captureMix(p: Project): Mix {
+  return {
+    layout: p.layout,
+    sounds: p.sounds.map((s) => structuredClone(Object.fromEntries([['id', s.id], ...MIXED.map((k) => [k, s[k]])]))) as Mix['sounds'],
+  };
+}
+
+/** Sounds added since the mix was kept stay as they are. */
+export function applyMix(p: Project, mix: Mix): void {
+  p.layout = mix.layout;
+  for (const kept of mix.sounds) {
+    const sound = p.sounds.find((s) => s.id === kept.id);
+    if (sound) Object.assign(sound, structuredClone(kept));
+  }
+}
+
+export const sameMix = (a: Mix, b: Mix): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 export function guessRole(name: string): Role {
   const n = name.toLowerCase();
@@ -74,20 +110,50 @@ export function newSound(ref: AudioRef, name: string): Sound {
   };
 }
 
-export const songFrames = (p: Project): number =>
-  Math.max(0, ...p.sounds.map((s) => s.frames), p.reference?.frames ?? 0);
-
 export const dbToGain = (db: number): number => Math.pow(10, db / 20);
 
-export function sourceSettings(p: Project): SourceSettings[] {
+/** What the engine plays: every sound, then the stereo mix if there is one. */
+export const tracks = (p: Project): AudioRef[] => (p.reference ? [...p.sounds, p.reference] : p.sounds);
+
+export const songFrames = (p: Project): number => Math.max(0, ...tracks(p).map((s) => s.frames));
+
+export type Side = 'stereo' | 'space';
+
+/** The engine settings for one side of the Stereo | Space switch. */
+export interface Render {
+  layout: Layout;
+  settings: SourceSettings[];
+  paths: (MotionPoint[] | null)[];
+}
+
+const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lockLevel: true } as const;
+
+/**
+ * Space is the mix as placed. Stereo is the producer's own stereo mix or, without one, the
+ * sounds at their fader levels with nothing placed. `trimDb` is the loudness match.
+ */
+export function render(p: Project, side: Side, trimDb = 0): Render {
   const soloed = p.sounds.some((s) => s.solo);
-  return p.sounds.map((s) => ({
-    azimuth: s.azimuth,
-    elevation: s.elevation,
-    distance: s.distance,
-    width: s.width,
-    gain: s.mute || (soloed && !s.solo) ? 0 : dbToGain(s.gainDb),
-    mode: s.mode,
-    lockLevel: s.lockLevel,
-  }));
+  const trim = dbToGain(trimDb);
+  const heard = (s: Sound) => (s.mute || (soloed && !s.solo) ? 0 : dbToGain(s.gainDb) * trim);
+  const space = side === 'space';
+  const settings: SourceSettings[] = p.sounds.map((s) =>
+    space
+      ? {
+          azimuth: s.azimuth,
+          elevation: s.elevation,
+          distance: s.distance,
+          width: s.width,
+          gain: heard(s),
+          mode: s.mode,
+          lockLevel: s.lockLevel,
+        }
+      : { ...PLAIN, gain: p.reference ? 0 : heard(s) },
+  );
+  const paths = p.sounds.map((s) => (space ? s.motion : null));
+  if (p.reference) {
+    settings.push({ ...PLAIN, gain: space ? 0 : trim });
+    paths.push(null);
+  }
+  return { layout: space ? p.layout : 'free', settings, paths };
 }

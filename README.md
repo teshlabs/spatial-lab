@@ -17,6 +17,11 @@ The Space screen is a view of your head from above. Drag a sound to place it, se
 rail, choose Dry, Near, Room or Wide, and record its movement while the song plays. You can also
 listen through virtual 5.1, 7.1 or 7.1.4 speakers.
 
+The Mix screen has level, solo, mute, render mode and role for each sound. The Stereo | Space switch
+compares the mix with your own stereo mix at matched loudness. Without one, Stereo plays the sounds
+with nothing placed. Snapshots A to D hold whole mixes: tap to keep or recall, hold to replace.
+Two fingers tapped together undo. Everything saves by itself.
+
 ## Build and test
 
 You need a C++17 compiler, CMake, Node 22 and Emscripten 7.0.5. Once:

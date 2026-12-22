@@ -1,9 +1,12 @@
-// The open song, and the one place that changes it: every change is heard and saved.
+// The open song, and the one place that changes it: every change is heard, saved, measured and
+// can be undone.
 import { Player, type Transport } from './audio/player.ts';
 import { engineAssets } from './audio/assets.ts';
-import { MAX_SOURCES, RATE } from './audio/engine.ts';
+import { MAX_SOUNDS, RATE } from './audio/engine.ts';
+import { History } from './history.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
-import { newSound, songFrames, type Project } from './project.ts';
+import { Matcher, type Matched } from './match/matcher.ts';
+import { applyMix, captureMix, newSound, songFrames, type Project, type Side } from './project.ts';
 import { deleteAudio, deleteProject, listProjects, loadProject, saveProject } from './storage/opfs.ts';
 
 export const player = new Player();
@@ -15,6 +18,12 @@ export const app = $state({
   /** What is being imported, as a line to show. */
   busy: '',
   problems: [] as string[],
+  /** Which side of the Stereo | Space switch is heard. */
+  side: 'space' as Side,
+  match: { done: 0, space: 0, stereo: 0 } as Matched,
+  /** The loudness match in use, in dB for each side. */
+  trim: { space: 0, stereo: 0 },
+  undoable: false,
 });
 
 player.onTransport = (t) => (app.transport = t);
@@ -41,23 +50,100 @@ export function save() {
   saveTimer = setTimeout(() => flush().catch((e: Error) => app.problems.push(`not saved: ${e.message}`)), 300);
 }
 
-/** Makes a change to the open song, so that it is heard and saved. */
-export function edit(change: (project: Project) => void) {
-  if (!app.project) return;
-  change(app.project);
-  player.apply($state.snapshot(app.project) as Project);
+const history = new History<Project>();
+/** Set when the switch was tapped before the mix had been fully measured. */
+let waitingForMatch = false;
+
+const current = () => $state.snapshot(app.project) as Project;
+
+function hear() {
+  if (app.project) player.apply(current(), app.side, app.trim[app.side]);
+}
+
+// Trims change when the switch is tapped, and afterwards only to finish a match that was still
+// under way, so levels do not move while a mix is being made in Space.
+function takeTrim() {
+  const { space, stereo } = app.match;
+  if (space === app.trim.space && stereo === app.trim.stereo) return;
+  app.trim = { space, stereo };
+  hear();
+}
+
+const matcher = new Matcher(
+  (match) => {
+    app.match = match;
+    if (waitingForMatch || app.side === 'stereo') takeTrim();
+    if (match.done === 1) waitingForMatch = false;
+  },
+  (reason) => app.problems.push(reason),
+);
+
+export function listen(side: Side) {
+  app.side = side;
+  waitingForMatch = app.match.done < 1;
+  app.trim = { space: app.match.space, stereo: app.match.stereo };
+  hear();
+}
+
+function changed() {
+  hear();
   save();
+  matcher.update(current);
+}
+
+/**
+ * Makes a change to the open song. Changes with the same `key` in quick succession are undone
+ * in one step.
+ */
+export function edit(change: (project: Project) => void, key = '', within?: number) {
+  if (!app.project) return;
+  history.record(key, performance.now(), current, within);
+  app.undoable = true;
+  change(app.project);
+  changed();
+}
+
+export function undo() {
+  if (!app.project) return;
+  const now = JSON.stringify(current());
+  let previous = history.undo();
+  // A gesture that ended where it began leaves a step with nothing in it.
+  while (previous && JSON.stringify(previous) === now) previous = history.undo();
+  app.undoable = history.size > 0;
+  if (!previous) return;
+  app.project = previous;
+  changed();
+}
+
+export function keepSnapshot(slot: number) {
+  edit((p) => (p.snapshots[slot] = captureMix(current())));
+}
+
+export function recallSnapshot(slot: number) {
+  const mix = current().snapshots[slot];
+  if (mix) edit((p) => applyMix(p, mix));
+}
+
+function forgetHistory() {
+  history.clear();
+  app.undoable = false;
 }
 
 async function loadAudio(project: Project) {
   try {
     await player.load($state.snapshot(project) as Project);
+    hear();
   } catch (error) {
     app.problems.push(`playback is not available: ${(error as Error).message}`);
   }
+  matcher.update(current);
 }
 
 async function show(project: Project) {
+  forgetHistory();
+  matcher.stop();
+  app.side = 'space';
+  app.trim = { space: 0, stereo: 0 };
   app.project = project;
   app.transport = { frame: 0, playing: false, waiting: false, stalls: 0, peakDb: -120 };
   await loadAudio(app.project);
@@ -73,6 +159,7 @@ export async function open(id: string) {
 
 export async function close() {
   player.stop();
+  matcher.stop();
   await flush();
   app.project = null;
   app.problems = [];
@@ -120,9 +207,9 @@ const audioFiles = (list: FileList) => [...list].sort((a, b) => a.name.localeCom
 export async function createSong(list: FileList) {
   app.problems = [];
   let files = audioFiles(list);
-  if (files.length > MAX_SOURCES) {
-    app.problems.push(`A song holds ${MAX_SOURCES} sounds. The rest were left out.`);
-    files = files.slice(0, MAX_SOURCES);
+  if (files.length > MAX_SOUNDS) {
+    app.problems.push(`A song holds ${MAX_SOUNDS} sounds. The rest were left out.`);
+    files = files.slice(0, MAX_SOUNDS);
   }
   const project: Project = {
     version: 1,
@@ -133,6 +220,7 @@ export async function createSong(list: FileList) {
     sounds: [],
     reference: null,
     layout: 'free',
+    snapshots: [null, null, null, null],
   };
   // Saved before the audio, so that an import cut short still shows up and can be deleted.
   await saveProject(project);
@@ -148,9 +236,11 @@ export async function createSong(list: FileList) {
 export async function addSounds(list: FileList) {
   const project = app.project!;
   app.problems = [];
-  const room = MAX_SOURCES - project.sounds.length;
-  if (list.length > room) app.problems.push(`A song holds ${MAX_SOURCES} sounds. Some were left out.`);
+  const room = MAX_SOUNDS - project.sounds.length;
+  if (list.length > room) app.problems.push(`A song holds ${MAX_SOUNDS} sounds. Some were left out.`);
   player.stop();
+  matcher.stop();
+  forgetHistory();
   const added = await importFiles(project.id, audioFiles(list).slice(0, room));
   project.sounds.push(...added.map((d) => newSound(d, d.name)));
   await saveProject($state.snapshot(project) as Project);
@@ -161,8 +251,10 @@ export async function setReference(list: FileList) {
   const project = app.project!;
   app.problems = [];
   player.stop();
+  matcher.stop();
   const [mix] = await importFiles(project.id, [list[0]!]);
-  if (!mix) return;
+  if (!mix) return loadAudio(project);
+  forgetHistory();
   const old = project.reference;
   project.reference = { id: mix.id, channels: mix.channels, frames: mix.frames };
   await saveProject($state.snapshot(project) as Project);
@@ -174,5 +266,10 @@ export const seconds = (frames: number) => {
   const s = Math.floor(frames / RATE);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+// Nothing should be lost when the phone is locked or the app is put away.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') void flush();
+});
 
 export const length = () => (app.project ? songFrames(app.project) : 0);

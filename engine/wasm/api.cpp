@@ -2,6 +2,7 @@
 #include <new>
 #include <cstdlib>
 #include "../core/resampler.h"
+#include "../effects/meters/loudness.h"
 #include "../engine.h"
 
 #define SL_EXPORT(name) __attribute__((export_name(#name))) name
@@ -62,6 +63,13 @@ void SL_EXPORT(sl_set_layout)(int layout) {
 void SL_EXPORT(sl_set_short_filters)(int on) { engine->setShortFilters(on != 0); }
 void SL_EXPORT(sl_reset)() { engine->reset(); }
 void SL_EXPORT(sl_process)() { engine->process(output[0], output[1]); }
+
+// Loudness of what the engine puts out, block by block.
+LoudnessMeter* SL_EXPORT(sl_meter_new)() { return new LoudnessMeter(); }
+void SL_EXPORT(sl_meter_delete)(LoudnessMeter* m) { delete m; }
+void SL_EXPORT(sl_meter_add_output)(LoudnessMeter* m) { m->push(output[0], output[1], kBlock); }
+void SL_EXPORT(sl_meter_restart)(LoudnessMeter* m) { m->restart(); }
+double SL_EXPORT(sl_meter_lufs)(LoudnessMeter* m) { return m->integrated(); }
 
 // Rate conversion for import, one per channel. push and finish return how many samples
 // are waiting at sl_resampler_output.

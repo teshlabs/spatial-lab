@@ -1,79 +1,101 @@
 <script lang="ts">
-  import { ROLES, type Role } from '../project.ts';
-  import { addSounds, app, close, edit, seconds, setReference } from '../state.svelte.ts';
-  import FileButton from './FileButton.svelte';
+  import { app, close, edit, undo } from '../state.svelte.ts';
+  import Mix from './Mix.svelte';
+  import Snapshots from './Snapshots.svelte';
   import Space from './Space.svelte';
+  import Switch from './Switch.svelte';
   import Transport from './Transport.svelte';
 
-  let tab = $state<'space' | 'sounds'>('space');
-  const roleName = (role: Role) => (role === 'accompanying_parts' ? 'accompaniment' : role);
+  let tab = $state<'space' | 'mix'>('space');
+
+  // Two fingers tapped together, anywhere, undo the last change.
+  const fingers = new Map<number, { x: number; y: number }>();
+  let most = 0;
+  let moved = false;
+  let started = 0;
+
+  function down(e: PointerEvent) {
+    if (e.pointerType !== 'touch') {
+      most = 0;
+      return;
+    }
+    if (!fingers.size) {
+      started = e.timeStamp;
+      most = 0;
+      moved = false;
+    }
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    most = Math.max(most, fingers.size);
+  }
+
+  function move(e: PointerEvent) {
+    const from = fingers.get(e.pointerId);
+    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12) moved = true;
+  }
+
+  function up(e: PointerEvent) {
+    if (!fingers.delete(e.pointerId)) return;
+    if (e.type === 'pointercancel') moved = true;
+    if (!fingers.size && most === 2 && !moved && e.timeStamp - started < 350) undo();
+  }
+
+  // The first finger of a two-finger tap must not also press what is under it.
+  function click(e: MouseEvent) {
+    if (most < 2 || !e.detail) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }
 </script>
 
 {#if app.project}
-  <header class="top">
-    <button aria-label="Back to songs" disabled={!!app.busy} onclick={close}>‹</button>
-    <input
-      class="name"
-      aria-label="Song name"
-      value={app.project.name}
-      onchange={(e) => edit((p) => (p.name = e.currentTarget.value.trim() || p.name))}
-    />
-  </header>
-
-  <main>
-    {#if tab === 'space'}
-      <Space />
-    {:else}
-    <ul class="list">
-      {#each app.project.sounds as sound, i (sound.id)}
-        <li class="card sound" data-testid="sound">
-          <div>
-            <div class="title">{sound.name}</div>
-            <div class="muted">{sound.channels === 2 ? 'stereo' : 'mono'}, {seconds(sound.frames)}</div>
-          </div>
-          <select
-            aria-label="Role of {sound.name}"
-            value={sound.role}
-            onchange={(e) => edit((p) => (p.sounds[i]!.role = e.currentTarget.value as Role))}
-          >
-            {#each ROLES as role}<option value={role}>{roleName(role)}</option>{/each}
-          </select>
-        </li>
-      {/each}
-    </ul>
-
-    <div class="row">
-      <FileButton label="Add sounds" multiple testid="add-sounds" onfiles={addSounds} />
-      <FileButton
-        label={app.project.reference ? 'Replace stereo mix' : 'Add stereo mix'}
-        testid="add-mix"
-        onfiles={setReference}
+  <div
+    class="song"
+    role="presentation"
+    onpointerdowncapture={down}
+    onpointermovecapture={move}
+    onpointerupcapture={up}
+    onpointercancelcapture={up}
+    onclickcapture={click}
+  >
+    <header class="top">
+      <button aria-label="Back to songs" disabled={!!app.busy} onclick={close}>‹</button>
+      <input
+        class="name"
+        aria-label="Song name"
+        value={app.project.name}
+        onchange={(e) => edit((p) => (p.name = e.currentTarget.value.trim() || p.name))}
       />
-    </div>
-    {/if}
-  </main>
+      <Switch />
+    </header>
+    <Snapshots />
 
-  <footer>
-    <Transport />
-    <nav aria-label="Screens">
-      <button aria-current={tab === 'space'} onclick={() => (tab = 'space')}>Space</button>
-      <button aria-current={tab === 'sounds'} onclick={() => (tab = 'sounds')}>Sounds</button>
-    </nav>
-  </footer>
+    <main>
+      {#if app.side === 'stereo'}<p class="muted note">Playing Stereo. Placements are heard in Space.</p>{/if}
+      {#if tab === 'space'}<Space />{:else}<Mix />{/if}
+    </main>
+
+    <footer>
+      <Transport />
+      <nav aria-label="Screens">
+        <button aria-current={tab === 'space'} onclick={() => (tab = 'space')}>Space</button>
+        <button aria-current={tab === 'mix'} onclick={() => (tab = 'mix')}>Mix</button>
+      </nav>
+    </footer>
+  </div>
 {/if}
 
 <style>
+  .song {
+    display: contents;
+  }
+  .top {
+    align-items: flex-start;
+  }
   .name {
     flex: 1;
     min-width: 0;
   }
-  .sound {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-  }
-  .title {
-    overflow-wrap: anywhere;
+  .note {
+    margin: 0 0 6px;
   }
 </style>

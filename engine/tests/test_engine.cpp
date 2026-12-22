@@ -316,6 +316,34 @@ static void shortFiltersComeBackClean(Engine& e) {
   expect(after < 1e-12, "the room restarts from silence");
 }
 
+// A filter that sat idle because nothing fed it carries on as if it had never stopped.
+static void idleFiltersResume(Engine& e) {
+  const auto x = noise(40 * kBlock, 0.1f);
+  auto run = [&](bool earlier) {
+    e.reset();
+    float l[kBlock], r[kBlock];
+    std::vector<float> out;
+    for (int b = 0; b < 400; ++b) {
+      SourceParams p = at(60, 0, Mode::Room);
+      p.gain = b >= 40 && b < 250 ? 0.f : 1.f;
+      e.setSource(0, 1, p);
+      const int start = b < 40 ? 0 : 260;
+      const bool sounding = (earlier && b < 40) || (b >= 260 && b < 300);
+      for (int i = 0; i < kBlock; ++i) e.input(0, 0)[i] = sounding ? x[(b - start) * kBlock + i] : 0.f;
+      e.process(l, r);
+      if (b >= 260) out.insert(out.end(), l, l + kBlock);
+    }
+    return out;
+  };
+  const auto after = run(true), fresh = run(false);
+  double worst = 0, peak = 0;
+  for (size_t i = 0; i < after.size(); ++i) {
+    worst = std::max(worst, double(std::fabs(after[i] - fresh[i])));
+    peak = std::max(peak, double(std::fabs(fresh[i])));
+  }
+  expect(peak > 0.01 && worst < 1e-6, "filters that sat idle resume exactly");
+}
+
 static void badSettings(Engine& e) {
   e.reset();
   e.setSource(0, 1, at(0, 0));
@@ -390,6 +418,7 @@ int main() {
   noAllocation(*engine);
   shortFiltersHaveNoTail(*engine);
   shortFiltersComeBackClean(*engine);
+  idleFiltersResume(*engine);
   badSettings(*engine);
   paths(*engine);
   layouts(*engine);

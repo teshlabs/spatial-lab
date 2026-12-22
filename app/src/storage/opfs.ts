@@ -1,7 +1,7 @@
 // Songs live in the browser's private file space. Nothing is ever uploaded.
 //   projects/<id>/project.json
 //   projects/<id>/audio/<sound id>.f32    32-bit float, 48 kHz, channels interleaved
-import type { Project } from '../project.ts';
+import { upgrade, type Project } from '../project.ts';
 
 const root = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('projects', { create: true });
 const projectDir = async (id: string) => (await root()).getDirectoryHandle(id, { create: true });
@@ -25,7 +25,7 @@ export async function saveProject(project: Project): Promise<void> {
 
 export async function loadProject(id: string): Promise<Project> {
   const handle = await (await projectDir(id)).getFileHandle('project.json');
-  return JSON.parse(await (await handle.getFile()).text()) as Project;
+  return upgrade(JSON.parse(await (await handle.getFile()).text()) as Project);
 }
 
 export async function listProjects(): Promise<Project[]> {

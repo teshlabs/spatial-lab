@@ -234,6 +234,17 @@ void Engine::render(Source& s) {
   s.fresh = false;
 }
 
+// Runs a filter unless its input has been silent for longer than the filter is, when it holds
+// only zeros and has nothing left to say. This spares the room while the short filters or
+// stereo playback leave its input empty.
+bool Engine::convolve(FieldConvolver& filter, RealFft& fft, const float bus[kField][kBlock], int& quiet) {
+  const bool silent = std::all_of(&bus[0][0], &bus[0][0] + kField * kBlock, [](float v) { return v == 0; });
+  quiet = silent ? std::min(quiet + 1, filter.partitions() + 1) : 0;
+  if (quiet > filter.partitions()) return false;
+  filter.push(fft, bus);
+  return true;
+}
+
 void Engine::process(float* left, float* right) {
   std::fill(&directBus_[0][0], &directBus_[0][0] + kField * kBlock, 0.f);
   std::fill(&roomBus_[0][0], &roomBus_[0][0] + kField * kBlock, 0.f);
@@ -243,15 +254,9 @@ void Engine::process(float* left, float* right) {
     if (s.active) render(s);
   resetPending_ = false;
 
-  direct_.push(fft_, directBus_);
-  // With short filters the room bus goes quiet. Once its tail has played out there is
-  // nothing left to compute, which is the point of the short filters.
-  shortBlocks_ = shortFilters_ ? std::min(shortBlocks_ + 1, room_.partitions() + 1) : 0;
-  const bool roomRuns = shortBlocks_ <= room_.partitions();
-  if (roomRuns) room_.push(fft_, roomBus_);
   float spectrum[2][2 * kPadded] = {};
-  direct_.accumulate(spectrum);
-  if (roomRuns) room_.accumulate(spectrum);
+  if (convolve(direct_, fft_, directBus_, quietDirect_)) direct_.accumulate(spectrum);
+  if (convolve(room_, fft_, roomBus_, quietRoom_)) room_.accumulate(spectrum);
   float* out[2] = {left, right};
   for (int ear = 0; ear < 2; ++ear) {
     float time[kFftSize];
