@@ -2,4 +2,5 @@ build/
 node_modules/
 app/dist/
 app/public/engine.wasm
+app/public/filters/
 app/e2e/shots/

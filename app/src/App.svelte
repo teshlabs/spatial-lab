@@ -1,19 +1,23 @@
 <script lang="ts">
-  // The first build only proves that the engine compiles, ships and runs.
-  async function check() {
-    const bytes = await (await fetch('engine.wasm')).arrayBuffer();
-    const { instance } = await WebAssembly.instantiate(bytes);
-    const frontGain = instance.exports.sl_front_gain as () => number;
-    return frontGain() === 2;
+  import { Engine } from './audio/engine.ts';
+  import { fetchFilters } from './audio/filters.ts';
+
+  // Until there are screens, the page proves that the engine and its filters load.
+  async function load() {
+    const [module, filters] = await Promise.all([
+      WebAssembly.compileStreaming(fetch('engine.wasm')),
+      fetchFilters(document.baseURI),
+    ]);
+    new Engine(module, filters).process();
   }
 </script>
 
 <main>
   <h1>Spatial Lab</h1>
-  {#await check()}
+  {#await load()}
     <p>Loading the engine.</p>
-  {:then ok}
-    <p data-testid="engine">{ok ? 'Engine ready.' : 'Engine loaded but gave a wrong answer.'}</p>
+  {:then}
+    <p data-testid="engine">Engine ready.</p>
   {:catch error}
     <p data-testid="engine">Engine failed to load: {error.message}</p>
   {/await}

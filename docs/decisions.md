@@ -11,5 +11,37 @@ to the `gh-pages` branch.
 The engine is built as a plain `.wasm` file with no JavaScript glue, so the audio thread and the
 export worker can load the same bytes and call the same C functions.
 
+## Two filter banks
+The renderer's ambient filters are its direct filters at -0.2 dB plus a room tail (the difference
+is below -59 dB before the room starts). The engine keeps the two parts apart. Near uses the direct
+filters. Room sends the sound to the direct filters at -0.2 dB and to the tail, which at 1 m gives
+exactly the ambient filters, and lets distance turn the direct sound down faster than the room.
+
+## Short filters
+They drop the room tail and stop computing it. Everything else is unchanged.
+
+## Level of the head filters
+The head-filtered path is raised 0.5 dB, so that a sound in front is as loud as on the dry path
+(K-weighted pink noise).
+
+## Distance
+Level is 1/distance with 1 m as unity and no gain above what 0.5 m gives. The room falls 3 dB per
+doubling. Past 5 m a one-pole low-pass fades in. Two early reflections arrive from 100 degrees left
+and right, 18 dB down, after 25 ms at 0.5 m shortening to 5 ms at 10 m. When the gap changes the
+engine cross-fades between taps, so there is no pitch bend.
+
+## Smoothing
+Position is smoothed over 25 ms and every gain glides sample by sample across each 128-sample
+block. A change of render mode cross-fades over about 8 ms.
+
+## Wide mode
+A stereo sound places its two sides apart. A mono sound is split into two copies with different
+all-pass filters, so the two sides differ, at half power each.
+
+## Safety limiter
+Look-ahead of 5 ms, peaks between samples estimated at 4x with 48 taps per phase, internal ceiling
+-1.25 dBTP. Against a much finer meter it stays under -1 dBTP for material with little energy near
+24 kHz, and under -0.8 dBTP for flat noise. It adds 263 samples of delay.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

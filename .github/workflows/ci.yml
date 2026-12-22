@@ -51,6 +51,7 @@ jobs:
           tools/build-engine.sh
           cd app
           npm run check
+          npm test
           npm run build
       - run: npm run e2e
         working-directory: app

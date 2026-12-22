@@ -1,0 +1,105 @@
+// The one wrapper around the WebAssembly engine. The audio thread and the export worker both
+// use it, so what is heard and what is exported go through the same code.
+import type { FilterSet } from './filters.ts';
+
+export const BLOCK = 128;
+export const RATE = 48000;
+export const MAX_SOURCES = 32;
+
+export const MODES = ['dry', 'near', 'room', 'wide'] as const;
+export type Mode = (typeof MODES)[number];
+
+export interface Placement {
+  /** Degrees, positive is left. */
+  azimuth: number;
+  /** Degrees, positive is up. */
+  elevation: number;
+  /** Metres. */
+  distance: number;
+  /** Degrees between the two sides of a stereo or wide sound. */
+  width: number;
+}
+
+export interface SourceSettings extends Placement {
+  /** Fader, mute and solo already applied. */
+  gain: number;
+  mode: Mode;
+  lockLevel: boolean;
+}
+
+interface Exports {
+  memory: WebAssembly.Memory;
+  _initialize(): void;
+  sl_create(): void;
+  sl_alloc(floats: number): number;
+  sl_free(pointer: number): void;
+  sl_set_filters(dl: number, dr: number, al: number, ar: number): void;
+  sl_input(index: number, channel: number): number;
+  sl_output(ear: number): number;
+  sl_set_source(
+    index: number, channels: number, azimuth: number, elevation: number,
+    distance: number, width: number, gain: number, mode: number, lockLevel: number,
+  ): void;
+  sl_remove_source(index: number): void;
+  sl_set_short_filters(on: number): void;
+  sl_reset(): void;
+  sl_process(): void;
+}
+
+const RADIANS = Math.PI / 180;
+
+export class Engine {
+  private readonly wasm: Exports;
+  /** Views into the engine's memory, made once so the audio thread never allocates. */
+  readonly inputs: [Float32Array, Float32Array][] = [];
+  readonly left: Float32Array;
+  readonly right: Float32Array;
+
+  /** Synchronous, because the audio thread cannot wait. */
+  constructor(module: WebAssembly.Module, filters: FilterSet) {
+    this.wasm = new WebAssembly.Instance(module).exports as unknown as Exports;
+    this.wasm._initialize();
+    this.wasm.sl_create();
+
+    const pointers = [filters.directLeft, filters.directRight, filters.ambientLeft, filters.ambientRight].map(
+      (data) => {
+        const pointer = this.wasm.sl_alloc(data.length);
+        new Float32Array(this.wasm.memory.buffer, pointer, data.length).set(data);
+        return pointer;
+      },
+    ) as [number, number, number, number];
+    this.wasm.sl_set_filters(...pointers);
+    for (const pointer of pointers) this.wasm.sl_free(pointer);
+
+    // The memory is a fixed size, so these views stay valid.
+    const view = (pointer: number) => new Float32Array(this.wasm.memory.buffer, pointer, BLOCK);
+    for (let i = 0; i < MAX_SOURCES; i++) {
+      this.inputs.push([view(this.wasm.sl_input(i, 0)), view(this.wasm.sl_input(i, 1))]);
+    }
+    this.left = view(this.wasm.sl_output(0));
+    this.right = view(this.wasm.sl_output(1));
+  }
+
+  setSource(index: number, channels: number, s: SourceSettings): void {
+    this.wasm.sl_set_source(
+      index, channels, s.azimuth * RADIANS, s.elevation * RADIANS, s.distance,
+      s.width * RADIANS, s.gain, MODES.indexOf(s.mode), s.lockLevel ? 1 : 0,
+    );
+  }
+
+  removeSource(index: number): void {
+    this.wasm.sl_remove_source(index);
+  }
+
+  setShortFilters(on: boolean): void {
+    this.wasm.sl_set_short_filters(on ? 1 : 0);
+  }
+
+  reset(): void {
+    this.wasm.sl_reset();
+  }
+
+  process(): void {
+    this.wasm.sl_process();
+  }
+}
