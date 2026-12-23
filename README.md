@@ -9,34 +9,46 @@ room from Google's Open Binaural Renderer (`third_party/obr`, with its licences)
 What works today: the engine places up to 48 sounds, each through the measured filters for the
 direction it is in. Reflections, echoes and reverb share a third-order sound field filtered to two
 ears by partitioned convolution. A dry stereo path is kept in time with both, and the mix ends in a
-true-peak limiter. In the browser you can import WAV stems, give each a role and play the song. Stems stay in
+true-peak limiter. In the browser you can import WAV stems and play the song. Stems stay in
 the browser's private storage on the device and are read two seconds at a time.
 
 "Engine check" runs thirty-two moving sounds for ten minutes and reports the time per block and any gaps
 in the sound, to show whether a device can mix with the full room.
 
-The Space screen is a view of your head from above. Drag a sound to place it, set its height on the
-rail, choose Dry, Near, Room or Far, set a width, and record its movement while the song plays. You can also
-listen through virtual 5.1, 7.1 or 7.1.4 speakers.
+The app is made for a phone held sideways and also works in a desktop browser. New song takes a WAV
+file for each sound, all starting together, and Load stems lists them to be named, coloured and given
+a type before the song opens. Every sound starts in front at one metre.
 
-The Mix screen has level, solo, mute, render mode and role for each sound. The Stereo | Space switch
-compares the mix with your own stereo mix at matched loudness. Without one, Stereo plays the sounds
-with nothing placed. Snapshots A to D hold whole mixes: tap to keep or recall, hold to replace.
-Two fingers tapped together undo. Everything saves by itself.
+The mark at the top is the transport: the left ring goes back to the start, the lens plays, the right
+ring records a movement, and each ring fills with the level in its ear.
+
+Stage is a view of your head from above. Drag a sound to place it, set its height, choose Dry, Near,
+Room or Far, set a width, and record its movement while the song plays. You can also listen through
+virtual 5.1, 7.1 or 7.1.4 speakers.
+
+Console has level, solo, mute, mode and role for each sound. The Stereo | Space switch compares the
+mix with your own stereo mix at matched loudness. Without one, Stereo plays the sounds with nothing
+placed. Snapshots A to D hold whole mixes: tap to keep or recall, hold to replace. Undo, or two
+fingers tapped together, takes back the last change. Everything saves by itself.
 
 After a change, one tap records why: Clearer, Wider, Softer, Space for vox or Fun, with an optional
-note. "Save decision file" writes the changes and their reasons as JSON.
+note.
 
-"Render WAV files" makes a binaural and a stereo file, 24-bit at 48 kHz, at matched loudness, with
-the full room even on a device that mixes with the short filters.
+Rack gives each sound an EQ, low and high cut, compressor (Clean, FET or Opto), saturation, spatial
+delay and a send to the space reverb. Inserts can be dragged into any order. Each opens a face with
+knobs: drag up or right to raise (or turn a mouse wheel), a second finger for finer steps, two
+taps to reset, a tap on the number to type one. A|B holds two settings to compare. Each effect has a short note beside its code
+in `engine/effects`.
 
-The Effects screen gives each sound an EQ, low and high cut, compressor (Clean, FET or Opto),
-saturation, spatial delay and a send to the space reverb, with a limiter, loudness and true peak
-meters and a spectrum for the whole song. Inserts can be dragged into any order. Each effect has a
-short note beside its code in `engine/effects`.
+Master, reached from the Console, has the reverb's room, the limiter, loudness, true peak and a
+spectrum. "Render WAV files" makes a binaural and a stereo file, 24-bit at 48 kHz, at matched
+loudness, with the full room even on a device that mixes with the short filters. "Save decision file"
+writes the changes and their reasons as JSON.
+
+On a keyboard, space plays, R records, Z undoes and 1 to 3 change screen.
 
 Make space keeps speech clear over music: while the sound marked as speech is talking, the others
-are turned down, dipped around 2 kHz, moved aside, or dipped and moved. "Demo song" on the first
+are turned down, dipped around 2 kHz, moved aside, or dipped and moved. "Play the demo" on the first
 screen is a short mix made in code, with this switched on, so there is something to try without
 importing anything.
 

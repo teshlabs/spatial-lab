@@ -8,5 +8,7 @@
 - Comments explain why. No emojis.
 - Stems never leave the phone and never go into the repo.
 - Third-party licences stay beside their files.
-- UI: dark and warm, amber accents, no blue, 44 px touch targets, plain words.
+- UI: dark and warm, amber accents, no blue, touch targets of at least 40 px on a 915 by 412 screen,
+  plain words.
+- Textures and icons are drawn in `app/scripts/bake.mjs`. Run `npm run bake` after changing one.
 - The README describes only what works today.

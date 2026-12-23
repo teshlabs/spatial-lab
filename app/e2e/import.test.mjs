@@ -1,5 +1,6 @@
 // Imports files of several kinds, checks what was stored, and plays across piece boundaries.
 import assert from 'node:assert/strict';
+import { screen, transport as data } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 const stored = (page) =>
@@ -28,22 +29,36 @@ export default async function ({ page, shot }) {
     file('dual mono.wav', wav({ channels: 2, frames: 48000, sample: tone(300) })),
     file('broken.wav', Buffer.from('this is not audio')),
   ]);
-  await page.getByRole('button', { name: 'Mix', exact: true }).click();
-  await page.getByTestId('sound').nth(3).waitFor();
-  await page.getByText('broken: not a WAV file').waitFor();
-  await page.getByRole('button', { name: 'OK' }).click();
+  // Load stems: each file listed under a cleaned name, and only the bad one refused.
+  await page.getByText('Not loaded: not a WAV file').waitFor();
+  await page.getByText('4 files, all start together, 0:07').waitFor();
+  await page.getByRole('button', { name: /Vox float/ }).click();
+  const about = page.getByRole('region', { name: 'Selected object' });
+  await about.getByRole('button', { name: 'Voice' }).click();
+  await about.getByRole('button', { name: 'Colour 6' }).click();
+  await about.getByRole('textbox').fill('Lead vocal');
+  await about.getByRole('textbox').press('Enter');
+  await page.getByTestId('add-files').setInputFiles(file('03_shaker.wav', wav({ frames: 48000, sample: tone(900) })));
+  await page.getByText('5 files, all start together, 0:07').waitFor();
+  await shot('load-stems');
+  await page.getByRole('button', { name: 'Open session' }).click();
+  await screen(page, 'Console');
+  await page.getByTestId('sound').nth(4).waitFor();
 
-  const { files } = await stored(page);
-  assert.equal(files['bass 44k'].frames, 48000 * seconds, '44.1 kHz is converted to 48 kHz');
-  assert.ok(Math.abs(files['bass 44k'].peak - 0.3) < 0.003);
-  assert.equal(files['keys'].channels, 2);
-  assert.equal(files['keys'].samples, 2 * 48000 * seconds);
-  assert.equal(files['dual mono'].channels, 1, 'two identical channels are stored once');
+  const { project, files } = await stored(page);
+  const vocal = project.sounds.find((s) => s.name === 'Lead vocal');
+  assert.deepEqual([vocal.file, vocal.kind, vocal.role, vocal.colour], ['vox float.wav', 'voice', 'spotlight', '#c7a3cf']);
+  assert.ok(project.sounds.every((s) => s.azimuth === 0 && s.distance === 1), 'nothing is placed for you');
+  assert.ok(files['Shaker'], 'a track number is dropped from the name');
+  assert.equal(files['Bass 44k'].frames, 48000 * seconds, '44.1 kHz is converted to 48 kHz');
+  assert.ok(Math.abs(files['Bass 44k'].peak - 0.3) < 0.003);
+  assert.equal(files['Keys'].channels, 2);
+  assert.equal(files['Keys'].samples, 2 * 48000 * seconds);
+  assert.equal(files['Dual mono'].channels, 1, 'two identical channels are stored once');
   await shot('song');
 
-  const transport = page.getByTestId('transport');
-  const read = async (name) => Number(await transport.getAttribute(`data-${name}`));
-  await page.getByRole('button', { name: 'Play' }).click();
+  const read = async (name) => Number(await data(page, name));
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   // Past the second boundary at four seconds, so three pieces have been used.
   await page.waitForFunction(
     () => Number(document.querySelector('[data-testid=transport]').dataset.frame) > 48000 * 4.5,
@@ -66,7 +81,7 @@ export default async function ({ page, shot }) {
 
   // Everything is still there after a reload.
   await page.reload();
-  await page.getByText('4 sounds, 0:07').click();
-  await page.getByRole('button', { name: 'Mix', exact: true }).click();
-  await page.getByTestId('sound').nth(3).waitFor();
+  await page.getByText('5 sounds, 0:07').click();
+  await screen(page, 'Console');
+  await page.getByTestId('sound').nth(4).waitFor();
 }

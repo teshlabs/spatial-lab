@@ -57,12 +57,12 @@
   );
 </script>
 
-<header class="top">
-  <button aria-label="Back" onclick={onclose}>‹</button>
-  <h1>Engine check</h1>
-</header>
+<div class="check">
+  <header>
+    <button aria-label="Back" onclick={onclose}>‹</button>
+    <h1>Engine check</h1>
+  </header>
 
-<main>
   <p class="muted">
     Thirty-two moving sounds for {MINUTES} minutes. Each block of sound has {BUDGET_MS.toFixed(2)} ms to be made, and
     the check passes if the engine needs less than half of that and no sound is lost. Plug in your earphones, close
@@ -122,9 +122,27 @@
     <button aria-pressed={settings.shortFilters} onclick={() => setShort(true)}>Short filters</button>
   </div>
   <p class="muted">Short filters leave the room out to save power. Exports always use the full room.</p>
-</main>
+</div>
 
 <style>
+  .check {
+    box-sizing: border-box;
+    height: 100%;
+    padding: 8px 24px 24px;
+    overflow-y: auto;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .check :global(p) {
+    max-width: 70ch;
+    user-select: text;
+  }
+  dl {
+    max-width: 420px;
+  }
   dl {
     display: grid;
     grid-template-columns: auto 1fr;

@@ -8,9 +8,11 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const shots = fileURLToPath(new URL('shots', import.meta.url));
 await mkdir(shots, { recursive: true });
 
+// The reference phone held sideways, a smaller one, and a desk screen with a mouse.
 const sizes = [
-  { width: 360, height: 800 },
-  { width: 412, height: 915 },
+  { width: 915, height: 412 },
+  { width: 780, height: 340 },
+  { width: 1280, height: 720, mouse: true },
 ];
 const only = process.argv[2];
 const files = (await readdir(here)).filter((f) => f.endsWith('.test.mjs') && (!only || f.includes(only))).sort();
@@ -21,7 +23,7 @@ let failed = 0;
 for (const file of files) {
   const test = await import(`./${file}`);
   for (const size of test.sizes ?? sizes) {
-    const context = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true, acceptDownloads: true });
+    const context = await browser.newContext({ viewport: size, hasTouch: !size.mouse, isMobile: !size.mouse, acceptDownloads: true });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

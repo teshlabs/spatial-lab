@@ -13,6 +13,9 @@ const types = {
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
   '.wav': 'audio/wav',
   '.txt': 'text/plain',
 };

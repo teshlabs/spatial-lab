@@ -1,15 +1,16 @@
 <script lang="ts">
-  // What applies to the whole song: the reverb's room, the limiter and the meters.
+  // What applies to the whole song: making space for speech, the reverb's room, the limiter,
+  // the meters and the files to print.
   import { onMount } from 'svelte';
   import { MASTER, REVERB, type Control } from '../effects.ts';
   import { NO_SPACE, SPACE_MODES, SPACE_NAMES, type SpaceMode } from '../make-space.ts';
-  import { app, edit, player } from '../state.svelte.ts';
-  import Slider from './Slider.svelte';
+  import { app, downloadDecisions, edit, exportSong, player, saveExport } from '../state.svelte.ts';
+  import Knob from './Knob.svelte';
 
   const seconds = (v: number) => `${v.toFixed(1)} s`;
   const room: [keyof typeof REVERB, Control][] = [
     ['seconds', { label: 'Time', min: 0.2, max: 6, step: 0.1, initial: REVERB.seconds, format: seconds }],
-    ['damping', { label: 'Damping', min: 0, max: 0.9, step: 0.01, initial: REVERB.damping, format: (v) => `${Math.round(v * 100)}%` }],
+    ['damping', { label: 'Damping', min: 0, max: 0.9, step: 0.01, initial: REVERB.damping, shown: 100, format: (v) => `${Math.round(v * 100)}%` }],
     ['predelayMs', { label: 'Pre-delay', min: 0, max: 100, step: 1, initial: REVERB.predelayMs, format: (v) => `${v} ms` }],
   ];
   const limiter: [keyof typeof MASTER, Control][] = [
@@ -19,7 +20,7 @@
   ];
 
   const amount: Control = {
-    label: 'Amount', min: 0.25, max: 1.5, step: 0.05, initial: NO_SPACE.amount, format: (v) => `${Math.round(v * 100)}%`,
+    label: 'Amount', min: 0.25, max: 1.5, step: 0.05, initial: NO_SPACE.amount, shown: 100, format: (v) => `${Math.round(v * 100)}%`,
   };
 
   // Choosing a way of making space picks the likely voice if none is chosen yet.
@@ -66,7 +67,12 @@
 </script>
 
 {#if app.project}
-  <h2>Whole song</h2>
+  <div class="master">
+    <header>
+      <button onclick={() => (app.screen = 'console')}>Console</button>
+      <h1>Master</h1>
+      <span class="muted">{app.project.name}</span>
+    </header>
   <section class="card" aria-label="Make space">
     <h3>Make space for speech</h3>
     <label class="pick">
@@ -82,20 +88,26 @@
           {#each app.project.sounds as sound (sound.id)}<option value={sound.id}>{sound.name}</option>{/each}
         </select>
       </label>
-      <Slider control={amount} value={app.project.makeSpace.amount} onchange={(v) => edit((p) => (p.makeSpace.amount = v), 'space')} />
+      <div class="knobs">
+        <Knob control={amount} value={app.project.makeSpace.amount} onchange={(v) => edit((p) => (p.makeSpace.amount = v), 'space')} />
+      </div>
     {/if}
   </section>
   <section class="card" aria-label="Reverb room">
     <h3>Reverb room</h3>
-    {#each room as [key, control]}
-      <Slider {control} value={app.project.returns[0]!.reverb[key]} onchange={(v) => edit((p) => (p.returns[0]!.reverb[key] = v), `room:${key}`)} />
-    {/each}
+    <div class="knobs">
+      {#each room as [key, control]}
+        <Knob {control} value={app.project.returns[0]!.reverb[key]} onchange={(v) => edit((p) => (p.returns[0]!.reverb[key] = v), `room:${key}`)} />
+      {/each}
+    </div>
   </section>
   <section class="card" aria-label="Limiter">
     <h3>Limiter</h3>
-    {#each limiter as [key, control]}
-      <Slider {control} value={app.project.master[key]} onchange={(v) => edit((p) => (p.master[key] = v), `master:${key}`)} />
-    {/each}
+    <div class="knobs">
+      {#each limiter as [key, control]}
+        <Knob {control} value={app.project.master[key]} onchange={(v) => edit((p) => (p.master[key] = v), `master:${key}`)} />
+      {/each}
+    </div>
     <p class="muted">The last thing before your ears, and always on. Push and ceiling apply to Space.</p>
   </section>
   <section class="card" aria-label="Meters">
@@ -106,25 +118,46 @@
     </div>
     <canvas bind:this={canvas} width="640" height="160" aria-label="Spectrum"></canvas>
   </section>
+  <section class="card" aria-label="Print">
+    <h3>Print</h3>
+    <div class="row">
+      <button class="primary" disabled={!!app.export && app.export.done < 1} onclick={exportSong}>
+        {app.export && app.export.done < 1 ? `Rendering ${Math.floor(app.export.done * 100)}%` : 'Render WAV files'}
+      </button>
+      {#each app.export?.files ?? [] as { kind, file }}
+        <button class="primary" onclick={() => saveExport(file, kind)}>Save {kind}</button>
+      {/each}
+      <button onclick={downloadDecisions}>Save decision file</button>
+    </div>
+    <p class="muted">24-bit, 48 kHz, with the full room, at matched loudness. The same song gives the same file every time.</p>
+  </section>
+  </div>
 {/if}
 
 <style>
-  .card {
-    margin-bottom: 8px;
+  .master {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 6px 10px 10px;
+    overflow-y: auto;
   }
-  h3 {
-    margin: 4px 0;
-    font-size: 15px;
+  header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
   .pick {
     display: flex;
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    font-size: 14px;
-  }
-  .pick {
     margin-bottom: 6px;
+    font-size: 14px;
   }
   .pick span {
     width: 9ch;
@@ -133,13 +166,17 @@
     flex: 1;
     min-width: 0;
   }
+  .knobs {
+    display: flex;
+    justify-content: space-around;
+    --knob-width: 84px;
+  }
   .readings {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     font-size: 14px;
-    font-variant-numeric: tabular-nums;
   }
   .readings button {
     gap: 4px;
@@ -147,5 +184,8 @@
   canvas {
     width: 100%;
     height: 80px;
+  }
+  p {
+    margin: 6px 0 0;
   }
 </style>

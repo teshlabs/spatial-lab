@@ -1,0 +1,185 @@
+<script lang="ts">
+  // Drag up or right to raise, with a second finger down for five times finer. Double-tap
+  // resets, a tap on the number opens a number pad, and the arrow keys and mouse wheel step it.
+  import type { Control } from '../effects.ts';
+  import { nudge, place, valueAt } from '../knob.ts';
+  import NumberPad from './NumberPad.svelte';
+  import { screen } from './screen.svelte.ts';
+
+  let { control, value, disabled = false, moved = false, onchange }: {
+    control: Control;
+    value: number;
+    disabled?: boolean;
+    /** Something other than the hand is moving it, such as a lane. */
+    moved?: boolean;
+    onchange: (v: number) => void;
+  } = $props();
+
+  /** A full turn takes this much travel, in the screen's own units. */
+  const TRAVEL = 180;
+  const FINE = 5;
+  const SWEEP = 270;
+
+  let typing = $state(false);
+  let drag: { pointer: number; x: number; y: number; at: number; moved: boolean } | null = null;
+  const others = new Set<number>();
+  let tapped = -1000;
+  let rolled = 0;
+
+  const angle = $derived(-SWEEP / 2 + place(control, value) * SWEEP);
+
+  function otherDown(e: PointerEvent) {
+    if (drag && e.pointerId !== drag.pointer) others.add(e.pointerId);
+  }
+  const otherUp = (e: PointerEvent) => others.delete(e.pointerId);
+
+  function down(e: PointerEvent & { currentTarget: HTMLElement }) {
+    if (disabled || drag) return;
+    e.preventDefault();
+    e.currentTarget.focus();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY, at: place(control, value), moved: false };
+    others.clear();
+  }
+
+  function move(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.pointer) return;
+    const travel = (e.clientX - drag.x - (e.clientY - drag.y)) / screen.scale;
+    if (!drag.moved && Math.abs(travel) < 3) return;
+    drag.moved = true;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    drag.at = Math.max(0, Math.min(1, drag.at + travel / TRAVEL / (others.size ? FINE : 1)));
+    const next = valueAt(control, drag.at);
+    if (next !== value) onchange(next);
+  }
+
+  function up(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.pointer) return;
+    const tap = !drag.moved && e.type === 'pointerup';
+    drag = null;
+    if (!tap) return;
+    if (e.timeStamp - tapped < 350) onchange(control.initial);
+    tapped = e.timeStamp;
+  }
+
+  function wheel(e: WheelEvent) {
+    if (disabled) return;
+    e.preventDefault();
+    // A notch of a mouse wheel is about 100 px, or 3 lines. A trackpad sends many small amounts.
+    rolled -= (e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1)) / 100;
+    const notches = Math.trunc(rolled);
+    if (!notches) return;
+    rolled -= notches;
+    onchange(nudge(control, value, notches));
+  }
+
+  function keys(e: KeyboardEvent) {
+    if (disabled) return;
+    const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+    if (by) onchange(nudge(control, value, by));
+    else if (e.key === 'Home') onchange(control.min);
+    else if (e.key === 'End') onchange(control.max);
+    else return;
+    e.preventDefault();
+  }
+</script>
+
+<svelte:window onpointerdowncapture={otherDown} onpointerupcapture={otherUp} onpointercancelcapture={otherUp} />
+
+<div class={['knob', { disabled }]}>
+  <div
+    class="turn"
+    role="slider"
+    tabindex={disabled ? -1 : 0}
+    aria-label={control.label}
+    aria-valuemin={control.min}
+    aria-valuemax={control.max}
+    aria-valuenow={value}
+    aria-valuetext={control.format(value)}
+    aria-disabled={disabled}
+    onpointerdown={down}
+    onpointermove={move}
+    onpointerup={up}
+    onpointercancel={up}
+    onkeydown={keys}
+    onwheel={wheel}
+  >
+    <svg aria-hidden="true" width="76" height="76" viewBox="-38 -38 76 76">
+      {#each [0, 1, 2, 3, 4, 5, 6] as tick}
+        <path class="tick" d="M0 -34V-37" transform="rotate({-SWEEP / 2 + (tick * SWEEP) / 6})" />
+      {/each}
+      <path class="pointer" d="M0 -11V-22" transform="rotate({angle})" />
+      {#if moved}<circle class="ring" r="31" />{/if}
+    </svg>
+  </div>
+  <span class="label">{control.label}</span>
+  <button class="value" {disabled} aria-label="Type {control.label}" onclick={() => (typing = true)}>{control.format(value)}</button>
+</div>
+
+{#if typing}
+  <NumberPad {control} {value} {onchange} onclose={() => (typing = false)} />
+{/if}
+
+<style>
+  .knob {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: var(--knob-width, 116px);
+  }
+  .disabled {
+    opacity: 0.5;
+  }
+  .turn {
+    width: 76px;
+    height: 76px;
+    /* The cap is baked a little up and left of centre to leave room for its shadow. */
+    background: url('../assets/baked/knob.webp') 9px 10px / 60px 60px no-repeat;
+    border-radius: 50%;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+  svg {
+    display: block;
+    pointer-events: none;
+  }
+  .tick {
+    stroke: var(--muted);
+    stroke-width: 1.5;
+  }
+  .pointer {
+    stroke: #ffc46b;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .ring {
+    fill: none;
+    stroke: var(--amber);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 4;
+  }
+  .label {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 15px;
+    text-align: center;
+  }
+  .value {
+    min-width: 72px;
+    height: 24px;
+    min-height: 24px;
+    position: relative;
+    padding: 0 4px;
+    font-size: 13px;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .value::after {
+    content: '';
+    position: absolute;
+    inset: -2px 0 -16px;
+  }
+</style>

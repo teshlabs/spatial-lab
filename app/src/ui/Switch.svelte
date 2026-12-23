@@ -28,22 +28,34 @@
 <style>
   .switch {
     display: flex;
+    gap: 2px;
+    padding: 2px;
+    background: #0f0c09;
+    border-radius: 8px;
   }
   .switch button {
-    padding: 0 8px;
-    min-width: 62px;
+    position: relative;
+    min-width: 56px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 6px;
   }
-  .switch button:first-child {
-    border-radius: 10px 0 0 10px;
+  /* A full-size target, taking in the line about matching below. */
+  .switch button::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0 -13px;
   }
-  .switch button:last-child {
-    border-radius: 0 10px 10px 0;
+  .switch button[aria-pressed='false'] {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
   }
   .match {
     font-size: 11px;
-    line-height: 14px;
+    line-height: 12px;
     text-align: center;
     color: var(--muted);
-    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 </style>

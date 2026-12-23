@@ -1,31 +1,22 @@
 // Places a sound by dragging, sets height and mode, records a movement and hears it.
 import assert from 'node:assert/strict';
+import { newSong, pick, saved } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
-const saved = (page) =>
-  page.evaluate(async () => {
-    await new Promise((r) => setTimeout(r, 500));
-    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('projects');
-    for await (const [, dir] of root.entries()) {
-      return JSON.parse(await (await (await dir.getFileHandle('project.json')).getFile()).text());
-    }
-  });
-
-export default async function ({ page, shot }) {
-  await page.getByTestId('new-song').setInputFiles([
+export default async function ({ page, size, shot }) {
+  await newSong(page, [
     file('vox.wav', wav({ frames: 48000 * 12, sample: tone(440) })),
     file('keys.wav', wav({ channels: 2, frames: 48000 * 12, sample: (i, c) => tone(c ? 660 : 550)(i) })),
   ]);
   const space = page.getByTestId('space');
-  await space.waitFor();
   let centre;
   let radius;
-  // The screen may have scrolled to reach a control, so look again before touching the view.
+  // Where the view is, and how far out its ring reaches, in the window's own units.
   const look = async () => {
-    await space.scrollIntoViewIfNeeded();
     const box = await space.boundingBox();
+    const scale = box.width / (await space.evaluate((canvas) => canvas.offsetWidth));
     centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    radius = box.width / 2 - 16;
+    radius = Math.min(box.width, box.height) / 2 - 16 * scale;
   };
   await look();
   // A point on screen for an azimuth (positive left) and a distance in the 3 m view.
@@ -40,18 +31,18 @@ export default async function ({ page, shot }) {
     await page.mouse.up();
   };
 
-  await page.getByRole('button', { name: 'vox' }).click();
+  await pick(page, /Vox/);
   await drag(spot(0, 1), spot(90, 2));
-  let vox = (await saved(page)).sounds.find((s) => s.name === 'vox');
+  let vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.ok(Math.abs(vox.azimuth - 90) <= 2, `azimuth ${vox.azimuth}`);
   assert.ok(Math.abs(vox.distance - 2) < 0.08, `distance ${vox.distance}`);
-  assert.match(await page.getByTestId('where').innerText(), /vox: left (89|90|91), 2\.0 m/);
+  assert.match((await page.getByTestId('where').innerText()).replace(/\s+/g, ' '), /Angle Left (89|90|91)° Height 0° Distance 2\.0 m/);
 
-  await page.getByLabel('Height of vox').fill('30');
+  await page.getByLabel('Height of Vox').fill('30');
   await page.getByRole('button', { name: 'Room', exact: true }).click();
   await page.getByLabel('Speaker layout').selectOption('7.1');
   let project = await saved(page);
-  vox = project.sounds.find((s) => s.name === 'vox');
+  vox = project.sounds.find((s) => s.name === 'Vox');
   assert.equal(vox.elevation, 30);
   assert.equal(vox.distance.toFixed(1), '2.0', 'height does not change distance');
   assert.equal(vox.mode, 'room');
@@ -70,7 +61,7 @@ export default async function ({ page, shot }) {
     await page.waitForTimeout(50);
   }
   await page.mouse.up();
-  vox = (await saved(page)).sounds.find((s) => s.name === 'vox');
+  vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.ok(vox.motion && vox.motion.length >= 3, 'a path was recorded');
   assert.ok(vox.motion.at(-1).y < -1.2 && vox.motion[0].y > 1.2, 'from the left to the right');
   assert.ok(Math.min(...vox.motion.map((p) => p.x)) < -1.2, 'by way of behind');
@@ -81,17 +72,32 @@ export default async function ({ page, shot }) {
   await shot('recorded');
 
   await page.getByRole('button', { name: 'Slower' }).click();
-  const slower = (await saved(page)).sounds.find((s) => s.name === 'vox').motion;
+  const slower = (await saved(page)).sounds.find((s) => s.name === 'Vox').motion;
   assert.ok(slower.at(-1).t > vox.motion.at(-1).t + 1);
   await page.getByRole('button', { name: 'Remove path' }).click();
-  assert.equal((await saved(page)).sounds.find((s) => s.name === 'vox').motion, null);
+  assert.equal((await saved(page)).sounds.find((s) => s.name === 'Vox').motion, null);
 
   // Double-tap puts the sound back in front.
-  vox = (await saved(page)).sounds.find((s) => s.name === 'vox');
+  vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   await look();
   const at = spot(vox.azimuth, vox.distance);
   await page.mouse.click(at.x, at.y);
   await page.mouse.click(at.x, at.y);
-  vox = (await saved(page)).sounds.find((s) => s.name === 'vox');
+  vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.deepEqual([vox.azimuth, vox.elevation, vox.distance], [0, 0, 1]);
+
+  // Held upright the app asks to be turned, and carries on once it is.
+  if (size.mouse) return;
+  // A window that has taken the whole screen cannot be resized by the test.
+  await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+  await page.setViewportSize({ width: size.height, height: size.width });
+  await page.getByRole('button', { name: 'Turn your phone sideways' }).waitFor();
+  await shot('upright');
+  await page.setViewportSize(size);
+  await space.waitFor();
+  await page.waitForTimeout(300);
+  await look();
+  const back = spot(0, 1);
+  await drag(back, spot(-90, 2));
+  assert.ok(Math.abs((await saved(page)).sounds.find((s) => s.name === 'Vox').azimuth + 90) <= 2, 'the view still works');
 }

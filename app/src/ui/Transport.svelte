@@ -1,110 +1,85 @@
 <script lang="ts">
-  import { app, dearest, freezeSound, length, player, seconds } from '../state.svelte.ts';
+  // The mark as the transport: the left ring goes back to the start, the lens plays and the
+  // right ring records. Each ring fills with its ear's level.
+  import { app, player, toggle, record } from '../state.svelte.ts';
 
-  function toggle() {
-    if (app.transport.playing) {
-      app.transport.playing = false;
-      player.pause();
-    } else {
-      app.transport.playing = true;
-      void player.play();
-    }
+  const RING = 2 * Math.PI * 22;
+  /** The quietest level a ring shows. */
+  const FLOOR_DB = -48;
+
+  const fill = (db: number) => Math.max(0, Math.min(1, (db - FLOOR_DB) / -FLOOR_DB)) * RING;
+  const left = $derived(app.transport.playing ? fill(app.transport.ears[0]) : 0);
+  const right = $derived(app.transport.playing ? fill(app.transport.ears[1]) : 0);
+
+  function back() {
+    app.transport.frame = 0;
+    player.seek(0);
   }
-
-  const costly = $derived(app.level >= 3 && app.project ? dearest(app.project).slice(0, 2) : []);
-
-  async function freezeCostly() {
-    for (const index of costly.slice()) await freezeSound(index);
-  }
-
-  const level = $derived(Math.max(0, Math.min(1, (app.transport.peakDb + 48) / 48)));
 </script>
 
 <div
-  class="transport"
+  class="notch"
+  role="group"
+  aria-label="Transport"
   data-testid="transport"
   data-frame={app.transport.frame}
   data-peak={app.transport.peakDb.toFixed(1)}
   data-stalls={app.transport.stalls}
   data-late={app.transport.lateMisses}
 >
-  <button aria-label={app.transport.playing ? 'Pause' : 'Play'} onclick={toggle}>
-    {app.transport.playing ? '❚❚' : '▶'}
-  </button>
-  <div class="seek">
-    <input
-      type="range"
-      aria-label="Position"
-      min="0"
-      max={length()}
-      value={app.transport.frame}
-      oninput={(e) => {
-        app.transport.frame = Number(e.currentTarget.value);
-        player.seek(app.transport.frame);
-      }}
-    />
-    <div class="meter" aria-hidden="true"><div style:width="{level * 100}%"></div></div>
-  </div>
-  <span class="time">{seconds(app.transport.frame)}</span>
-  {#if app.level > 0}
-    <p class="full" role="status">
-      This device is struggling, so it is playing with shorter head filters{app.level > 1 ? ' and a shorter room tail' : ''}. Export is
-      not affected.
-      {#if costly.length}
-        <button disabled={!!app.freezing} onclick={freezeCostly}>
-          Freeze {costly.map((i) => app.project!.sounds[i]!.name).join(' and ')}
-        </button>
-      {/if}
-    </p>
-  {/if}
-  <!-- One or two late pieces, such as at a start, pass unnoticed. -->
-  {#if app.transport.lateMisses > 2}
-    <p class="full" role="status">The end of the room's tail has been late {app.transport.lateMisses} times and was faded out.</p>
-  {/if}
-  {#if app.transport.overflow > 0}
-    <p class="full" role="status">
-      {app.transport.overflow === 1 ? '1 point is' : `${app.transport.overflow} points are`} past the voice pool and placed less
-      sharply.
-    </p>
-  {/if}
+  <svg aria-hidden="true" width="178" height="62">
+    <path d="M8 0H170V34a26 26 0 0 1 -26 26H34A26 26 0 0 1 8 34Z" fill="#0e0e0c" stroke="#5a5044" />
+    <g fill="none" stroke-width="8">
+      <circle cx="76.4" cy="30" r="22" stroke="#3a3630" />
+      <circle cx="101.6" cy="30" r="22" stroke="#3a3630" />
+      <circle cx="76.4" cy="30" r="22" stroke="#e8e6e1" stroke-dasharray="{left} {RING}" transform="rotate(90 76.4 30)" />
+      <circle cx="101.6" cy="30" r="22" stroke="#e8e6e1" stroke-dasharray="{right} {RING}" transform="rotate(90 101.6 30)" />
+    </g>
+    <path d="M89 8.5A24 24 0 0 1 89 51.5A24 24 0 0 1 89 8.5Z" fill="#ffb000" />
+    {#if app.transport.playing}
+      <path d="M84 23h3.5v14H84zM90.5 23H94v14h-3.5z" fill="#1a1208" />
+    {:else}
+      <path d="M85 22l11 8-11 8z" fill="#1a1208" />
+    {/if}
+    <path d="M37 24v12M47 24l-8 6 8 6z" fill="#e8e6e1" stroke="#e8e6e1" stroke-width="1.6" />
+    <circle cx="137" cy="30" r="7" fill={app.recording ? '#ff5a3c' : '#8a3a2c'} />
+    {#if app.recording}<circle cx="137" cy="30" r="11" fill="none" stroke="#ff5a3c" stroke-width="1.5" />{/if}
+  </svg>
+  <button class="back" aria-label="Back to start" onclick={back}></button>
+  <button class="play" aria-label={app.transport.playing ? 'Pause' : 'Play'} onclick={toggle}></button>
+  <button class="record" aria-label="Record" aria-pressed={app.recording} onclick={record}></button>
 </div>
 
 <style>
-  .transport {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-    padding: 8px 12px;
-    background: var(--panel);
-    border-radius: 14px;
+  .notch {
+    position: relative;
+    width: 178px;
+    height: 62px;
   }
-  .seek {
-    flex: 1;
+  svg {
+    display: block;
+    pointer-events: none;
+  }
+  button {
+    position: absolute;
+    top: 0;
     min-width: 0;
+    height: 60px;
+    background: none;
+    border: 0;
+    border-radius: 12px;
+    box-shadow: none;
   }
-  input {
-    width: 100%;
+  .back {
+    left: 10px;
+    width: 54px;
   }
-  .meter {
-    height: 3px;
-    background: var(--line);
-    border-radius: 2px;
+  .play {
+    left: 64px;
+    width: 50px;
   }
-  .meter div {
-    height: 100%;
-    background: var(--amber);
-    border-radius: 2px;
-  }
-  .full {
-    width: 100%;
-    margin: 0;
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  .time {
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-    min-width: 3ch;
+  .record {
+    left: 114px;
+    width: 54px;
   }
 </style>

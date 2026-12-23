@@ -1,5 +1,6 @@
 // The saved form of a song: old ones open and sound as they did, clips are put together
 // exactly, and lanes give the values they were drawn with.
+import { newEffect, swapSides } from '../src/effects.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rangeOf, valueAt, type Point } from '../src/automation.ts';
@@ -7,7 +8,7 @@ import { CHUNK } from '../src/audio/chunks.ts';
 import { composeChunk, fadeAt, type ReadAudio } from '../src/audio/compose.ts';
 import { decisionFile } from '../src/decisions.ts';
 import {
-  applyMix, captureMix, emptyProject, newSound, render, sameMix, songFrames, tracks, type Track,
+  applyMix, captureMix, cleanName, COLOURS, emptyProject, newSound, render, sameMix, songFrames, tracks, type Track,
 } from '../src/project.ts';
 import { upgrade } from '../src/upgrade.ts';
 
@@ -140,4 +141,41 @@ test('a kept mix brings back groups, returns and lanes, and leaves later ones al
   p.lanes.push({ target: 'b', control: 'room', points: [{ t: 0, v: 0, join: 'line' }] });
   applyMix(p, kept);
   assert.equal(p.lanes.length, 2);
+});
+
+test('names come from the file, without extension, track number or underscores', () => {
+  assert.equal(cleanName('kick_in.wav'), 'Kick in');
+  assert.equal(cleanName('03_shaker.wav'), 'Shaker');
+  assert.equal(cleanName('1 - LV comp.wav'), 'LV comp');
+  assert.equal(cleanName('12 talking.drum.wav'), 'Talking drum');
+  assert.equal(cleanName('808 bass.wav'), '808 bass');
+  assert.equal(cleanName('___.wav'), '___');
+});
+
+test('A|B keeps the other setting without changing what is heard', () => {
+  const p = emptyProject('a');
+  p.sounds = [newSound({ id: 'a', channels: 1, frames: 48000 }, 'a')];
+  p.sounds[0]!.effects = [newEffect('eq')];
+  const eq = () => p.sounds[0]!.effects[0]!;
+  const kept = captureMix(p);
+  swapSides(eq());
+  assert.ok(sameMix(captureMix(p), kept), 'the two settings start the same');
+  eq().p[0] = 6;
+  assert.ok(!sameMix(captureMix(p), kept));
+  swapSides(eq());
+  assert.ok(sameMix(captureMix(p), kept), 'back on A, with B held aside');
+  assert.equal(eq().b![0], 6);
+  assert.equal(eq().side, undefined);
+});
+
+test('a sound saved without a type, colour or file name is given them', () => {
+  const old = emptyProject('a');
+  old.sounds = ['a', 'b'].map((id) => newSound({ id, channels: 1, frames: 48000 }, id));
+  for (const s of old.sounds as unknown as Record<string, unknown>[]) {
+    delete s.kind;
+    delete s.colour;
+    delete s.file;
+  }
+  const now = upgrade(structuredClone(old));
+  assert.deepEqual(now.sounds.map((s) => [s.kind, s.colour, s.file]), [[null, COLOURS[0], 'a'], [null, COLOURS[1], 'b']]);
 });

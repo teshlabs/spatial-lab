@@ -1,6 +1,6 @@
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
-import { Player, type Transport } from './audio/player.ts';
+import { Player, STOPPED, type Transport } from './audio/player.ts';
 import { engineAssets } from './audio/assets.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
@@ -11,8 +11,8 @@ import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import {
-  applyMix, captureMix, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inserts, isFrozen, madeFrom, newSound,
-  songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Project, type Side, type Sound,
+  applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inserts, isFrozen, KIND_ROLE, madeFrom,
+  newSound, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound,
 } from './project.ts';
 import {
   audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject,
@@ -21,10 +21,31 @@ import type { FreezeReply, FreezeRequest } from './freeze/worker.ts';
 
 export const player = new Player();
 
+/** The screens of an open song. */
+export const SCREENS = ['stage', 'console', 'rack'] as const;
+export type Screen = (typeof SCREENS)[number] | 'master';
+
+/** A file on its way in, as the Load stems screen lists it. */
+export interface Import {
+  id: string;
+  file: string;
+  /** How far it is converted, from 0 to 1. */
+  done: number;
+  /** Why it was refused. */
+  refused?: string;
+}
+
 export const app = $state({
   project: null as Project | null,
+  screen: 'stage' as Screen,
+  /** The sound the screens are about. */
+  selected: 0,
+  /** Armed to record a movement: the next drag on the stage is written as the song plays. */
+  recording: false,
+  /** Set while the Load stems screen is up, with what has been picked. */
+  stems: null as Import[] | null,
   projects: [] as Project[],
-  transport: { frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, lateMisses: -1, peakDb: -120, lufs: -Infinity, truePeak: -120 } as Transport,
+  transport: STOPPED as Transport,
   /** What is being imported, as a line to show. */
   busy: '',
   problems: [] as string[],
@@ -109,6 +130,22 @@ const matcher = new Matcher(
   },
   (reason) => app.problems.push(reason),
 );
+
+export function toggle() {
+  if (app.transport.playing) {
+    app.transport.playing = false;
+    player.pause();
+  } else {
+    app.transport.playing = true;
+    void player.play();
+  }
+}
+
+/** Arms recording, which happens on the stage, or lets it go. */
+export function record() {
+  app.recording = !app.recording;
+  if (app.recording) app.screen = 'stage';
+}
 
 export function listen(side: Side) {
   app.side = side;
@@ -226,10 +263,13 @@ async function loadAudio(project: Project) {
 async function show(project: Project) {
   forgetHistory();
   matcher.stop();
+  app.screen = 'stage';
+  app.selected = 0;
+  app.recording = false;
   app.side = 'space';
   app.trim = { space: 0, stereo: 0 };
   app.project = project;
-  app.transport = { frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, lateMisses: -1, peakDb: -120, lufs: -Infinity, truePeak: -120 };
+  app.transport = { ...STOPPED };
   await loadAudio(app.project);
 }
 
@@ -307,7 +347,10 @@ export async function close() {
   matcher.stop();
   forgetExport();
   await flush();
+  // A song that never received a sound is not worth keeping.
+  if (app.project && !app.project.sounds.length) await deleteProject(app.project.id);
   app.project = null;
+  app.stems = null;
   app.problems = [];
   await refresh();
 }
@@ -317,15 +360,17 @@ export async function remove(id: string) {
   await refresh();
 }
 
-const fileName = (f: File) => f.name.replace(/\.[^.]*$/, '');
+interface Imported extends AudioRef {
+  name: string;
+}
 
-async function importFiles(projectId: string, files: File[]) {
+/** Converts and stores the files in a worker, telling `on` how each one goes. */
+async function importFiles(projectId: string, files: File[], on: (reply: ImportReply, id: string, file: File) => void) {
   // Ask the browser not to clear the songs when the phone runs low on space.
   void navigator.storage.persist?.();
   const { wasm } = await engineAssets();
   const request: ImportRequest = { projectId, wasm, files: files.map((file) => ({ id: crypto.randomUUID(), file })) };
   const byId = new Map(request.files.map((f) => [f.id, f.file]));
-  const done: { id: string; name: string; channels: 1 | 2; frames: number }[] = [];
   const worker = new Worker(new URL('./import/worker.ts', import.meta.url), { type: 'module' });
   try {
     await new Promise<void>((resolve, reject) => {
@@ -333,54 +378,84 @@ async function importFiles(projectId: string, files: File[]) {
       worker.onmessage = (event: MessageEvent<ImportReply>) => {
         const reply = event.data;
         if (reply.type === 'finished') return resolve();
-        const name = fileName(byId.get(reply.id)!);
-        if (reply.type === 'progress') {
-          app.busy = `Importing ${name}, ${done.length + 1} of ${files.length}: ${Math.round(reply.done * 100)}%`;
-        } else if (reply.type === 'failed') app.problems.push(`${name}: ${reply.reason}`);
-        else done.push({ id: reply.id, name, channels: reply.channels, frames: reply.frames });
+        on(reply, reply.id, byId.get(reply.id)!);
       };
+      for (const { id, file } of request.files) on({ type: 'progress', id, done: 0 }, id, file);
       worker.postMessage(request);
     });
   } finally {
     worker.terminate();
-    app.busy = '';
   }
-  return done;
 }
 
-const audioFiles = (list: FileList) => [...list].sort((a, b) => a.name.localeCompare(b.name));
+const byName = (files: File[]) => [...files].sort((a, b) => a.name.localeCompare(b.name));
 
-export async function createSong(list: FileList) {
+/** Brings files into the open song, showing each on the Load stems screen. */
+async function bring(files: File[]) {
+  const project = app.project!;
   app.problems = [];
-  let files = audioFiles(list);
-  if (files.length > MAX_SOUNDS) {
-    app.problems.push(`A song holds ${MAX_SOUNDS} sounds. The rest were left out.`);
-    files = files.slice(0, MAX_SOUNDS);
+  app.stems ??= [];
+  const room = MAX_SOUNDS - project.sounds.length;
+  if (files.length > room) app.problems.push(`A song holds ${MAX_SOUNDS} sounds. The rest were left out.`);
+  app.busy = 'Loading';
+  try {
+    await importFiles(project.id, byName(files).slice(0, room), (reply, id, file) => {
+      // Left for the songs list while the files were still coming.
+      if (app.project?.id !== project.id || !app.stems) return;
+      let entry = app.stems.find((e) => e.id === id);
+      if (!entry) {
+        app.stems.push({ id, file: file.name, done: 0 });
+        entry = app.stems.at(-1)!;
+      }
+      if (reply.type === 'progress') entry.done = reply.done;
+      else if (reply.type === 'failed') entry.refused = reply.reason;
+      else if (reply.type === 'done') {
+        entry.done = 1;
+        const sounds = app.project.sounds;
+        sounds.push(newSound(reply, cleanName(file.name), sounds.length, file.name));
+        save();
+      }
+    });
+  } catch (error) {
+    app.problems.push(`loading stopped: ${(error as Error).message}`);
+  } finally {
+    app.busy = '';
   }
+}
+
+export async function createSong(files: File[]) {
   const project = emptyProject(`Song ${app.projects.length + 1}`);
   // Saved before the audio, so that an import cut short still shows up and can be deleted.
   await saveProject(project);
-  project.sounds = (await importFiles(project.id, files)).map((d) => newSound(d, d.name));
-  if (!project.sounds.length) {
-    await deleteProject(project.id);
-    return;
-  }
-  await saveProject(project);
-  await show(project);
+  forgetHistory();
+  matcher.stop();
+  app.project = project;
+  app.transport = { ...STOPPED };
+  await bring(files);
 }
 
-export async function addSounds(list: FileList) {
-  const project = app.project!;
+export async function addSounds(files: File[]) {
+  if (!app.stems) {
+    player.stop();
+    matcher.stop();
+    forgetHistory();
+  }
+  await bring(files);
+}
+
+/** Says what a sound is while loading it, which also sets the role compared in the research file. */
+export function setKind(sound: Sound, kind: Kind) {
+  sound.kind = kind;
+  sound.role = KIND_ROLE[kind];
+  save();
+}
+
+/** Leaves the Load stems screen for the song. */
+export async function openSession() {
+  await flush();
+  app.stems = null;
   app.problems = [];
-  const room = MAX_SOUNDS - project.sounds.length;
-  if (list.length > room) app.problems.push(`A song holds ${MAX_SOUNDS} sounds. Some were left out.`);
-  player.stop();
-  matcher.stop();
-  forgetHistory();
-  const added = await importFiles(project.id, audioFiles(list).slice(0, room));
-  project.sounds.push(...added.map((d) => newSound(d, d.name)));
-  await saveProject($state.snapshot(project) as Project);
-  await loadAudio(project);
+  await show(current());
 }
 
 /** Adds ten seconds of a test signal as a sound, for checking the chain and the earphones. */
@@ -392,7 +467,7 @@ export async function addSignal(kind: Signal) {
   forgetHistory();
   const { wasm } = await engineAssets();
   const audio = testSignal(instantiate(new WebAssembly.Module(wasm)), kind, RATE * 10);
-  project.sounds.push(newSound(await storeAudio(project.id, [audio]), kind));
+  project.sounds.push(newSound(await storeAudio(project.id, [audio]), kind, project.sounds.length));
   await saveProject($state.snapshot(project) as Project);
   await loadAudio(project);
 }
@@ -426,28 +501,38 @@ async function makeDemo() {
   const project = emptyProject('Demo');
   await saveProject(project);
   const places: Record<string, Partial<Sound>> = {
-    voice: { effects: [{ ...newEffect('reverb'), p: [-24] }] },
-    pad: { mode: 'room', distance: 2, width: 110, gainDb: -4, effects: [newEffect('reverb')] },
-    bass: { mode: 'dry', azimuth: 25, distance: 1.4, gainDb: -2 },
-    pluck: { azimuth: 55, elevation: 15, distance: 1.5, effects: [{ ...newEffect('delay'), p: [375, 0.35, -14, 110, 5000] }] },
-    shaker: { azimuth: -70, distance: 1.2 },
+    voice: { kind: 'voice', effects: [{ ...newEffect('reverb'), p: [-24] }] },
+    pad: { kind: 'keys', mode: 'room', distance: 2, width: 110, gainDb: -4, effects: [newEffect('reverb')] },
+    bass: { kind: 'bass', mode: 'dry', azimuth: 25, distance: 1.4, gainDb: -2 },
+    pluck: { kind: 'string', azimuth: 55, elevation: 15, distance: 1.5, effects: [{ ...newEffect('delay'), p: [375, 0.35, -14, 110, 5000] }] },
+    shaker: { kind: 'drum', azimuth: -70, distance: 1.2 },
   };
   for (const track of demoTracks()) {
-    const sound = newSound(await storeAudio(project.id, track.channels), track.name);
-    project.sounds.push({ ...sound, ...places[track.name] });
+    const name = track.name[0]!.toUpperCase() + track.name.slice(1);
+    const sound = newSound(await storeAudio(project.id, track.channels), name, project.sounds.length);
+    const place = places[track.name]!;
+    project.sounds.push({ ...sound, ...place, role: KIND_ROLE[place.kind!] });
   }
-  project.sounds.find((s) => s.name === 'bass')!.role = 'foundation';
   project.makeSpace = { mode: 'dipAndAside', voice: project.sounds[0]!.id, amount: 1 };
   await saveProject(project);
   await show(project);
 }
 
-export async function setReference(list: FileList) {
+export async function setReference(files: File[]) {
   const project = app.project!;
   app.problems = [];
   player.stop();
   matcher.stop();
-  const [mix] = await importFiles(project.id, [list[0]!]);
+  let mix: Imported | undefined;
+  app.busy = 'Loading your stereo mix';
+  try {
+    await importFiles(project.id, [files[0]!], (reply, _, file) => {
+      if (reply.type === 'failed') app.problems.push(`${file.name}: ${reply.reason}`);
+      else if (reply.type === 'done') mix = { ...reply, name: file.name };
+    });
+  } finally {
+    app.busy = '';
+  }
   if (!mix) return loadAudio(project);
   forgetHistory();
   const old = project.reference;

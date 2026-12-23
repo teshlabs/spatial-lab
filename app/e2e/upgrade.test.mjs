@@ -28,11 +28,11 @@ export default async function ({ page, shot }) {
   });
   await page.reload();
   await page.getByRole('button', { name: /^From before/ }).click();
-  await page.getByRole('button', { name: 'Room', exact: true }).waitFor();
+  await page.getByTestId('space').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Room', exact: true }).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.getByRole('slider', { name: /Width/ }).inputValue(), '90');
 
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForFunction(() => Number(document.querySelector('[data-testid=transport]').dataset.frame) > 48000, null, { timeout: 15000 });
   const transport = page.getByTestId('transport');
   assert.ok(Number(await transport.getAttribute('data-peak')) > -40, 'it is heard');

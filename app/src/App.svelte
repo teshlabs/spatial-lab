@@ -2,8 +2,10 @@
   import { onMount } from 'svelte';
   import { app, refresh } from './state.svelte.ts';
   import Check from './ui/Check.svelte';
-  import Home from './ui/Home.svelte';
-  import Song from './ui/Song.svelte';
+  import Frame from './ui/Frame.svelte';
+  import LoadStems from './ui/LoadStems.svelte';
+  import PowerOn from './ui/PowerOn.svelte';
+  import Shell from './ui/Shell.svelte';
 
   let checking = $state(false);
   const supported = !!navigator.storage?.getDirectory && !!window.AudioWorkletNode;
@@ -13,20 +15,43 @@
   });
 </script>
 
-{#if !supported}
-  <main><p>This browser lacks private file storage or audio worklets. Current Chrome has both.</p></main>
-{:else if app.project}
-  <Song />
-{:else if checking}
-  <Check onclose={() => (checking = false)} />
-{:else}
-  <Home oncheck={() => (checking = true)} />
-{/if}
+<Frame>
+  {#if !supported}
+    <p class="page">This browser lacks private file storage or audio worklets. Current Chrome has both.</p>
+  {:else if app.project && app.stems}
+    <LoadStems />
+  {:else if app.project}
+    <Shell />
+  {:else if checking}
+    <Check onclose={() => (checking = false)} />
+  {:else}
+    <PowerOn oncheck={() => (checking = true)} />
+  {/if}
 
-{#if app.busy || app.problems.length}
-  <div class="notices" role="status">
-    {#if app.busy}<p>{app.busy}</p>{/if}
-    {#each app.problems as problem}<p class="bad">{problem}</p>{/each}
-    {#if !app.busy}<button onclick={() => (app.problems = [])}>OK</button>{/if}
-  </div>
-{/if}
+  {#if (app.busy && !app.stems) || app.problems.length}
+    <div class="notices" role="status">
+      {#if app.busy && !app.stems}<p>{app.busy}</p>{/if}
+      {#each app.problems as problem}<p class="bad">{problem}</p>{/each}
+      {#if !app.busy}<button onclick={() => (app.problems = [])}>OK</button>{/if}
+    </div>
+  {/if}
+</Frame>
+
+<style>
+  .page {
+    padding: 24px;
+  }
+  .notices {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    z-index: 10;
+    width: min(480px, 90%);
+    padding: 0 12px 12px;
+    translate: -50% 0;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px #000a;
+  }
+</style>

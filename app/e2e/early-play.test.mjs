@@ -10,8 +10,8 @@ export default async function ({ page }) {
     };
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Demo song' }).click();
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play the demo' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(3500);
   assert.ok(Number(await page.getByTestId('transport').getAttribute('data-frame')) > 24000, 'it is playing');
 }

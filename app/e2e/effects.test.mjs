@@ -1,29 +1,24 @@
-// Adds effects to a sound, reorders them by dragging, and checks what is heard and saved.
+// Adds effects to a sound, reorders them by dragging, sets their knobs by every means a knob
+// has, and checks what is heard and saved.
 import assert from 'node:assert/strict';
+import { newSong, pick, saved, screen, transport } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
-const saved = (page) =>
-  page.evaluate(async () => {
-    await new Promise((r) => setTimeout(r, 500));
-    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('projects');
-    for await (const [, dir] of root.entries()) {
-      return JSON.parse(await (await (await dir.getFileHandle('project.json')).getFile()).text());
-    }
-  });
-
-export default async function ({ page, shot }) {
-  await page.getByTestId('new-song').setInputFiles([file('vox.wav', wav({ frames: 48000 * 12, sample: tone(440, 0.2) }))]);
-  await page.getByRole('button', { name: 'Mix', exact: true }).click();
+export default async function ({ page, size, shot }) {
+  await newSong(page, [file('vox.wav', wav({ frames: 48000 * 12, sample: tone(440, 0.2) }))]);
+  await screen(page, 'Console');
   await page.getByLabel('Add a test signal').selectOption('pink noise');
   await page.getByText('mono, 0:10').waitFor();
   await page.getByRole('button', { name: 'Mute pink noise' }).click();
 
-  await page.getByRole('button', { name: 'Effects', exact: true }).click();
-  await page.getByRole('button', { name: 'vox', exact: true }).click();
+  await screen(page, 'Rack');
+  await pick(page, /Vox/);
   const add = page.getByLabel('Add effect');
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.equal(await add.count(), 0, 'one of each at most');
-  const order = async () => (await saved(page)).sounds.find((s) => s.name === 'vox').effects.map((e) => e.type);
+  const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
+  const order = async () => (await vox()).effects.map((e) => e.type);
+  const effect = async (type) => (await vox()).effects.find((e) => e.type === type);
   assert.deepEqual(await order(), ['eq', 'compressor', 'cut', 'saturator', 'delay', 'reverb']);
 
   // Drag the saturator to the front by its handle.
@@ -31,9 +26,9 @@ export default async function ({ page, shot }) {
   await grip.scrollIntoViewIfNeeded();
   const eq = page.getByRole('region', { name: 'EQ' });
   const from = await grip.boundingBox();
-  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  // The list scrolls as the card moves, so look for the first card again at each step.
+  // The list may scroll as the card moves, so look for the first card again at each step.
   for (let i = 0; i < 40; i++) {
     if ((await order())[0] === 'saturator') break;
     await eq.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -45,15 +40,55 @@ export default async function ({ page, shot }) {
   await grip.press('ArrowDown');
   assert.deepEqual(await order(), ['eq', 'saturator', 'compressor', 'cut', 'delay', 'reverb']);
 
-  // Four or fewer controls until More.
-  const card = page.getByRole('region', { name: 'Compressor' });
-  assert.equal(await card.locator('input[type=range]').count(), 4);
-  await card.getByRole('button', { name: 'More' }).click();
-  assert.equal(await card.locator('input[type=range]').count(), 6);
-  await card.getByLabel('Level').fill('-30');
+  const back = page.getByRole('button', { name: 'Back to the rack' });
+  const open = (name) => page.getByRole('button', { name: `Open ${name}`, exact: true }).click();
 
-  await page.getByRole('button', { name: 'Play' }).click();
-  await page.getByRole('region', { name: 'Meters' }).scrollIntoViewIfNeeded();
+  // A knob by arrow keys, number pad, dragging and double-tap, and the two settings A and B.
+  await open('Compressor');
+  const level = page.getByRole('slider', { name: 'Level' });
+  await level.press('ArrowUp');
+  assert.equal((await effect('compressor')).p[0], -17.5);
+  await page.getByRole('button', { name: 'Type Level' }).click();
+  const pad = page.getByRole('dialog', { name: 'Set Level' });
+  for (const key of ['3', '0', '±']) await pad.getByRole('button', { name: key, exact: true }).click();
+  await pad.getByRole('button', { name: 'OK' }).click();
+  assert.equal(await level.getAttribute('aria-valuetext'), '-30.0 dB');
+  assert.equal((await effect('compressor')).p[0], -30);
+
+  const ratio = page.getByRole('slider', { name: 'Ratio' });
+  const dial = await ratio.boundingBox();
+  const at = { x: dial.x + dial.width / 2, y: dial.y + dial.height / 2 };
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x, at.y - dial.height, { steps: 10 });
+  await page.mouse.up();
+  assert.ok((await effect('compressor')).p[1] > 6, 'dragging up raises it');
+  await page.mouse.click(at.x, at.y);
+  await page.mouse.click(at.x, at.y);
+  assert.equal((await effect('compressor')).p[1], 3, 'two taps reset it');
+  if (size.mouse) {
+    await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(100);
+    assert.equal((await effect('compressor')).p[1], 4, 'two notches up raise it two steps');
+    await page.mouse.wheel(0, 200);
+  }
+
+  const sides = page.getByRole('button', { name: /^Compare settings A and B/ });
+  await sides.click();
+  await level.press('Home');
+  assert.equal((await effect('compressor')).p[0], -48);
+  await sides.click();
+  assert.equal((await effect('compressor')).p[0], -30, 'A was kept');
+  await sides.click();
+  assert.equal((await effect('compressor')).p[0], -48, 'and so was B');
+  await sides.click();
+  await page.getByRole('button', { name: 'Opto' }).click();
+  assert.equal((await effect('compressor')).p[4], 2);
+  await shot('face');
+  await back.click();
+
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await screen(page, 'Master');
   const reading = async (id) => Number(await page.getByTestId(id).innerText());
   await page.waitForTimeout(1500);
   const before = await reading('lufs');
@@ -62,24 +97,41 @@ export default async function ({ page, shot }) {
   await shot('effects-meters');
 
   // A high cut at 1 kHz leaves a 440 Hz tone; a low cut at 1 kHz nearly removes it.
-  const cut = page.getByRole('region', { name: 'Low and high cut' });
-  await cut.getByLabel('Low cut').fill('1000');
-  await cut.getByLabel('Slope').selectOption('48');
-  await cut.getByRole('button', { name: 'Low and high cut on' }).scrollIntoViewIfNeeded();
+  await screen(page, 'Rack');
+  await open('Low and high cut');
+  await page.getByRole('button', { name: 'Type Low cut' }).click();
+  await page.keyboard.type('1000');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '48 dB per octave' }).click();
+  assert.deepEqual((await effect('cut')).p.slice(0, 3), [1000, 20000, 48]);
+  await back.click();
   for (const name of ['EQ', 'Saturation', 'Compressor', 'Spatial delay', 'Space reverb']) {
     await page.getByRole('button', { name: `${name} on` }).click();
   }
+  await screen(page, 'Master');
   await page.waitForTimeout(1500);
   assert.ok((await reading('lufs')) < before - 15, 'the low cut is heard');
+  await screen(page, 'Rack');
   await page.getByRole('button', { name: 'Low and high cut on' }).click();
+  await screen(page, 'Master');
   await page.waitForTimeout(1000);
   assert.ok((await reading('lufs')) > before - 8, 'and switching it off brings the tone back');
-  assert.equal(await page.getByTestId('transport').getAttribute('data-stalls'), '0');
+  assert.equal(await transport(page, 'stalls'), '0');
 
-  await page.getByRole('region', { name: 'EQ' }).scrollIntoViewIfNeeded();
-  await shot('effects');
+  await screen(page, 'Rack');
+  await shot('rack');
   await page.getByRole('button', { name: 'Remove EQ' }).click();
   assert.ok(!(await order()).includes('eq'));
   await page.getByRole('button', { name: 'Undo' }).click();
   assert.ok((await order()).includes('eq'), 'undo brings it back');
+
+  // On a desk: space plays and pauses, and the numbers change screen.
+  if (size.mouse) {
+    await page.keyboard.press(' ');
+    await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
+    await page.keyboard.press('1');
+    await page.getByTestId('space').waitFor();
+    await page.keyboard.press('r');
+    assert.equal(await page.getByRole('button', { name: 'Record' }).getAttribute('aria-pressed'), 'true');
+  }
 }

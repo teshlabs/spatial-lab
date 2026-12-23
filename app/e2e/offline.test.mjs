@@ -1,5 +1,6 @@
 // After one visit the app opens and plays with the server gone, and Chrome would install it.
 import assert from 'node:assert/strict';
+import { screen } from './app.mjs';
 import { serve } from './serve.mjs';
 
 export default async function ({ page, context, shot }) {
@@ -21,12 +22,12 @@ export default async function ({ page, context, shot }) {
   assert.doesNotMatch(await page.content(), /id="app"/);
   assert.match(await page.innerText('body'), /Redistribution|License/i);
   await page.goto(`${server.url}index.html`);
-  await page.getByRole('button', { name: 'Demo song' }).click();
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play the demo' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(2500);
   assert.equal(await page.getByTestId('transport').getAttribute('data-stalls'), '0');
   assert.equal(await page.evaluate(() => crossOriginIsolated), true);
   await shot('offline');
-  await page.getByRole('button', { name: 'Effects', exact: true }).click();
+  await screen(page, 'Master');
   assert.ok(Number(await page.getByTestId('lufs').innerText()) > -35, 'it is playing');
 }

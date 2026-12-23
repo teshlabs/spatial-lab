@@ -21,15 +21,23 @@ export interface Transport {
   lateMisses: number;
   /** Highest output sample since the last report, in dB. */
   peakDb: number;
+  /** The same for each ear, left then right. */
+  ears: [number, number];
   /** Loudness over the last 400 ms, and highest true peak since the last report, in dB. */
   lufs: number;
   truePeak: number;
 }
 
+export const STOPPED: Transport = {
+  frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, lateMisses: -1,
+  peakDb: -120, ears: [-120, -120], lufs: -Infinity, truePeak: -120,
+};
+
 export class Player {
   private context: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private analyser: AnalyserNode | null = null;
+  private sides: AnalyserNode[] = [];
   private starting: Promise<void> | null = null;
   private reader = new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' });
   private generation = 0;
@@ -76,12 +84,37 @@ export class Player {
       const analyser = context.createAnalyser();
       analyser.fftSize = this.samples.length;
       node.connect(analyser).connect(context.destination);
+      const split = context.createChannelSplitter(2);
+      node.connect(split);
+      this.sides = [0, 1].map((ear) => {
+        const meter = context.createAnalyser();
+        meter.fftSize = this.samples.length;
+        split.connect(meter, ear);
+        return meter;
+      });
       this.context = context;
       this.node = node;
       this.analyser = analyser;
     })();
     this.starting.catch(() => (this.starting = null));
     return this.starting;
+  }
+
+  /** Browsers let sound start only from a touch or a key, so the first one does it. */
+  wake(): void {
+    this.start()
+      .then(() => this.context?.resume())
+      .then(() => {
+        if (!this.wanted) this.rest();
+      })
+      // Loading a song starts it again and reports what is wrong.
+      .catch(() => {});
+  }
+
+  /** Lets the tails ring out, then stops the audio thread to save the battery. */
+  private rest(): void {
+    clearTimeout(this.idle);
+    this.idle = setTimeout(() => void this.context?.suspend(), 3000);
   }
 
   private send(message: ToWorklet) {
@@ -112,13 +145,17 @@ export class Player {
   private fromWorklet(message: FromWorklet) {
     if (message.type === 'load') return this.keepUp(message.load);
     if (message.type !== 'position') return;
-    this.analyser!.getFloatTimeDomainData(this.samples);
-    let peak = 0;
-    for (const v of this.samples) peak = Math.max(peak, Math.abs(v));
+    const ears = this.sides.map((meter) => {
+      meter.getFloatTimeDomainData(this.samples);
+      let peak = 0;
+      for (const v of this.samples) peak = Math.max(peak, Math.abs(v));
+      return 20 * Math.log10(Math.max(peak, 1e-6));
+    }) as [number, number];
     this.lastFrame = { frame: message.frame, at: performance.now(), running: message.playing && !message.waiting };
     this.onTransport({
       ...message,
-      peakDb: 20 * Math.log10(Math.max(peak, 1e-6)),
+      peakDb: Math.max(...ears),
+      ears,
       truePeak: 20 * Math.log10(Math.max(message.truePeak, 1e-6)),
     });
   }
@@ -212,9 +249,7 @@ export class Player {
     this.wanted = false;
     this.setLevel(0);
     this.send({ type: 'pause' });
-    // Let the tails ring out, then stop the audio thread to save the battery.
-    clearTimeout(this.idle);
-    this.idle = setTimeout(() => void this.context?.suspend(), 3000);
+    this.rest();
   }
 
   seek(frame: number): void {

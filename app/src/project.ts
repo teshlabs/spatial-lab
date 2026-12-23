@@ -46,9 +46,35 @@ export interface Frozen {
   made: string;
 }
 
+export const KINDS = ['voice', 'drum', 'bass', 'keys', 'string', 'effect'] as const;
+export type Kind = (typeof KINDS)[number];
+
+/** The colours a sound can be shown in. */
+export const COLOURS = ['#f0b98d', '#d98b4e', '#e0b04c', '#c9cf7a', '#8fc0a0', '#c7a3cf'] as const;
+
+/** What a kind of sound does in a mix, for comparing with published work. */
+export const KIND_ROLE: Record<Kind, Role> = {
+  voice: 'spotlight', drum: 'percussion', bass: 'foundation',
+  keys: 'accompanying_parts', string: 'accompanying_parts', effect: 'atmosphere',
+};
+
+/** A name from a file's name: no extension, track number or underscores. */
+export function cleanName(file: string): string {
+  const stem = file.replace(/\.[^.]*$/, '');
+  const spaced = stem.replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // A track number is up to two digits, or starts with a nought, so that "808 bass" keeps its name.
+  const name = spaced.replace(/^(0\d{0,2}|[1-9]\d?)( ?- ?| )(?=\D)/, '');
+  return name ? name[0]!.toUpperCase() + name.slice(1) : stem;
+}
+
 export interface Sound {
   id: string;
   name: string;
+  /** The file it came from, as it was named. */
+  file: string;
+  /** What it is, if the person has said. */
+  kind: Kind | null;
+  colour: string;
   channels: 1 | 2;
   /** The recordings it has, each with its number of channels. */
   takes: AudioRef[];
@@ -205,7 +231,10 @@ export function applyMix(p: Project, mix: Mix): void {
   }
 }
 
-export const sameMix = (a: Mix, b: Mix): boolean => JSON.stringify(a) === JSON.stringify(b);
+export const sameMix = (a: Mix, b: Mix): boolean => heard(a) === heard(b);
+
+// The setting that A|B is holding aside makes no difference to what is heard.
+const heard = (mix: Mix) => JSON.stringify(mix, (key, value) => (key === 'b' || key === 'side' ? undefined : value));
 
 export function guessRole(name: string): Role {
   const n = name.toLowerCase();
@@ -225,10 +254,13 @@ export const wholeClip = (ref: AudioRef): Clip =>
  * Every sound starts in front at one metre, so that each placement is the mixer's own
  * and never a default the app chose.
  */
-export function newSound(ref: AudioRef, name: string): Sound {
+export function newSound(ref: AudioRef, name: string, number = 0, file = name): Sound {
   return {
     id: ref.id,
     name,
+    file,
+    kind: null,
+    colour: COLOURS[number % COLOURS.length]!,
     channels: ref.channels,
     takes: [{ id: ref.id, channels: ref.channels, frames: ref.frames }],
     clips: [wholeClip(ref)],
@@ -251,7 +283,8 @@ export function newSound(ref: AudioRef, name: string): Sound {
 
 export const dbToGain = (db: number): number => Math.pow(10, db / 20);
 
-export const inserts = (s: Sound): Effect[] => s.effects.filter((e) => !isSend(e.type));
+export const inserts = (s: Sound): Effect[] =>
+  s.effects.filter((e) => !isSend(e.type)).map(({ type, on, p }) => ({ type, on, p }));
 
 export const isInsertLane = (lane: Lane): boolean => {
   const [fx, type] = lane.control.split('.');

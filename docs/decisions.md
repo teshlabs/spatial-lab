@@ -280,5 +280,26 @@ contents. A new version takes over only when every open page has closed, so a se
 never left asking for files that are gone. There is no update prompt: closing the app and opening it
 again is enough.
 
+## One landscape layout, scaled
+Every screen is drawn for 915 by 412, a phone held sideways, and scaled as a whole to the window, so
+controls keep their places and proportions on any phone. Spare width or height goes to the panel that
+can use it. A phone held upright is asked to turn. At 780 by 340 the scale is 0.83, so a 40 px
+control is 33 px there.
+
+## Textures baked, needles drawn
+The wood, the brushed metal, the knob cap and the icons are drawn once by `app/scripts/bake.mjs` and
+loaded as images, because SVG noise and lighting are too slow to run on a phone. The fonts are served
+from the app, in three subsets, of which the vietnamese one holds the dotted letters Yoruba uses,
+with their licence beside them.
+
+## Loading stems
+A name is the file's name without its extension, underscores or track number. The type is left for
+the person to say, not guessed, and saying it sets the role written to the decision file. Colours go
+round in turn and can be changed.
+
+## A|B
+An effect keeps the setting not in use beside the one that is. It takes no part in comparing kept
+mixes or in naming a frozen render, since it is not heard.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

@@ -2,7 +2,7 @@
   // Whole mixes held for quick comparison. Tap an empty letter to keep the mix there, tap a full
   // one to go back to it, hold it to replace it.
   import { captureMix, sameMix, type Mix, type Project } from '../project.ts';
-  import { app, keepSnapshot, recallSnapshot, undo } from '../state.svelte.ts';
+  import { app, keepSnapshot, recallSnapshot } from '../state.svelte.ts';
 
   const HOLD_MS = 600;
   const letters = ['A', 'B', 'C', 'D'];
@@ -49,28 +49,24 @@
         onclick={() => tap(slot)}>{letter}</button
       >
     {/each}
-    <button aria-label="Undo" disabled={!app.undoable} onclick={undo}>↶</button>
   </div>
 {/if}
 
 <style>
   .snapshots {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 6px;
-    padding: 0 12px 8px;
+    display: flex;
+    gap: 2px;
   }
   button {
+    width: 40px;
+    padding: 0;
     user-select: none;
   }
-  button:not([aria-pressed]),
   button[aria-pressed='false']:not(.kept) {
     color: var(--muted);
-    border-style: dashed;
-  }
-  button[aria-label='Undo'] {
-    border-style: solid;
-    color: var(--text);
+    background: none;
+    border: 1px dashed var(--line);
+    box-shadow: none;
   }
   .kept {
     border-color: var(--amber);

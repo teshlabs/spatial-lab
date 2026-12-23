@@ -20,10 +20,12 @@
 
 {#if open}
   <div class="reasons" role="group" aria-label="Why did you change {name}?">
-    <div class="muted">Why {name}?</div>
+    <div class="ask">Why did you change {name}?</div>
     <div class="chips">
       {#each REASONS as reason}
-        <button aria-pressed={open.reason.includes(reason)} onclick={() => toggle(reason)}>{label(reason)}</button>
+        <button aria-label={label(reason)} aria-pressed={open.reason.includes(reason)} onclick={() => toggle(reason)}
+          >{reason === 'space for vox' ? 'For vox' : label(reason)}</button
+        >
       {/each}
       <button aria-pressed={!!open.note} aria-expanded={noting} onclick={() => (noting = !noting)}>Note</button>
     </div>
@@ -42,24 +44,28 @@
 {/if}
 
 <style>
-  .reasons {
-    margin-bottom: 6px;
-  }
-  .muted {
-    font-size: 12px;
+  .ask {
+    margin-bottom: 3px;
+    font-size: 13px;
+    color: var(--muted);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   /* All in sight, so that each reason is one tap. */
   .chips {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    gap: 4px;
   }
   .chips button {
-    padding: 0 4px;
+    min-width: 0;
+    padding: 0 2px;
     font-size: 14px;
   }
   input {
+    box-sizing: border-box;
     width: 100%;
-    margin-top: 6px;
+    margin-top: 4px;
   }
 </style>
