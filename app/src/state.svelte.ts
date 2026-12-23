@@ -2,21 +2,22 @@
 // can be undone.
 import { Player, type Transport } from './audio/player.ts';
 import { engineAssets } from './audio/assets.ts';
-import { MAX_SOUNDS, RATE } from './audio/engine.ts';
+import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
+import { MASTER, REVERB } from './effects.ts';
 import { History } from './history.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import { applyMix, captureMix, newSound, songFrames, type Project, type Side } from './project.ts';
-import { deleteAudio, deleteProject, exportHandle, listProjects, loadProject, saveProject } from './storage/opfs.ts';
+import { audioHandle, deleteAudio, deleteProject, exportHandle, listProjects, loadProject, saveProject } from './storage/opfs.ts';
 
 export const player = new Player();
 
 export const app = $state({
   project: null as Project | null,
   projects: [] as Project[],
-  transport: { frame: 0, playing: false, waiting: false, stalls: 0, peakDb: -120 } as Transport,
+  transport: { frame: 0, playing: false, waiting: false, stalls: 0, peakDb: -120, lufs: -Infinity, truePeak: -120 } as Transport,
   /** What is being imported, as a line to show. */
   busy: '',
   problems: [] as string[],
@@ -199,7 +200,7 @@ async function show(project: Project) {
   app.side = 'space';
   app.trim = { space: 0, stereo: 0 };
   app.project = project;
-  app.transport = { frame: 0, playing: false, waiting: false, stalls: 0, peakDb: -120 };
+  app.transport = { frame: 0, playing: false, waiting: false, stalls: 0, peakDb: -120, lufs: -Infinity, truePeak: -120 };
   await loadAudio(app.project);
 }
 
@@ -279,6 +280,8 @@ export async function createSong(list: FileList) {
     layout: 'free',
     snapshots: [null, null, null, null],
     decisions: [],
+    reverb: { ...REVERB },
+    master: { ...MASTER },
   };
   // Saved before the audio, so that an import cut short still shows up and can be deleted.
   await saveProject(project);
@@ -301,6 +304,24 @@ export async function addSounds(list: FileList) {
   forgetHistory();
   const added = await importFiles(project.id, audioFiles(list).slice(0, room));
   project.sounds.push(...added.map((d) => newSound(d, d.name)));
+  await saveProject($state.snapshot(project) as Project);
+  await loadAudio(project);
+}
+
+/** Adds ten seconds of a test signal as a sound, for checking the chain and the earphones. */
+export async function addSignal(kind: Signal) {
+  const project = app.project!;
+  if (project.sounds.length >= MAX_SOUNDS) return;
+  player.stop();
+  matcher.stop();
+  forgetHistory();
+  const { wasm } = await engineAssets();
+  const audio = testSignal(instantiate(new WebAssembly.Module(wasm)), kind, RATE * 10);
+  const id = crypto.randomUUID();
+  const out = await (await audioHandle(project.id, id, true)).createWritable();
+  await out.write(audio);
+  await out.close();
+  project.sounds.push(newSound({ id, channels: 1, frames: audio.length }, kind));
   await saveProject($state.snapshot(project) as Project);
   await loadAudio(project);
 }

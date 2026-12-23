@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app, close, edit, undo } from '../state.svelte.ts';
+  import Effects from './Effects.svelte';
   import Mix from './Mix.svelte';
   import Reasons from './Reasons.svelte';
   import Snapshots from './Snapshots.svelte';
@@ -7,7 +8,7 @@
   import Switch from './Switch.svelte';
   import Transport from './Transport.svelte';
 
-  let tab = $state<'space' | 'mix'>('space');
+  let tab = $state<'space' | 'mix' | 'effects'>('space');
 
   // Two fingers tapped together, anywhere, undo the last change.
   const fingers = new Map<number, { x: number; y: number }>();
@@ -72,7 +73,7 @@
 
     <main>
       {#if app.side === 'stereo'}<p class="muted note">Playing Stereo. Placements are heard in Space.</p>{/if}
-      {#if tab === 'space'}<Space />{:else}<Mix />{/if}
+      {#if tab === 'space'}<Space />{:else if tab === 'mix'}<Mix />{:else}<Effects />{/if}
     </main>
 
     <footer>
@@ -81,6 +82,7 @@
       <nav aria-label="Screens">
         <button aria-current={tab === 'space'} onclick={() => (tab = 'space')}>Space</button>
         <button aria-current={tab === 'mix'} onclick={() => (tab = 'mix')}>Mix</button>
+        <button aria-current={tab === 'effects'} onclick={() => (tab = 'effects')}>Effects</button>
       </nav>
     </footer>
   </div>

@@ -1,6 +1,7 @@
 // A song as it is saved: the imported sounds and every mixing decision applied to them.
 import type { Layout, Mode, SourceSettings } from './audio/engine.ts';
 import type { Decision } from './decisions.ts';
+import { isSend, MASTER, REVERB, type Effect, type Master, type Reverb } from './effects.ts';
 import type { MotionPoint } from './motion.ts';
 
 /** The roles used by published work on automatic upmixing, so mixes can be compared. */
@@ -28,6 +29,7 @@ export interface Sound extends AudioRef {
   solo: boolean;
   /** Recorded movement. While present it decides where the sound is. */
   motion: MotionPoint[] | null;
+  effects: Effect[];
 }
 
 export interface Project {
@@ -44,28 +46,39 @@ export interface Project {
   /** Whole mixes kept under A, B, C and D. */
   snapshots: (Mix | null)[];
   decisions: Decision[];
+  reverb: Reverb;
+  master: Master;
 }
 
 /** Everything about how a song is mixed, apart from what its sounds are called and are. */
 export interface Mix {
   layout: Layout;
+  reverb: Reverb;
+  master: Master;
   sounds: Pick<Sound, 'id' | (typeof MIXED)[number]>[];
 }
 
-const MIXED = ['azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'lockLevel', 'mute', 'solo', 'motion'] as const;
+const MIXED = ['azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'lockLevel', 'mute', 'solo', 'motion', 'effects'] as const;
 
 /** Fills in what songs saved by earlier versions do not have. */
 export function upgrade(p: Project): Project {
   p.layout ??= 'free';
   p.snapshots ??= [null, null, null, null];
   p.decisions ??= [];
-  for (const s of p.sounds) s.motion ??= null;
+  p.reverb ??= { ...REVERB };
+  p.master ??= { ...MASTER };
+  for (const s of p.sounds) {
+    s.motion ??= null;
+    s.effects ??= [];
+  }
   return p;
 }
 
 export function captureMix(p: Project): Mix {
   return {
     layout: p.layout,
+    reverb: { ...p.reverb },
+    master: { ...p.master },
     sounds: p.sounds.map((s) => structuredClone(Object.fromEntries([['id', s.id], ...MIXED.map((k) => [k, s[k]])]))) as Mix['sounds'],
   };
 }
@@ -73,6 +86,8 @@ export function captureMix(p: Project): Mix {
 /** Sounds added since the mix was kept stay as they are. */
 export function applyMix(p: Project, mix: Mix): void {
   p.layout = mix.layout;
+  p.reverb = { ...(mix.reverb ?? REVERB) };
+  p.master = { ...(mix.master ?? MASTER) };
   for (const kept of mix.sounds) {
     const sound = p.sounds.find((s) => s.id === kept.id);
     if (sound) Object.assign(sound, structuredClone(kept));
@@ -110,6 +125,7 @@ export function newSound(ref: AudioRef, name: string): Sound {
     mute: false,
     solo: false,
     motion: null,
+    effects: [],
   };
 }
 
@@ -127,13 +143,17 @@ export interface Render {
   layout: Layout;
   settings: SourceSettings[];
   paths: (MotionPoint[] | null)[];
+  effects: Effect[][];
+  reverb: Reverb;
+  master: Master;
 }
 
 const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lockLevel: true } as const;
 
 /**
  * Space is the mix as placed. Stereo is the producer's own stereo mix or, without one, the
- * sounds at their fader levels with nothing placed. `trimDb` is the loudness match.
+ * sounds at their fader levels with their inserts but nothing placed, no delay, no reverb and
+ * no master push. `trimDb` is the loudness match.
  */
 export function render(p: Project, side: Side, trimDb = 0): Render {
   const soloed = p.sounds.some((s) => s.solo);
@@ -154,9 +174,11 @@ export function render(p: Project, side: Side, trimDb = 0): Render {
       : { ...PLAIN, gain: p.reference ? 0 : heard(s) },
   );
   const paths = p.sounds.map((s) => (space ? s.motion : null));
+  const effects = p.sounds.map((s) => (space ? s.effects : s.effects.filter((e) => !isSend(e.type))));
   if (p.reference) {
     settings.push({ ...PLAIN, gain: space ? 0 : trim });
     paths.push(null);
+    effects.push([]);
   }
-  return { layout: space ? p.layout : 'free', settings, paths };
+  return { layout: space ? p.layout : 'free', settings, paths, effects, reverb: p.reverb, master: space ? p.master : MASTER };
 }

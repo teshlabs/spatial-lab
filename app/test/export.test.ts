@@ -7,6 +7,7 @@ import { BLOCK, Engine, RATE } from '../src/audio/engine.ts';
 import { filterFiles, parseFilter, type FilterSet } from '../src/audio/filters.ts';
 import type { ReaderToWorklet, ToWorklet, WorkletToReader } from '../src/audio/messages.ts';
 import { decodeChannel, readWavHeader } from '../src/audio/wav.ts';
+import { newEffect } from '../src/effects.ts';
 import { exportWav, TAIL } from '../src/export/render.ts';
 import { pack } from '../src/motion.ts';
 import { newSound, render, songFrames, tracks, upgrade, type Project } from '../src/project.ts';
@@ -61,6 +62,10 @@ function song(): Project {
   p.sounds[0]!.motion = [{ t: 0, x: 0, y: 1.5, z: 0 }, { t: 1.2, x: -1.5, y: 0, z: 0.5 }, { t: 2.4, x: 0, y: -1.5, z: 0 }];
   Object.assign(p.sounds[1]!, { mode: 'wide', azimuth: -50, distance: 2, gainDb: -4 });
   p.layout = '7.1.4';
+  p.sounds[0]!.effects = [newEffect('compressor'), newEffect('saturator'), newEffect('reverb')];
+  p.sounds[1]!.effects = [newEffect('eq'), newEffect('cut'), newEffect('delay')];
+  p.sounds[0]!.effects[0]!.p[0] = -40;
+  p.master.pushDb = 6;
   return p;
 }
 
@@ -94,9 +99,11 @@ test('the export is what playback plays', async () => {
   };
   send({ type: 'reader', port: reader as unknown as MessagePort });
   send({ type: 'load', generation: 1, channels: [1, 2], length: frames });
-  const { settings, paths, layout } = render(p, 'space');
+  const { settings, paths, layout, effects, reverb, master } = render(p, 'space');
   send({ type: 'sources', settings });
   send({ type: 'layout', layout });
+  send({ type: 'master', reverb, master });
+  effects.forEach((list, index) => send({ type: 'effects', index, effects: list }));
   paths.forEach((path, index) => send({ type: 'path', index, packed: pack(path ?? []) }));
 
   const output = [[new Float32Array(BLOCK), new Float32Array(BLOCK)]];
@@ -108,7 +115,12 @@ test('the export is what playback plays', async () => {
   for (let i = 0; i < 200; i++) await step();
   send({ type: 'play' });
 
-  const late = new Engine(new WebAssembly.Module(wasm), filters).latency;
+  // The saturator adds its delay to the limiter's.
+  const probe = new Engine(new WebAssembly.Module(wasm), filters);
+  probe.setSource(0, 1, settings[0]!);
+  probe.setEffects(0, effects[0]!);
+  const late = probe.latency;
+  assert.equal(late, 263 + 31);
   let worst = 0;
   let loudest = 0;
   for (let position = 0; position < frames; position += BLOCK) {

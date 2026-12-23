@@ -14,6 +14,9 @@ export interface Transport {
   stalls: number;
   /** Highest output sample since the last report, in dB. */
   peakDb: number;
+  /** Loudness over the last 400 ms, and highest true peak since the last report, in dB. */
+  lufs: number;
+  truePeak: number;
 }
 
 export class Player {
@@ -28,6 +31,7 @@ export class Player {
   private superseded: () => void = () => {};
   /** What the audio thread was last told, so unchanged paths are not sent on every touch. */
   private sentPaths: string[] = [];
+  private sentEffects: string[] = [];
   private lastFrame = { frame: 0, at: 0, running: false };
 
   onTransport: (t: Transport) => void = () => {};
@@ -68,7 +72,11 @@ export class Player {
     let peak = 0;
     for (const v of this.samples) peak = Math.max(peak, Math.abs(v));
     this.lastFrame = { frame: message.frame, at: performance.now(), running: message.playing && !message.waiting };
-    this.onTransport({ ...message, peakDb: 20 * Math.log10(Math.max(peak, 1e-6)) });
+    this.onTransport({
+      ...message,
+      peakDb: 20 * Math.log10(Math.max(peak, 1e-6)),
+      truePeak: 20 * Math.log10(Math.max(message.truePeak, 1e-6)),
+    });
   }
 
   async load(project: Project): Promise<void> {
@@ -93,15 +101,23 @@ export class Player {
     if (generation !== this.generation) return;
     this.send({ type: 'short', on: loadSettings().shortFilters });
     this.sentPaths = [];
+    this.sentEffects = [];
     this.lastFrame = { frame: 0, at: 0, running: false };
     this.send({ type: 'load', generation, channels: tracks(project).map((s) => s.channels), length: songFrames(project) });
   }
 
   /** Sends the current settings of every sound. Cheap enough to call on every touch. */
   apply(project: Project, side: Side, trimDb: number): void {
-    const { layout, settings, paths } = render(project, side, trimDb);
+    const { layout, settings, paths, effects, reverb, master } = render(project, side, trimDb);
     this.send({ type: 'sources', settings });
     this.send({ type: 'layout', layout });
+    this.send({ type: 'master', reverb, master });
+    effects.forEach((list, index) => {
+      const key = JSON.stringify(list);
+      if ((this.sentEffects[index] ?? '[]') === key) return;
+      this.sentEffects[index] = key;
+      this.send({ type: 'effects', index, effects: list });
+    });
     paths.forEach((path, index) => {
       const packed = pack(path ?? []);
       const key = packed.join();
@@ -117,6 +133,12 @@ export class Player {
     if (!running) return frame;
     const delay = (this.context?.outputLatency ?? 0) + (this.context?.baseLatency ?? 0);
     return Math.max(0, frame + Math.min(0.1, (performance.now() - at) / 1000) * RATE - delay * RATE);
+  }
+
+  /** The level at each frequency of what is playing, in dB, for drawing. */
+  spectrum(out: Float32Array<ArrayBuffer>): boolean {
+    this.analyser?.getFloatFrequencyData(out);
+    return !!this.analyser;
   }
 
   async play(): Promise<void> {

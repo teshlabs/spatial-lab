@@ -28,6 +28,11 @@ note. "Save decision file" writes the changes and their reasons as JSON.
 "Render WAV files" makes a binaural and a stereo file, 24-bit at 48 kHz, at matched loudness, with
 the full room even on a device that mixes with the short filters.
 
+The Effects screen gives each sound an EQ, low and high cut, compressor (Clean, FET or Opto),
+saturation, spatial delay and a send to the space reverb, with a limiter, loudness and true peak
+meters and a spectrum for the whole song. Inserts can be dragged into any order. Each effect has a
+short note beside its code in `engine/effects`.
+
 ## Build and test
 
 You need a C++17 compiler, CMake, Node 22 and Emscripten 7.0.5. Once:

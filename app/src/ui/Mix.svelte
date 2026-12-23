@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { MODES, type Mode } from '../audio/engine.ts';
+  import { MODES, SIGNALS, type Mode, type Signal } from '../audio/engine.ts';
   import { ROLES, type Role, type Sound } from '../project.ts';
-  import { addSounds, app, downloadDecisions, edit, exportSong, saveExport, seconds, setReference } from '../state.svelte.ts';
+  import { addSignal, addSounds, app, downloadDecisions, edit, exportSong, saveExport, seconds, setReference } from '../state.svelte.ts';
   import FileButton from './FileButton.svelte';
 
   const QUIETEST = -60;
@@ -73,6 +73,17 @@
       testid="add-mix"
       onfiles={setReference}
     />
+    <select
+      aria-label="Add a test signal"
+      value=""
+      onchange={(e) => {
+        if (e.currentTarget.value) void addSignal(e.currentTarget.value as Signal);
+        e.currentTarget.value = '';
+      }}
+    >
+      <option value="">Add test signal</option>
+      {#each SIGNALS as signal}<option value={signal}>{signal}</option>{/each}
+    </select>
   </div>
   <p class="muted">
     {app.project.reference

@@ -1,5 +1,6 @@
 // The one wrapper around the WebAssembly engine. The audio thread and the export worker both
 // use it, so what is heard and what is exported go through the same code.
+import { FX, PARAMS, type Effect, type Master, type Reverb } from '../effects.ts';
 import type { FilterSet } from './filters.ts';
 
 export const BLOCK = 128;
@@ -10,6 +11,9 @@ export const MAX_SOURCES = MAX_SOUNDS + 1;
 
 export const MODES = ['dry', 'near', 'room', 'wide'] as const;
 export type Mode = (typeof MODES)[number];
+
+export const SIGNALS = ['sine', 'sweep', 'pink noise', 'clicks'] as const;
+export type Signal = (typeof SIGNALS)[number];
 
 export const LAYOUTS = ['free', '5.1', '7.1', '7.1.4'] as const;
 export type Layout = (typeof LAYOUTS)[number];
@@ -60,6 +64,14 @@ export interface Exports {
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
   sl_latency(): number;
+  sl_effects_buffer(): number;
+  sl_set_effects(index: number, count: number): void;
+  sl_set_reverb(seconds: number, damping: number, predelayMs: number): void;
+  sl_set_master(pushDb: number, ceilingDb: number, releaseMs: number): void;
+  sl_set_high_quality(on: number): void;
+  sl_momentary_lufs(): number;
+  sl_take_true_peak(): number;
+  sl_generate(kind: number, out: number, frames: number, level: number): void;
   sl_path_buffer(): number;
   sl_set_path(index: number, count: number): void;
   sl_set_time(seconds: number): void;
@@ -88,6 +100,15 @@ export interface Meter {
   lufs(): number;
 }
 
+/** Mono test audio at 48 kHz, made by the engine's generator. */
+export function testSignal(wasm: Exports, kind: Signal, frames: number, level = 0.25): Float32Array<ArrayBuffer> {
+  const pointer = wasm.sl_alloc(frames);
+  wasm.sl_generate(SIGNALS.indexOf(kind), pointer, frames, level);
+  const out = new Float32Array(wasm.memory.buffer, pointer, frames).slice();
+  wasm.sl_free(pointer);
+  return out;
+}
+
 export class Engine {
   private readonly wasm: Exports;
   /** Views into the engine's memory, made once so the audio thread never allocates. */
@@ -95,6 +116,7 @@ export class Engine {
   readonly left: Float32Array;
   readonly right: Float32Array;
   private readonly pathBuffer: Float32Array;
+  private readonly effectBuffer: Float32Array;
 
   /** Synchronous, because the audio thread cannot wait. */
   constructor(module: WebAssembly.Module, filters: FilterSet) {
@@ -119,6 +141,7 @@ export class Engine {
     this.left = view(this.wasm.sl_output(0));
     this.right = view(this.wasm.sl_output(1));
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
+    this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
   }
 
   /** Samples by which the output trails the input. */
@@ -150,6 +173,39 @@ export class Engine {
 
   removeSource(index: number): void {
     this.wasm.sl_remove_source(index);
+  }
+
+  setEffects(index: number, effects: readonly Effect[]): void {
+    effects.forEach((effect, i) => {
+      const at = i * (2 + PARAMS);
+      this.effectBuffer[at] = FX.indexOf(effect.type);
+      this.effectBuffer[at + 1] = effect.on ? 1 : 0;
+      for (let k = 0; k < PARAMS; k++) this.effectBuffer[at + 2 + k] = effect.p[k] ?? 0;
+    });
+    this.wasm.sl_set_effects(index, effects.length);
+  }
+
+  setReverb(r: Reverb): void {
+    this.wasm.sl_set_reverb(r.seconds, r.damping, r.predelayMs);
+  }
+
+  setMaster(m: Master): void {
+    this.wasm.sl_set_master(m.pushDb, m.ceilingDb, m.releaseMs);
+  }
+
+  /** Export uses the finer setting of the effects that have one. */
+  setHighQuality(on: boolean): void {
+    this.wasm.sl_set_high_quality(on ? 1 : 0);
+  }
+
+  /** Loudness of the output over the last 400 ms. */
+  momentaryLufs(): number {
+    return this.wasm.sl_momentary_lufs();
+  }
+
+  /** The highest true peak of the output since the last call, as a gain. */
+  takeTruePeak(): number {
+    return this.wasm.sl_take_true_peak();
   }
 
   setShortFilters(on: boolean): void {

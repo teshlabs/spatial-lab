@@ -54,6 +54,7 @@ self.onmessage = async (event: MessageEvent<ExportRequest>) => {
       access.truncate(0);
       open.push(access);
     }
+    for (const engine of engines) engine.setHighQuality(true);
     const at = [0, 0];
     await exportWav(
       engines,

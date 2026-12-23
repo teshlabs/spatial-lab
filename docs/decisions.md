@@ -127,5 +127,20 @@ the start, and each file runs half a second past the song so tails are not clipp
 use the loudness match, ignore solo and respect mute. There is no dither, so the same project gives
 the same bytes every time; the rounding noise at 24 bits is far below hearing.
 
+## Effects
+A sound has at most one of each effect, so all their memory is taken up front and the audio thread
+never allocates. EQ, cut, compressor and saturation are inserts in any order, before the fader.
+Delay and reverb are sends after it. There are eight delay lines, so eight sounds can echo at once.
+One reverb serves the song and each sound has its own send.
+
+The limiter is the safety limiter, with a push into it and a lower ceiling if wanted. A limiter per
+sound would need 5 ms of look-ahead on that sound alone and pull it out of step with the rest.
+
+Saturation is oversampled, which takes 31 samples. While any sound has it, all the others are delayed
+by the same, so that stems that belong together stay together. Export uses four times the rate where
+playback uses twice, so a saturated sound differs from playback only in what folds back.
+
+Stereo keeps each sound's inserts and leaves out delay, reverb and the master push.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

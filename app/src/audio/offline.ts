@@ -5,6 +5,22 @@ import { BLOCK, type Engine } from './engine.ts';
 import { pack } from '../motion.ts';
 import type { Render } from '../project.ts';
 
+/** Puts each engine at the start of its render, with no tails left over. */
+export function configure(engines: Engine[], renders: Render[], channels: number[]): void {
+  engines.forEach((engine, e) => {
+    const { layout, settings, paths, effects, reverb, master } = renders[e]!;
+    engine.setReverb(reverb);
+    engine.setMaster(master);
+    engine.reset();
+    engine.setLayout(layout);
+    settings.forEach((s, i) => {
+      engine.setSource(i, channels[i]!, s);
+      engine.setPath(i, pack(paths[i] ?? []));
+      engine.setEffects(i, effects[i] ?? []);
+    });
+  });
+}
+
 /**
  * Renders frames `from` to `to` of a song through each engine, `engines[i]` playing
  * `renders[i]`, and calls `each` after every block with its first frame. Frames past the end
@@ -20,15 +36,7 @@ export async function renderBlocks(
   to: number,
   each: (position: number) => void,
 ): Promise<void> {
-  engines.forEach((engine, e) => {
-    const { layout, settings, paths } = renders[e]!;
-    engine.reset();
-    engine.setLayout(layout);
-    settings.forEach((s, i) => {
-      engine.setSource(i, channels[i]!, s);
-      engine.setPath(i, pack(paths[i] ?? []));
-    });
-  });
+  configure(engines, renders, channels);
   // Only the pieces in use are held, however long the song is.
   const chunks = new Map<number, Chunk>();
   const find = (index: number) => chunks.get(index) ?? null;

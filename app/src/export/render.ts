@@ -2,7 +2,7 @@
 // frame to half a second past the end.
 import type { Chunk } from '../audio/chunks.ts';
 import { BLOCK, RATE, type Engine } from '../audio/engine.ts';
-import { renderBlocks } from '../audio/offline.ts';
+import { configure, renderBlocks } from '../audio/offline.ts';
 import { putFrame, wavHeader } from '../audio/wav.ts';
 import type { Render } from '../project.ts';
 
@@ -22,16 +22,17 @@ export async function exportWav(
   progress: (done: number) => void,
 ): Promise<void> {
   const frames = length + TAIL;
-  // The limiter looks ahead, so the engine's output runs this far behind its input.
-  const late = engines[0]!.latency;
+  // The limiter looks ahead and the saturator filters, so each engine's output runs behind.
+  configure(engines, renders, channels);
+  const late = engines.map((e) => e.latency);
   const buffers = engines.map(() => new Uint8Array(RATE * 6));
   const filled = engines.map(() => 0);
   engines.forEach((_, e) => write(e, wavHeader(frames)));
 
-  await renderBlocks(engines, renders, channels, length, load, 0, frames + late, (position) => {
+  await renderBlocks(engines, renders, channels, length, load, 0, frames + Math.max(...late), (position) => {
     engines.forEach((engine, e) => {
       for (let i = 0; i < BLOCK; i++) {
-        const frame = position + i - late;
+        const frame = position + i - late[e]!;
         if (frame < 0 || frame >= frames) continue;
         putFrame(buffers[e]!, filled[e]!, engine.left[i]!, engine.right[i]!);
         filled[e]! += 6;

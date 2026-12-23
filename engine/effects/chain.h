@@ -44,6 +44,7 @@ class Chain {
   void clear() {
     for (int t = 0; t < kFxTypes; ++t) clearType(Fx(t));
     for (auto& d : align_) d.clear();
+    fresh_ = true;
   }
 
   const FxSlot* find(Fx type) const {
@@ -61,9 +62,10 @@ class Chain {
       const FxSlot& s = slot_[i];
       if (s.type >= kInserts) continue;
       float& wet = wet_[s.type];
-      const float from = wet, to = s.on ? 1.f : 0.f;
+      const float to = s.on ? 1.f : 0.f;
+      // After a reset an effect starts as set. Later, switching fades over one block.
+      const float from = fresh_ ? to : wet;
       wet = to;
-      // Switching on or off fades over one block.
       auto blend = [&](int k) { return from + (to - from) * float(k + 1) / float(n); };
       const bool idle = from == 0 && to == 0;
       switch (Fx(s.type)) {
@@ -106,6 +108,7 @@ class Chain {
         default: break;
       }
     }
+    fresh_ = false;
     if (align && !saturates())
       for (int c = 0; c < channels; ++c)
         for (int k = 0; k < n; ++k) {
@@ -171,6 +174,7 @@ class Chain {
   FxSlot slot_[kFxTypes];
   int count_ = 0;
   bool present_[kFxTypes] = {};
+  bool fresh_ = true;
   float wet_[kFxTypes] = {};
   Eq eq_[2];
   Cut lowCut_[2], highCut_[2];

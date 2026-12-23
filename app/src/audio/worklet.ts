@@ -69,6 +69,13 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'path':
         if (message.index < this.channels.length) this.engine.setPath(message.index, message.packed);
         break;
+      case 'effects':
+        if (message.index < this.channels.length) this.engine.setEffects(message.index, message.effects);
+        break;
+      case 'master':
+        this.engine.setReverb(message.reverb);
+        this.engine.setMaster(message.master);
+        break;
       case 'layout':
         this.engine.setLayout(message.layout);
         break;
@@ -197,6 +204,8 @@ class EngineProcessor extends AudioWorkletProcessor {
         playing: this.playing,
         waiting: this.waiting,
         stalls: this.stalls,
+        lufs: this.engine.momentaryLufs(),
+        truePeak: this.engine.takeTruePeak(),
       } satisfies FromWorklet);
     }
     return true;
