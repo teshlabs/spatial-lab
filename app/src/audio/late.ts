@@ -5,7 +5,8 @@
 // Browsers may render several blocks at once and then pause, so the worker is given as long as
 // it can have: the piece after the one playing is only looked for in that one's last two blocks,
 // which is where the fade out goes if it is not there.
-import { BLOCK, type Exports } from './engine.ts';
+import { BLOCK, instantiate, type Engine, type Exports } from './engine.ts';
+import type { FilterSet } from './filters.ts';
 
 export const LATE_BLOCK = 1024;
 /** How many samples into the room's tail the late part begins (engine/space/late_room.h). */
@@ -26,7 +27,9 @@ const CONTROL_BYTES = 8 * 4;
 const IN_FLOATS = IN_BLOCKS * FIELD * BLOCK;
 const OUT_FLOATS = OUT_CHUNKS * 2 * LATE_BLOCK;
 
-export const lateMemory = () => new SharedArrayBuffer(CONTROL_BYTES + (IN_FLOATS + OUT_FLOATS) * 4);
+const BYTES = CONTROL_BYTES + (IN_FLOATS + OUT_FLOATS) * 4;
+
+export const lateMemory = () => new SharedArrayBuffer(BYTES);
 
 const views = (memory: SharedArrayBuffer) => ({
   control: new Int32Array(memory, 0, 8),
@@ -178,3 +181,25 @@ export class LateServer {
     }
   }
 }
+
+/**
+ * The late tail worked out in step with an engine that is rendering to a file, by the same
+ * split as beside the audio thread and so by the same arithmetic. Nothing is shared or waited for.
+ */
+export function inStep(engine: Engine, module: WebAssembly.Module, filters: FilterSet) {
+  const memory = new ArrayBuffer(BYTES) as unknown as SharedArrayBuffer;
+  const { directLeft, directRight, ambientLeft, ambientRight } = filters;
+  const server = new LateServer(instantiate(module), [directLeft, directRight, ambientLeft, ambientRight], memory);
+  const reader = new LateReader(memory, engine.roomBus, engine.late);
+  engine.setLate(true);
+  return {
+    restart: () => reader.restart(),
+    before: () => reader.before(),
+    after: () => {
+      reader.after();
+      server.step();
+    },
+  };
+}
+
+export type Tail = ReturnType<typeof inStep>;

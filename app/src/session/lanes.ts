@@ -1,5 +1,5 @@
 // What a lane can move, and how its values are shown.
-import { EFFECTS, type FxType } from '../effects.ts';
+import { EFFECTS, inUse, type FxType } from '../effects.ts';
 import { describe, FARTHEST, NEAREST } from '../motion.ts';
 import type { Project, Sound } from '../project.ts';
 import { rows, type Row } from './view.ts';
@@ -57,7 +57,7 @@ export function laneValue(s: Sound, control: string): number {
 /** Every control of a sound that a lane can move. */
 export function laneChoices(s: Sound): string[] {
   const effects = s.effects.flatMap((e) =>
-    EFFECTS[e.type].controls.flatMap((c, i) => (c.choices ? [] : [`fx.${e.type}.${i}`])),
+    EFFECTS[e.type].controls.flatMap((c, i) => (c.choices || !inUse(e, i) ? [] : [`fx.${e.type}.${i}`])),
   );
   return [...Object.keys(PLACES), ...effects];
 }

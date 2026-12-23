@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '../copy.ts';
   import { onDestroy } from 'svelte';
   import { runCheck, type Progress, type Result } from '../check/run.ts';
   import { BUDGET_MS } from '../check/stats.ts';
@@ -39,7 +40,7 @@
 
   function setShort(on: boolean) {
     settings.shortFilters = on;
-    saveSettings($state.snapshot(settings));
+    saveSettings(copy(settings));
   }
 
   onDestroy(() => stop());

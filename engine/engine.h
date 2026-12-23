@@ -125,6 +125,22 @@ class Engine {
   // have missed, and drops the result; freezing a sound keeps it.
   void runInserts(int index, int count);
 
+  // Contour's screen: which band is being listened to on a sound, which sound is drawn, and
+  // the last Tap::kSize samples that went into and came out of its Contour, followed by how far
+  // each band's gain has moved.
+  static constexpr int kTapValues = 2 * contour::Tap::kSize + contour::kBands;
+  void listen(int index, int band) { sources_[index].effects.listen(band); }
+  void setTap(int index) {
+    if (index != tapped_) tap_.clear();
+    tapped_ = index;
+  }
+  void readTap(float* out) const {
+    tap_.read(out);
+    float* moves = out + 2 * contour::Tap::kSize;
+    if (tapped_ >= 0 && tapped_ < kMaxSources) sources_[tapped_].effects.contour().moves(moves);
+    else std::fill_n(moves, contour::kBands, 0.f);
+  }
+
   // Export runs the saturator at 4 times the sample rate instead of 2.
   void setHighQuality(bool on) { factor_ = on ? 4 : 2; }
 
@@ -251,6 +267,8 @@ class Engine {
   int speakerDirection_[SpeakerPanner::kSpeakers] = {};
   Limiter limiter_;
   SpeakerPanner panner_;
+  contour::Tap tap_;
+  int tapped_ = -1;
   Layout layout_ = Layout::Free;
   double time_ = 0;
   std::array<Source, kMaxSources> sources_;

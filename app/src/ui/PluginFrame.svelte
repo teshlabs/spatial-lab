@@ -4,7 +4,7 @@
   import type { Snippet } from 'svelte';
   import Mark from './Mark.svelte';
 
-  let { title, number, name, colour, side, frozen, on, onback, onswap, onfreeze, onon, children }: {
+  let { title, number, name, colour, side, frozen, on, onback, onswap, onfreeze, onon, presets, children }: {
     title: string;
     number: number;
     name: string;
@@ -18,8 +18,19 @@
     /** Missing where the plugin cannot be frozen, as for a send into the room. */
     onfreeze?: () => void;
     onon: () => void;
+    /**
+     * The plugin's presets, which of them the settings are (or were last), and whether they
+     * have been changed since. A face with presets draws its own title.
+     */
+    presets?: { names: string[]; at: string | undefined; changed: boolean; choose: (name: string) => void };
     children: Snippet;
   } = $props();
+
+  function step(by: number) {
+    const { names, at, choose } = presets!;
+    const from = names.indexOf(at ?? '');
+    choose(names[from < 0 ? (by > 0 ? 0 : names.length - 1) : (from + by + names.length) % names.length]!);
+  }
 </script>
 
 <section class="face" aria-label="{title} on {name}">
@@ -27,14 +38,31 @@
     <button class="back" aria-label="Back to the rack" onclick={onback}><Mark width={28} /></button>
     <span class="number" style:background={colour}>{number}</span>
     <span class="name">{name}</span>
-    <h1>{title}</h1>
+    {#if presets}
+      <h1 class="unseen">{title}</h1>
+      <div class="presets">
+        <button aria-label="Previous preset" disabled={frozen} onclick={() => step(-1)}>‹</button>
+        <select
+          aria-label="Preset"
+          disabled={frozen}
+          value={presets.changed ? '' : presets.at}
+          onchange={(e) => presets.choose(e.currentTarget.value)}
+        >
+          {#if presets.changed}<option value="">{presets.at ?? 'Your own'}, changed</option>{/if}
+          {#each presets.names as each}<option value={each}>{each}</option>{/each}
+        </select>
+        <button aria-label="Next preset" disabled={frozen} onclick={() => step(1)}>›</button>
+      </div>
+    {:else}
+      <h1>{title}</h1>
+    {/if}
     <button aria-label="Compare settings A and B, now {side}" disabled={frozen} onclick={onswap}>
       <span class={['ab', { lit: side === 'A' }]}>A</span>&nbsp;|&nbsp;<span class={['ab', { lit: side === 'B' }]}>B</span>
     </button>
     {#if onfreeze}<button aria-pressed={frozen} onclick={onfreeze}>{frozen ? 'Unfreeze' : 'Freeze'}</button>{/if}
     <button aria-label="{title} on" aria-pressed={on} disabled={frozen} onclick={onon}>{on ? 'On' : 'Off'}</button>
   </header>
-  <div class="body">{@render children()}</div>
+  <div class={['body', { flush: presets }]}>{@render children()}</div>
 </section>
 
 <style>
@@ -86,6 +114,37 @@
   header button {
     min-width: 56px;
   }
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .presets {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .presets button {
+    flex: none;
+    min-width: 40px;
+  }
+  .presets select {
+    width: 190px;
+    min-width: 0;
+    height: 40px;
+    font-weight: 600;
+    text-align: center;
+    text-align-last: center;
+    color: #ffc46b;
+    background: #14100c;
+    border: 1px solid #000;
+    border-radius: 7px;
+    appearance: none;
+  }
   .ab {
     opacity: 0.5;
   }
@@ -103,5 +162,11 @@
     min-height: 0;
     padding: 8px 24px;
     overflow-y: auto;
+  }
+  .body.flush {
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 5px 11px 5px;
   }
 </style>

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { fillInputs, CHUNK } from '../src/audio/chunks.ts';
 import { BLOCK, Engine } from '../src/audio/engine.ts';
 import { readFilters } from '../src/audio/filters.ts';
+import { numbers } from '../src/contour.ts';
 import { newEffect } from '../src/effects.ts';
 import { freeze, freezeKey } from '../src/freeze/render.ts';
 
@@ -14,7 +15,13 @@ const module = new WebAssembly.Module(new Uint8Array(file('engine.wasm')));
 
 const FRAMES = 24000;
 const audio = Float32Array.from({ length: FRAMES }, (_, i) => 0.4 * Math.sin((2 * Math.PI * 220 * i) / 48000) * (i < 12000 ? 1 : 0.2));
-const inserts = [newEffect('eq'), newEffect('compressor'), newEffect('saturator')];
+const inserts = [
+  newEffect('eq'),
+  // A dip that moves with the level, so that the render has to follow it too.
+  { ...newEffect('contour'), p: numbers([{ hz: 220, range: -9, threshold: -20, attack: 3, release: 60 }, { type: 3, hz: 60 }]) },
+  newEffect('compressor'),
+  newEffect('saturator'),
+];
 
 /** The sound as export plays it, dry and straight ahead, on song time. */
 function play(samples: Float32Array, effects: typeof inserts) {

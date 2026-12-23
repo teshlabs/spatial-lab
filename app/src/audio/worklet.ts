@@ -61,6 +61,15 @@ class EngineProcessor extends AudioWorkletProcessor {
 
   private receive(message: ToWorklet) {
     switch (message.type) {
+      case 'draw': {
+        const { index, buffer } = message;
+        this.engine.contourRead(index, buffer);
+        this.port.postMessage({ type: 'drawn', index, buffer } satisfies FromWorklet, [buffer.buffer]);
+        break;
+      }
+      case 'listen':
+        this.engine.contourListen(message.index, message.band);
+        break;
       case 'reader':
         this.reader = message.port;
         this.reader.onmessage = (event: MessageEvent<ReaderToWorklet>) => this.receiveChunk(event.data);

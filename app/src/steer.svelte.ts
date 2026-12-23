@@ -1,5 +1,6 @@
 // A control moved by hand: where its value goes, what it shows while a lane moves it, and
 // writing the movement into the lane in the touch and latch modes.
+import { copy } from './copy.ts';
 import { valueAt, type Point } from './automation.ts';
 import { travelOf, travelTo, type Movement, type Travel } from './movement.ts';
 import { fromXyz, pathAt, toXyz, type Spot } from './motion.ts';
@@ -66,7 +67,7 @@ const travels = $derived.by(() => {
   const found = new Map<string, Travel>();
   const p = app.project;
   if (!p) return found;
-  for (const m of $state.snapshot(p.movements) as Movement[]) {
+  for (const m of copy(p.movements) as Movement[]) {
     m.members.forEach((id, who) => found.set(id, travelOf(m, who, p.tempo.beats, p.tempo.bpm)));
   }
   return found;
@@ -152,7 +153,7 @@ function finish(k: string, end: number) {
       const at = setting(p, take.target, take.control);
       if (!at) return;
       const lane = laneOf(p, take.target, take.control)?.points ?? [];
-      setPoints(p, take.target, take.control, commit(take.control, $state.snapshot(lane) as Point[], take.points, take.before, Math.round(end)));
+      setPoints(p, take.target, take.control, commit(take.control, copy(lane) as Point[], take.points, take.before, Math.round(end)));
       at.set(take.before);
     },
     `write:${gesture}`,

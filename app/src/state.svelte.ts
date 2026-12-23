@@ -1,11 +1,12 @@
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
+import { copy } from './copy.ts';
 import { Player, STOPPED, type Transport } from './audio/player.ts';
 import { engineAssets } from './audio/assets.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
-import { FX, isSend, MAX_DELAYS, newEffect, ordered, type FxType } from './effects.ts';
+import { FX, isSend, MAX_DELAYS, MAX_INSERTS, newEffect, ordered, type FxType } from './effects.ts';
 import type { Point } from './automation.ts';
 import { keepClose, valueAt } from './curve.ts';
 import { History } from './history.ts';
@@ -134,7 +135,7 @@ export async function flush() {
 
 export function save() {
   if (!app.project) return;
-  unsaved = $state.snapshot(app.project) as Project;
+  unsaved = copy(app.project) as Project;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => flush().catch((e: Error) => app.problems.push(`not saved: ${e.message}`)), 300);
 }
@@ -143,7 +144,7 @@ const history = new History<Project>();
 /** Set when the switch was tapped before the mix had been fully measured. */
 let waitingForMatch = false;
 
-const current = () => $state.snapshot(app.project) as Project;
+const current = () => copy(app.project) as Project;
 
 /** The audio the player was last given, to notice when a change calls for other audio. */
 let loaded = '';
@@ -151,9 +152,10 @@ const audioOf = (project: Project) => JSON.stringify(tracks(project));
 
 function hear() {
   if (!app.project) return;
+  const project = current();
   // Freezing, unfreezing and undoing either swap a sound's audio.
-  if (audioOf(current()) !== loaded) return void reload();
-  player.apply(current(), app.side, app.trim[app.side], new Set(app.writing));
+  if (audioOf(project) !== loaded) return void reload();
+  player.apply(project, app.side, app.trim[app.side], new Set(app.writing));
 }
 
 /** Loads the song's audio again and carries on from where it was. */
@@ -191,6 +193,7 @@ export function addable(p: Project, s: Sound): FxType[] {
     (t) =>
       !s.effects.some((e) => e.type === t) &&
       !(t === 'delay' && delaysFull(p)) &&
+      !(!isSend(t) && inserts(s).length >= MAX_INSERTS) &&
       // A new insert would undo the freeze, so it waits for Unfreeze.
       !(isFrozen(p, s) && !isSend(t)),
   );
@@ -254,7 +257,7 @@ async function refreshTravel() {
     if (movement.driver !== 'loudness') continue;
     const { sounds, from } = travelSource(project, movement);
     if (movement.travel?.from === from) continue;
-    const heights = await songLevels($state.snapshot(project) as Project, $state.snapshot(sounds) as Sound[]);
+    const heights = await songLevels(copy(project) as Project, copy(sounds) as Sound[]);
     // The song may have changed while the peaks were read; a later call then has it in hand.
     const now = app.project?.id === project.id ? app.project.movements.find((m) => m.id === movement.id) : undefined;
     if (!now || now.travel?.from === from || travelSource(app.project!, now).from !== from) return;
@@ -278,7 +281,7 @@ const heldAt = (points: readonly Point[], t: number) => (points.length ? valueAt
 export function lead(id: string, laps: number) {
   const movement = app.project?.movements.find((m) => m.id === id);
   if (!movement) return;
-  leading ??= { id, before: $state.snapshot(movement.finger) as Point[], taken: [], gesture: ++leads };
+  leading ??= { id, before: copy(movement.finger) as Point[], taken: [], gesture: ++leads };
   const t = Math.round(player.heardFrame());
   const last = leading.taken.at(-1);
   // The song has gone back, or has not moved: the pass carries on from where it is.
@@ -450,7 +453,7 @@ function forgetHistory() {
 
 /** True when the player kept its place (see Player.load). */
 async function loadAudio(project: Project): Promise<boolean> {
-  const song = $state.snapshot(project) as Project;
+  const song = copy(project) as Project;
   loaded = audioOf(song);
   let kept = false;
   try {
@@ -510,7 +513,7 @@ export async function freezeSound(index: number) {
     });
     // The song may have been closed or the sound changed while it was rendering.
     const now = app.project?.id === project.id ? app.project.sounds.find((s) => s.id === sound.id) : undefined;
-    if (now && madeFrom(current(), $state.snapshot(now) as Sound) === made) edit(() => (now.frozen = { key, made }));
+    if (now && madeFrom(current(), copy(now) as Sound) === made) edit(() => (now.frozen = { key, made }));
   } catch (error) {
     app.problems.push(`${sound.name} was not frozen: ${(error as Error).message}`);
   } finally {
@@ -675,7 +678,7 @@ export async function addSignal(kind: Signal) {
   const { wasm } = await engineAssets();
   const audio = testSignal(instantiate(new WebAssembly.Module(wasm)), kind, RATE * 10);
   project.sounds.push(newSound(await storeAudio(project.id, [audio]), kind, project.sounds.length));
-  await saveProject($state.snapshot(project) as Project);
+  await saveProject(copy(project) as Project);
   await loadAudio(project);
 }
 
@@ -744,7 +747,7 @@ export async function setReference(files: File[]) {
   forgetHistory();
   const old = project.reference;
   project.reference = { id: mix.id, channels: mix.channels, frames: mix.frames };
-  await saveProject($state.snapshot(project) as Project);
+  await saveProject(copy(project) as Project);
   if (old) await deleteAudio(project.id, old.id);
   await loadAudio(project);
 }

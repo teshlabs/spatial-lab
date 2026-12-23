@@ -3,6 +3,7 @@
 import { Automator } from '../automation.ts';
 import { CHUNK, fillInputs, type Chunk } from './chunks.ts';
 import { BLOCK, type Engine } from './engine.ts';
+import type { Tail } from './late.ts';
 import { pack } from '../motion.ts';
 import type { Render } from '../project.ts';
 
@@ -42,8 +43,10 @@ export async function renderBlocks(
   from: number,
   to: number,
   each: (position: number) => void,
+  tails: Tail[] = [],
 ): Promise<void> {
   const automators = configure(engines, renders, channels);
+  for (const tail of tails) tail.restart();
   // Only the pieces in use are held, however long the song is.
   const chunks = new Map<number, Chunk>();
   const find = (index: number) => chunks.get(index) ?? null;
@@ -66,7 +69,9 @@ export async function renderBlocks(
       if (position < length) fillInputs(engine, channels, find, position, length, null, fed[e]!);
       else for (let i = 0; i < channels.length; i++) for (const input of engine.inputs[i]!) input.fill(0);
       engine.setTime(position);
+      tails[e]?.before();
       engine.process();
+      tails[e]?.after();
     });
     each(position);
   }

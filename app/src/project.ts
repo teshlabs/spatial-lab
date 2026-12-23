@@ -1,5 +1,6 @@
 // A song as it is saved: the sounds, where their recordings sit in time and every mixing
 // decision applied to them.
+import { copy } from './copy.ts';
 import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
 import type { Decision } from './decisions.ts';
@@ -212,7 +213,7 @@ export function emptyProject(name: string): Project {
 }
 
 export function captureMix(p: Project): Mix {
-  return structuredClone({
+  return copy({
     layout: p.layout,
     returns: p.returns,
     groups: p.groups,
@@ -226,7 +227,7 @@ export function captureMix(p: Project): Mix {
 
 /** Sounds, groups and returns made since the mix was kept stay as they are. */
 export function applyMix(p: Project, mix: Mix): void {
-  const kept = structuredClone(mix);
+  const kept = copy(mix);
   p.layout = kept.layout;
   p.master = kept.master;
   p.makeSpace = kept.makeSpace;

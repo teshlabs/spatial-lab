@@ -6,10 +6,11 @@ import { CHUNK, type Chunk } from '../src/audio/chunks.ts';
 import { composeChunk, type ReadAudio } from '../src/audio/compose.ts';
 import { BLOCK, instantiate, Engine, RATE } from '../src/audio/engine.ts';
 import { readFilters } from '../src/audio/filters.ts';
-import { lateMemory, LateServer } from '../src/audio/late.ts';
+import { inStep, lateMemory, LateServer } from '../src/audio/late.ts';
 import type { ReaderToWorklet, ToWorklet, WorkletToReader } from '../src/audio/messages.ts';
 import { decodeChannel, readWavHeader } from '../src/audio/wav.ts';
 import { newEffect } from '../src/effects.ts';
+import { PRESETS } from '../src/presets.ts';
 import { exportWav, TAIL } from '../src/export/render.ts';
 import { pack } from '../src/motion.ts';
 import { emptyProject, newSound, render, songFrames, tracks, type Project } from '../src/project.ts';
@@ -69,7 +70,8 @@ function song(): Project {
   p.groups = [{ id: 'g', name: 'Keys', gainDb: -1.5, mute: false, solo: false }];
   p.returns[0]!.gainDb = -2;
   p.layout = '7.1.4';
-  p.sounds[0]!.effects = [newEffect('compressor'), newEffect('saturator'), newEffect('reverb')];
+  const contour = { ...newEffect('contour'), p: [...PRESETS.contour![1]!.p] };
+  p.sounds[0]!.effects = [contour, newEffect('compressor'), newEffect('saturator'), newEffect('reverb')];
   p.sounds[1]!.effects = [newEffect('eq'), newEffect('cut'), newEffect('delay')];
   p.sounds[0]!.effects[0]!.p[0] = -40;
   const points = (a: number, b: number) => [{ t: 24000, v: a, join: 'curve' as const }, { t: 96000, v: b, join: 'line' as const }];
@@ -89,8 +91,9 @@ function song(): Project {
 async function exported(p: Project) {
   const module = new WebAssembly.Module(wasm);
   const parts: Uint8Array[] = [];
-  await exportWav([new Engine(module, filters)], [render(p, 'space')], tracks(p).map((t) => t.channels), songFrames(p), loader(p),
-    (_, bytes) => parts.push(bytes.slice()), () => {});
+  const engine = new Engine(module, filters);
+  await exportWav([engine], [render(p, 'space')], tracks(p).map((t) => t.channels), songFrames(p), loader(p),
+    (_, bytes) => parts.push(bytes.slice()), () => {}, [inStep(engine, module, filters)]);
   return new Blob(parts as BlobPart[]);
 }
 

@@ -329,7 +329,7 @@ void Engine::render(Source& s, int index) {
   float in[2][kBlock];
   take(s, in, kBlock);
   float* channels[2] = {in[0], in[1]};
-  s.effects.process(channels, s.channels, kBlock, factor_, tables_);
+  s.effects.process(channels, s.channels, kBlock, factor_, tables_, index == tapped_ ? &tap_ : nullptr);
   if (space_.dips() && speaking > 0) {
     for (int c = 0; c < s.channels; ++c) {
       s.dip[c].set(kRate, MakeSpace::kDipHz, MakeSpace::kDipQ, -space_.dipDb * speaking);

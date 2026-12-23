@@ -8,4 +8,5 @@ export const SLOT_COLOURS: Record<FxType, [string, string]> = {
   saturator: ['#2b1d14', '#f29a3c'],
   delay: ['#8b3040', '#ffe9d6'],
   reverb: ['#c89b5e', '#241708'],
+  contour: ['#1f2422', '#ffb000'],
 };

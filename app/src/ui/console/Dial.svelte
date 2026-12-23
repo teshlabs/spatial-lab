@@ -1,6 +1,7 @@
 <script lang="ts">
   // Where a sound is, seen from above. A tap opens the Stage on it; a drag round the dial
   // turns it about your head.
+  import { copy } from '../../copy.ts';
   import { fromXyz, turn, type MotionPoint } from '../../motion.ts';
   import { movementOf } from '../../movement.ts';
   import { app, edit, player } from '../../state.svelte.ts';
@@ -43,7 +44,7 @@
     const by = to - azimuth;
     edit((p) => {
       const s = p.sounds[index]!;
-      s.motion = turn($state.snapshot(s.motion!) as MotionPoint[], by);
+      s.motion = turn(copy(s.motion!) as MotionPoint[], by);
       s.azimuth = fromXyz(s.motion[0]!.x, s.motion[0]!.y, s.motion[0]!.z).azimuth;
     }, `turn:${index}`, 1000);
   }

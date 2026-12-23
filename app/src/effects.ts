@@ -1,9 +1,49 @@
 // The effects and their controls. A control's place in the list is the number's place in what
 // the engine is sent (engine/effects/chain.h).
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb'] as const;
+import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
+
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour'] as const;
 export type FxType = (typeof FX)[number];
-export const PARAMS = 10;
+/** Contour, with sixteen bands, has the most numbers. */
+export const PARAMS = BANDS * FIELDS.length;
+
+/** One band of Contour as controls, so that lanes and wires reach each of them. */
+function contourBand(i: number): Control[] {
+  const name = (what: string) => `Band ${i + 1} ${what}`;
+  const list = (values: readonly string[]) => values.map((label, value) => ({ value, label }));
+  const control: Record<Field, Omit<Control, 'label' | 'initial'>> = {
+    on: { min: 0, max: 1, step: 1, choices: list(['Off', 'On']), format: String },
+    type: { min: 0, max: 5, step: 1, choices: list(TYPES), format: String },
+    hz: { min: 10, max: 22000, step: 1, log: true, format: hz },
+    db: { min: -24, max: 24, step: 0.1, format: db },
+    q: { min: 0.1, max: 40, step: 0.01, log: true, format: (v) => `Q ${v < 10 ? v.toFixed(2) : v.toFixed(1)}` },
+    slope: { min: 6, max: 48, step: 6, format: (v) => `${v} dB/oct` },
+    threshold: { min: -60, max: 0, step: 0.5, format: db },
+    range: { min: -24, max: 24, step: 0.5, format: db },
+    attack: { min: 0.1, max: 200, step: 0.1, log: true, format: ms },
+    release: { min: 5, max: 2000, step: 1, log: true, format: ms },
+    channels: { min: 0, max: 4, step: 1, choices: list(CHANNELS), format: String },
+  };
+  const words: Record<Field, string> = {
+    on: 'on', type: 'shape', hz: 'frequency', db: 'gain', q: 'width', slope: 'slope', threshold: 'threshold',
+    range: 'range', attack: 'attack', release: 'release', channels: 'channels',
+  };
+  return FIELDS.map((f) => ({ ...control[f], label: name(words[f]), initial: REST[f] }));
+}
+
+/** Whether a control does anything as the effect is set, so that lanes offer only those. */
+export function inUse(effect: Effect, k: number): boolean {
+  if (effect.type !== 'contour') return true;
+  const band = bandAt(effect.p, Math.floor(k / FIELDS.length));
+  const field = FIELDS[k % FIELDS.length]!;
+  if (!band.on) return false;
+  if (field === 'db' || field === 'range') return !isCut(band.type);
+  if (field === 'threshold' || field === 'attack' || field === 'release') return moves(band);
+  if (field === 'slope') return isCut(band.type);
+  if (field === 'q') return band.type !== TILT && !(isCut(band.type) && band.slope === 6);
+  return true;
+}
 
 export interface Effect {
   type: FxType;
@@ -12,6 +52,9 @@ export interface Effect {
   /** The settings not in use, once A|B has been pressed, and which of the two is in use. */
   b?: number[];
   side?: 'B';
+  /** The preset each side was last set from. */
+  preset?: string;
+  presetB?: string;
 }
 
 /** Swaps between two settings of an effect. The first swap copies the one in use. */
@@ -19,6 +62,7 @@ export function swapSides(e: Effect): void {
   const other = e.b ?? [...e.p];
   e.b = e.p;
   e.p = other;
+  [e.preset, e.presetB] = [e.presetB ?? e.preset, e.preset];
   if (e.side) delete e.side;
   else e.side = 'B';
 }
@@ -44,6 +88,7 @@ const db = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
 const hz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`);
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 const number = (v: number) => v.toFixed(1);
+const ms = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)} s` : v < 10 ? `${v.toFixed(1)} ms` : `${Math.round(v)} ms`);
 
 const gain = (label: string, more = false): Control => ({ label, min: -15, max: 15, step: 0.5, initial: 0, more, format: db });
 const freq = (label: string, min: number, max: number, initial: number, more = false): Control =>
@@ -110,7 +155,14 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     name: 'Space reverb',
     controls: [{ label: 'Send', min: -48, max: 0, step: 0.5, initial: -18, format: db }],
   },
+  contour: {
+    name: 'Contour',
+    controls: Array.from({ length: BANDS }, (_, i) => contourBand(i)).flat(),
+  },
 };
+
+/** A sound takes this many inserts at most. */
+export const MAX_INSERTS = 6;
 
 /** The engine has this many delay lines (engine/engine.h). */
 export const MAX_DELAYS = 8;

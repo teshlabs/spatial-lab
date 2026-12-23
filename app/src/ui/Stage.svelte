@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '../copy.ts';
   import { hasLane, hint, letGo, shown, steer, steerAll, whereAt } from '../steer.svelte.ts';
   import { movementOf } from '../movement.ts';
   import { onMount } from 'svelte';
@@ -163,7 +164,7 @@
     const [sx, sy] = grip(start);
     drag = {
       pointer: event.pointerId, index: i, grab: [sx - x, sy - y], start,
-      path: s.motion ? $state.snapshot(s.motion) : null, trail: null, at: start, moved: false, x, y,
+      path: s.motion ? copy(s.motion) : null, trail: null, at: start, moved: false, x, y,
     };
     if (app.recording) {
       if (!app.transport.playing) toggle();
@@ -228,7 +229,7 @@
     const s = sound!;
     if (inMovement(s)) return hint(`${s.name} travels in Motion. Change its path there.`);
     const now = fromXyz(...xyzNow(s));
-    const from = { start: xyzNow(s), path: s.motion ? $state.snapshot(s.motion) : null, trail: null } as Drag;
+    const from = { start: xyzNow(s), path: s.motion ? copy(s.motion) : null, trail: null } as Drag;
     place(index, toXyz({ ...now, elevation }), from, `height:${index}`, 1000);
   }
 
@@ -368,7 +369,7 @@
   function setPath(change: (points: MotionPoint[]) => MotionPoint[] | null) {
     edit((p) => {
       const s = p.sounds[index]!;
-      s.motion = change($state.snapshot(s.motion!) as MotionPoint[]);
+      s.motion = change(copy(s.motion!) as MotionPoint[]);
     });
   }
 

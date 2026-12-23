@@ -15,7 +15,11 @@ export default async function ({ page, size, shot }) {
   await pick(page, /Vox/);
   const add = page.getByLabel('Add effect');
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
-  assert.equal(await add.count(), 0, 'one of each at most');
+  assert.deepEqual(
+    await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
+    ['', 'contour'],
+    'one of each at most',
+  );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
   const order = async () => (await vox()).effects.map((e) => e.type);
   const effect = async (type) => (await vox()).effects.find((e) => e.type === type);

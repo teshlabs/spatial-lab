@@ -145,6 +145,25 @@ export class Player {
     this.idle = setTimeout(() => void this.context?.suspend(), 3000);
   }
 
+  /** Where the answer to `draw` goes. */
+  private drawn: ((index: number, buffer: Float32Array) => void) | null = null;
+
+  /**
+   * Asks what a sound's Contour is doing, filling the buffer and handing it back; index -1 ends
+   * it. Nothing comes back before sound has been started.
+   */
+  draw(index: number, buffer: Float32Array, done: (index: number, buffer: Float32Array) => void): boolean {
+    if (!this.node) return false;
+    this.drawn = done;
+    this.node.port.postMessage({ type: 'draw', index, buffer } satisfies ToWorklet, [buffer.buffer]);
+    return true;
+  }
+
+  listen(index: number, band: number): void {
+    // Heard while stopped too, as a tail or a held note would be.
+    this.send({ type: 'listen', index, band });
+  }
+
   private send(message: ToWorklet) {
     this.node?.port.postMessage(message);
   }
@@ -172,6 +191,7 @@ export class Player {
 
   private fromWorklet(message: FromWorklet) {
     if (message.type === 'load') return this.keepUp(message.load);
+    if (message.type === 'drawn') return this.drawn?.(message.index, message.buffer);
     if (message.type !== 'position') return;
     const ears = this.sides.map((meter) => {
       meter.getFloatTimeDomainData(this.samples);

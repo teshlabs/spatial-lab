@@ -30,11 +30,15 @@ export type ToWorklet =
   | { type: 'seek'; frame: number }
   /** The part to play round and round, or nothing to stop at the end of the song. */
   | { type: 'loop'; from: number; to: number; on: boolean }
-  | { type: 'short'; on: boolean };
+  | { type: 'short'; on: boolean }
+  /** Contour's screen: fill the buffer with what that sound's Contour is doing (-1 for none). */
+  | { type: 'draw'; index: number; buffer: Float32Array }
+  | { type: 'listen'; index: number; band: number };
 
 export type FromWorklet =
   | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number; lufs: number; truePeak: number; overflow: number; levels: Float32Array; lateMisses: number }
   | { type: 'ended' }
+  | { type: 'drawn'; index: number; buffer: Float32Array }
   /** How long blocks took over the last ten seconds of playing. */
   | { type: 'load'; load: Load };
 

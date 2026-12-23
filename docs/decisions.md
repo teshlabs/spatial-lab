@@ -285,6 +285,13 @@ One reverb serves the song and each sound has its own send.
 The limiter is the safety limiter, with a push into it and a lower ceiling if wanted. A limiter per
 sound would need 5 ms of look-ahead on that sound alone and pull it out of step with the rest.
 
+## Contour's filters are fitted
+Each band is designed by a short iterative fit to its analogue curve rather than by a closed form,
+because no closed form met the 0.1 dB to 16 kHz aimed for (see `engine/effects/contour/notes.md`).
+A design depends only on the band's numbers, so playback from any point and export arrive at the
+same filter. A change takes 5 to 120 µs on the development machine, on the audio thread; a moving
+band with a range of 24 dB is the dear case.
+
 ## Oversampling with all-pass half-bands
 The saturator ran between two linear-phase filters, which was most of its cost. It now runs between
 half-band filters made of two chains of first-order all-passes, and reads tanh and its
@@ -321,6 +328,12 @@ wanted 43 ms after its input is complete. The two halves add up to the single co
 before it is missed, faded back in and counted, and the count is shown. Without shared memory the
 audio thread does everything, as before. The reverb network stays on the audio thread: it is
 recursive, so it cannot be cut into late pieces, and it is cheap.
+
+## The file's tail is worked out as playback's is
+The end of the room's tail is computed in longer pieces than the rest, and two ways of cutting it
+up differ in rounding by about one step of 24 bits at loud levels. Where the page has shared
+memory, and so playback splits the tail, export splits it the same way, in step, so the two agree
+to the rounding of the file.
 
 ## Freezing
 Freeze renders a sound's inserts once, at export quality, into storage, and playback and export read

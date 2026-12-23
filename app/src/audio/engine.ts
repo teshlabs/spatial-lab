@@ -1,5 +1,7 @@
 // The one wrapper around the WebAssembly engine. The audio thread and the export worker both
 // use it, so what is heard and what is exported go through the same code.
+import { BANDS } from '../contour.ts';
+import { SIZE as SPECTRUM } from '../spectrum.ts';
 import { FX, PARAMS, type Effect, type Master, type Reverb } from '../effects.ts';
 import { SPACE_MODES, type SpaceSettings } from '../make-space.ts';
 import type { FilterSet, HeadFilters } from './filters.ts';
@@ -97,6 +99,9 @@ export interface Exports {
   sl_momentary_lufs(): number;
   sl_take_true_peak(): number;
   sl_take_levels(): number;
+  sl_contour_listen(index: number, band: number): void;
+  sl_contour_tap(index: number): void;
+  sl_contour_read(): number;
   sl_generate(kind: number, out: number, frames: number, level: number): void;
   sl_path_buffer(): number;
   sl_set_path(index: number, count: number, through: number): void;
@@ -135,6 +140,9 @@ export function testSignal(wasm: Exports, kind: Signal, frames: number, level = 
   return out;
 }
 
+/** The samples before and after a Contour, then the move of each of its sixteen bands. */
+export const CONTOUR_VALUES = 2 * SPECTRUM + BANDS;
+
 export class Engine {
   private readonly wasm: Exports;
   /** Views into the engine's memory, made once so the audio thread never allocates. */
@@ -144,9 +152,11 @@ export class Engine {
   /** The room's input for the last block, and where the late part of its tail comes back in. */
   readonly roomBus: Float32Array;
   readonly late: readonly Float32Array[];
+  private tapped = -1;
   private readonly pathBuffer: Float32Array;
   private readonly levels: Float32Array;
   private readonly effectBuffer: Float32Array;
+  private readonly contourValues: Float32Array;
 
   /** Synchronous, because the audio thread cannot wait. */
   constructor(module: WebAssembly.Module, filters: FilterSet) {
@@ -176,6 +186,7 @@ export class Engine {
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
     this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
     this.levels = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_levels(), LEVEL_SLOTS);
+    this.contourValues = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_contour_read(), CONTOUR_VALUES);
   }
 
   /** Takes memory and time, so not for while sound is running. */
@@ -281,6 +292,22 @@ export class Engine {
   takeLevels(into: Float32Array): void {
     this.wasm.sl_take_levels();
     into.set(this.levels);
+  }
+
+  /** Plays only what one band of a sound's Contour hears, or all of it again with -1. */
+  contourListen(index: number, band: number): void {
+    this.wasm.sl_contour_listen(index, band);
+  }
+
+  /**
+   * What went into and came out of a sound's Contour lately, and how far its bands' gains have
+   * moved, CONTOUR_VALUES numbers in all. The sound asked about last is the one recorded.
+   */
+  contourRead(index: number, into: Float32Array): void {
+    if (index !== this.tapped) this.wasm.sl_contour_tap((this.tapped = index));
+    if (index < 0) return;
+    this.wasm.sl_contour_read();
+    into.set(this.contourValues);
   }
 
   setMakeSpace(s: SpaceSettings): void {

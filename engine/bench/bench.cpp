@@ -19,12 +19,26 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
+  bool contour = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
   FxSlot s;
   s.type = int(type);
   std::copy(p.begin(), p.end(), s.p);
+  return s;
+}
+
+// Eight bands, two of them moving with the level.
+FxSlot contourSlot() {
+  FxSlot s;
+  s.type = int(Fx::Contour);
+  for (int i = 0; i < 8; ++i) {
+    const bool moves = i >= 6;
+    const float band[contour::kBandParams] = {1, 0, 60.f * std::pow(2.f, float(i)), i % 2 ? 4.f : -4.f, 1.4f, 12,
+                                              -40, moves ? -8.f : 0.f, 5, 80, 0};
+    std::copy(band, band + contour::kBandParams, s.p + i * contour::kBandParams);
+  }
   return s;
 }
 
@@ -38,6 +52,7 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
     slots = {slot(Fx::Eq, {3, -2, 2, 0, 200, 1, 1000, 0, 4000, 1}), slot(Fx::Compressor, {-30, 4, 0.5f, 1, 2, 3, 6}),
              slot(Fx::Saturator, {12, 1, 0})};
   if (scene.reverb) slots.push_back(slot(Fx::Reverb, {-18}));
+  if (scene.contour) slots = {contourSlot()};
   for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
 
   Noise noise;
@@ -85,6 +100,7 @@ int main(int argc, char** argv) {
       {"48 stereo, room, all moving", 48, 2, true, false, false, Renderer::Heads},
       {"32 mono, inserts and reverb", 32, 1, true, true, true, Renderer::Heads},
       {"32 stereo, inserts and reverb", 32, 2, true, true, true, Renderer::Heads},
+      {"32 mono, 8 bands of Contour", 32, 1, false, false, false, Renderer::Heads, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

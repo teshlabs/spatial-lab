@@ -2,6 +2,7 @@
 // frame to half a second past the end.
 import type { Chunk } from '../audio/chunks.ts';
 import { BLOCK, RATE, type Engine } from '../audio/engine.ts';
+import type { Tail } from '../audio/late.ts';
 import { renderBlocks } from '../audio/offline.ts';
 import { putFrame, wavHeader } from '../audio/wav.ts';
 import type { Render } from '../project.ts';
@@ -20,6 +21,7 @@ export async function exportWav(
   load: (chunk: number) => Promise<Chunk>,
   write: (file: number, bytes: Uint8Array<ArrayBuffer>) => void,
   progress: (done: number) => void,
+  tails: Tail[] = [],
 ): Promise<void> {
   const frames = length + TAIL;
   // The limiter looks ahead, so the output runs behind.
@@ -42,7 +44,7 @@ export async function exportWav(
       }
     });
     if (position % RATE < BLOCK) progress(Math.min(1, position / frames));
-  });
+  }, tails);
   engines.forEach((_, e) => write(e, buffers[e]!.subarray(0, filled[e]!)));
   progress(1);
 }

@@ -1,6 +1,7 @@
 // Renders the binaural and stereo files off the main thread, into private storage.
 import { Engine, RATE } from '../audio/engine.ts';
 import type { FilterSet } from '../audio/filters.ts';
+import { inStep } from '../audio/late.ts';
 import { storedChunks } from '../audio/stored.ts';
 import { measure, trims } from '../match/loudness.ts';
 import { dbToGain, type Render, type Track } from '../project.ts';
@@ -68,6 +69,8 @@ self.onmessage = async (event: MessageEvent<ExportRequest>) => {
         at[file]! += written;
       },
       (done) => reply({ type: 'progress', done: measuring + done * (1 - measuring) }),
+      // Where playback has shared memory it works the tail out this way, so the file does too.
+      self.crossOriginIsolated ? engines.map((engine) => inStep(engine, module, filters)) : [],
     );
     for (const access of open) access.close();
     reply({ type: 'done', trim });

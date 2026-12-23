@@ -119,7 +119,7 @@
     onkeyup={() => onrelease?.()}
     onwheel={wheel}
   >
-    <svg aria-hidden="true" width="76" height="76" viewBox="-38 -38 76 76">
+    <svg aria-hidden="true" viewBox="-38 -38 76 76">
       {#each [0, 1, 2, 3, 4, 5, 6] as tick}
         <path class="tick" d="M0 -34V-37" transform="rotate({-SWEEP / 2 + (tick * SWEEP) / 6})" />
       {/each}
@@ -157,16 +157,20 @@
     opacity: 0.5;
   }
   .turn {
-    width: 76px;
-    height: 76px;
+    --size: var(--knob-size, 76px);
+    width: var(--size);
+    height: var(--size);
     /* The cap is baked a little up and left of centre to leave room for its shadow. */
-    background: url('../assets/baked/knob.webp') 9px 10px / 60px 60px no-repeat;
+    background: url('../assets/baked/knob.webp') calc(var(--size) * 0.118) calc(var(--size) * 0.132) /
+      calc(var(--size) * 0.79) calc(var(--size) * 0.79) no-repeat;
     border-radius: 50%;
     cursor: ns-resize;
     touch-action: none;
   }
   svg {
     display: block;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
   }
   .tick {
@@ -203,7 +207,7 @@
     position: relative;
     padding: 0 4px;
     font-size: 13px;
-    color: var(--muted);
+    color: var(--knob-value, var(--muted));
     background: none;
     border: 0;
     box-shadow: none;
@@ -211,6 +215,6 @@
   .value::after {
     content: '';
     position: absolute;
-    inset: -2px 0 -16px;
+    inset: var(--knob-value-hit, -2px 0 -16px);
   }
 </style>

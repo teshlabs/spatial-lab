@@ -4,7 +4,9 @@
   import { EFFECTS, isSend, MAX_DELAYS, ordered, swapSides, type Effect, type FxType } from '../effects.ts';
   import { addable, addEffect, app, delaysFull, edit, freezeSound, unfreezeSound } from '../state.svelte.ts';
   import { inserts, isFrozen } from '../project.ts';
+  import Contour from './faces/Contour.svelte';
   import Knob from './Knob.svelte';
+  import { PRESETS, presetOf } from '../presets.ts';
   import ObjectList from './ObjectList.svelte';
   import PluginFrame from './PluginFrame.svelte';
 
@@ -157,6 +159,7 @@
   {#if shown}
     {const info = $derived(EFFECTS[shown.type])}
     {const still = $derived(fixed(shown.type))}
+    {const presets = $derived(PRESETS[shown.type])}
     <PluginFrame
       title={info.name}
       number={index + 1}
@@ -169,7 +172,20 @@
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isSend(shown.type) ? undefined : () => (frozen ? unfreezeSound(index) : freezeSound(index))}
       onon={() => toggle(shown.type)}
+      presets={presets && {
+        names: presets.map((each) => each.name),
+        ...presetOf(shown),
+        choose: (name: string) =>
+          change((effects) => {
+            const e = effects.find((x) => x.type === shown.type)!;
+            e.p = [...presets.find((each) => each.name === name)!.p];
+            e.preset = name;
+          }),
+      }}
     >
+      {#if shown.type === 'contour'}
+        <Contour settings={shown} {index} {still} />
+      {:else}
       <div class="knobs">
         {#each info.controls as control, k}
           {#if control.choices}
@@ -197,6 +213,7 @@
       </div>
       {#if shown.type === 'reverb'}
         <p class="muted">The room itself is one for the whole song. Set it on the Master screen.</p>
+      {/if}
       {/if}
     </PluginFrame>
   {/if}

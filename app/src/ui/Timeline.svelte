@@ -1,6 +1,7 @@
 <script lang="ts">
   // Sections, the loop, clips and the open lane, drawn on one canvas. Only what is on screen is
   // drawn, from the peaks kept beside each recording.
+  import { copy } from '../copy.ts';
   import { isMoving, whereAt } from '../steer.svelte.ts';
   import { onMount } from 'svelte';
   import { valueAt, type Point } from '../automation.ts';
@@ -182,7 +183,7 @@
     }
     if (hit.kind === 'point' || hit.kind === 'lane') {
       const sound = project.sounds[app.selected]!;
-      drag.points = $state.snapshot(laneOf(project, sound.id, hit.control)?.points ?? []) as Point[];
+      drag.points = copy(laneOf(project, sound.id, hit.control)?.points ?? []) as Point[];
     }
   }
 
@@ -297,7 +298,7 @@
       view.clip = hit.clip.id;
       if (view.tool !== 'cut') return;
       const at = snapTo(frameAt(px), step);
-      const parts = cut($state.snapshot(hit.clip) as Clip, at, crypto.randomUUID());
+      const parts = cut(copy(hit.clip) as Clip, at, crypto.randomUUID());
       if (!parts) return;
       edit((p) => {
         const clips = p.sounds[hit.sound]!.clips;

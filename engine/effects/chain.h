@@ -2,17 +2,19 @@
 #include <memory>
 #include "../core/delay.h"
 #include "compressor/compressor.h"
+#include "contour/contour.h"
 #include "cut/cut.h"
 #include "eq/eq.h"
 #include "saturator/oversample.h"
 #include "saturator/saturator.h"
 
-// The effects a sound can have, at most one of each. The first four are inserts and run in the
-// order they are listed; delay and reverb are sends taken after them.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb };
-constexpr int kFxTypes = 6;
-constexpr int kInserts = 4;
-constexpr int kFxParams = 10;
+// The effects a sound can have, at most one of each. Delay and reverb are sends taken after the
+// rest, which are inserts and run in the order they are listed.
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour };
+constexpr int kFxTypes = 7;
+// Contour, with sixteen bands, has the most numbers.
+constexpr int kFxParams = contour::kParams;
+inline bool isSend(int type) { return type == int(Fx::Delay) || type == int(Fx::Reverb); }
 // Samples a change of setting is spread over: one block. Priming runs fewer, and so only
 // starts the change.
 constexpr int kRampSamples = 128;
@@ -67,12 +69,19 @@ class Chain {
   // so that switching does not move the sound.
   int latency(int factor) const { return saturates() ? Oversampled::latency(factor) : 0; }
 
-  // Runs the inserts over `n` samples of one or two channels. `factor` is the rate the saturator
-  // runs at, 2 or 4 times.
-  void process(float* const* x, int channels, int n, int factor, const ChainTables& tables) {
+  const contour::Contour& contour() const { return contour_; }
+
+  // Plays only what a band of Contour hears, while it is held. -1 for none.
+  void listen(int band) { contour_.listen(band); }
+
+  // Runs the inserts over `n` samples of one or two channels, at most kRampSamples. `factor` is
+  // the rate the saturator runs at, 2 or 4 times. `tap`, if given, is shown what goes in and
+  // out of Contour.
+  void process(float* const* x, int channels, int n, int factor, const ChainTables& tables,
+               contour::Tap* tap = nullptr) {
     for (int i = 0; i < count_; ++i) {
       const FxSlot& s = slot_[i];
-      if (s.type >= kInserts) continue;
+      if (isSend(s.type)) continue;
       float& wet = wet_[s.type];
       const float to = s.on ? 1.f : 0.f;
       // After a reset an effect starts as set. Later, switching fades over one block.
@@ -108,6 +117,23 @@ class Chain {
           break;
         case Fx::Saturator:
           saturate(x, channels, n, s, factor, tables);
+          break;
+        case Fx::Contour:
+          if (tap) tap->write(tap->pre, x, channels, n);
+          if (!idle) {
+            const bool fading = from != 1 || to != 1;
+            float dry[2][kRampSamples];
+            if (fading)
+              for (int c = 0; c < channels; ++c) std::copy(x[c], x[c] + n, dry[c]);
+            contour_.process(x, channels, n);
+            if (fading)
+              for (int c = 0; c < channels; ++c)
+                for (int k = 0; k < n; ++k) x[c][k] = dry[c][k] + blend(k) * (x[c][k] - dry[c][k]);
+          }
+          if (tap) {
+            tap->write(tap->post, x, channels, n);
+            tap->advance(n);
+          }
           break;
         default: break;
       }
@@ -189,6 +215,7 @@ class Chain {
         makeup_ = dbToGain(limit(p[5], 0, 24));
         break;
       }
+      case Fx::Contour: contour_.set(p); break;
       case Fx::Saturator:
         drive_ = dbToGain(limit(p[0], 0, 36));
         satOut_ = dbToGain(limit(p[2], -24, 12)) / std::sqrt(drive_);
@@ -203,6 +230,7 @@ class Chain {
       case Fx::Eq: for (auto& e : eq_) e.clear(); break;
       case Fx::Cut: for (int c = 0; c < 2; ++c) { lowCut_[c].clear(); highCut_[c].clear(); } break;
       case Fx::Compressor: comp_.fast = comp_.slow = comp_.lastOut = 0; break;
+      case Fx::Contour: contour_.clear(); break;
       case Fx::Saturator:
         for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); last_[c] = 0; }
         mix_ = fade_ = 0;
@@ -220,6 +248,7 @@ class Chain {
   Cut lowCut_[2], highCut_[2];
   bool lowCutOn_ = false, highCutOn_ = false;
   Compressor comp_;
+  contour::Contour contour_;
   float makeup_ = 1;
   Saturator sat_[2];
   Oversampled over_[2];

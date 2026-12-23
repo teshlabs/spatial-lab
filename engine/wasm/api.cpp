@@ -13,6 +13,7 @@ Engine* engine;
 float output[2][kBlock];
 PathPoint pathScratch[Engine::kMaxPathPoints];
 float effectScratch[kFxTypes * (2 + kFxParams)];
+float tapScratch[Engine::kTapValues];
 
 // The late part of the room, for the thread that works it out.
 struct Late {
@@ -135,6 +136,16 @@ void SL_EXPORT(sl_set_effects)(int index, int count) {
     for (int k = 0; k < kFxParams; ++k) slots[i].p[k] = in[2 + k];
   }
   engine->setEffects(index, slots, count);
+}
+// While a band is held: only what it hears.
+void SL_EXPORT(sl_contour_listen)(int index, int band) {
+  if (index >= 0 && index < Engine::kMaxSources) engine->listen(index, band);
+}
+// Which sound's Contour is on screen, -1 for none, and the last of what went in and came out.
+void SL_EXPORT(sl_contour_tap)(int index) { engine->setTap(index); }
+float* SL_EXPORT(sl_contour_read)() {
+  engine->readTap(tapScratch);
+  return tapScratch;
 }
 void SL_EXPORT(sl_set_reverb)(float seconds, float damping, float predelayMs) {
   engine->setReverb(seconds, damping, predelayMs);
