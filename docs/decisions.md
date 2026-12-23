@@ -120,6 +120,14 @@ control of one of its effects. Playback and export read it in the same code at t
 an eased curve or a step, and an angle goes the short way round. A recorded movement path still
 decides position over a position lane.
 
+Touch writes a control's lane while it is held and then returns to what the lane said, over 200 ms;
+latch holds the last value until the song stops, seeks or goes round its loop. A written gesture is
+thinned to the fewest straight joins that stay within 0.4% of the control's travel. The set value is
+kept, so removing the lane brings it back. In read, moving a control that has a lane does nothing but
+say so: the lane covers the whole song, so a change could not be heard. One undo takes back a whole
+pass. A Stage drag writes angle, height and distance; the record button still writes a movement,
+which wins over lanes.
+
 ## Songs saved earlier
 They are converted when opened. Wide becomes Room with its width. A sound that was Near keeps no
 room, which is what Near was, until a mode button is pressed for it. A frozen render is dropped and

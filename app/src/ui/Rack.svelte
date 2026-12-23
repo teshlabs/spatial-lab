@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { hasLane, letGo, shown as readingOf, steer } from '../steer.svelte.ts';
+  import AutoMode from './AutoMode.svelte';
   import { EFFECTS, isSend, MAX_DELAYS, ordered, swapSides, type Effect, type FxType } from '../effects.ts';
   import { addable, addEffect, app, delaysFull, edit, freezeSound, unfreezeSound } from '../state.svelte.ts';
   import { inserts, isFrozen } from '../project.ts';
@@ -24,9 +26,7 @@
   }
 
   const set = (type: FxType, k: number, value: number) =>
-    change((effects) => {
-      effects.find((e) => e.type === type)!.p[k] = value;
-    }, `fx:${index}:${type}:${k}`);
+    steer(sound!.id, `fx.${type}.${k}`, value, `fx:${index}:${type}:${k}`);
 
   /** Moves an insert to the given place among the inserts. */
   function move(type: FxType, to: number) {
@@ -75,8 +75,10 @@
     });
 
   /** Whether a lane is moving this control. */
-  const moved = (type: FxType, k: number) =>
-    !!app.project?.lanes.some((l) => l.target === sound!.id && l.control === `fx.${type}.${k}` && l.points.length);
+  const moved = (type: FxType, k: number) => hasLane(app.project!, sound!.id, `fx.${type}.${k}`);
+
+  /** The control's value, or where its lane has it at this moment. */
+  const reading = (type: FxType, k: number) => readingOf(app.project!, sound!.id, `fx.${type}.${k}`, app.transport.frame);
 </script>
 
 {#if app.project && sound}
@@ -86,6 +88,7 @@
     <div class="chain">
       <div class="top">
         <h1>{sound.name}</h1>
+        <AutoMode />
         {#if frozen}
           <p role="status">{sound.name} is frozen: it plays a render of its effects, made at export quality.</p>
           <button onclick={() => unfreezeSound(index)}>Unfreeze</button>
@@ -183,10 +186,11 @@
           {:else}
             <Knob
               {control}
-              value={shown.p[k] ?? control.initial}
+              value={moved(shown.type, k) ? reading(shown.type, k) : (shown.p[k] ?? control.initial)}
               disabled={still}
               moved={moved(shown.type, k)}
               onchange={(v) => set(shown.type, k, v)}
+              onrelease={() => letGo(sound!.id, `fx.${shown.type}.${k}`)}
             />
           {/if}
         {/each}

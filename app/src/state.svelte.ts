@@ -7,6 +7,7 @@ import { closeDecision, decisionFile, glance, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
 import { FX, isSend, MAX_DELAYS, newEffect, ordered, type FxType } from './effects.ts';
 import { History } from './history.ts';
+import type { AutoMode } from './write.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
@@ -76,6 +77,12 @@ export const app = $state({
   selected: 0,
   /** Armed to record a movement: the next drag on the stage is written as the song plays. */
   recording: false,
+  /** What moving a control during playback does to its lane (see write.ts). */
+  auto: 'read' as AutoMode,
+  /** The controls being written, as `target/control`; their lanes are not played meanwhile. */
+  writing: [] as string[],
+  /** A short word about what just happened under the hand. */
+  hint: '',
   /** Set while the Load stems screen is up, with what has been picked. */
   stems: null as Import[] | null,
   projects: [] as Project[],
@@ -97,7 +104,12 @@ export const app = $state({
   export: null as null | { done: number; files: { kind: string; file: File }[] },
 });
 
-player.onTransport = (t) => (app.transport = t);
+/** Told of every report from the audio thread, before the screens see it. */
+export const transportWatchers: ((t: Transport) => void)[] = [];
+player.onTransport = (t) => {
+  for (const watch of transportWatchers) watch(t);
+  app.transport = t;
+};
 player.onError = (reason) => app.problems.push(reason);
 player.onLevel = (level) => (app.level = level);
 
@@ -136,7 +148,7 @@ function hear() {
   if (!app.project) return;
   // Freezing, unfreezing and undoing either swap a sound's audio.
   if (audioOf(current()) !== loaded) return void reload();
-  player.apply(current(), app.side, app.trim[app.side]);
+  player.apply(current(), app.side, app.trim[app.side], new Set(app.writing));
 }
 
 /** Loads the song's audio again and carries on from where it was. */
@@ -340,6 +352,7 @@ async function show(project: Project) {
   app.face = null;
   app.selected = 0;
   app.recording = false;
+  app.writing = [];
   app.side = 'space';
   app.trim = { space: 0, stereo: 0 };
   app.project = project;

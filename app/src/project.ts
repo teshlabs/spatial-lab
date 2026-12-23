@@ -377,7 +377,8 @@ const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lo
  * sounds at their levels with their inserts but nothing placed: no delay, reverb, master push
  * or room made for speech. `trimDb` is the loudness match.
  */
-export function render(p: Project, side: Side, trimDb = 0): Render {
+/** Lanes of the controls in `held`, as `target/control`, are left out while they are written. */
+export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<string>): Render {
   const soloed = p.sounds.some((s) => s.solo) || p.groups.some((g) => g.solo);
   const trim = dbToGain(trimDb);
   const space = side === 'space';
@@ -413,14 +414,15 @@ export function render(p: Project, side: Side, trimDb = 0): Render {
         .map((e) => (e.type === 'reverb' && room.gainDb ? { ...e, p: [e.p[0]! + room.gainDb, ...e.p.slice(1)] } : e)),
     );
     const lanes = p.lanes
-      .filter((l) => l.target === s.id)
+      .filter((l) => l.target === s.id && !held?.has(`${l.target}/${l.control}`))
       .filter((l) => (space || l.control === 'gain' || isInsertLane(l)) && !(frozen && isInsertLane(l)))
       .map((l) =>
         l.control === 'fx.reverb.0' && room.gainDb
           ? { ...l, points: l.points.map((point) => ({ ...point, v: point.v + room.gainDb })) }
           : l,
       );
-    const groupLane = p.lanes.find((l) => l.target === group?.id && l.control === 'gain' && l.points.length) ?? null;
+    const groupLane =
+      p.lanes.find((l) => l.target === group?.id && l.control === 'gain' && l.points.length && !held?.has(`${l.target}/gain`)) ?? null;
     if (lanes.length || groupLane) {
       moves.push({ source, scale, gainDb: s.gainDb, groupDb, lanes, group: groupLane });
     }

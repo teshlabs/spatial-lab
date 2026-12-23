@@ -9,6 +9,8 @@
   import { EFFECTS } from '../effects.ts';
   import type { Group, Return, Sound } from '../project.ts';
   import { addSignal, addSounds, app, edit, setMonitor, setReference, undo } from '../state.svelte.ts';
+  import { hasLane, letGo, shown, steer } from '../steer.svelte.ts';
+  import AutoMode from './AutoMode.svelte';
   import { Meters } from '../stage/meters.ts';
   import Dial from './console/Dial.svelte';
   import Fader from './console/Fader.svelte';
@@ -88,10 +90,17 @@
 
 {#snippet channel(
   meter: string,
-  fader: { db: number; label: string; ceiling?: number; set: (db: number) => void },
+  fader: { db: number; label: string; ceiling?: number; driven?: boolean; set: (db: number) => void; release?: () => void },
 )}
   <div class="travel">
-    <Fader db={fader.db} label={fader.label} ceiling={fader.ceiling} oninput={fader.set} />
+    <Fader
+      db={fader.db}
+      label={fader.label}
+      ceiling={fader.ceiling}
+      driven={fader.driven}
+      oninput={fader.set}
+      onrelease={fader.release}
+    />
     <div class="meter" aria-hidden="true"><i data-meter={meter}></i></div>
   </div>
 {/snippet}
@@ -135,38 +144,44 @@
             <select class="mode" aria-label="Mode of {s.name}" value={s.mode} onchange={(e) => setMode(strip.index, e.currentTarget.value as Mode)}>
               {#each MODES as mode}<option value={mode}>{modeName[mode]}</option>{/each}
             </select>
+            {const db = $derived(shown(app.project!, s.id, 'gain', app.transport.frame))}
             {@render channel(`${strip.index}`, {
-              db: s.gainDb,
+              db,
               label: `Level of ${s.name}`,
-              set: (db) => change(strip.index, (x) => (x.gainDb = db), `level:${strip.index}`),
+              driven: hasLane(app.project!, s.id, 'gain'),
+              set: (db) => steer(s.id, 'gain', db, `level:${strip.index}`),
+              release: () => letGo(s.id, 'gain'),
             })}
             <div class="ms">
               <button aria-label="Mute {s.name}" aria-pressed={s.mute} onclick={() => change(strip.index, (x) => (x.mute = !x.mute))}>M</button>
               <button aria-label="Solo {s.name}" aria-pressed={s.solo} onclick={() => change(strip.index, (x) => (x.solo = !x.solo))}>S</button>
             </div>
-            {@render plate(s.name, s.colour, s.gainDb, () => (details = strip.index))}
+            {@render plate(s.name, s.colour, db, () => (details = strip.index))}
           </li>
         {:else if strip.kind === 'group'}
           {const g = $derived(strip.group)}
-          {const shown = $derived(app.console.open.includes(g.id))}
+          {const unfolded = $derived(app.console.open.includes(g.id))}
           <li class="strip group" data-testid="group">
             <div class="slots"></div>
             <div class="place">
-              <button class="count" aria-label="{g.name}: {strip.members.length} objects" aria-expanded={shown} onclick={() => fold(g.id)}>
+              <button class="count" aria-label="{g.name}: {strip.members.length} objects" aria-expanded={unfolded} onclick={() => fold(g.id)}>
                 {strip.members.length}
               </button>
             </div>
             <div class="mode label">Group</div>
+            {const db = $derived(shown(app.project!, g.id, 'gain', app.transport.frame))}
             {@render channel(membersOf(app.project!, g.id).join(), {
-              db: g.gainDb,
+              db,
               label: `Level of ${g.name}`,
-              set: (db) => changeGroup(g.id, (x) => (x.gainDb = db), `level:${g.id}`),
+              driven: hasLane(app.project!, g.id, 'gain'),
+              set: (db) => steer(g.id, 'gain', db, `level:${g.id}`),
+              release: () => letGo(g.id, 'gain'),
             })}
             <div class="ms">
               <button aria-label="Mute {g.name}" aria-pressed={g.mute} onclick={() => changeGroup(g.id, (x) => (x.mute = !x.mute))}>M</button>
               <button aria-label="Solo {g.name}" aria-pressed={g.solo} onclick={() => changeGroup(g.id, (x) => (x.solo = !x.solo))}>S</button>
             </div>
-            {@render plate(g.name, app.project.sounds[strip.members[0]!]!.colour, g.gainDb, () => (grouped = g.id))}
+            {@render plate(g.name, app.project.sounds[strip.members[0]!]!.colour, db, () => (grouped = g.id))}
           </li>
         {:else}
           {const r = $derived(app.project!.returns[strip.index]!)}
@@ -215,7 +230,10 @@
     </ul>
 
     <section class="strip phones" aria-label="Headphones">
-      <button class="master" aria-label="Master: room, limiter, meters and export" onclick={() => (app.screen = 'master')}>Master</button>
+      <div class="top">
+        <button class="master" aria-label="Master: room, limiter, meters and export" onclick={() => (app.screen = 'master')}>Master</button>
+        <AutoMode />
+      </div>
       <div class="side"><Switch /></div>
       <div class="mark"><Transport compact /></div>
       {@render channel('out', {
@@ -471,10 +489,18 @@
   .phones {
     border-left: 3px solid #0a0807;
   }
-  .master {
+  .top {
+    display: flex;
     flex: none;
+    gap: 3px;
     height: 40px;
-    margin: 3px 5px 2px;
+    margin: 3px 3px 2px;
+  }
+  .top :global(button) {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    font-size: 14px;
   }
   .side {
     display: flex;

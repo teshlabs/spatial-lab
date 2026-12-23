@@ -143,6 +143,7 @@
     {#if timing}<TempoDialog onclose={() => (timing = false)} />{/if}
 
     <div class="warnings" role="status">
+      {#if app.hint}<p>{app.hint}</p>{/if}
       {#if app.level > 0}
         <p>
           This device is struggling, so it is playing with shorter head filters{app.level > 1 ? ' and a shorter room tail' : ''}.

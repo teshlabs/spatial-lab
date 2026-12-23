@@ -239,8 +239,8 @@ export class Player {
   }
 
   /** Sends the current settings of every sound. Cheap enough to call on every touch. */
-  apply(project: Project, side: Side, trimDb: number): void {
-    const { layout, settings, paths, through, effects, reverb, master, space, moves } = render(project, side, trimDb);
+  apply(project: Project, side: Side, trimDb: number, held?: ReadonlySet<string>): void {
+    const { layout, settings, paths, through, effects, reverb, master, space, moves } = render(project, side, trimDb, held);
     const lanes = JSON.stringify(moves.map((m) => [m.source, m.lanes, m.group]));
     // Effects a lane has been changing are sent again when the lanes change.
     if (lanes !== this.sentLanes) this.sentEffects = [];

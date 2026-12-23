@@ -1,8 +1,8 @@
 <script lang="ts">
   // The sounds around the listener as they are now, and the one in hand: where it is and what
   // is on it.
+  import { shown } from '../steer.svelte.ts';
   import { onMount } from 'svelte';
-  import { valueAt } from '../automation.ts';
   import { RATE } from '../audio/engine.ts';
   import { EFFECTS, type FxType } from '../effects.ts';
   import { describe, fromXyz, pathAt, toXyz } from '../motion.ts';
@@ -30,14 +30,8 @@
   /** Where a sound is at this moment: on its path, or as its lanes have it. */
   function spot(s: Sound, frame: number): [number, number, number] {
     if (s.motion?.length) return pathAt(s.motion, frame / RATE, s.through);
-    const at = { azimuth: s.azimuth, elevation: s.elevation, distance: s.distance };
-    for (const lane of app.project!.lanes) {
-      const name = lane.control as keyof typeof at;
-      if (lane.target === s.id && name in at && lane.points.length) {
-        at[name] = valueAt(lane.points, frame, name === 'azimuth' ? 360 : 0);
-      }
-    }
-    return toXyz(at);
+    const at = (control: string) => shown(app.project!, s.id, control, frame);
+    return toXyz({ azimuth: at('azimuth'), elevation: at('elevation'), distance: at('distance') });
   }
 
   /** A point of the room, right, up and ahead in metres, on the picture, with its nearness. */

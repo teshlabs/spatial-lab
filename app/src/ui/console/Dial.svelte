@@ -4,13 +4,14 @@
   import { RATE } from '../../audio/engine.ts';
   import { fromXyz, pathAt, turn, type MotionPoint } from '../../motion.ts';
   import { app, edit, player } from '../../state.svelte.ts';
+  import { letGo, shown, steer } from '../../steer.svelte.ts';
 
   let { index }: { index: number } = $props();
 
   const sound = $derived(app.project!.sounds[index]!);
   // Where it is now: a sound with a movement is wherever that has taken it.
   const azimuth = $derived.by(() => {
-    if (!sound.motion?.length) return sound.azimuth;
+    if (!sound.motion?.length) return Math.round(shown(app.project!, sound.id, 'azimuth', app.transport.frame));
     // Read so that the dial follows the song.
     void app.transport.frame;
     return fromXyz(...pathAt(sound.motion, player.heardFrame() / RATE, sound.through)).azimuth;
@@ -38,14 +39,14 @@
     const y = e.clientY - (box.top + box.height / 2);
     // Up is the front and positive angles are to the left.
     const to = Math.round((Math.atan2(-x, -y) * 180) / Math.PI) || 0;
+    if (to === azimuth) return;
+    if (!sound.motion?.length) return steer(sound.id, 'azimuth', to, `turn:${index}`, 1000);
+    // A movement turns as a whole, and is what decides the place while it is there.
     const by = to - azimuth;
     edit((p) => {
       const s = p.sounds[index]!;
-      // A movement turns as a whole, and is what decides the place while it is there.
-      if (s.motion?.length) {
-        s.motion = turn($state.snapshot(s.motion) as MotionPoint[], by);
-        s.azimuth = fromXyz(s.motion[0]!.x, s.motion[0]!.y, s.motion[0]!.z).azimuth;
-      } else s.azimuth = to;
+      s.motion = turn($state.snapshot(s.motion!) as MotionPoint[], by);
+      s.azimuth = fromXyz(s.motion[0]!.x, s.motion[0]!.y, s.motion[0]!.z).azimuth;
     }, `turn:${index}`, 1000);
   }
 
@@ -53,6 +54,7 @@
     if (held?.pointer !== e.pointerId) return;
     if (!held.turned && e.type === 'pointerup') open();
     held = null;
+    letGo(sound.id, 'azimuth');
   }
 </script>
 

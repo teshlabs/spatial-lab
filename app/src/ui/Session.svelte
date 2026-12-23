@@ -3,6 +3,7 @@
   // tools underneath and the selected sound to the right.
   import { RATE } from '../audio/engine.ts';
   import { songFrames, type Sound } from '../project.ts';
+  import AutoMode from './AutoMode.svelte';
   import { laneChoices, laneName, trackRows } from '../session/lanes.ts';
   import { SNAPS, TIME_SNAPS } from '../session/view.ts';
   import { app, edit } from '../state.svelte.ts';
@@ -122,6 +123,7 @@
       <button aria-pressed={view.tool === tool} onclick={() => useTool(tool)}>{toolName[tool]}</button>
     {/each}
     <button class="snap" onclick={nextSnap}>Snap {snap}</button>
+    <AutoMode />
     {#if picked}
       <button aria-label="Copy clip" onclick={copyClip}>Copy</button>
       <button aria-label="Delete clip" class="danger" onclick={deleteClip}>Delete</button>

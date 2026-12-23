@@ -6,14 +6,19 @@
   import NumberPad from './NumberPad.svelte';
   import { screen } from './screen.svelte.ts';
 
-  let { control, value, disabled = false, moved = false, onchange }: {
+  let { control, value, disabled = false, moved = false, onchange, onrelease }: {
     control: Control;
     value: number;
     disabled?: boolean;
     /** Something other than the hand is moving it, such as a lane. */
     moved?: boolean;
     onchange: (v: number) => void;
+    /** The hand has left it. */
+    onrelease?: () => void;
   } = $props();
+
+  // A mouse wheel has no lifting of the hand, so a pause stands for it.
+  let resting: ReturnType<typeof setTimeout> | undefined;
 
   /** A full turn takes this much travel, in the screen's own units. */
   const TRAVEL = 180;
@@ -58,9 +63,11 @@
     if (!drag || e.pointerId !== drag.pointer) return;
     const tap = !drag.moved && e.type === 'pointerup';
     drag = null;
-    if (!tap) return;
-    if (e.timeStamp - tapped < 350) onchange(control.initial);
-    tapped = e.timeStamp;
+    if (tap) {
+      if (e.timeStamp - tapped < 350) onchange(control.initial);
+      tapped = e.timeStamp;
+    }
+    onrelease?.();
   }
 
   function wheel(e: WheelEvent) {
@@ -72,6 +79,8 @@
     if (!notches) return;
     rolled -= notches;
     onchange(nudge(control, value, notches));
+    clearTimeout(resting);
+    resting = setTimeout(() => onrelease?.(), 500);
   }
 
   function keys(e: KeyboardEvent) {
@@ -103,6 +112,7 @@
     onpointerup={up}
     onpointercancel={up}
     onkeydown={keys}
+    onkeyup={() => onrelease?.()}
     onwheel={wheel}
   >
     <svg aria-hidden="true" width="76" height="76" viewBox="-38 -38 76 76">
@@ -118,7 +128,15 @@
 </div>
 
 {#if typing}
-  <NumberPad {control} {value} {onchange} onclose={() => (typing = false)} />
+  <NumberPad
+    {control}
+    {value}
+    {onchange}
+    onclose={() => {
+      typing = false;
+      onrelease?.();
+    }}
+  />
 {/if}
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hasLane, hint, letGo, shown, steer, steerAll } from '../steer.svelte.ts';
   import { onMount } from 'svelte';
   import { LAYOUTS, MODES, RATE, type Layout, type Mode } from '../audio/engine.ts';
   import { describe, FARTHEST, fromXyz, NEAREST, pathAt, shift, simplify, smooth, stretch, toXyz, type MotionPoint, type Spot } from '../motion.ts';
@@ -31,7 +32,9 @@
 
   /** Where a sound is now: on its path at this moment, or where it was put. */
   function xyzNow(s: Sound): Vec {
-    return s.motion?.length ? pathAt(s.motion, player.heardFrame() / RATE, s.through) : toXyz(s);
+    if (s.motion?.length) return pathAt(s.motion, player.heardFrame() / RATE, s.through);
+    const at = (control: string) => shown(app.project!, s.id, control, app.transport.frame);
+    return toXyz({ azimuth: at('azimuth'), elevation: at('elevation'), distance: at('distance') });
   }
 
   const reach = () => planReach(width, height);
@@ -100,6 +103,11 @@
   let lastTap = { index: -1, at: 0 };
 
   function place(i: number, xyz: Vec, from: Drag, key = dragKey(), within = Infinity) {
+    // A sound that stays put takes its new place control by control, so that it can be written.
+    if (!from.path && !from.trail) {
+      const { azimuth, elevation, distance } = fromXyz(...xyz);
+      return steerAll(sounds[i]!.id, { azimuth, elevation, distance }, key, within);
+    }
     edit((p) => {
       const s = p.sounds[i]!;
       if (from.path && !from.trail) {
@@ -191,6 +199,7 @@
     sample();
     const done = drag;
     drag = null;
+    letGo(sounds[done.index]!.id, 'azimuth', 'elevation', 'distance');
     if (done.trail) {
       // A tap while Record is on leaves the sound as it was.
       const points = done.moved ? simplify(done.trail) : [];
@@ -207,6 +216,8 @@
     if (done.moved || event.type !== 'pointerup') return;
     if (lastTap.index === done.index && event.timeStamp - lastTap.at < 350) {
       edit((p) => Object.assign(p.sounds[done.index]!, { azimuth: 0, elevation: 0, distance: 1, motion: null }));
+      const { id } = sounds[done.index]!;
+      if (['azimuth', 'elevation', 'distance'].some((c) => hasLane(app.project!, id, c))) hint('It still follows its lanes.');
       lastTap.index = -1;
     } else lastTap = { index: done.index, at: event.timeStamp };
   }
@@ -443,6 +454,8 @@
             aria-label="Height of {sound.name}"
             value={now.elevation}
             oninput={(e) => setElevation(Number(e.currentTarget.value))}
+            onchange={() => letGo(sound.id, 'azimuth', 'elevation', 'distance')}
+            onpointerup={() => letGo(sound.id, 'azimuth', 'elevation', 'distance')}
             ondblclick={() => setElevation(0)}
           />
         </label>
@@ -461,11 +474,14 @@
         {/each}
       </div>
       {#if sound.mode !== 'dry'}
+        {const wide = $derived(Math.round(shown(app.project!, sound.id, 'width', app.transport.frame)))}
         <label class="width">
-          <span>Width {sound.width}°</span>
+          <span>Width {wide}°</span>
           <input
-            type="range" min="0" max="180" value={sound.width}
-            oninput={(e) => edit((p) => (p.sounds[index]!.width = Number(e.currentTarget.value)), `width:${index}`)}
+            type="range" min="0" max="180" value={wide}
+            oninput={(e) => steer(sound.id, 'width', Number(e.currentTarget.value), `width:${index}`)}
+            onchange={() => letGo(sound.id, 'width')}
+            onpointerup={() => letGo(sound.id, 'width')}
           />
         </label>
       {/if}
