@@ -159,8 +159,8 @@ const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lo
 
 /**
  * Space is the mix as placed. Stereo is the producer's own stereo mix or, without one, the
- * sounds at their fader levels with their inserts but nothing placed, no delay, no reverb and
- * no master push and no making space. `trimDb` is the loudness match.
+ * sounds at their fader levels with their inserts but nothing placed: no delay, reverb, master
+ * push or room made for speech. `trimDb` is the loudness match.
  */
 export function render(p: Project, side: Side, trimDb = 0): Render {
   const soloed = p.sounds.some((s) => s.solo);
@@ -192,7 +192,8 @@ export function render(p: Project, side: Side, trimDb = 0): Render {
     settings,
     paths,
     effects,
-    reverb: p.reverb, master: space ? p.master : MASTER,
+    reverb: p.reverb,
+    master: space ? p.master : MASTER,
     space: spaceSettings(space ? p.makeSpace : NO_SPACE, p.sounds.map((s) => s.id)),
   };
 }

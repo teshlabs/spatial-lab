@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { EFFECTS, FX, isSend, newEffect, ordered, type Control, type Effect, type FxType } from '../effects.ts';
+  import { EFFECTS, FX, isSend, MAX_DELAYS, newEffect, ordered, type Control, type Effect, type FxType } from '../effects.ts';
   import { app, edit } from '../state.svelte.ts';
   import Master from './Master.svelte';
   import Slider from './Slider.svelte';
@@ -12,7 +12,10 @@
   const sounds = $derived(app.project?.sounds ?? []);
   const index = $derived(Math.min(selected, sounds.length - 1));
   const sound = $derived(sounds[index]);
-  const missing = $derived(FX.filter((t) => !sound?.effects.some((e) => e.type === t)));
+  const delaysFull = $derived(sounds.filter((s) => s.effects.some((e) => e.type === 'delay')).length >= MAX_DELAYS);
+  const missing = $derived(
+    FX.filter((t) => !sound?.effects.some((e) => e.type === t) && !(t === 'delay' && delaysFull)),
+  );
 
   function change(f: (effects: Effect[]) => Effect[] | void, key = '') {
     edit((p) => {

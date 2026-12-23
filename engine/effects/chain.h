@@ -109,11 +109,13 @@ class Chain {
       }
     }
     fresh_ = false;
-    if (align && !saturates())
+    // The line is kept filled even when unused, so that when a saturator appears elsewhere
+    // this sound steps back in time without a gap.
+    if (!saturates())
       for (int c = 0; c < channels; ++c)
         for (int k = 0; k < n; ++k) {
           align_[c].push(x[c][k]);
-          x[c][k] = align_[c].read(Oversampled::kLatency);
+          if (align) x[c][k] = align_[c].read(Oversampled::kLatency);
         }
   }
 

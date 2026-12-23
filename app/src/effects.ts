@@ -98,6 +98,9 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
   },
 };
 
+/** The engine has this many delay lines (engine/engine.h). */
+export const MAX_DELAYS = 8;
+
 /** Inserts can be put in any order; delay and reverb always take what comes out of them. */
 export const isSend = (type: FxType) => type === 'delay' || type === 'reverb';
 

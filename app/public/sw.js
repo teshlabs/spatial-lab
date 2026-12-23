@@ -30,10 +30,10 @@ self.addEventListener('fetch', (event) => {
 
 async function answer(request) {
   const cache = await caches.open(CACHE);
-  const kept = await cache.match(request, { ignoreSearch: true });
+  const kept = await cache.match(request, { ignoreSearch: true, ignoreVary: true });
   if (kept) return kept;
   // Any other address for a page, such as index.html by name, opens the app.
-  return (request.mode === 'navigate' && (await cache.match('./'))) || fetch(request);
+  return (request.mode === 'navigate' && (await cache.match('./', { ignoreVary: true }))) || fetch(request);
 }
 
 function isolate(response) {

@@ -122,6 +122,25 @@ int main() {
     e->removeSource(1);
     near("a sound beside it is delayed to match", worstDifference(plain.l, out, Oversampled::kLatency), 0, 1e-6);
   }
+  // Adding a saturator to another sound while this one plays leaves no hole in it.
+  {
+    e->reset();
+    e->setSource(0, 1, dry(0));
+    e->setEffects(0, nullptr, 0);
+    e->setSource(1, 1, dry());
+    const FxSlot sat = fx(Fx::Saturator, {0, 1, 0});
+    float l[kBlock], r[kBlock];
+    int silent = 0;
+    for (int block = 0; block < 40; ++block) {
+      if (block == 20) e->setEffects(0, &sat, 1);
+      for (int i = 0; i < kBlock; ++i) e->input(1, 0)[i] = 0.1f;
+      e->process(l, r);
+      if (block >= 10)
+        for (int i = 0; i < kBlock; ++i) silent += std::fabs(l[i]) < 0.05f;
+    }
+    e->removeSource(1);
+    near("samples of silence when a saturator arrives", silent, 0, 0);
+  }
   const Ears driven = render(*e, x, dry(), {fx(Fx::Saturator, {24, 1, 0})});
   expect(db(energy(driven.l), energy(plain.l)) > 3, "driven, a quiet sound grows");
 

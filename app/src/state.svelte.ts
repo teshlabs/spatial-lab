@@ -342,6 +342,18 @@ async function storeAudio(projectId: string, channels: Float32Array<ArrayBuffer>
 
 /** A song made in code: a voice with music around it, already placed, with making space on. */
 export async function openDemo() {
+  if (openingDemo) return;
+  openingDemo = true;
+  try {
+    await makeDemo();
+  } finally {
+    openingDemo = false;
+  }
+}
+
+let openingDemo = false;
+
+async function makeDemo() {
   app.problems = [];
   const project = emptyProject('Demo');
   await saveProject(project);
