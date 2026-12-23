@@ -70,6 +70,20 @@ No gap in the sound, average under half of the 2.67 ms a block has, and 999 bloc
 half. The single worst block is shown but does not decide, because a phone interrupts any program
 now and then. Gaps come from the browser's own count (`AudioContext.playbackStats`) where it has one.
 
+## What the check plays
+Sixteen moving sounds, four of them through EQ, cut, compressor and saturation, two with the spatial
+delay and all with reverb, because that is closer to a session than bare sounds. On a shared
+four-core virtual machine, ten-minute runs in headless Chromium gave:
+
+| Build | Average | 999 of 1000 within | Result |
+|---|---|---|---|
+| Before the effects | 18% of budget | 50% | passed, just |
+| With the effects | 27% of budget | 65% | failed |
+
+The two were run one after the other on an otherwise idle machine. Other runs with the effects read
+66% and 141%, so single runs there scatter widely. These are not phone figures. A phone that fails
+gets the short filters while mixing, which took a third less time when measured natively.
+
 ## After a failed check
 The device switches to the short filters for mixing. The choice is stored on the device, can be
 changed by hand, and never affects an export.
