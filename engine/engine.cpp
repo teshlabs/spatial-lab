@@ -27,6 +27,12 @@ Engine::Engine() {
   for (auto& source : sources_)
     for (int side = 0; side < 2; ++side)
       for (int i = 0; i < 3; ++i) source.decor[side][i].delay = delays[side][i];
+  // The reverb's lines are heard from sixteen directions spread evenly over a sphere.
+  for (int i = 0; i < RoomReverb::kLines; ++i) {
+    const float z = 1 - 2 * (float(i) + 0.5f) / RoomReverb::kLines;
+    const float turn = std::fmod(float(i) * 2.399963f, 2 * kPi);   // the golden angle
+    encode3(turn, std::asin(z), reverbField_[i]);
+  }
 }
 
 void Engine::setFilters(const float* directLeft, const float* directRight,
@@ -55,8 +61,50 @@ void Engine::setSource(int index, int channels, const SourceParams& params) {
 }
 
 void Engine::removeSource(int index) {
-  sources_[index].active = false;
-  sources_[index].pathCount = 0;
+  Source& s = sources_[index];
+  s.active = false;
+  s.pathCount = 0;
+  setEffects(index, nullptr, 0);
+}
+
+void Engine::setEffects(int index, const FxSlot* slots, int count) {
+  Source& s = sources_[index];
+  s.effects.set(slots, count);
+  const bool wants = s.effects.find(Fx::Delay) != nullptr;
+  if (wants && s.delayUnit < 0) {
+    for (int u = 0; u < kMaxDelays; ++u)
+      if (!delayUsed_[u]) {
+        delayUsed_[u] = true;
+        delays_[u].clear();
+        s.delayUnit = u;
+        break;
+      }
+  } else if (!wants && s.delayUnit >= 0) {
+    delayUsed_[s.delayUnit] = false;
+    s.delayUnit = -1;
+    for (auto& e : s.echo) std::fill(e, e + kField, 0.f);
+    s.delayIn = 0;
+  }
+  if (!s.effects.find(Fx::Reverb)) s.send = 0;
+}
+
+void Engine::setReverb(float seconds, float damping, float predelayMs) {
+  if (!std::isfinite(seconds + damping + predelayMs)) return;
+  reverbSeconds_ = std::min(8.f, std::max(0.1f, seconds));
+  reverb_.set(reverbSeconds_, std::min(0.95f, std::max(0.f, damping)));
+  predelaySamples_ = int(std::min(150.f, std::max(0.f, predelayMs)) * kRate / 1000);
+}
+
+void Engine::setMaster(float pushDb, float ceilingDb, float releaseMs) {
+  if (!std::isfinite(pushDb + ceilingDb + releaseMs)) return;
+  push_ = dbToGain(std::min(24.f, std::max(0.f, pushDb)));
+  limiter_.setCeilingDb(std::min(-1.25f, std::max(-24.f, ceilingDb)));
+  limiter_.setReleaseMs(std::min(1000.f, std::max(10.f, releaseMs)));
+}
+
+bool Engine::saturating() const {
+  return std::any_of(sources_.begin(), sources_.end(),
+                     [](const Source& s) { return s.active && s.effects.saturates(); });
 }
 
 void Engine::setPath(int index, const PathPoint* points, int count) {
@@ -79,6 +127,10 @@ void Engine::clear(Source& s) {
   s.reflections.clear();
   for (auto& side : s.decor)
     for (auto& ap : side) ap.line.clear();
+  s.effects.clear();
+  if (s.delayUnit >= 0) delays_[s.delayUnit].clear();
+  s.delayIn = s.send = 0;
+  for (auto& e : s.echo) std::fill(e, e + kField, 0.f);
 }
 
 void Engine::reset() {
@@ -91,6 +143,13 @@ void Engine::reset() {
   limiter_.reset();
   dryDelay_[0].clear();
   dryDelay_[1].clear();
+  reverb_.clear();
+  predelay_.clear();
+  quietReverb_ = 1 << 30;
+  live_.restart();
+  peakLeft_ = TruePeak();
+  peakRight_ = TruePeak();
+  pushNow_ = push_;
   resetPending_ = true;
 }
 
@@ -147,13 +206,19 @@ void Engine::render(Source& s) {
   const float cutoff = 20000.f * (5.f / std::max(distance, 5.f)) * (5.f / std::max(distance, 5.f));
   const float a = 1.f - std::exp(-2.f * kPi * cutoff / kRate);
   const float wet = std::min(1.f, std::max(0.f, distance - 5.f));
+  float in[2][kBlock];
   for (int c = 0; c < s.channels; ++c)
     for (int i = 0; i < kBlock; ++i) {
       // The tiny offset keeps fading filter states out of the denormal range, where some
       // processors run many times slower.
-      const float x = (std::fabs(s.in[c][i]) < 1e4f ? s.in[c][i] : 0.f) + 1e-18f;
-      s.air[c] += a * (x - s.air[c]);
-      signal[c][i] = x + wet * (s.air[c] - x);
+      in[c][i] = (std::fabs(s.in[c][i]) < 1e4f ? s.in[c][i] : 0.f) + 1e-18f;
+    }
+  float* channels[2] = {in[0], in[1]};
+  s.effects.process(channels, s.channels, kBlock, align_, factor_, oversampling_);
+  for (int c = 0; c < s.channels; ++c)
+    for (int i = 0; i < kBlock; ++i) {
+      s.air[c] += a * (in[c][i] - s.air[c]);
+      signal[c][i] = in[c][i] + wet * (s.air[c] - in[c][i]);
     }
 
   Gains to = {};
@@ -231,7 +296,59 @@ void Engine::render(Source& s) {
     }
   }
   s.now.reflection = to.reflection;
+  sends(s, signal, azimuth, elevation);
   s.fresh = false;
+}
+
+// The delay and reverb sends, taken after the inserts and the fader.
+void Engine::sends(Source& s, const float signal[][kBlock], float azimuth, float elevation) {
+  const FxSlot* delay = s.delayUnit >= 0 ? s.effects.find(Fx::Delay) : nullptr;
+  const FxSlot* reverb = s.effects.find(Fx::Reverb);
+  if (!delay && !reverb) return;
+  float mono[kBlock];
+  for (int i = 0; i < kBlock; ++i) mono[i] = s.channels == 2 ? 0.5f * (signal[0][i] + signal[1][i]) : signal[0][i];
+  const float fader = s.params.gain;
+
+  if (delay) {
+    float in[kBlock] = {};
+    float level = s.fresh ? fader : s.delayIn;
+    addGlide(mono, level, delay->on ? fader : 0.f, in);
+    s.delayIn = level;
+    float out[SpatialDelay::kEchoes][kBlock];
+    const float ms = std::min(500.f, std::max(20.f, delay->p[0]));
+    delays_[s.delayUnit].process(in, kBlock, int(ms * kRate / 1000), std::min(20000.f, std::max(200.f, delay->p[4])), out);
+    const float feedback = std::min(0.95f, std::max(0.f, delay->p[1]));
+    const float spread = std::min(180.f, std::max(-180.f, delay->p[3])) * kPi / 180;
+    float loudness = dbToGain(std::min(0.f, std::max(-60.f, delay->p[2])));
+    for (int k = 0; k < SpatialDelay::kEchoes; ++k) {
+      float to[kField];
+      panner_.encode(layout_, azimuth + float(k + 1) * spread, elevation, to);
+      for (float& g : to) g *= loudness;
+      addField(out[k], s.echo[k], to, directBus_);
+      loudness *= feedback;
+    }
+  }
+
+  if (reverb) {
+    const float level = reverb->on ? fader * dbToGain(std::min(6.f, std::max(-60.f, reverb->p[0]))) : 0.f;
+    if (s.fresh) s.send = level;
+    addGlide(mono, s.send, level, reverbBus_);
+  }
+}
+
+void Engine::runReverb() {
+  const bool silent = std::all_of(reverbBus_, reverbBus_ + kBlock, [](float v) { return std::fabs(v) < 1e-9f; });
+  // Runs while something is sent and until the tail is well below hearing.
+  const int tail = int(reverbSeconds_ * 1.5f * kRate / kBlock) + 64;
+  quietReverb_ = silent ? std::min(quietReverb_ + 1, 1 << 30) : 0;
+  if (quietReverb_ > tail) return;
+  for (int i = 0; i < kBlock; ++i) {
+    predelay_.push(reverbBus_[i]);
+    float out[RoomReverb::kLines];
+    reverb_.tick(0.25f * predelay_.read(predelaySamples_), out);
+    for (int line = 0; line < RoomReverb::kLines; ++line)
+      for (int h = 0; h < kField; ++h) directBus_[h][i] += out[line] * reverbField_[line][h];
+  }
 }
 
 // Runs a filter unless its input has been silent for longer than the filter is, when it holds
@@ -249,10 +366,13 @@ void Engine::process(float* left, float* right) {
   std::fill(&directBus_[0][0], &directBus_[0][0] + kField * kBlock, 0.f);
   std::fill(&roomBus_[0][0], &roomBus_[0][0] + kField * kBlock, 0.f);
   std::fill(&dryBus_[0][0], &dryBus_[0][0] + 2 * kBlock, 0.f);
+  std::fill(reverbBus_, reverbBus_ + kBlock, 0.f);
 
+  align_ = saturating();
   for (auto& s : sources_)
     if (s.active) render(s);
   resetPending_ = false;
+  runReverb();
 
   float spectrum[2][2 * kPadded] = {};
   if (convolve(direct_, fft_, directBus_, quietDirect_)) direct_.accumulate(spectrum);
@@ -266,5 +386,17 @@ void Engine::process(float* left, float* right) {
       out[ear][i] = dryDelay_[ear].read(kDryDelay) + kBinauralGain * time[kBlock + i];
     }
   }
+  if (push_ != 1 || pushNow_ != 1) {
+    const float step = (push_ - pushNow_) / kBlock;
+    for (int i = 0; i < kBlock; ++i) {
+      const float g = pushNow_ + step * float(i + 1);
+      left[i] *= g;
+      right[i] *= g;
+    }
+    pushNow_ = push_;
+  }
   limiter_.process(left, right, kBlock);
+  live_.push(left, right, kBlock);
+  peakLeft_.push(left, kBlock);
+  peakRight_.push(right, kBlock);
 }

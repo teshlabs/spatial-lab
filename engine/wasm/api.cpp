@@ -2,6 +2,7 @@
 #include <new>
 #include <cstdlib>
 #include "../core/resampler.h"
+#include "../effects/generator/generator.h"
 #include "../effects/meters/loudness.h"
 #include "../engine.h"
 
@@ -11,6 +12,7 @@ namespace {
 Engine* engine;
 float output[2][kBlock];
 PathPoint pathScratch[Engine::kMaxPathPoints];
+float effectScratch[kFxTypes * (2 + kFxParams)];
 
 struct Converter {
   Resampler resampler;
@@ -61,7 +63,34 @@ void SL_EXPORT(sl_set_layout)(int layout) {
 }
 
 // Samples by which the output trails the input.
-int SL_EXPORT(sl_latency)() { return Limiter::kLatency; }
+int SL_EXPORT(sl_latency)() { return engine->latency(); }
+
+// Fill sl_effects_buffer with, for each effect, its type, whether it is on and its numbers.
+float* SL_EXPORT(sl_effects_buffer)() { return effectScratch; }
+void SL_EXPORT(sl_set_effects)(int index, int count) {
+  if (index < 0 || index >= Engine::kMaxSources) return;
+  FxSlot slots[kFxTypes];
+  count = count < 0 ? 0 : count > kFxTypes ? kFxTypes : count;
+  for (int i = 0; i < count; ++i) {
+    const float* in = effectScratch + i * (2 + kFxParams);
+    slots[i].type = int(in[0]);
+    slots[i].on = in[1] != 0;
+    for (int k = 0; k < kFxParams; ++k) slots[i].p[k] = in[2 + k];
+  }
+  engine->setEffects(index, slots, count);
+}
+void SL_EXPORT(sl_set_reverb)(float seconds, float damping, float predelayMs) {
+  engine->setReverb(seconds, damping, predelayMs);
+}
+void SL_EXPORT(sl_set_master)(float pushDb, float ceilingDb, float releaseMs) {
+  engine->setMaster(pushDb, ceilingDb, releaseMs);
+}
+void SL_EXPORT(sl_set_high_quality)(int on) { engine->setHighQuality(on != 0); }
+float SL_EXPORT(sl_momentary_lufs)() { return engine->momentaryLufs(); }
+float SL_EXPORT(sl_take_true_peak)() { return engine->takeTruePeak(); }
+void SL_EXPORT(sl_generate)(int kind, float* out, int n, float level) {
+  generate(static_cast<Signal>(kind), out, n, level);
+}
 void SL_EXPORT(sl_set_short_filters)(int on) { engine->setShortFilters(on != 0); }
 void SL_EXPORT(sl_reset)() { engine->reset(); }
 void SL_EXPORT(sl_process)() { engine->process(output[0], output[1]); }

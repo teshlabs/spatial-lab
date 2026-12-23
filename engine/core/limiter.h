@@ -27,6 +27,7 @@ class Limiter {
   }
 
   void setCeilingDb(float db) { ceiling_ = dbToGain(db); }
+  void setReleaseMs(float ms) { release_ = 1.f - std::exp(-1.f / (0.001f * ms * 48000.f)); }
 
   void reset() {
     for (auto& h : history_) std::fill(h, h + 2 * kTaps, 0.f);

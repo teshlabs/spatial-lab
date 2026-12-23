@@ -18,20 +18,31 @@ struct Compressor {
     const float over = y - T;
     return over > 0 ? (R - 1) * over : 0;
   }
-  float tick(float x) {
+  // Advances the detector by one sample of the given level and returns the reduction in dB.
+  float reduce(float level) {
     // Feedback: the detector listens to what already came out, as the FET design does.
     const float want = type == Fet ? curveFeedback(gainToDb(std::fabs(lastOut)))
-                                   : curve(gainToDb(std::fabs(x)));
+                                   : curve(gainToDb(level));
     if (type == Opto) {
       // A photocell lets go in two stages: quickly at first, then slowly.
       // The slow part only charges up after long compression, so it has memory.
       fast = want > fast ? want + (fast - want) * coef(10) : want + (fast - want) * coef(60);
       slow = want > slow ? want + (slow - want) * coef(400) : want + (slow - want) * coef(2500);
-      lastOut = x * dbToGain(-(0.5f * fast + 0.5f * slow));
-    } else {
-      fast = want + (fast - want) * coef(want > fast ? attMs : relMs);
-      lastOut = x * dbToGain(-fast);
+      return 0.5f * fast + 0.5f * slow;
     }
+    fast = want + (fast - want) * coef(want > fast ? attMs : relMs);
+    return fast;
+  }
+  float tick(float x) {
+    lastOut = x * dbToGain(-reduce(std::fabs(x)));
     return lastOut;
+  }
+  // Both sides of a stereo sound get the same gain, so the image does not move.
+  void tick(float& l, float& r) {
+    const float peak = std::max(std::fabs(l), std::fabs(r));
+    const float gain = dbToGain(-reduce(peak));
+    lastOut = peak * gain;
+    l *= gain;
+    r *= gain;
   }
 };

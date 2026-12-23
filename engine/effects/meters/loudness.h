@@ -6,6 +6,12 @@
 // windows every 100 ms, then an absolute and a relative gate. Not for the audio thread.
 class LoudnessMeter {
  public:
+  // A live meter keeps no history, so it can run on the audio thread.
+  explicit LoudnessMeter(bool live = false) : live_(live) {}
+
+  // Loudness of the last 400 ms.
+  double momentary() const { return lufs(last_); }
+
   void push(const float* left, const float* right, int n) {
     for (int i = 0; i < n; ++i) {
       const double l = weigh(0, left[i]), r = weigh(1, right[i]);
@@ -14,7 +20,10 @@ class LoudnessMeter {
         steps_[step_++ % 4] = sum_ / kStep;
         sum_ = 0;
         count_ = 0;
-        if (step_ >= 4) windows_.push_back((steps_[0] + steps_[1] + steps_[2] + steps_[3]) / 4);
+        if (step_ >= 4) {
+          last_ = (steps_[0] + steps_[1] + steps_[2] + steps_[3]) / 4;
+          if (!live_) windows_.push_back(last_);
+        }
       }
     }
   }
@@ -25,6 +34,7 @@ class LoudnessMeter {
       for (double& v : channel) v = 0;
     sum_ = 0;
     count_ = step_ = 0;
+    last_ = 0;
   }
 
   // LUFS of everything pushed so far. -infinity if nothing is above the absolute gate.
@@ -65,4 +75,6 @@ class LoudnessMeter {
   double state_[2][4] = {}, steps_[4] = {}, sum_ = 0;
   int count_ = 0, step_ = 0;
   std::vector<double> windows_;
+  double last_ = 0;
+  bool live_ = false;
 };

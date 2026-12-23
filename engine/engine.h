@@ -4,6 +4,11 @@
 #include "core/delay.h"
 #include "core/fft.h"
 #include "core/limiter.h"
+#include "effects/chain.h"
+#include "effects/delay/spatial_delay.h"
+#include "effects/meters/loudness.h"
+#include "effects/meters/true_peak.h"
+#include "effects/reverb/room_reverb.h"
 #include "space/convolver.h"
 #include "space/encode.h"
 #include "space/layout.h"
@@ -31,6 +36,7 @@ class Engine {
   static constexpr int kMaxSources = 33;
   static constexpr int kDirectTaps = 256;
   static constexpr int kMaxPathPoints = 256;
+  static constexpr int kMaxDelays = 8;       // sounds that can have the spatial delay at once
   static constexpr int kAmbientTaps = 8192;
   static constexpr int kDryDelay = 104;   // where the front filter peaks, so both paths line up
   // The ambient filters are the direct filters turned down by 0.2 dB plus a room tail.
@@ -49,6 +55,25 @@ class Engine {
   void setSource(int index, int channels, const SourceParams& params);
   void removeSource(int index);
   float* input(int index, int channel) { return sources_[index].in[channel]; }
+
+  // The sound's effects. The order of the inserts is the order they run in.
+  void setEffects(int index, const FxSlot* slots, int count);
+
+  // The reverb all sends feed.
+  void setReverb(float seconds, float damping, float predelayMs);
+
+  // Level into the safety limiter, and how it behaves. The ceiling never goes above -1.25 dB.
+  void setMaster(float pushDb, float ceilingDb, float releaseMs);
+
+  // Export runs the saturator at 4 times the sample rate instead of 2.
+  void setHighQuality(bool on) { factor_ = on ? 4 : 2; }
+
+  // Samples by which the output trails the input.
+  int latency() const { return Limiter::kLatency + (saturating() ? Oversampled::kLatency : 0); }
+
+  // Of the output: loudness over the last 400 ms, and the highest true peak since last asked.
+  float momentaryLufs() const { return float(live_.momentary()); }
+  float takeTruePeak() { return std::max(peakLeft_.take(), peakRight_.take()); }
 
   // A sound with a path follows it instead of its azimuth, elevation and distance.
   // Times must rise. A count of 0 removes the path.
@@ -93,9 +118,17 @@ class Engine {
     float in[2][kBlock] = {};
     PathPoint path[kMaxPathPoints];
     int pathCount = 0;
+    Chain effects;
+    int delayUnit = -1;       // which of the delay lines it holds
+    float delayIn = 0;
+    float echo[SpatialDelay::kEchoes][kField] = {};
+    float send = 0;
   };
 
   void clear(Source& source);
+  bool saturating() const;
+  void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation);
+  void runReverb();
   void render(Source& source);
   static void addField(const float* signal, float now[kField], const float target[kField],
                        float bus[kField][kBlock]);
@@ -118,4 +151,20 @@ class Engine {
   bool shortFilters_ = false;
   bool resetPending_ = true;
   int quietDirect_ = 0, quietRoom_ = 0;
+
+  const Oversampled::Filters oversampling_;
+  int factor_ = 2;
+  bool align_ = false;
+  SpatialDelay delays_[kMaxDelays];
+  bool delayUsed_[kMaxDelays] = {};
+  RoomReverb reverb_;
+  DelayLine<8192> predelay_;
+  int predelaySamples_ = 480;
+  float reverbSeconds_ = 1.6f;
+  float reverbBus_[kBlock] = {};
+  float reverbField_[RoomReverb::kLines][kField] = {};
+  int quietReverb_ = 1 << 30;
+  float push_ = 1, pushNow_ = 1;
+  LoudnessMeter live_{true};
+  TruePeak peakLeft_, peakRight_;
 };
