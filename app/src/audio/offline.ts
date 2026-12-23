@@ -8,9 +8,10 @@ import type { Render } from '../project.ts';
 /** Puts each engine at the start of its render, with no tails left over. */
 export function configure(engines: Engine[], renders: Render[], channels: number[]): void {
   engines.forEach((engine, e) => {
-    const { layout, settings, paths, effects, reverb, master } = renders[e]!;
+    const { layout, settings, paths, effects, reverb, master, space } = renders[e]!;
     engine.setReverb(reverb);
     engine.setMaster(master);
+    engine.setMakeSpace(space);
     engine.reset();
     engine.setLayout(layout);
     settings.forEach((s, i) => {

@@ -4,12 +4,14 @@ import { Player, type Transport } from './audio/player.ts';
 import { engineAssets } from './audio/assets.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
-import { MASTER, REVERB } from './effects.ts';
+import { demoTracks } from './demo.ts';
+import { MASTER, newEffect, REVERB } from './effects.ts';
+import { NO_SPACE } from './make-space.ts';
 import { History } from './history.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
-import { applyMix, captureMix, newSound, songFrames, type Project, type Side } from './project.ts';
+import { applyMix, captureMix, newSound, songFrames, type Project, type Side, type AudioRef, type Sound } from './project.ts';
 import { audioHandle, deleteAudio, deleteProject, exportHandle, listProjects, loadProject, saveProject } from './storage/opfs.ts';
 
 export const player = new Player();
@@ -262,17 +264,11 @@ async function importFiles(projectId: string, files: File[]) {
 
 const audioFiles = (list: FileList) => [...list].sort((a, b) => a.name.localeCompare(b.name));
 
-export async function createSong(list: FileList) {
-  app.problems = [];
-  let files = audioFiles(list);
-  if (files.length > MAX_SOUNDS) {
-    app.problems.push(`A song holds ${MAX_SOUNDS} sounds. The rest were left out.`);
-    files = files.slice(0, MAX_SOUNDS);
-  }
-  const project: Project = {
+function emptyProject(name: string): Project {
+  return {
     version: 1,
     id: crypto.randomUUID(),
-    name: `Song ${app.projects.length + 1}`,
+    name,
     created: new Date().toISOString(),
     session: 1,
     sounds: [],
@@ -282,7 +278,18 @@ export async function createSong(list: FileList) {
     decisions: [],
     reverb: { ...REVERB },
     master: { ...MASTER },
+    makeSpace: { ...NO_SPACE },
   };
+}
+
+export async function createSong(list: FileList) {
+  app.problems = [];
+  let files = audioFiles(list);
+  if (files.length > MAX_SOUNDS) {
+    app.problems.push(`A song holds ${MAX_SOUNDS} sounds. The rest were left out.`);
+    files = files.slice(0, MAX_SOUNDS);
+  }
+  const project = emptyProject(`Song ${app.projects.length + 1}`);
   // Saved before the audio, so that an import cut short still shows up and can be deleted.
   await saveProject(project);
   project.sounds = (await importFiles(project.id, files)).map((d) => newSound(d, d.name));
@@ -317,13 +324,42 @@ export async function addSignal(kind: Signal) {
   forgetHistory();
   const { wasm } = await engineAssets();
   const audio = testSignal(instantiate(new WebAssembly.Module(wasm)), kind, RATE * 10);
-  const id = crypto.randomUUID();
-  const out = await (await audioHandle(project.id, id, true)).createWritable();
-  await out.write(audio);
-  await out.close();
-  project.sounds.push(newSound({ id, channels: 1, frames: audio.length }, kind));
+  project.sounds.push(newSound(await storeAudio(project.id, [audio]), kind));
   await saveProject($state.snapshot(project) as Project);
   await loadAudio(project);
+}
+
+async function storeAudio(projectId: string, channels: Float32Array<ArrayBuffer>[]): Promise<AudioRef> {
+  const id = crypto.randomUUID();
+  const frames = channels[0]!.length;
+  const out = await (await audioHandle(projectId, id, true)).createWritable();
+  const interleaved = new Float32Array(frames * channels.length);
+  channels.forEach((c, k) => c.forEach((v, i) => (interleaved[i * channels.length + k] = v)));
+  await out.write(interleaved);
+  await out.close();
+  return { id, channels: channels.length === 2 ? 2 : 1, frames };
+}
+
+/** A song made in code: a voice with music around it, already placed, with making space on. */
+export async function openDemo() {
+  app.problems = [];
+  const project = emptyProject('Demo');
+  await saveProject(project);
+  const places: Record<string, Partial<Sound>> = {
+    voice: { effects: [{ ...newEffect('reverb'), p: [-24] }] },
+    pad: { mode: 'room', distance: 2, width: 110, gainDb: -4, effects: [newEffect('reverb')] },
+    bass: { mode: 'dry', azimuth: 25, distance: 1.4, gainDb: -2 },
+    pluck: { azimuth: 55, elevation: 15, distance: 1.5, effects: [{ ...newEffect('delay'), p: [375, 0.35, -14, 110, 5000] }] },
+    shaker: { azimuth: -70, distance: 1.2 },
+  };
+  for (const track of demoTracks()) {
+    const sound = newSound(await storeAudio(project.id, track.channels), track.name);
+    project.sounds.push({ ...sound, ...places[track.name] });
+  }
+  project.sounds.find((s) => s.name === 'bass')!.role = 'foundation';
+  project.makeSpace = { mode: 'dipAndAside', voice: project.sounds[0]!.id, amount: 1 };
+  await saveProject(project);
+  await show(project);
 }
 
 export async function setReference(list: FileList) {

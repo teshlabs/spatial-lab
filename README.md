@@ -33,6 +33,11 @@ saturation, spatial delay and a send to the space reverb, with a limiter, loudne
 meters and a spectrum for the whole song. Inserts can be dragged into any order. Each effect has a
 short note beside its code in `engine/effects`.
 
+Make space keeps speech clear over music: while the sound marked as speech is talking, the others
+are turned down, dipped around 2 kHz, moved aside, or dipped and moved. "Demo song" on the first
+screen is a short mix made in code, with this switched on, so there is something to try without
+importing anything.
+
 ## Build and test
 
 You need a C++17 compiler, CMake, Node 22 and Emscripten 7.0.5. Once:

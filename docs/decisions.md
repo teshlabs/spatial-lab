@@ -142,5 +142,15 @@ playback uses twice, so a saturated sound differs from playback only in what fol
 
 Stereo keeps each sound's inserts and leaves out delay, reverb and the master push.
 
+## Making space for speech
+One sound is marked as speech, and a level detector on it drives all the others, so the music only
+changes while somebody is talking. Turning down is the usual way; the dip, the move and both together
+are there to be compared with it. The dip is a wide bell at 2 kHz, where consonants are understood.
+It applies in Space only, so Stereo stays the plain comparison. Loudness matching measures the whole
+song with it on.
+
+The demo song and its speech-like voice are computed from sines and seeded noise, so the repository
+holds no audio and nothing needs a licence.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

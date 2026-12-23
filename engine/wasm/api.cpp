@@ -85,6 +85,10 @@ void SL_EXPORT(sl_set_reverb)(float seconds, float damping, float predelayMs) {
 void SL_EXPORT(sl_set_master)(float pushDb, float ceilingDb, float releaseMs) {
   engine->setMaster(pushDb, ceilingDb, releaseMs);
 }
+void SL_EXPORT(sl_set_make_space)(int mode, int voice, float downDb, float dipDb, float radians) {
+  if (mode < 0 || mode > int(Space::DipAndAside)) return;
+  engine->setMakeSpace({static_cast<Space>(mode), voice, downDb, dipDb, radians});
+}
 void SL_EXPORT(sl_set_high_quality)(int on) { engine->setHighQuality(on != 0); }
 float SL_EXPORT(sl_momentary_lufs)() { return engine->momentaryLufs(); }
 float SL_EXPORT(sl_take_true_peak)() { return engine->takeTruePeak(); }

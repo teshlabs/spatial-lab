@@ -108,10 +108,11 @@ export class Player {
 
   /** Sends the current settings of every sound. Cheap enough to call on every touch. */
   apply(project: Project, side: Side, trimDb: number): void {
-    const { layout, settings, paths, effects, reverb, master } = render(project, side, trimDb);
+    const { layout, settings, paths, effects, reverb, master, space } = render(project, side, trimDb);
     this.send({ type: 'sources', settings });
     this.send({ type: 'layout', layout });
     this.send({ type: 'master', reverb, master });
+    this.send({ type: 'space', space });
     effects.forEach((list, index) => {
       const key = JSON.stringify(list);
       if ((this.sentEffects[index] ?? '[]') === key) return;

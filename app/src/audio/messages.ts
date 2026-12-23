@@ -2,6 +2,7 @@
 import type { Chunk } from './chunks.ts';
 import type { Layout, SourceSettings } from './engine.ts';
 import type { Effect, Master, Reverb } from '../effects.ts';
+import type { SpaceSettings } from '../make-space.ts';
 import type { AudioRef } from '../project.ts';
 
 export type ToWorklet =
@@ -12,6 +13,7 @@ export type ToWorklet =
   | { type: 'layout'; layout: Layout }
   | { type: 'effects'; index: number; effects: Effect[] }
   | { type: 'master'; reverb: Reverb; master: Master }
+  | { type: 'space'; space: SpaceSettings }
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }

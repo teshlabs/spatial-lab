@@ -66,6 +66,7 @@ function song(): Project {
   p.sounds[1]!.effects = [newEffect('eq'), newEffect('cut'), newEffect('delay')];
   p.sounds[0]!.effects[0]!.p[0] = -40;
   p.master.pushDb = 6;
+  p.makeSpace = { mode: 'dipAndAside', voice: p.sounds[0]!.id, amount: 1 };
   return p;
 }
 
@@ -99,10 +100,11 @@ test('the export is what playback plays', async () => {
   };
   send({ type: 'reader', port: reader as unknown as MessagePort });
   send({ type: 'load', generation: 1, channels: [1, 2], length: frames });
-  const { settings, paths, layout, effects, reverb, master } = render(p, 'space');
+  const { settings, paths, layout, effects, reverb, master, space } = render(p, 'space');
   send({ type: 'sources', settings });
   send({ type: 'layout', layout });
   send({ type: 'master', reverb, master });
+  send({ type: 'space', space });
   effects.forEach((list, index) => send({ type: 'effects', index, effects: list }));
   paths.forEach((path, index) => send({ type: 'path', index, packed: pack(path ?? []) }));
 

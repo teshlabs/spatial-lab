@@ -2,6 +2,7 @@
   // What applies to the whole song: the reverb's room, the limiter and the meters.
   import { onMount } from 'svelte';
   import { MASTER, REVERB, type Control } from '../effects.ts';
+  import { NO_SPACE, SPACE_MODES, SPACE_NAMES, type SpaceMode } from '../make-space.ts';
   import { app, edit, player } from '../state.svelte.ts';
   import Slider from './Slider.svelte';
 
@@ -16,6 +17,20 @@
     ['ceilingDb', { label: 'Ceiling', min: -12, max: -1.25, step: 0.25, initial: MASTER.ceilingDb, format: (v) => `${v.toFixed(2)} dB` }],
     ['releaseMs', { label: 'Release', min: 20, max: 500, step: 10, initial: MASTER.releaseMs, format: (v) => `${v} ms` }],
   ];
+
+  const amount: Control = {
+    label: 'Amount', min: 0.25, max: 1.5, step: 0.05, initial: NO_SPACE.amount, format: (v) => `${Math.round(v * 100)}%`,
+  };
+
+  // Choosing a way of making space picks the likely voice if none is chosen yet.
+  function setMode(mode: SpaceMode) {
+    edit((p) => {
+      p.makeSpace.mode = mode;
+      if (!p.sounds.some((s) => s.id === p.makeSpace.voice)) {
+        p.makeSpace.voice = (p.sounds.find((s) => s.role === 'spotlight') ?? p.sounds[0])?.id ?? null;
+      }
+    });
+  }
 
   let canvas = $state<HTMLCanvasElement>();
   let held = $state(-120);
@@ -52,6 +67,24 @@
 
 {#if app.project}
   <h2>Whole song</h2>
+  <section class="card" aria-label="Make space">
+    <h3>Make space for speech</h3>
+    <label class="pick">
+      <span>While it talks</span>
+      <select value={app.project.makeSpace.mode} onchange={(e) => setMode(e.currentTarget.value as SpaceMode)}>
+        {#each SPACE_MODES as mode}<option value={mode}>{SPACE_NAMES[mode]}</option>{/each}
+      </select>
+    </label>
+    {#if app.project.makeSpace.mode !== 'off'}
+      <label class="pick">
+        <span>Speech is</span>
+        <select value={app.project.makeSpace.voice} onchange={(e) => edit((p) => (p.makeSpace.voice = e.currentTarget.value))}>
+          {#each app.project.sounds as sound (sound.id)}<option value={sound.id}>{sound.name}</option>{/each}
+        </select>
+      </label>
+      <Slider control={amount} value={app.project.makeSpace.amount} onchange={(v) => edit((p) => (p.makeSpace.amount = v), 'space')} />
+    {/if}
+  </section>
   <section class="card" aria-label="Reverb room">
     <h3>Reverb room</h3>
     {#each room as [key, control]}
@@ -82,6 +115,23 @@
   h3 {
     margin: 4px 0;
     font-size: 15px;
+  }
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .pick {
+    margin-bottom: 6px;
+  }
+  .pick span {
+    width: 9ch;
+  }
+  .pick select {
+    flex: 1;
+    min-width: 0;
   }
   .readings {
     display: flex;

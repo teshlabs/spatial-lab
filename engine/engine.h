@@ -6,6 +6,7 @@
 #include "core/limiter.h"
 #include "effects/chain.h"
 #include "effects/delay/spatial_delay.h"
+#include "effects/make_space/make_space.h"
 #include "effects/meters/loudness.h"
 #include "effects/meters/true_peak.h"
 #include "effects/reverb/room_reverb.h"
@@ -65,6 +66,9 @@ class Engine {
   // Level into the safety limiter, and how it behaves. The ceiling never goes above -1.25 dB.
   void setMaster(float pushDb, float ceilingDb, float releaseMs);
 
+  // Keeps room for a voice among the other sounds.
+  void setMakeSpace(const MakeSpace& space);
+
   // Export runs the saturator at 4 times the sample rate instead of 2.
   void setHighQuality(bool on) { factor_ = on ? 4 : 2; }
 
@@ -123,13 +127,15 @@ class Engine {
     float delayIn = 0;
     float echo[SpatialDelay::kEchoes][kField] = {};
     float send = 0;
+    Bell dip[2] = {};
   };
 
   void clear(Source& source);
   bool saturating() const;
-  void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation);
+  void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation, float fader,
+             float startFader);
   void runReverb();
-  void render(Source& source);
+  void render(Source& source, int index);
   static void addField(const float* signal, float now[kField], const float target[kField],
                        float bus[kField][kBlock]);
   static void addGlide(const float* signal, float& now, float target, float* out);
@@ -165,6 +171,8 @@ class Engine {
   float reverbField_[RoomReverb::kLines][kField] = {};
   int quietReverb_ = 1 << 30;
   float push_ = 1, pushNow_ = 1;
+  MakeSpace space_;
+  SpeechDetector speech_;
   LoudnessMeter live_{true};
   TruePeak peakLeft_, peakRight_;
 };

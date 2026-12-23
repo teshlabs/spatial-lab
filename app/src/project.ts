@@ -2,6 +2,7 @@
 import type { Layout, Mode, SourceSettings } from './audio/engine.ts';
 import type { Decision } from './decisions.ts';
 import { isSend, MASTER, REVERB, type Effect, type Master, type Reverb } from './effects.ts';
+import { NO_SPACE, spaceSettings, type MakeSpace, type SpaceSettings } from './make-space.ts';
 import type { MotionPoint } from './motion.ts';
 
 /** The roles used by published work on automatic upmixing, so mixes can be compared. */
@@ -48,6 +49,7 @@ export interface Project {
   decisions: Decision[];
   reverb: Reverb;
   master: Master;
+  makeSpace: MakeSpace;
 }
 
 /** Everything about how a song is mixed, apart from what its sounds are called and are. */
@@ -55,6 +57,7 @@ export interface Mix {
   layout: Layout;
   reverb: Reverb;
   master: Master;
+  makeSpace: MakeSpace;
   sounds: Pick<Sound, 'id' | (typeof MIXED)[number]>[];
 }
 
@@ -67,6 +70,7 @@ export function upgrade(p: Project): Project {
   p.decisions ??= [];
   p.reverb ??= { ...REVERB };
   p.master ??= { ...MASTER };
+  p.makeSpace ??= { ...NO_SPACE };
   for (const s of p.sounds) {
     s.motion ??= null;
     s.effects ??= [];
@@ -79,6 +83,7 @@ export function captureMix(p: Project): Mix {
     layout: p.layout,
     reverb: { ...p.reverb },
     master: { ...p.master },
+    makeSpace: { ...p.makeSpace },
     sounds: p.sounds.map((s) => structuredClone(Object.fromEntries([['id', s.id], ...MIXED.map((k) => [k, s[k]])]))) as Mix['sounds'],
   };
 }
@@ -88,6 +93,7 @@ export function applyMix(p: Project, mix: Mix): void {
   p.layout = mix.layout;
   p.reverb = { ...(mix.reverb ?? REVERB) };
   p.master = { ...(mix.master ?? MASTER) };
+  p.makeSpace = { ...(mix.makeSpace ?? NO_SPACE) };
   for (const kept of mix.sounds) {
     const sound = p.sounds.find((s) => s.id === kept.id);
     if (sound) Object.assign(sound, structuredClone(kept));
@@ -146,6 +152,7 @@ export interface Render {
   effects: Effect[][];
   reverb: Reverb;
   master: Master;
+  space: SpaceSettings;
 }
 
 const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lockLevel: true } as const;
@@ -153,7 +160,7 @@ const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lo
 /**
  * Space is the mix as placed. Stereo is the producer's own stereo mix or, without one, the
  * sounds at their fader levels with their inserts but nothing placed, no delay, no reverb and
- * no master push. `trimDb` is the loudness match.
+ * no master push and no making space. `trimDb` is the loudness match.
  */
 export function render(p: Project, side: Side, trimDb = 0): Render {
   const soloed = p.sounds.some((s) => s.solo);
@@ -180,5 +187,12 @@ export function render(p: Project, side: Side, trimDb = 0): Render {
     paths.push(null);
     effects.push([]);
   }
-  return { layout: space ? p.layout : 'free', settings, paths, effects, reverb: p.reverb, master: space ? p.master : MASTER };
+  return {
+    layout: space ? p.layout : 'free',
+    settings,
+    paths,
+    effects,
+    reverb: p.reverb, master: space ? p.master : MASTER,
+    space: spaceSettings(space ? p.makeSpace : NO_SPACE, p.sounds.map((s) => s.id)),
+  };
 }

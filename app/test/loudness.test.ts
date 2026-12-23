@@ -5,6 +5,7 @@ import { CHUNK, type Chunk } from '../src/audio/chunks.ts';
 import { Engine, RATE, type SourceSettings } from '../src/audio/engine.ts';
 import { filterFiles, parseFilter, type FilterSet } from '../src/audio/filters.ts';
 import { MASTER, REVERB } from '../src/effects.ts';
+import { NO_SPACE, spaceSettings } from '../src/make-space.ts';
 import { measure, spread, trims } from '../src/match/loudness.ts';
 import type { Render } from '../src/project.ts';
 
@@ -45,6 +46,7 @@ test('trimming by the measurement matches the two sides within 0.5 LU', async ()
     effects: [[]],
     reverb: REVERB,
     master: MASTER,
+    space: spaceSettings(NO_SPACE, []),
     settings: [{ azimuth: 0, elevation: 0, distance: 1, width: 0, gain, mode: 'dry', lockLevel: true, ...s }],
   });
   const space = (gain: number) => side({ azimuth: 70, mode: 'room' }, gain);

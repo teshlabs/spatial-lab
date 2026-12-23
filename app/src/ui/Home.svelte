@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, createSong, open, remove, seconds } from '../state.svelte.ts';
+  import { app, createSong, open, openDemo, remove, seconds } from '../state.svelte.ts';
   import { songFrames } from '../project.ts';
   import FileButton from './FileButton.svelte';
 
@@ -14,6 +14,7 @@
   <p class="muted">Choose one WAV file for each sound, all starting at the same moment. They stay on this device.</p>
   <div class="row">
     <FileButton label="New song" multiple testid="new-song" onfiles={createSong} />
+    <button onclick={openDemo}>Demo song</button>
     <button onclick={oncheck}>Engine check</button>
   </div>
 

@@ -1,6 +1,7 @@
 // The one wrapper around the WebAssembly engine. The audio thread and the export worker both
 // use it, so what is heard and what is exported go through the same code.
 import { FX, PARAMS, type Effect, type Master, type Reverb } from '../effects.ts';
+import { SPACE_MODES, type SpaceSettings } from '../make-space.ts';
 import type { FilterSet } from './filters.ts';
 
 export const BLOCK = 128;
@@ -69,6 +70,7 @@ export interface Exports {
   sl_set_reverb(seconds: number, damping: number, predelayMs: number): void;
   sl_set_master(pushDb: number, ceilingDb: number, releaseMs: number): void;
   sl_set_high_quality(on: number): void;
+  sl_set_make_space(mode: number, voice: number, downDb: number, dipDb: number, radians: number): void;
   sl_momentary_lufs(): number;
   sl_take_true_peak(): number;
   sl_generate(kind: number, out: number, frames: number, level: number): void;
@@ -191,6 +193,10 @@ export class Engine {
 
   setMaster(m: Master): void {
     this.wasm.sl_set_master(m.pushDb, m.ceilingDb, m.releaseMs);
+  }
+
+  setMakeSpace(s: SpaceSettings): void {
+    this.wasm.sl_set_make_space(SPACE_MODES.indexOf(s.mode), s.voice, s.downDb, s.dipDb, s.radians);
   }
 
   /** Export uses the finer setting of the effects that have one. */

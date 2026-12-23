@@ -76,6 +76,9 @@ class EngineProcessor extends AudioWorkletProcessor {
         this.engine.setReverb(message.reverb);
         this.engine.setMaster(message.master);
         break;
+      case 'space':
+        this.engine.setMakeSpace(message.space);
+        break;
       case 'layout':
         this.engine.setLayout(message.layout);
         break;

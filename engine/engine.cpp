@@ -102,6 +102,14 @@ void Engine::setMaster(float pushDb, float ceilingDb, float releaseMs) {
   limiter_.setReleaseMs(std::min(1000.f, std::max(10.f, releaseMs)));
 }
 
+void Engine::setMakeSpace(const MakeSpace& space) {
+  if (!std::isfinite(space.downDb + space.dipDb + space.radians)) return;
+  space_ = space;
+  space_.downDb = std::min(40.f, std::max(0.f, space.downDb));
+  space_.dipDb = std::min(18.f, std::max(0.f, space.dipDb));
+  space_.radians = std::min(kPi / 2, std::max(0.f, space.radians));
+}
+
 bool Engine::saturating() const {
   return std::any_of(sources_.begin(), sources_.end(),
                      [](const Source& s) { return s.active && s.effects.saturates(); });
@@ -131,6 +139,7 @@ void Engine::clear(Source& s) {
   if (s.delayUnit >= 0) delays_[s.delayUnit].clear();
   s.delayIn = s.send = 0;
   for (auto& e : s.echo) std::fill(e, e + kField, 0.f);
+  for (auto& d : s.dip) d.s1 = d.s2 = 0;
 }
 
 void Engine::reset() {
@@ -146,6 +155,7 @@ void Engine::reset() {
   reverb_.clear();
   predelay_.clear();
   quietReverb_ = 1 << 30;
+  speech_.clear();
   live_.restart();
   peakLeft_ = TruePeak();
   peakRight_ = TruePeak();
@@ -170,7 +180,7 @@ void Engine::addGlide(const float* signal, float& now, float target, float* out)
   now = target;
 }
 
-void Engine::render(Source& s) {
+void Engine::render(Source& s, int index) {
   const SourceParams& p = s.params;
   float want[3] = {p.distance * std::cos(p.azimuth) * std::cos(p.elevation),
                    p.distance * std::sin(p.azimuth) * std::cos(p.elevation),
@@ -187,14 +197,14 @@ void Engine::render(Source& s) {
     if (std::fabs(to - s.mix[m]) < 1e-3f) s.mix[m] = to;
   }
 
+  // What making space asks of this sound just now. The voice is left as it is.
+  const bool music = space_.mode != Space::Off && index != space_.voice;
+  const float speaking = music ? speech_.amount() : 0.f;
+
   const float flat = std::hypot(s.pos[0], s.pos[1]);
-  const float azimuth = std::atan2(s.pos[1], s.pos[0]);
   const float elevation = std::atan2(s.pos[2], flat);
   const float distance = std::hypot(flat, s.pos[2]);
   const float near = std::max(distance, 0.5f);
-  const float level = p.gain * (p.lockLevel ? 1.f : 1.f / near);
-  const float roomLevel = p.gain * (p.lockLevel ? std::sqrt(near) : 1.f / std::sqrt(near));
-
   const float dryMix = s.mix[int(Mode::Dry)], nearMix = s.mix[int(Mode::Near)];
   const float roomMix = s.mix[int(Mode::Room)], wideMix = s.mix[int(Mode::Wide)];
   const bool stereo = s.channels == 2;
@@ -215,41 +225,82 @@ void Engine::render(Source& s) {
     }
   float* channels[2] = {in[0], in[1]};
   s.effects.process(channels, s.channels, kBlock, align_, factor_, oversampling_);
+  if (space_.dips() && speaking > 0) {
+    for (int c = 0; c < s.channels; ++c) {
+      s.dip[c].set(kRate, MakeSpace::kDipHz, MakeSpace::kDipQ, -space_.dipDb * speaking);
+      for (int i = 0; i < kBlock; ++i) in[c][i] = s.dip[c].tick(in[c][i]);
+    }
+  } else {
+    for (auto& d : s.dip) d.s1 = d.s2 = 0;
+  }
   for (int c = 0; c < s.channels; ++c)
     for (int i = 0; i < kBlock; ++i) {
       s.air[c] += a * (in[c][i] - s.air[c]);
       signal[c][i] = in[c][i] + wet * (s.air[c] - in[c][i]);
     }
 
-  Gains to = {};
-  auto place = [&](int voice, float offset, float directGain, float roomGain) {
-    float g[kField];
-    panner_.encode(layout_, azimuth + offset, elevation, g);
-    for (int h = 0; h < kField; ++h) {
-      to.direct[voice][h] = g[h] * directGain;
-      to.room[voice][h] = g[h] * roomGain;
-    }
+  // Where the sound goes and how loud, for a given amount of speech.
+  struct Aim {
+    Gains gains = {};
+    float azimuth = 0, fader = 0;
   };
-  const float side = std::sin(azimuth) * std::cos(elevation);   // +1 hard left, -1 hard right
-  if (stereo) {
-    const float direct = level * (nearMix + (roomMix + wideMix) * directShare);
-    const float tail = roomLevel * (roomMix + wideMix) * tailShare;
-    place(0, 0.5f * p.width, direct, tail);
-    place(1, -0.5f * p.width, direct, tail);
-    to.dry[0][0] = level * dryMix * std::min(1.f, 1.f + side);
-    to.dry[1][1] = level * dryMix * std::min(1.f, 1.f - side);
-  } else {
-    place(0, 0, level * (nearMix + roomMix * directShare), roomLevel * roomMix * tailShare);
-    const float half = std::sqrt(0.5f) * wideMix;   // two copies, same total power as one
-    place(2, 0.5f * p.width, level * half * directShare, roomLevel * half * tailShare);
-    place(3, -0.5f * p.width, level * half * directShare, roomLevel * half * tailShare);
-    const float theta = (1.f - side) * kPi / 4;
-    to.dry[0][0] = level * dryMix * std::cos(theta);
-    to.dry[0][1] = level * dryMix * std::sin(theta);
-  }
-  to.reflection = roomLevel * (roomMix + wideMix) * kReflectionLevel;
+  auto aimFor = [&](float amount) {
+    Aim aim;
+    Gains& to = aim.gains;
+    const float gain = p.gain * (space_.down() ? dbToGain(-space_.downDb * amount) : 1.f);
+    const float level = gain * (p.lockLevel ? 1.f : 1.f / near);
+    const float roomLevel = gain * (p.lockLevel ? std::sqrt(near) : 1.f / std::sqrt(near));
+    float azimuth = std::atan2(s.pos[1], s.pos[0]);
+    float spread = p.width;
+    if (space_.moves() && amount > 0) {
+      const Source& voice = sources_[std::max(0, space_.voice)];
+      const float from = std::remainder(azimuth - std::atan2(voice.pos[1], voice.pos[0]), 2 * kPi);
+      // Sounds near the voice move furthest; one right behind it opposite to nothing at all.
+      const float push = space_.radians * amount * (1 - std::fabs(from) / kPi);
+      if (std::fabs(from) > 0.09f) azimuth += from > 0 ? push : -push;
+      else if (stereo || wideMix > 0) spread += 2 * push;
+      else azimuth += index % 2 ? push : -push;
+    }
+    aim.azimuth = azimuth;
+    aim.fader = gain;
 
-  if (jump && resetPending_) s.now = to;
+    auto place = [&](int voice, float offset, float directGain, float roomGain) {
+      float g[kField];
+      panner_.encode(layout_, azimuth + offset, elevation, g);
+      for (int h = 0; h < kField; ++h) {
+        to.direct[voice][h] = g[h] * directGain;
+        to.room[voice][h] = g[h] * roomGain;
+      }
+    };
+    const float side = std::sin(azimuth) * std::cos(elevation);   // +1 hard left, -1 hard right
+    if (stereo) {
+      const float direct = level * (nearMix + (roomMix + wideMix) * directShare);
+      const float tail = roomLevel * (roomMix + wideMix) * tailShare;
+      place(0, 0.5f * spread, direct, tail);
+      place(1, -0.5f * spread, direct, tail);
+      to.dry[0][0] = level * dryMix * std::min(1.f, 1.f + side);
+      to.dry[1][1] = level * dryMix * std::min(1.f, 1.f - side);
+    } else {
+      place(0, 0, level * (nearMix + roomMix * directShare), roomLevel * roomMix * tailShare);
+      const float half = std::sqrt(0.5f) * wideMix;   // two copies, same total power as one
+      place(2, 0.5f * spread, level * half * directShare, roomLevel * half * tailShare);
+      place(3, -0.5f * spread, level * half * directShare, roomLevel * half * tailShare);
+      const float theta = (1.f - side) * kPi / 4;
+      to.dry[0][0] = level * dryMix * std::cos(theta);
+      to.dry[0][1] = level * dryMix * std::sin(theta);
+    }
+    to.reflection = roomLevel * (roomMix + wideMix) * kReflectionLevel;
+    return aim;
+  };
+  const Aim now = aimFor(speaking);
+  const Gains& to = now.gains;
+  // A render starts as playback does, from silence, where nobody has spoken yet.
+  const bool starting = jump && resetPending_;
+  const Aim before = starting && speaking > 0 ? aimFor(0) : now;
+  if (starting) {
+    s.now = before.gains;
+  }
+
 
   if (!stereo && (wideMix > 0 || s.now.direct[2][0] != 0)) {
     for (int sideIndex = 0; sideIndex < 2; ++sideIndex)
@@ -271,7 +322,7 @@ void Engine::render(Source& s) {
   // Two early reflections, from walls to the left and right.
   float reflected[2][kBlock];
   const int gap = reflectionGap(std::max(distance, 0.5f));
-  const int before = jump ? gap : s.reflectionDelay;
+  const int gapBefore = jump ? gap : s.reflectionDelay;
   for (int i = 0; i < kBlock; ++i) {
     float mono = signal[0][i];
     if (stereo) mono = 0.5f * (mono + signal[1][i]);
@@ -280,7 +331,7 @@ void Engine::render(Source& s) {
     const float t = float(i + 1) / kBlock;
     for (int r = 0; r < 2; ++r) {
       const int scale = r == 0 ? 10 : 13;
-      const float old = s.reflections.read(before * scale / 10);
+      const float old = s.reflections.read(gapBefore * scale / 10);
       reflected[r][i] = old + t * (s.reflections.read(gap * scale / 10) - old);
     }
   }
@@ -296,23 +347,24 @@ void Engine::render(Source& s) {
     }
   }
   s.now.reflection = to.reflection;
-  sends(s, signal, azimuth, elevation);
+  sends(s, signal, now.azimuth, elevation, now.fader, starting ? before.fader : -1);
   s.fresh = false;
 }
 
 // The delay and reverb sends, taken after the inserts and the fader.
-void Engine::sends(Source& s, const float signal[][kBlock], float azimuth, float elevation) {
+void Engine::sends(Source& s, const float signal[][kBlock], float azimuth, float elevation, float fader,
+                   float startFader) {
   const FxSlot* delay = s.delayUnit >= 0 ? s.effects.find(Fx::Delay) : nullptr;
   const FxSlot* reverb = s.effects.find(Fx::Reverb);
   if (!delay && !reverb) return;
   float mono[kBlock];
   for (int i = 0; i < kBlock; ++i) mono[i] = s.channels == 2 ? 0.5f * (signal[0][i] + signal[1][i]) : signal[0][i];
-  const float fader = s.params.gain;
 
   if (delay) {
     float in[kBlock] = {};
-    float level = s.fresh ? fader : s.delayIn;
-    addGlide(mono, level, delay->on ? fader : 0.f, in);
+    const float target = delay->on ? fader : 0.f;
+    float level = !s.fresh ? s.delayIn : startFader < 0 ? target : delay->on ? startFader : 0.f;
+    addGlide(mono, level, target, in);
     s.delayIn = level;
     float out[SpatialDelay::kEchoes][kBlock];
     const float ms = std::min(500.f, std::max(20.f, delay->p[0]));
@@ -330,8 +382,9 @@ void Engine::sends(Source& s, const float signal[][kBlock], float azimuth, float
   }
 
   if (reverb) {
-    const float level = reverb->on ? fader * dbToGain(std::min(6.f, std::max(-60.f, reverb->p[0]))) : 0.f;
-    if (s.fresh) s.send = level;
+    const float share = reverb->on ? dbToGain(std::min(6.f, std::max(-60.f, reverb->p[0]))) : 0.f;
+    const float level = fader * share;
+    if (s.fresh) s.send = startFader < 0 ? level : startFader * share;
     addGlide(mono, s.send, level, reverbBus_);
   }
 }
@@ -369,8 +422,15 @@ void Engine::process(float* left, float* right) {
   std::fill(reverbBus_, reverbBus_ + kBlock, 0.f);
 
   align_ = saturating();
-  for (auto& s : sources_)
-    if (s.active) render(s);
+  // The voice is listened to before anything is rendered, so the music answers in the same block.
+  if (space_.mode != Space::Off && space_.voice >= 0 && space_.voice < kMaxSources && sources_[space_.voice].active) {
+    const Source& voice = sources_[space_.voice];
+    speech_.push(voice.in[0], kBlock, voice.params.gain);
+  } else {
+    speech_.clear();
+  }
+  for (int i = 0; i < kMaxSources; ++i)
+    if (sources_[i].active) render(sources_[i], i);
   resetPending_ = false;
   runReverb();
 
