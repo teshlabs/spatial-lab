@@ -11,18 +11,50 @@ to the `gh-pages` branch.
 The engine is built as a plain `.wasm` file with no JavaScript glue, so the audio thread and the
 export worker can load the same bytes and call the same C functions.
 
-## Two filter banks
+## A voice for every point
+Each point in space (one for a mono sound, two for a stereo or wide one) has its own pair of 256-tap
+head filters, the nearest of 2998 measured directions, with no blending while running. All voices
+add into shared output spectra, so the mix needs four inverse FFTs however many there are, and a
+change of direction cross-fades over one block. There are 96 voices. A point past that goes through
+the sound field and stays there until it falls silent; the app says how many do.
+
+In a speaker layout each virtual speaker is a fixed voice using the measured filter for its angle.
+Placing speakers in the third-order field instead gave a pair at 30 and 90 degrees more level
+difference between the ears than the measured pair has.
+
+The head's level is set when it loads, so that a sound ahead is as loud as on the dry path
+(K-weighted, equal energy per octave).
+
+## Field filters from the same head
+Reflections, echoes, reverb and overflow go through the field. The renderer's field filters start
+about 96 samples later than the head filters and hold sound in those samples, so they cannot simply
+be moved. Field filters are made from each head instead (`third_party/sadie/field_filters.py`), so
+everything starts at the same sample and is one head. Above 2 kHz they match level and not phase,
+and about -23 dB of their energy, mostly pre-ringing, falls before time zero and is dropped. Over
+all directions they are within about 2 dB of the direct filters in each octave (median).
+
+## The room tail starts 96 samples sooner
+The first 96 samples of the renderer's room tail hold no sound (under -55 dB of its energy), so they
+are dropped. That keeps the tail where it was against the direct sound.
+
+## The earlier renderer is kept
+The engine can still mix everything into the field with the renderer's filters and a 104-sample dry
+delay, as before, so the two can be compared blind. Projects made before the head filters sound the
+same apart from the filters.
+
+## The room and the direct sound
 The renderer's ambient filters are its direct filters at -0.2 dB plus a room tail (the difference
-is below -59 dB before the room starts). The engine keeps the two parts apart. Near uses the direct
-filters. Room sends the sound to the direct filters at -0.2 dB and to the tail, which at 1 m gives
-exactly the ambient filters, and lets distance turn the direct sound down faster than the room.
+is below -59 dB before the room starts). The engine keeps only the tail from them. Near is the
+direct sound alone. Room adds the tail to the direct sound at -0.2 dB, and distance turns the direct
+sound down faster than the room.
 
 ## Short filters
 They drop the room tail and stop computing it. Everything else is unchanged.
 
-## Level of the head filters
-The head-filtered path is raised 0.5 dB, so that a sound in front is as loud as on the dry path
-(K-weighted pink noise).
+## Level of the field renderer
+The earlier renderer's output is raised 0.5 dB, so that a sound in front is as loud as on the dry
+path (K-weighted pink noise). The room tail keeps that 0.5 dB under the head filters, so the balance
+between direct sound and room is what it was.
 
 ## Distance
 Level is 1/distance with 1 m as unity and no gain above what 0.5 m gives. The room falls 3 dB per
@@ -101,10 +133,10 @@ drawing join them with the same Catmull-Rom curve in x, y and z. Dragging a soun
 its whole path. Times are those of the audio being heard, corrected for the device's output delay.
 
 ## Speaker layouts
-5.1, 7.1 and 7.1.4 use the BS.2051 angles and pan each sound between virtual speakers (VBAP) held in
-the same sound field. 5.1 and 7.1 have no height, so a raised sound sits at ear level; 7.1.4 has
-nothing below ear level, and a sound overhead is shared by the four height speakers. Dry sounds
-bypass the sound field, so a layout does not change them.
+5.1, 7.1 and 7.1.4 use the BS.2051 angles and pan each sound between virtual speakers (VBAP).
+5.1 and 7.1 have no height, so a raised sound sits at ear level; 7.1.4 has nothing below ear level,
+and a sound overhead is shared by the four height speakers. Dry sounds are not panned, so a layout
+does not change them.
 
 ## Stereo against Space
 Stereo plays the producer's own mix through the engine's dry path, so both sides have the same

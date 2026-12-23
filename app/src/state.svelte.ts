@@ -19,7 +19,7 @@ export const player = new Player();
 export const app = $state({
   project: null as Project | null,
   projects: [] as Project[],
-  transport: { frame: 0, playing: false, waiting: false, stalls: 0, peakDb: -120, lufs: -Infinity, truePeak: -120 } as Transport,
+  transport: { frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, peakDb: -120, lufs: -Infinity, truePeak: -120 } as Transport,
   /** What is being imported, as a line to show. */
   busy: '',
   problems: [] as string[],
@@ -202,7 +202,7 @@ async function show(project: Project) {
   app.side = 'space';
   app.trim = { space: 0, stereo: 0 };
   app.project = project;
-  app.transport = { frame: 0, playing: false, waiting: false, stalls: 0, peakDb: -120, lufs: -Infinity, truePeak: -120 };
+  app.transport = { frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, peakDb: -120, lufs: -Infinity, truePeak: -120 };
   await loadAudio(app.project);
 }
 

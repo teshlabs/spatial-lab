@@ -1,13 +1,31 @@
-// Reads the renderer's 16-channel, 16-bit filter files.
+// Reads the filter files: the renderer's 16-channel room filters and the heads.
 
-export interface FilterSet {
+export interface FieldFilters {
   directLeft: Float32Array;
   directRight: Float32Array;
   ambientLeft: Float32Array;
   ambientRight: Float32Array;
 }
 
-export const filterFiles: Record<keyof FilterSet, { name: string; taps: number }> = {
+/** One head as third_party/sadie holds it. */
+export interface HeadFilters {
+  /** x (front), y (left), z (up) for each measured direction. */
+  directions: Float32Array;
+  /** For each direction, 256 samples for the left ear and 256 for the right. */
+  taps: Int16Array;
+  scale: number;
+  /** The filters from the sound field made from the same head: [ear][16 channels][256]. */
+  field: Float32Array;
+}
+
+export interface FilterSet extends FieldFilters {
+  head: HeadFilters;
+}
+
+export const HEADS = ['D1', 'H5', 'H6', 'H8'] as const;
+export type HeadName = (typeof HEADS)[number];
+
+export const filterFiles: Record<keyof FieldFilters, { name: string; taps: number }> = {
   directLeft: { name: '3oa_direct_l.wav', taps: 256 },
   directRight: { name: '3oa_direct_r.wav', taps: 256 },
   ambientLeft: { name: '3oa_ambient_l.wav', taps: 8192 },
@@ -31,13 +49,35 @@ export function parseFilter(bytes: ArrayBuffer, taps: number): Float32Array {
   return out;
 }
 
-export async function fetchFilters(base: string | URL): Promise<FilterSet> {
-  const entries = await Promise.all(
-    Object.entries(filterFiles).map(async ([key, file]) => {
-      const response = await fetch(new URL(`filters/${file.name}`, base));
-      if (!response.ok) throw new Error(`could not load ${file.name}`);
-      return [key, parseFilter(await response.arrayBuffer(), file.taps)] as const;
-    }),
+type Read = (path: string) => Promise<ArrayBuffer>;
+
+export async function readHead(read: Read, name: HeadName = 'D1'): Promise<HeadFilters> {
+  const [info, directions, taps, field] = await Promise.all(
+    ['heads.json', 'directions.f32', `head-${name}.s16`, `field-${name}.f32`].map((file) => read(`heads/${file}`)),
   );
-  return Object.fromEntries(entries) as unknown as FilterSet;
+  const { heads } = JSON.parse(new TextDecoder().decode(info)) as { heads: Record<HeadName, { scale: number }> };
+  return {
+    directions: new Float32Array(directions!),
+    taps: new Int16Array(taps!),
+    scale: heads[name].scale,
+    field: new Float32Array(field!),
+  };
+}
+
+/** `read` returns the bytes of a file of the app, named as it is under the app's folder. */
+export async function readFilters(read: Read): Promise<FilterSet> {
+  const entries = await Promise.all(
+    Object.entries(filterFiles).map(
+      async ([key, file]) => [key, parseFilter(await read(`filters/${file.name}`), file.taps)] as const,
+    ),
+  );
+  return { ...(Object.fromEntries(entries) as unknown as FieldFilters), head: await readHead(read) };
+}
+
+export function fetchFilters(base: string | URL): Promise<FilterSet> {
+  return readFilters(async (path) => {
+    const response = await fetch(new URL(path, base));
+    if (!response.ok) throw new Error(`could not load ${path}`);
+    return response.arrayBuffer();
+  });
 }

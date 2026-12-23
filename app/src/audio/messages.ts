@@ -21,7 +21,7 @@ export type ToWorklet =
   | { type: 'short'; on: boolean };
 
 export type FromWorklet =
-  | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number; lufs: number; truePeak: number }
+  | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number; lufs: number; truePeak: number; overflow: number }
   | { type: 'ended' };
 
 export type ToReader =

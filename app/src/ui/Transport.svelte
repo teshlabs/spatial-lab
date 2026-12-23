@@ -39,11 +39,18 @@
     <div class="meter" aria-hidden="true"><div style:width="{level * 100}%"></div></div>
   </div>
   <span class="time">{seconds(app.transport.frame)}</span>
+  {#if app.transport.overflow > 0}
+    <p class="full" role="status">
+      {app.transport.overflow === 1 ? '1 point is' : `${app.transport.overflow} points are`} past the voice pool and placed less
+      sharply.
+    </p>
+  {/if}
 </div>
 
 <style>
   .transport {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     align-items: center;
     padding: 8px 12px;
@@ -66,6 +73,12 @@
     height: 100%;
     background: var(--amber);
     border-radius: 2px;
+  }
+  .full {
+    width: 100%;
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
   .time {
     font-variant-numeric: tabular-nums;

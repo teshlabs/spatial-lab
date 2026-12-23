@@ -3,11 +3,13 @@
 A tool from Tesh Labs for mixing stems in three dimensions on headphones.
 
 The sound engine is C++17 with no outside libraries, compiled to WebAssembly for the browser.
-Binaural filters come from Google's Open Binaural Renderer (`third_party/obr`, with its licences).
+The head filters are made from the SADIE II measurements (`third_party/sadie`, Apache 2.0) and the
+room from Google's Open Binaural Renderer (`third_party/obr`, with its licences).
 
-What works today: the engine mixes up to 32 sounds into a third-order sound field, filters it to
-two ears by partitioned convolution, keeps a dry stereo path in time with it and ends in a true-peak
-limiter. In the browser you can import WAV stems, give each a role and play the song. Stems stay in
+What works today: the engine places up to 48 sounds, each through the measured filters for the
+direction it is in. Reflections, echoes and reverb share a third-order sound field filtered to two
+ears by partitioned convolution. A dry stereo path is kept in time with both, and the mix ends in a
+true-peak limiter. In the browser you can import WAV stems, give each a role and play the song. Stems stay in
 the browser's private storage on the device and are read two seconds at a time.
 
 "Engine check" runs sixteen moving sounds for ten minutes and reports the time per block and any gaps
@@ -56,4 +58,4 @@ Then this runs everything CI runs:
     engine/       sound engine and its tests
     app/          the interface
     docs/         decisions taken and work left for later
-    third_party/  binaural filters and their licences
+    third_party/  head and room filters and their licences

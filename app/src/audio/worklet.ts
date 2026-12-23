@@ -209,6 +209,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         stalls: this.stalls,
         lufs: this.engine.momentaryLufs(),
         truePeak: this.engine.takeTruePeak(),
+        overflow: this.engine.overflow,
       } satisfies FromWorklet);
     }
     return true;

@@ -2,11 +2,11 @@
 // use it, so what is heard and what is exported go through the same code.
 import { FX, PARAMS, type Effect, type Master, type Reverb } from '../effects.ts';
 import { SPACE_MODES, type SpaceSettings } from '../make-space.ts';
-import type { FilterSet } from './filters.ts';
+import type { FilterSet, HeadFilters } from './filters.ts';
 
 export const BLOCK = 128;
 export const RATE = 48000;
-export const MAX_SOUNDS = 32;
+export const MAX_SOUNDS = 48;
 /** The sounds, and the stereo mix they are compared with. */
 export const MAX_SOURCES = MAX_SOUNDS + 1;
 
@@ -17,6 +17,9 @@ export const SIGNALS = ['sine', 'sweep', 'pink noise', 'clicks'] as const;
 export type Signal = (typeof SIGNALS)[number];
 
 export const LAYOUTS = ['free', '5.1', '7.1', '7.1.4'] as const;
+/** `heads` hears each sound through the head's own filters; `field` is the earlier renderer. */
+export const RENDERERS = ['heads', 'field'] as const;
+export type Renderer = (typeof RENDERERS)[number];
 export type Layout = (typeof LAYOUTS)[number];
 
 export interface Placement {
@@ -56,6 +59,9 @@ export interface Exports {
   sl_alloc(floats: number): number;
   sl_free(pointer: number): void;
   sl_set_filters(dl: number, dr: number, al: number, ar: number): void;
+  sl_set_head(directions: number, count: number, taps: number, scale: number, field: number): void;
+  sl_set_renderer(renderer: number): void;
+  sl_overflow(): number;
   sl_input(index: number, channel: number): number;
   sl_output(ear: number): number;
   sl_set_source(
@@ -134,6 +140,7 @@ export class Engine {
     ) as [number, number, number, number];
     this.wasm.sl_set_filters(...pointers);
     for (const pointer of pointers) this.wasm.sl_free(pointer);
+    this.setHead(filters.head);
 
     // The memory is a fixed size, so these views stay valid.
     const view = (pointer: number) => new Float32Array(this.wasm.memory.buffer, pointer, BLOCK);
@@ -144,6 +151,30 @@ export class Engine {
     this.right = view(this.wasm.sl_output(1));
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
     this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
+  }
+
+  /** Takes memory and time, so not for while sound is running. */
+  setHead(head: HeadFilters): void {
+    const copy = (data: Float32Array | Int16Array) => {
+      // In floats, because that is what the engine hands out.
+      const pointer = this.wasm.sl_alloc(Math.ceil(data.byteLength / 4));
+      new Uint8Array(this.wasm.memory.buffer, pointer, data.byteLength).set(
+        new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+      );
+      return pointer;
+    };
+    const [directions, taps, field] = [copy(head.directions), copy(head.taps), copy(head.field)];
+    this.wasm.sl_set_head(directions, head.directions.length / 3, taps, head.scale, field);
+    for (const pointer of [directions, taps, field]) this.wasm.sl_free(pointer);
+  }
+
+  setRenderer(renderer: Renderer): void {
+    this.wasm.sl_set_renderer(RENDERERS.indexOf(renderer));
+  }
+
+  /** Points going through the shared field because every voice is taken. */
+  get overflow(): number {
+    return this.wasm.sl_overflow();
   }
 
   /** Samples by which the output trails the input. */

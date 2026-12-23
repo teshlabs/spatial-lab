@@ -12,6 +12,8 @@ export interface Transport {
   playing: boolean;
   waiting: boolean;
   stalls: number;
+  /** Points going through the shared field because every voice is taken. */
+  overflow: number;
   /** Highest output sample since the last report, in dB. */
   peakDb: number;
   /** Loudness over the last 400 ms, and highest true peak since the last report, in dB. */
