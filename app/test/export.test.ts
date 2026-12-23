@@ -115,12 +115,9 @@ test('the export is what playback plays', async () => {
   for (let i = 0; i < 200; i++) await step();
   send({ type: 'play' });
 
-  // The saturator adds its delay to the limiter's.
-  const probe = new Engine(new WebAssembly.Module(wasm), filters);
-  probe.setSource(0, 1, settings[0]!);
-  probe.setEffects(0, effects[0]!);
-  const late = probe.latency;
-  assert.equal(late, 263 + 31);
+  // Only the limiter's look-ahead: the saturator's delay is made up by reading its sound early.
+  const late = new Engine(new WebAssembly.Module(wasm), filters).latency;
+  assert.equal(late, 263);
   let worst = 0;
   let loudest = 0;
   for (let position = 0; position < frames; position += BLOCK) {

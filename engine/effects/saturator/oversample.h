@@ -1,82 +1,49 @@
 #pragma once
-#include <array>
-#include "../../core/math.h"
+#include "../../core/halfband.h"
 
-// Runs a curve at 2 or 4 times the sample rate between two linear-phase filters, so that the
-// harmonics it makes above 24 kHz are removed instead of folding back. Both factors delay the
-// signal by exactly kLatency samples, so export (4x) lines up with playback (2x).
+// Runs a curve at 2 or 4 times the sample rate, so that the harmonics it makes above 24 kHz are
+// removed instead of folding back.
 class Oversampled {
  public:
-  static constexpr int kLatency = 31;
-  static constexpr int kMaxFactor = 4;
+  // Samples by which low frequencies come out late. The engine reads the sound this much
+  // earlier, so nothing is heard to move.
+  static constexpr int latency(int factor) { return factor == 4 ? 4 : 3; }
+  static constexpr int kMaxLatency = 4;
 
-  // Windowed sinc with its cutoff at 22.5 kHz, built once and shared.
+  // Built once and shared.
   struct Filters {
-    float two[2 * kLatency + 1], four[4 * kLatency + 1];
-    Filters() {
-      design(two, 2);
-      design(four, 4);
-    }
-    static void design(float* h, int factor) {
-      const int n = factor * kLatency + 1;
-      const double cutoff = 22500.0 / (48000.0 * factor), pi = 3.141592653589793;
-      auto bessel = [](double x) {
-        double sum = 1, term = 1;
-        for (int k = 1; k < 30; ++k) { term *= (x / (2 * k)) * (x / (2 * k)); sum += term; }
-        return sum;
-      };
-      double total = 0;
-      for (int i = 0; i < n; ++i) {
-        const double t = i - (n - 1) / 2.0, r = 2.0 * i / (n - 1) - 1;
-        const double sinc = t == 0 ? 2 * cutoff : std::sin(2 * pi * cutoff * t) / (pi * t);
-        h[i] = float(sinc * bessel(7 * std::sqrt(1 - r * r)) / bessel(7));
-        total += h[i];
-      }
-      for (int i = 0; i < n; ++i) h[i] = float(h[i] / total);
-    }
+    HalfbandDesign<8> first{0.03};   // between 48 and 96 kHz
+    HalfbandDesign<4> second{0.2};   // between 96 and 192 kHz, where the slope can be gentle
   };
 
   void clear() {
-    in_.fill(0);
-    out_.fill(0);
-    inAt_ = outAt_ = 0;
+    up_.clear();
+    down_.clear();
+    upMore_.clear();
+    downMore_.clear();
   }
 
-  // factor is 2 or 4.
+  // factor is 2 or 4. `curve` is called that many times, in order.
   template <class Curve>
   float tick(const Filters& f, int factor, float x, Curve curve) {
-    const float* h = factor == 4 ? f.four : f.two;
-    const int taps = factor * kLatency + 1;
-    // Both histories are written twice, newest first, so that a filter reads straight through.
-    inAt_ = inAt_ ? inAt_ - 1 : kIn - 1;
-    in_[inAt_] = in_[inAt_ + kIn] = x;
-    float y = 0;
-    for (int p = 0; p < factor; ++p) {
-      // The filter has one more tap in its first phase than in the others.
-      float v = 0;
-      const float* past = &in_[inAt_];
-      for (int k = 0, i = p; i < taps; ++k, i += factor) v += h[i] * past[k];
-      outAt_ = outAt_ ? outAt_ - 1 : kOut - 1;
-      out_[outAt_] = out_[outAt_ + kOut] = curve(v * float(factor));
-      if (p == 0) y = dot(h, &out_[outAt_], taps);
+    float two[2];
+    up_.up(f.first, x, two);
+    if (factor == 4) {
+      for (float& v : two) {
+        float four[2];
+        upMore_.up(f.second, v, four);
+        four[0] = curve(four[0]);
+        four[1] = curve(four[1]);
+        v = downMore_.down(f.second, four[0], four[1]);
+      }
+    } else {
+      two[0] = curve(two[0]);
+      two[1] = curve(two[1]);
     }
-    return y;
+    return down_.down(f.first, two[0], two[1]);
   }
 
  private:
-  // Four running sums, which the compiler can do in one instruction.
-  static float dot(const float* a, const float* b, int n) {
-    float sum[4] = {};
-    int i = 0;
-    for (; i + 4 <= n; i += 4)
-      for (int j = 0; j < 4; ++j) sum[j] += a[i + j] * b[i + j];
-    for (; i < n; ++i) sum[0] += a[i] * b[i];
-    return (sum[0] + sum[1]) + (sum[2] + sum[3]);
-  }
-
-  static constexpr int kIn = kLatency + 1;
-  static constexpr int kOut = kMaxFactor * kLatency + 1;
-  std::array<float, 2 * kIn> in_{};
-  std::array<float, 2 * kOut> out_{};
-  int inAt_ = 0, outAt_ = 0;
+  Halfband<8> up_, down_;
+  Halfband<4> upMore_, downMore_;
 };

@@ -71,6 +71,8 @@ export interface Exports {
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
   sl_latency(): number;
+  sl_lead(index: number): number;
+  sl_prime(index: number, count: number): void;
   sl_effects_buffer(): number;
   sl_set_effects(index: number, count: number): void;
   sl_set_reverb(seconds: number, damping: number, predelayMs: number): void;
@@ -177,9 +179,19 @@ export class Engine {
     return this.wasm.sl_overflow();
   }
 
-  /** Samples by which the output trails the input. */
+  /** Samples by which the output trails the song time. */
   get latency(): number {
     return this.wasm.sl_latency();
+  }
+
+  /** How far ahead of the song time a sound has to be fed, because its effects make it late. */
+  lead(index: number): number {
+    return this.wasm.sl_lead(index);
+  }
+
+  /** Runs a sound's effects over the first `count` samples of its inputs and drops the result. */
+  prime(index: number, count: number): void {
+    this.wasm.sl_prime(index, count);
   }
 
   /** `packed` holds t, x, y, z for each point; empty removes the path. */

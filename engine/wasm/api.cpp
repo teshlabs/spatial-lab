@@ -72,8 +72,16 @@ void SL_EXPORT(sl_set_layout)(int layout) {
   if (layout >= 0 && layout <= int(Layout::Immersive714)) engine->setLayout(static_cast<Layout>(layout));
 }
 
-// Samples by which the output trails the input.
+// Samples by which the output trails the song time.
 int SL_EXPORT(sl_latency)() { return engine->latency(); }
+
+// How far ahead of the song time to feed a sound, and the samples to run first when that grows.
+int SL_EXPORT(sl_lead)(int index) {
+  return index >= 0 && index < Engine::kMaxSources ? engine->lead(index) : 0;
+}
+void SL_EXPORT(sl_prime)(int index, int count) {
+  if (index >= 0 && index < Engine::kMaxSources) engine->prime(index, count);
+}
 
 // Fill sl_effects_buffer with, for each effect, its type, whether it is on and its numbers.
 float* SL_EXPORT(sl_effects_buffer)() { return effectScratch; }

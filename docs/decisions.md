@@ -174,17 +174,39 @@ use the loudness match, ignore solo and respect mute. There is no dither, so the
 the same bytes every time; the rounding noise at 24 bits is far below hearing.
 
 ## Effects
-A sound has at most one of each effect, so all their memory is taken up front and the audio thread
-never allocates. EQ, cut, compressor and saturation are inserts in any order, before the fader.
+A sound has at most one of each effect. Small effects keep their state with the sound; large ones,
+like the delay line, come from a pool made with the engine (`core/pool.h`), and when a pool is empty
+the app says so instead of adding the effect. Either way the audio thread never allocates. EQ, cut, compressor and saturation are inserts in any order, before the fader.
 Delay and reverb are sends after it. There are eight delay lines, so eight sounds can echo at once.
 One reverb serves the song and each sound has its own send.
 
 The limiter is the safety limiter, with a push into it and a lower ceiling if wanted. A limiter per
 sound would need 5 ms of look-ahead on that sound alone and pull it out of step with the rest.
 
-Saturation is oversampled, which takes 31 samples. While any sound has it, all the others are delayed
-by the same, so that stems that belong together stay together. Export uses four times the rate where
-playback uses twice, so a saturated sound differs from playback only in what folds back.
+## Oversampling with all-pass half-bands
+The saturator ran between two linear-phase filters, which was most of its cost. It now runs between
+half-band filters made of two chains of first-order all-passes, and reads tanh and its
+antiderivative from a table. Measured on the development machine with a 5 kHz tone driven by 12 dB:
+
+| | Time per sample | Folded back below 20 kHz |
+|---|---|---|
+| Linear-phase, 2x | 101 ns | -84.1 dB |
+| All-pass half-bands, 2x | 27 ns | -84.1 dB |
+
+Six sections did not quite reach the old figure and eight did. The price is a phase that bends near
+the top of the band, which is why the dry part of the mix is taken inside the oversampled loop.
+
+Export uses four times the rate where playback uses twice, as before. A saturated sound in the file
+therefore differs from playback in what folds back and in the top octave, where averaging for
+anti-aliasing loses 0.5 dB at 10 kHz at 2x and 0.1 dB at 4x. Everything else agrees to within 24-bit
+rounding.
+
+## Late sounds are read early
+Effects that take time (the saturator's filters, and later anything that looks ahead) used to be
+made up for by delaying every other sound. Instead the engine says how late each sound will be, and
+playback and export read that sound that much ahead. No other sound waits, meters and movement stay
+on song time, and nothing is added to what is heard after pressing play. When an effect like this is
+added while the song plays, its sound is first run over the few samples this skips.
 
 Stereo keeps each sound's inserts and leaves out delay, reverb and the master push.
 

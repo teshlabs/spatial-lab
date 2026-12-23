@@ -45,9 +45,17 @@ const chunk = (index: number): Chunk => {
   return [out];
 };
 const chunks = [chunk(0), chunk(1), chunk(2)];
-const engine = { inputs: [[new Float32Array(128), new Float32Array(128)]] } as unknown as Engine;
+// Stands in for the engine: one stereo sound, read `ahead` samples early.
+let ahead = 0;
+const primed: number[] = [];
+const engine = {
+  inputs: [[new Float32Array(128), new Float32Array(128)]],
+  lead: () => ahead,
+  prime: (_: number, count: number) => void primed.push(...engine.inputs[0]![0].subarray(0, count)),
+} as unknown as Engine;
+const fed = new Int32Array(1);
 const fill = (position: number, loop: boolean, have = [0, 1, 2]) =>
-  fillInputs(engine, [2], (i) => (have.includes(i) ? chunks[i]! : null), position, length, loop);
+  fillInputs(engine, [2], (i) => (have.includes(i) ? chunks[i]! : null), position, length, loop, fed);
 
 test('a block that straddles two pieces is continuous', () => {
   assert.ok(fill(CHUNK - 50, false));
@@ -67,4 +75,22 @@ test('the end of the song wraps when looping and is silent when not', () => {
 test('nothing is copied until every needed piece has arrived', () => {
   assert.equal(fill(CHUNK - 50, false, [0]), false);
   assert.equal(fill(length - 10, true, [2]), false);
+});
+
+test('a sound read ahead is first primed with what that skips, once', () => {
+  ahead = 200;
+  fed.fill(0);
+  primed.length = 0;
+  assert.ok(fill(CHUNK - 100, false));
+  assert.equal(primed.length, 200);
+  assert.ok(primed.every((v, i) => v === CHUNK - 100 + i));
+  assert.equal(engine.inputs[0]![0][0], CHUNK + 100);
+  assert.ok(fill(CHUNK + 28, false));
+  assert.equal(primed.length, 200);
+  assert.equal(engine.inputs[0]![0][0], CHUNK + 228);
+  // Reading ahead needs the pieces ahead.
+  assert.equal(fill(CHUNK - 300, false, [0]), false);
+  assert.ok(fill(length - 100, false));
+  assert.equal(engine.inputs[0]![0][0], 0);
+  ahead = 0;
 });

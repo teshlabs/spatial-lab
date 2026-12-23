@@ -1,7 +1,7 @@
 // The whole engine runs here, on the audio thread. process() reads no files, waits for
 // nothing and creates no objects, apart from the short messages it sends now and then.
 import { CHUNK, fillInputs, type Chunk } from './chunks.ts';
-import { BLOCK, Engine } from './engine.ts';
+import { BLOCK, Engine, MAX_SOURCES } from './engine.ts';
 import type { FilterSet } from './filters.ts';
 import type { FromWorklet, ReaderToWorklet, ToWorklet, WorkletToReader } from './messages.ts';
 
@@ -17,6 +17,8 @@ class EngineProcessor extends AudioWorkletProcessor {
   private reader: MessagePort | null = null;
   private readonly slots: Slot[] = [0, 1, 2].map(() => ({ index: -1, data: null }));
   private channels: number[] = [];
+  /** How far ahead of the position each sound has been read. */
+  private readonly fed = new Int32Array(MAX_SOURCES);
   private sources = 0;
   private length = 0;
   private generation = 0;
@@ -141,6 +143,8 @@ class EngineProcessor extends AudioWorkletProcessor {
   }
 
   private silenceInputs() {
+    // What comes next does not follow on, so sounds read ahead start that again.
+    this.fed.fill(0);
     for (let s = 0; s < this.sources; s++) {
       this.engine.inputs[s]![0].fill(0);
       this.engine.inputs[s]![1].fill(0);
@@ -152,13 +156,14 @@ class EngineProcessor extends AudioWorkletProcessor {
       this.position = this.seekTo;
       this.seekTo = -1;
       this.started = false;
+      this.fed.fill(0);
     }
     if (this.length === 0 || this.sources === 0) return this.silenceInputs();
     this.request();
     const target = this.playing && this.seekTo < 0 ? 1 : 0;
     this.waiting = false;
     if (target === 0 && this.fade === 0) return this.silenceInputs();
-    if (!fillInputs(this.engine, this.channels, this.find, this.position, this.length, this.loop)) {
+    if (!fillInputs(this.engine, this.channels, this.find, this.position, this.length, this.loop, this.fed)) {
       // The piece has not arrived. Waiting keeps every sound in step.
       if (this.started) this.stalls++;
       this.started = false;
@@ -186,6 +191,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         this.position = 0;
         this.playing = false;
         this.fade = 0;
+        this.fed.fill(0);
         this.port.postMessage({ type: 'ended' } satisfies FromWorklet);
       }
     }

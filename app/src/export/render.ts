@@ -22,7 +22,7 @@ export async function exportWav(
   progress: (done: number) => void,
 ): Promise<void> {
   const frames = length + TAIL;
-  // The limiter looks ahead and the saturator filters, so each engine's output runs behind.
+  // The limiter looks ahead, so the output runs behind.
   configure(engines, renders, channels);
   const late = engines.map((e) => e.latency);
   const buffers = engines.map(() => new Uint8Array(RATE * 6));

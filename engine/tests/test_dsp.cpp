@@ -23,7 +23,8 @@ int main() {
     for (int i = 0; i < 48000 * 10; ++i) c.tick(dbToGain(-10));
     near("compressor settled dB", gainToDb(c.lastOut) + 10, -7.5, 0.05);
   }
-  { Saturator s; near("saturator is clean when quiet dB", levelDb([&](float x) { return s.tick(x * 0.01f, 1) * 100; }, 200), 0, 0.02); }
+  { Saturator s; const Saturator::Table table;
+    near("saturator is clean when quiet dB", levelDb([&](float x) { return s.tick(table, x * 0.01f, 1) * 100; }, 200), 0, 0.02); }
   { SpaceReverb r; r.damp = 0; r.set(48000, 2); const int n = 120000; std::vector<double> e(n); float o[16];
     for (int i = 0; i < n; ++i) { r.tick(i == 0, o); for (float v : o) e[i] += v * v; }
     for (int i = n - 2; i >= 0; --i) e[i] += e[i + 1];

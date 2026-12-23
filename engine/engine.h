@@ -4,6 +4,7 @@
 #include "core/delay.h"
 #include "core/fft.h"
 #include "core/limiter.h"
+#include "core/pool.h"
 #include "effects/chain.h"
 #include "effects/delay/spatial_delay.h"
 #include "effects/make_space/make_space.h"
@@ -93,11 +94,21 @@ class Engine {
   // Keeps room for a voice among the other sounds.
   void setMakeSpace(const MakeSpace& space);
 
+  // Samples by which the sound's effects make it late. The host feeds that sound this far ahead
+  // of the song time it sets, so that all sounds are heard together.
+  int lead(int index) const {
+    return sources_[index].active ? sources_[index].effects.latency(factor_) : 0;
+  }
+
+  // Runs the effects over `count` samples from input(), at most a block, and throws the result
+  // away: what a sound that has just begun to be read ahead would otherwise have missed.
+  void prime(int index, int count);
+
   // Export runs the saturator at 4 times the sample rate instead of 2.
   void setHighQuality(bool on) { factor_ = on ? 4 : 2; }
 
-  // Samples by which the output trails the input.
-  int latency() const { return Limiter::kLatency + (saturating() ? Oversampled::kLatency : 0); }
+  // Samples by which the output trails the song time.
+  static constexpr int latency() { return Limiter::kLatency; }
 
   // Of the output: loudness over the last 400 ms, and the highest true peak since last asked.
   float momentaryLufs() const { return float(live_.momentary()); }
@@ -171,7 +182,7 @@ class Engine {
   bool heads() const { return renderer_ == Renderer::Heads && head_.loaded(); }
   void renderSpeakers();
   void renderVoice(Point& point, const float* signal, float now, float target, float azimuth, float elevation);
-  bool saturating() const;
+  static void take(const Source& source, float in[2][kBlock], int count);
   void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation, float fader,
              float startFader);
   void runReverb();
@@ -207,11 +218,9 @@ class Engine {
   bool resetPending_ = true;
   int quietDirect_ = 0, quietRoom_ = 0;
 
-  const Oversampled::Filters oversampling_;
+  const ChainTables tables_;
   int factor_ = 2;
-  bool align_ = false;
-  SpatialDelay delays_[kMaxDelays];
-  bool delayUsed_[kMaxDelays] = {};
+  Pool<SpatialDelay, kMaxDelays> delays_;
   RoomReverb reverb_;
   DelayLine<8192> predelay_;
   int predelaySamples_ = 480;

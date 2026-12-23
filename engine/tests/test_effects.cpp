@@ -4,6 +4,7 @@
 #include <new>
 #include "../engine.h"
 #include "filters.h"
+#include "host.h"
 
 static long allocations = 0;
 void* operator new(std::size_t n) {
@@ -49,8 +50,9 @@ static Ears render(Engine& e, const std::vector<float>& x, const SourceParams& p
   setUp(e);
   Ears out;
   float l[kBlock], r[kBlock];
+  int fed = 0;
   for (int at = 0; at < length; at += kBlock) {
-    for (int i = 0; i < kBlock; ++i) e.input(0, 0)[i] = at + i < int(x.size()) ? x[at + i] : 0.f;
+    feed(e, 0, 1, at, fed, [&](int, int i) { return i < int(x.size()) ? x[i] : 0.f; });
     e.process(l, r);
     out.l.insert(out.l.end(), l, l + kBlock);
     out.r.insert(out.r.end(), r, r + kBlock);
@@ -99,46 +101,42 @@ int main() {
   expect(db(energy(cut.l), energy(plain.l)) < -8, "a high cut at 2 kHz takes most of white noise away");
   const Ears pressed = render(*e, x, dry(), {fx(Fx::Compressor, {-48, 10, 1, 1, 0, 0, 0})});
   expect(db(energy(pressed.l, 4000), energy(plain.l, 4000)) < -6, "the compressor turns a loud sound down");
-  expect(e->latency() == Limiter::kLatency, "no extra delay without a saturator");
+  expect(e->lead(0) == 0, "nothing is read ahead without a saturator");
 
-  // A saturator delays its sound by 31 samples, and every other sound with it.
+  // A saturator makes its sound late by a few samples, which the host makes up by reading ahead.
   render(*e, x, dry(), {fx(Fx::Saturator, {0, 0, 0})});
-  expect(e->latency() == Limiter::kLatency + Oversampled::kLatency, "the delay is reported");
-  near("mix at zero is the sound, 31 samples later",
-       worstDifference(plain.l, render(*e, x, dry(), {fx(Fx::Saturator, {24, 0, 0})}).l, Oversampled::kLatency), 0, 1e-6);
+  expect(e->lead(0) == Oversampled::latency(2), "the delay is reported for its sound alone");
+  near("mix at zero is the sound, bit for bit and on time",
+       worstDifference(plain.l, render(*e, x, dry(), {fx(Fx::Saturator, {24, 0, 0})}).l), 0, 0);
+  near("so is a saturator switched off",
+       worstDifference(plain.l, render(*e, x, dry(), {fx(Fx::Saturator, {24, 1, 0}, false)}).l), 0, 0);
   {
-    e->reset();
-    const FxSlot sat = fx(Fx::Saturator, {24, 1, 0});
-    e->setSource(0, 1, dry(0));
-    e->setEffects(0, &sat, 1);
-    e->setSource(1, 1, dry());
-    std::vector<float> out;
-    float l[kBlock], r[kBlock];
-    for (int at = 0; at < 9600; at += kBlock) {
-      for (int i = 0; i < kBlock; ++i) e->input(1, 0)[i] = at + i < int(x.size()) ? x[at + i] : 0.f;
-      e->process(l, r);
-      out.insert(out.end(), l, l + kBlock);
+    std::vector<float> tone(9600);
+    for (int i = 0; i < 9600; ++i) tone[size_t(i)] = 0.01f * std::sin(2 * kPi * 200 * float(i) / 48000);
+    const Ears clean = render(*e, tone, dry());
+    const Ears through = render(*e, tone, dry(), {fx(Fx::Saturator, {0, 1, 0})});
+    double difference = 0, level = 0;
+    for (size_t i = 4000; i < clean.l.size(); ++i) {
+      difference += (double(through.l[i]) - clean.l[i]) * (through.l[i] - clean.l[i]);
+      level += double(clean.l[i]) * clean.l[i];
     }
-    e->removeSource(1);
-    near("a sound beside it is delayed to match", worstDifference(plain.l, out, Oversampled::kLatency), 0, 1e-6);
+    expect(db(difference, level) < -45, "a quiet tone through it is in step with one beside it");
   }
-  // Adding a saturator to another sound while this one plays leaves no hole in it.
+  // Adding a saturator while the sound plays leaves no hole in it.
   {
     e->reset();
-    e->setSource(0, 1, dry(0));
+    e->setSource(0, 1, dry());
     e->setEffects(0, nullptr, 0);
-    e->setSource(1, 1, dry());
     const FxSlot sat = fx(Fx::Saturator, {0, 1, 0});
     float l[kBlock], r[kBlock];
-    int silent = 0;
+    int fed = 0, silent = 0;
     for (int block = 0; block < 40; ++block) {
       if (block == 20) e->setEffects(0, &sat, 1);
-      for (int i = 0; i < kBlock; ++i) e->input(1, 0)[i] = 0.1f;
+      feed(*e, 0, 1, block * kBlock, fed, [](int, int) { return 0.1f; });
       e->process(l, r);
       if (block >= 10)
         for (int i = 0; i < kBlock; ++i) silent += std::fabs(l[i]) < 0.05f;
     }
-    e->removeSource(1);
     near("samples of silence when a saturator arrives", silent, 0, 0);
   }
   const Ears driven = render(*e, x, dry(), {fx(Fx::Saturator, {24, 1, 0})});

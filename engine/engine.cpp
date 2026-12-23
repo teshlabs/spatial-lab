@@ -143,15 +143,9 @@ void Engine::setEffects(int index, const FxSlot* slots, int count) {
   s.effects.set(slots, count);
   const bool wants = s.effects.find(Fx::Delay) != nullptr;
   if (wants && s.delayUnit < 0) {
-    for (int u = 0; u < kMaxDelays; ++u)
-      if (!delayUsed_[u]) {
-        delayUsed_[u] = true;
-        delays_[u].clear();
-        s.delayUnit = u;
-        break;
-      }
+    s.delayUnit = delays_.take();
   } else if (!wants && s.delayUnit >= 0) {
-    delayUsed_[s.delayUnit] = false;
+    delays_.give(s.delayUnit);
     s.delayUnit = -1;
     for (auto& e : s.echo) std::fill(e, e + kField, 0.f);
     s.delayIn = 0;
@@ -181,9 +175,23 @@ void Engine::setMakeSpace(const MakeSpace& space) {
   space_.radians = std::min(kPi / 2, std::max(0.f, space.radians));
 }
 
-bool Engine::saturating() const {
-  return std::any_of(sources_.begin(), sources_.end(),
-                     [](const Source& s) { return s.active && s.effects.saturates(); });
+void Engine::take(const Source& s, float in[2][kBlock], int count) {
+  for (int c = 0; c < s.channels; ++c)
+    for (int i = 0; i < count; ++i) {
+      // The tiny offset keeps fading filter states out of the denormal range, where some
+      // processors run many times slower.
+      in[c][i] = (std::fabs(s.in[c][i]) < 1e4f ? s.in[c][i] : 0.f) + 1e-18f;
+    }
+}
+
+void Engine::prime(int index, int count) {
+  Source& s = sources_[index];
+  if (!s.active || count <= 0) return;
+  count = std::min(count, int(kBlock));
+  float in[2][kBlock];
+  take(s, in, count);
+  float* channels[2] = {in[0], in[1]};
+  s.effects.process(channels, s.channels, count, factor_, tables_);
 }
 
 void Engine::setPath(int index, const PathPoint* points, int count) {
@@ -292,14 +300,9 @@ void Engine::render(Source& s, int index) {
   const float a = 1.f - std::exp(-2.f * kPi * cutoff / kRate);
   const float wet = std::min(1.f, std::max(0.f, distance - 5.f));
   float in[2][kBlock];
-  for (int c = 0; c < s.channels; ++c)
-    for (int i = 0; i < kBlock; ++i) {
-      // The tiny offset keeps fading filter states out of the denormal range, where some
-      // processors run many times slower.
-      in[c][i] = (std::fabs(s.in[c][i]) < 1e4f ? s.in[c][i] : 0.f) + 1e-18f;
-    }
+  take(s, in, kBlock);
   float* channels[2] = {in[0], in[1]};
-  s.effects.process(channels, s.channels, kBlock, align_, factor_, oversampling_);
+  s.effects.process(channels, s.channels, kBlock, factor_, tables_);
   if (space_.dips() && speaking > 0) {
     for (int c = 0; c < s.channels; ++c) {
       s.dip[c].set(kRate, MakeSpace::kDipHz, MakeSpace::kDipQ, -space_.dipDb * speaking);
@@ -577,7 +580,6 @@ void Engine::process(float* left, float* right) {
   std::fill(&dryBus_[0][0], &dryBus_[0][0] + 2 * kBlock, 0.f);
   std::fill(reverbBus_, reverbBus_ + kBlock, 0.f);
 
-  align_ = saturating();
   voices_.begin();
   overflow_ = 0;
   std::fill(&speakerBus_[0][0], &speakerBus_[0][0] + SpeakerPanner::kSpeakers * kBlock, 0.f);

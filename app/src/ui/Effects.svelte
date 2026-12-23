@@ -92,6 +92,9 @@
       {#each missing as type}<option value={type}>{EFFECTS[type].name}</option>{/each}
     </select>
   {/if}
+  {#if delaysFull && !sound.effects.some((e) => e.type === 'delay')}
+    <p class="muted">All {MAX_DELAYS} spatial delays are in use. Remove one from another sound to add it here.</p>
+  {/if}
 
   <Master />
 {:else}

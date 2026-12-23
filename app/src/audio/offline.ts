@@ -41,19 +41,22 @@ export async function renderBlocks(
   // Only the pieces in use are held, however long the song is.
   const chunks = new Map<number, Chunk>();
   const find = (index: number) => chunks.get(index) ?? null;
+  const fed = engines.map(() => new Int32Array(channels.length));
 
   for (let position = from; position < to; position += BLOCK) {
     if (position < length) {
+      let lead = 0;
+      for (const engine of engines) for (let i = 0; i < channels.length; i++) lead = Math.max(lead, engine.lead(i));
       const first = Math.floor(position / CHUNK);
-      const last = Math.floor((Math.min(length, position + BLOCK) - 1) / CHUNK);
+      const last = Math.floor((Math.min(length, position + BLOCK + lead) - 1) / CHUNK);
       for (let index = first; index <= last; index++) {
         if (chunks.has(index)) continue;
-        for (const old of chunks.keys()) if (old !== first) chunks.delete(old);
+        for (const old of chunks.keys()) if (old < first) chunks.delete(old);
         chunks.set(index, await load(index));
       }
     }
-    engines.forEach((engine) => {
-      if (position < length) fillInputs(engine, channels, find, position, length, false);
+    engines.forEach((engine, e) => {
+      if (position < length) fillInputs(engine, channels, find, position, length, false, fed[e]!);
       else for (let i = 0; i < channels.length; i++) for (const input of engine.inputs[i]!) input.fill(0);
       engine.setTime(position);
       engine.process();

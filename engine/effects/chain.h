@@ -13,11 +13,20 @@ enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb };
 constexpr int kFxTypes = 6;
 constexpr int kInserts = 4;
 constexpr int kFxParams = 10;
+// Samples a change of setting is spread over: one block. Priming runs fewer, and so only
+// starts the change.
+constexpr int kRampSamples = 128;
 
 struct FxSlot {
   int type = 0;
   bool on = true;
   float p[kFxParams] = {};
+};
+
+// Numbers worked out once and read by every chain.
+struct ChainTables {
+  Oversampled::Filters filters;
+  Saturator::Table curve;
 };
 
 // One sound's effects: its settings and all the state they need. No memory is taken later.
@@ -43,7 +52,6 @@ class Chain {
 
   void clear() {
     for (int t = 0; t < kFxTypes; ++t) clearType(Fx(t));
-    for (auto& d : align_) d.clear();
     fresh_ = true;
   }
 
@@ -55,9 +63,13 @@ class Chain {
 
   bool saturates() const { return present_[int(Fx::Saturator)]; }
 
-  // Runs the inserts over a block of one or two channels. `align` delays a sound without a
-  // saturator by as much as one with it, so that all sounds stay in step.
-  void process(float* const* x, int channels, int n, bool align, int factor, const Oversampled::Filters& filters) {
+  // Samples by which the inserts make the sound late. It is the same whether they are on or off,
+  // so that switching does not move the sound.
+  int latency(int factor) const { return saturates() ? Oversampled::latency(factor) : 0; }
+
+  // Runs the inserts over `n` samples of one or two channels. `factor` is the rate the saturator
+  // runs at, 2 or 4 times.
+  void process(float* const* x, int channels, int n, int factor, const ChainTables& tables) {
     for (int i = 0; i < count_; ++i) {
       const FxSlot& s = slot_[i];
       if (s.type >= kInserts) continue;
@@ -65,8 +77,8 @@ class Chain {
       const float to = s.on ? 1.f : 0.f;
       // After a reset an effect starts as set. Later, switching fades over one block.
       const float from = fresh_ ? to : wet;
-      wet = to;
-      auto blend = [&](int k) { return from + (to - from) * float(k + 1) / float(n); };
+      wet = from + (to - from) * float(n) / float(kRampSamples);
+      auto blend = [&](int k) { return from + (to - from) * float(k + 1) / float(kRampSamples); };
       const bool idle = from == 0 && to == 0;
       switch (Fx(s.type)) {
         case Fx::Eq:
@@ -95,31 +107,56 @@ class Chain {
           }
           break;
         case Fx::Saturator:
-          // Runs even when off, because the dry signal has to be delayed to match.
-          for (int c = 0; c < channels; ++c)
-            for (int k = 0; k < n; ++k) {
-              dry_[c].push(x[c][k]);
-              const float dry = dry_[c].read(Oversampled::kLatency);
-              const float wetNow = blend(k) * s.p[1];
-              const float y = over_[c].tick(filters, factor, x[c][k], [&](float v) { return sat_[c].tick(v, drive_); });
-              x[c][k] = dry + wetNow * (y * satOut_ - dry);
-            }
+          saturate(x, channels, n, s, factor, tables);
           break;
         default: break;
       }
     }
     fresh_ = false;
-    // The line is kept filled even when unused, so that when a saturator appears elsewhere
-    // this sound steps back in time without a gap.
-    if (!saturates())
-      for (int c = 0; c < channels; ++c)
-        for (int k = 0; k < n; ++k) {
-          align_[c].push(x[c][k]);
-          if (align) x[c][k] = align_[c].read(Oversampled::kLatency);
-        }
   }
 
  private:
+  void saturate(float* const* x, int channels, int n, const FxSlot& s, int factor, const ChainTables& tables) {
+    const float mix = s.on ? limit(s.p[1], 0, 1) : 0.f;
+    if (fresh_) { mix_ = mix; fade_ = mix > 0; driveNow_ = drive_; outNow_ = satOut_; }
+    // Switched off or all dry, the sound is only delayed, bit for bit. Coming in or out of
+    // that it fades over the block.
+    const bool idle = fade_ == 0 && mix == 0;
+    const float to = mix > 0 ? 1.f : 0.f;   // whether the processed sound is heard at all
+    const int late = Oversampled::latency(factor);
+    for (int c = 0; c < channels; ++c) {
+      for (int k = 0; k < n; ++k) {
+        dry_[c].push(x[c][k]);
+        const float dry = dry_[c].read(late);
+        if (idle) {
+          x[c][k] = dry;
+          continue;
+        }
+        const float t = float(k + 1) / float(kRampSamples);
+        const float wet = mix_ + (mix - mix_) * t;
+        const float drive = driveNow_ + (drive_ - driveNow_) * t, out = outNow_ + (satOut_ - outNow_) * t;
+        const float y = over_[c].tick(tables.filters, factor, x[c][k], [&](float v) {
+          // The curve averages over the last step, so the dry part it is mixed with does too:
+          // the two then stay in phase right up to the top of the band.
+          const float dryNow = v + wet * 0.5f * (last_[c] - v);
+          last_[c] = v;
+          return dryNow + wet * (sat_[c].tick(tables.curve, v, drive) * out - dryNow);
+        });
+        x[c][k] = dry + (fade_ + (to - fade_) * t) * (y - dry);
+      }
+      if (mix == 0 && n == kRampSamples) {
+        sat_[c] = Saturator();
+        over_[c].clear();
+        last_[c] = 0;
+      }
+    }
+    const float done = float(n) / float(kRampSamples);
+    mix_ += (mix - mix_) * done;
+    fade_ += (to - fade_) * done;
+    driveNow_ += (drive_ - driveNow_) * done;
+    outNow_ += (satOut_ - outNow_) * done;
+  }
+
   static float limit(float v, float low, float high) { return std::min(high, std::max(low, v)); }
 
   void apply(const FxSlot& s) {
@@ -167,7 +204,8 @@ class Chain {
       case Fx::Cut: for (int c = 0; c < 2; ++c) { lowCut_[c].clear(); highCut_[c].clear(); } break;
       case Fx::Compressor: comp_.fast = comp_.slow = comp_.lastOut = 0; break;
       case Fx::Saturator:
-        for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); }
+        for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); last_[c] = 0; }
+        mix_ = fade_ = 0;
         break;
       default: break;
     }
@@ -185,6 +223,8 @@ class Chain {
   float makeup_ = 1;
   Saturator sat_[2];
   Oversampled over_[2];
-  DelayLine<64> dry_[2], align_[2];
+  DelayLine<8> dry_[2];
+  float last_[2] = {};
   float drive_ = 1, satOut_ = 1;
+  float driveNow_ = 1, outNow_ = 1, mix_ = 0, fade_ = 0;   // where the last block ended
 };

@@ -19,6 +19,8 @@ jobs:
       - run: cmake -S engine -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
       - run: cmake --build build -j
       - run: ctest --test-dir build --output-on-failure
+      # Shared runners vary, so this is for reading, not for passing or failing.
+      - run: ./build/bench 2000
 
   app:
     runs-on: ubuntu-24.04
