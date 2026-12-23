@@ -22,6 +22,12 @@ function danfo(name: string, drive: number, output: number, attack: number, rele
 }
 const [FOUR, EIGHT, TWELVE, ALL] = [0, 1, 2, 4];
 
+/** Lagoon's settings by name. */
+function lagoon(name: string, squeeze: number, gain: number, mode: number, speech: number, mix: number, valve: number): Preset {
+  return { name, p: [squeeze, gain, mode, speech, mix, valve] };
+}
+const [LEVEL, LIMIT] = [0, 1];
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
   contour: [
     contour('Flat'),
@@ -43,6 +49,16 @@ export const PRESETS: Partial<Record<FxType, Preset[]>> = {
     danfo('Room, all buttons', 24, -18, 20, 50, ALL, 1, 19, 0.6),
     danfo('Drums, crush underneath', 30, -20, 60, 70, ALL, 0.35, 120, 0.5),
     danfo('Gentle, one hand on the rail', 6, -4, 800, 600, FOUR, 1, 60, 0.2),
+  ],
+  lagoon: [
+    lagoon('Vocal, evening', 46, 8, LEVEL, 0, 1, 0.35),
+    lagoon('Vocal, front seat', 62, 10, LEVEL, 1, 1, 0.3),
+    lagoon('Bass, steady on the water', 50, 6, LEVEL, 0, 1, 0.5),
+    lagoon('Keys, harmattan morning', 35, 4, LEVEL, 0, 1, 0.4),
+    lagoon('Highlife guitar, even', 45, 6, LEVEL, 0, 1, 0.25),
+    lagoon('Shekere, less sharp', 40, 3, LEVEL, 1, 1, 0),
+    lagoon('Choir, Sunday morning', 55, 7, LEVEL, 0, 1, 0.3),
+    lagoon('Limit, hold the crowd', 70, 8, LIMIT, 0, 1, 0.2),
   ],
 };
 

@@ -102,7 +102,7 @@ export interface Exports {
   sl_contour_listen(index: number, band: number): void;
   sl_contour_tap(index: number): void;
   sl_contour_read(): number;
-  sl_take_reduction(index: number): number;
+  sl_read_meter(index: number, type: number): number;
   sl_generate(kind: number, out: number, frames: number, level: number): void;
   sl_path_buffer(): number;
   sl_set_path(index: number, count: number, through: number): void;
@@ -157,6 +157,7 @@ export class Engine {
   private readonly pathBuffer: Float32Array;
   private readonly levels: Float32Array;
   private readonly effectBuffer: Float32Array;
+  private readonly meterView: Float32Array;
   private readonly contourValues: Float32Array;
 
   /** Synchronous, because the audio thread cannot wait. */
@@ -185,6 +186,7 @@ export class Engine {
     this.roomBus = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_room_bus(), 16 * BLOCK);
     this.late = [view(this.wasm.sl_late_in(0)), view(this.wasm.sl_late_in(1))];
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
+    this.meterView = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_read_meter(-1, 0), 3);
     this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
     this.levels = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_levels(), LEVEL_SLOTS);
     this.contourValues = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_contour_read(), CONTOUR_VALUES);
@@ -301,12 +303,16 @@ export class Engine {
   }
 
   /**
-   * What a plugin's face draws that only the engine knows: for Danfo, the most it has turned the
-   * sound down since last asked, in dB; for Contour, see `contourRead`.
+   * What a plugin's face draws that only the engine knows: for a meter, the most the sound has
+   * been turned down since last asked, in dB, and for Lagoon its cell's memory and slow release;
+   * for Contour, see `contourRead`.
    */
   faceRead(index: number, fx: FxType, into: Float32Array): void {
     if (fx === 'contour') this.contourRead(index, into);
-    else if (fx === 'danfo' && index >= 0) into[0] = this.wasm.sl_take_reduction(index);
+    else if (index >= 0) {
+      this.wasm.sl_read_meter(index, FX.indexOf(fx));
+      for (let i = 0; i < into.length && i < 3; i++) into[i] = this.meterView[i]!;
+    }
   }
 
   /**

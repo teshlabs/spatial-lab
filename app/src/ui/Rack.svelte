@@ -6,6 +6,7 @@
   import { inserts, isFrozen } from '../project.ts';
   import Contour from './faces/Contour.svelte';
   import Danfo from './faces/Danfo.svelte';
+  import Lagoon from './faces/Lagoon.svelte';
   import Knob from './Knob.svelte';
   import { PRESETS, presetOf } from '../presets.ts';
   import ObjectList from './ObjectList.svelte';
@@ -173,7 +174,7 @@
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isSend(shown.type) ? undefined : () => (frozen ? unfreezeSound(index) : freezeSound(index))}
       onon={() => toggle(shown.type)}
-      bare={shown.type === 'danfo'}
+      bare={shown.type === 'danfo' || shown.type === 'lagoon'}
       presets={presets && {
         names: presets.map((each) => each.name),
         ...presetOf(shown),
@@ -189,6 +190,8 @@
         <Contour settings={shown} {index} {still} />
       {:else if shown.type === 'danfo'}
         <Danfo settings={shown} {index} {still} />
+      {:else if shown.type === 'lagoon'}
+        <Lagoon settings={shown} {index} {still} />
       {:else}
       <div class="knobs">
         {#each info.controls as control, k}

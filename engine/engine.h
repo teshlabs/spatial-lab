@@ -134,9 +134,9 @@ class Engine {
     if (index != tapped_) tap_.clear();
     tapped_ = index;
   }
-  // The most Danfo has turned a sound down, in dB, since this was last asked.
-  float takeReduction(int index) {
-    return index >= 0 && index < kMaxSources ? sources_[index].effects.takeReduction() : 0;
+  // What the meter on a sound's plugin face reads.
+  void readMeter(int index, int type, float* out) {
+    if (index >= 0 && index < kMaxSources) sources_[index].effects.readMeter(Fx(type), out);
   }
 
   void readTap(float* out) const {

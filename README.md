@@ -56,7 +56,7 @@ After a change, one tap records why: Clearer, Wider, Softer, Space for vox or Fu
 note. On the Console the question mark on a strip asks.
 
 Rack gives each sound Contour (a sixteen-band equaliser with cuts, shelves, tilt and bands that
-move with the level), Danfo (a FET-style compressor), an EQ, low and high cut, compressor (Clean, FET or Opto), saturation, spatial
+move with the level), Danfo (a FET-style compressor), Lagoon (an optical leveller), an EQ, low and high cut, compressor (Clean, FET or Opto), saturation, spatial
 delay and a send to the space reverb. Inserts can be dragged into any order, up to six. Each opens a face with
 knobs: drag up or right to raise (or turn a mouse wheel), a second finger for finer steps, two
 taps to reset, a tap on the number to type one. A|B holds two settings to compare. Each effect has a short note beside its code
@@ -65,7 +65,8 @@ in `engine/effects`.
 Contour's face is its curve over a live spectrum, before and after. Drag a band, pinch for its
 width, tap twice for a new one, hold a button to hear the band alone, and start from a preset.
 Danfo's is the yellow bus: drive into a fixed threshold, five ratios, and a needle that shows what
-is really being taken off.
+is really being taken off. Lagoon's is hammered green paint round a lamp that glows with the
+reduction, over a bar showing how much its light cell remembers.
 
 Master, reached from the Console or the loudness reading, has snapshots A to D, which hold whole
 mixes (tap to keep or recall, hold to replace), the reverb's room, the limiter, loudness, true peak and a

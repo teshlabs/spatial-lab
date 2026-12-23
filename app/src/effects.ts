@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -177,6 +177,24 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       // Below 20 Hz the detector hears everything.
       { label: 'Bass skip', min: 19, max: 300, step: 1, initial: 19, log: true, format: (v) => (v < 20 ? 'off' : hz(v)) },
       { label: 'Iron', min: 0, max: 1, step: 0.01, initial: 0.3, shown: 100, format: percent },
+    ],
+  },
+  // In the order of engine/effects/lagoon/lagoon.h.
+  lagoon: {
+    name: 'Lagoon',
+    controls: [
+      { label: 'Squeeze', min: 0, max: 100, step: 1, initial: 40, format: (v) => String(v) },
+      { label: 'Gain', min: 0, max: 40, step: 0.5, initial: 3, format: (v) => `+${v} dB` },
+      {
+        label: 'Mode', min: 0, max: 1, step: 1, initial: 0,
+        choices: ['Level', 'Limit'].map((label, value) => ({ value, label })), format: String,
+      },
+      {
+        label: 'Detector', min: 0, max: 1, step: 1, initial: 0,
+        choices: ['Flat', 'Speech'].map((label, value) => ({ value, label })), format: String,
+      },
+      { label: 'Mix', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
+      { label: 'Valve', min: 0, max: 1, step: 0.01, initial: 0.3, shown: 100, format: percent },
     ],
   },
 };

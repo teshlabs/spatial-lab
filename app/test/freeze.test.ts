@@ -22,6 +22,7 @@ const inserts = [
   { ...newEffect('contour'), p: numbers([{ hz: 220, range: -9, threshold: -20, attack: 3, release: 60 }, { type: 3, hz: 60 }]) },
   newEffect('compressor'),
   { ...newEffect('danfo'), p: [...PRESETS.danfo![0]!.p] },
+  { ...newEffect('lagoon'), p: [...PRESETS.lagoon![0]!.p] },
   newEffect('saturator'),
 ];
 

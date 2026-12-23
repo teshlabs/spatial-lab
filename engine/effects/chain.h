@@ -4,6 +4,7 @@
 #include "compressor/compressor.h"
 #include "contour/contour.h"
 #include "danfo/danfo.h"
+#include "lagoon/lagoon.h"
 #include "cut/cut.h"
 #include "eq/eq.h"
 #include "saturator/oversample.h"
@@ -11,8 +12,8 @@
 
 // The effects a sound can have, at most one of each. Delay and reverb are sends taken after the
 // rest, which are inserts and run in the order they are listed.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo };
-constexpr int kFxTypes = 8;
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon };
+constexpr int kFxTypes = 9;
 // Contour, with sixteen bands, has the most numbers.
 constexpr int kFxParams = contour::kParams;
 inline bool isSend(int type) { return type == int(Fx::Delay) || type == int(Fx::Reverb); }
@@ -72,8 +73,17 @@ class Chain {
 
   const contour::Contour& contour() const { return contour_; }
 
-  // The most Danfo has turned the sound down, in dB, since this was last asked.
-  float takeReduction() { return danfo_.takeReduction(); }
+  // What a face's meter reads: the most Danfo or Lagoon has turned the sound down, in dB,
+  // since last asked, and for Lagoon how lit its cell has been and its slow release in seconds.
+  void readMeter(Fx type, float* out) {
+    out[0] = out[1] = out[2] = 0;
+    if (type == Fx::Danfo) out[0] = danfo_.takeReduction();
+    if (type == Fx::Lagoon) {
+      out[0] = lagoon_.takeReduction();
+      out[1] = lagoon_.memory();
+      out[2] = lagoon_.releaseSeconds();
+    }
+  }
 
   // Plays only what a band of Contour hears, while it is held. -1 for none.
   void listen(int band) { contour_.listen(band); }
@@ -124,32 +134,17 @@ class Chain {
           break;
         case Fx::Contour:
           if (tap) tap->write(tap->pre, x, channels, n);
-          if (!idle) {
-            const bool fading = from != 1 || to != 1;
-            float dry[2][kRampSamples];
-            if (fading)
-              for (int c = 0; c < channels; ++c) std::copy(x[c], x[c] + n, dry[c]);
-            contour_.process(x, channels, n);
-            if (fading)
-              for (int c = 0; c < channels; ++c)
-                for (int k = 0; k < n; ++k) x[c][k] = dry[c][k] + blend(k) * (x[c][k] - dry[c][k]);
-          }
+          if (!idle) fade(x, channels, n, from, to, [&] { contour_.process(x, channels, n); });
           if (tap) {
             tap->write(tap->post, x, channels, n);
             tap->advance(n);
           }
           break;
         case Fx::Danfo:
-          if (!idle) {
-            const bool fading = from != 1 || to != 1;
-            float dry[2][kRampSamples];
-            if (fading)
-              for (int c = 0; c < channels; ++c) std::copy(x[c], x[c] + n, dry[c]);
-            danfo_.process(x, channels, n, tables.filters);
-            if (fading)
-              for (int c = 0; c < channels; ++c)
-                for (int k = 0; k < n; ++k) x[c][k] = dry[c][k] + blend(k) * (x[c][k] - dry[c][k]);
-          }
+          if (!idle) fade(x, channels, n, from, to, [&] { danfo_.process(x, channels, n, tables.filters); });
+          break;
+        case Fx::Lagoon:
+          if (!idle) fade(x, channels, n, from, to, [&] { lagoon_.process(x, channels, n, tables.filters); });
           break;
         default: break;
       }
@@ -158,6 +153,22 @@ class Chain {
   }
 
  private:
+  // Runs an insert, fading over the block while it is being switched on or off.
+  template <class Process>
+  static void fade(float* const* x, int channels, int n, float from, float to, Process process) {
+    const bool fading = from != 1 || to != 1;
+    float dry[2][kRampSamples];
+    if (fading)
+      for (int c = 0; c < channels; ++c) std::copy(x[c], x[c] + n, dry[c]);
+    process();
+    if (fading)
+      for (int c = 0; c < channels; ++c)
+        for (int k = 0; k < n; ++k) {
+          const float wet = from + (to - from) * float(k + 1) / float(kRampSamples);
+          x[c][k] = dry[c][k] + wet * (x[c][k] - dry[c][k]);
+        }
+  }
+
   void saturate(float* const* x, int channels, int n, const FxSlot& s, int factor, const ChainTables& tables) {
     const float mix = s.on ? limit(s.p[1], 0, 1) : 0.f;
     if (fresh_) { mix_ = mix; fade_ = mix > 0; driveNow_ = drive_; outNow_ = satOut_; }
@@ -233,6 +244,7 @@ class Chain {
       }
       case Fx::Contour: contour_.set(p); break;
       case Fx::Danfo: danfo_.set(p); break;
+      case Fx::Lagoon: lagoon_.set(p); break;
       case Fx::Saturator:
         drive_ = dbToGain(limit(p[0], 0, 36));
         satOut_ = dbToGain(limit(p[2], -24, 12)) / std::sqrt(drive_);
@@ -249,6 +261,7 @@ class Chain {
       case Fx::Compressor: comp_.fast = comp_.slow = comp_.lastOut = 0; break;
       case Fx::Contour: contour_.clear(); break;
       case Fx::Danfo: danfo_.clear(); break;
+      case Fx::Lagoon: lagoon_.clear(); break;
       case Fx::Saturator:
         for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); last_[c] = 0; }
         mix_ = fade_ = 0;
@@ -268,6 +281,7 @@ class Chain {
   Compressor comp_;
   contour::Contour contour_;
   danfo::Danfo danfo_;
+  lagoon::Lagoon lagoon_;
   float makeup_ = 1;
   Saturator sat_[2];
   Oversampled over_[2];

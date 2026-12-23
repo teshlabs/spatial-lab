@@ -39,6 +39,25 @@ const knob = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120">
   <circle cx="60" cy="58" r="36" fill="none" stroke="#000" stroke-opacity=".6"/>
   <path d="M33 47A29 29 0 0 1 49 31" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 
+// The same knob in cream with a brown grip, for Lagoon.
+const cream = knob
+  .replaceAll('#6a635a', '#8a7048').replaceAll('#262320', '#4a3a22').replaceAll('#0d0c0b', '#231a0e')
+  .replaceAll('#57514a', '#f9efd6').replaceAll('#2b2825', '#dfcba0').replaceAll('#171513', '#b79c6c')
+  // The grip's teeth are deeper, and stay inside the rim.
+  .replace('r="45" fill="none"', 'r="41" fill="none"')
+  .replace('stroke-width="5" stroke-dasharray', 'stroke-width="9" stroke-dasharray');
+
+// Hammered green paint, lit from the upper left.
+const lagoon = `<svg xmlns="http://www.w3.org/2000/svg" width="915" height="412">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#4f7d69"/><stop offset=".5" stop-color="#44705e"/><stop offset="1" stop-color="#33584a"/></linearGradient>
+  <filter id="h" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="4"/>
+    <feDiffuseLighting surfaceScale="3.2" lighting-color="#ffffff"><feDistantLight azimuth="235" elevation="52"/></feDiffuseLighting>
+  </filter></defs>
+  <rect width="915" height="412" fill="url(#g)"/>
+  <rect width="915" height="412" filter="url(#h)" opacity=".55" style="mix-blend-mode: soft-light"/></svg>`;
+
 // The yellow of the bus, weathered: streaks of rust and the grain of old paint.
 const danfo = `<svg xmlns="http://www.w3.org/2000/svg" width="915" height="412">
   <defs><linearGradient id="y" x1="0" y1="0" x2="0" y2="1">
@@ -63,6 +82,8 @@ const jobs = [
   { file: 'src/assets/baked/brushed.webp', svg: brushed, scale: 2 },
   { file: 'src/assets/baked/knob.webp', svg: knob, scale: 2 },
   { file: 'src/assets/baked/danfo.webp', svg: danfo, scale: 1 },
+  { file: 'src/assets/baked/knob-cream.webp', svg: cream, scale: 2 },
+  { file: 'src/assets/baked/lagoon.webp', svg: lagoon, scale: 1 },
   { file: 'public/icons/192.png', svg: icon(192, 0.72, 0.18), scale: 1 },
   { file: 'public/icons/512.png', svg: icon(512, 0.72, 0.18), scale: 1 },
   { file: 'public/icons/maskable.png', svg: icon(512, 0.58, 0), scale: 1 },

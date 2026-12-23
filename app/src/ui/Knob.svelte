@@ -161,7 +161,7 @@
     width: var(--size);
     height: var(--size);
     /* The cap is baked a little up and left of centre to leave room for its shadow. */
-    background: url('../assets/baked/knob.webp') calc(var(--size) * 0.118) calc(var(--size) * 0.132) /
+    background: var(--knob-image, url('../assets/baked/knob.webp')) calc(var(--size) * 0.118) calc(var(--size) * 0.132) /
       calc(var(--size) * 0.79) calc(var(--size) * 0.79) no-repeat;
     border-radius: 50%;
     cursor: ns-resize;

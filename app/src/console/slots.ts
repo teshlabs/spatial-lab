@@ -10,4 +10,5 @@ export const SLOT_COLOURS: Record<FxType, [string, string]> = {
   reverb: ['#c89b5e', '#241708'],
   contour: ['#1f2422', '#ffb000'],
   danfo: ['#f2b915', '#17100a'],
+  lagoon: ['#3c6655', '#f6ecd2'],
 };

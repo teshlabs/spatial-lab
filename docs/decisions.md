@@ -298,6 +298,14 @@ the loop, and a 20 µs attack is one sample long. So each sample solves for the 
 output it produces would ask for. Only the distortion the gain element adds is oversampled: the
 clean signal is left alone, so that a compressor at rest is bit for bit.
 
+## Lagoon starts from a measured unit
+Its cell's numbers were fitted to recordings of an LA-2A, and the finished plugin was compared
+with them afterwards (`engine/effects/lagoon/notes.md`). The knob's taper is the one the
+recordings show, not a straight line in dB. The slow release while levelling is 3 s where the
+fit asked for 8 s, so that a release ends within a few seconds.
+The detector listens to what comes in, not out: the fit was made that way and it matched to a
+few tenths of a dB.
+
 ## Oversampling with all-pass half-bands
 The saturator ran between two linear-phase filters, which was most of its cost. It now runs between
 half-band filters made of two chains of first-order all-passes, and reads tanh and its

@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include "../../core/math.h"
-#include "../saturator/oversample.h"
+#include "../saturator/added.h"
 
 // A compressor in the manner of FET limiters: a fixed threshold, a full-wave peak detector
 // listening to what comes out, and a gain element that distorts as it works harder. See
@@ -91,22 +91,10 @@ class Danfo {
         const float clean = gain * driven[c];
         // Only what the bending adds goes through the oversampling, so that a FET at rest
         // leaves the signal exactly as it was.
-        // Once the filters have rung out they are left alone, rather than decaying for ever.
-        s.quiet = bend > 0 ? 0 : std::min(s.quiet + 1, kRungOut + 1);
-        float added = 0;
-        if (s.quiet < kRungOut) {
-          added = s.over.tick(filters, 2, driven[c], [&](float v) {
-            const float z = std::max(-2.f, std::min(2.f, gain * v));
-            return -bend * z * z + 2 * bend * bend * z * z * z;
-          });
-          // The squared part sits on a steady offset, which is taken out.
-          s.offset += kOffsetPole * (added - s.offset);
-          added -= s.offset;
-        } else if (s.quiet == kRungOut) {
-          s.over.clear();
-          s.offset = 0;
-        }
-        float y = clean + added;
+        float y = clean + s.bent.tick(filters, bend > 0, driven[c], [&](float v) {
+          const float z = std::max(-2.f, std::min(2.f, gain * v));
+          return -bend * z * z + 2 * bend * bend * z * z * z;
+        });
         if (iron > 0) y = transformer(s, y, iron);
         y *= out;
         x[c][i] += mix * (y - x[c][i]);
@@ -122,8 +110,6 @@ class Danfo {
   static constexpr float kPi = 3.14159265f;
   static constexpr float kSqrt2 = 1.41421356f;
   static constexpr float kBend = 0.07f;
-  static constexpr float kOffsetPole = 0.00065f;   // a high-pass at 5 Hz
-  static constexpr int kRungOut = 512;             // samples
 
   // A setting that glides to a new value over a few milliseconds.
   struct Glide {
@@ -139,9 +125,8 @@ class Danfo {
 
   struct Side {
     float ic1 = 0, ic2 = 0;   // its low cut
-    float offset = 0, low = 0, rumble = 0, top = 0;
-    int quiet = 512;
-    Oversampled over;
+    float low = 0, rumble = 0, top = 0;
+    Added bent;
 
     float high(float a1, float a2, float a3, float v0) {
       const float v3 = v0 - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
@@ -151,7 +136,7 @@ class Danfo {
     }
 
     void flush() {
-      for (float* v : {&ic1, &ic2, &offset, &low, &rumble, &top})
+      for (float* v : {&ic1, &ic2, &low, &rumble, &top})
         if (!(std::abs(*v) > 1e-18f)) *v = 0;
     }
   };
