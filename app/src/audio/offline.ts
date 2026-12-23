@@ -10,11 +10,12 @@ import type { Render } from '../project.ts';
 /** Puts each engine at the start of its render, with no tails left over. */
 export function configure(engines: Engine[], renders: Render[], channels: number[]): Automator[] {
   return engines.map((engine, e) => {
-    const { layout, settings, paths, through, effects, reverb, master, space, moves } = renders[e]!;
+    const { layout, settings, paths, through, effects, reverb, spaces, master, space, moves } = renders[e]!;
     const automator = new Automator();
     engine.setReverb(reverb);
     engine.setMaster(master);
     engine.setMakeSpace(space);
+    automator.setSpaces(spaces, engine);
     engine.reset();
     engine.setLayout(layout);
     settings.forEach((s, i) => {

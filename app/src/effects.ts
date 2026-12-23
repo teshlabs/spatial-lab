@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -55,6 +55,17 @@ export interface Effect {
   /** The preset each side was last set from. */
   preset?: string;
   presetB?: string;
+  /** Harmattan's loaded room, which takes the place of its tail. */
+  room?: RoomRef;
+}
+
+/** A loaded impulse response, kept with the song's recordings. */
+export interface RoomRef {
+  id: string;
+  channels: 1 | 2 | 4;
+  /** Length at 48 kHz. */
+  frames: number;
+  name: string;
 }
 
 /** Swaps between two settings of an effect. The first swap copies the one in use. */
@@ -154,7 +165,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   reverb: {
-    name: 'Space reverb',
+    name: 'Room reverb',
     controls: [{ label: 'Send', min: -48, max: 0, step: 0.5, initial: -18, format: db }],
   },
   contour: {
@@ -197,7 +208,57 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       { label: 'Valve', min: 0, max: 1, step: 0.01, initial: 0.3, shown: 100, format: percent },
     ],
   },
+  // In the order of engine/effects/harmattan/harmattan.h, then where it goes and how much is sent.
+  harmattan: {
+    name: 'Harmattan',
+    controls: [
+      {
+        label: 'Type', min: 0, max: 4, step: 1, initial: 2,
+        choices: ['Room', 'Chamber', 'Hall', 'Plate', 'Haze'].map((label, value) => ({ value, label })), format: String,
+      },
+      { label: 'Before', min: 0, max: 250, step: 1, initial: 20, format: (v) => `${Math.round(v)} ms` },
+      { label: 'Size', min: 4, max: 80, step: 0.5, initial: 24, log: true, format: (v) => `${Math.round(v)} m` },
+      { label: 'Early / late', min: 0, max: 1, step: 0.01, initial: 0.55, shown: 100, format: percent },
+      { label: 'Density', min: 0, max: 1, step: 0.01, initial: 0.8, shown: 100, format: percent },
+      { label: 'Drift', min: 0, max: 2, step: 0.05, initial: 0.4, format: (v) => `${v.toFixed(1)} Hz` },
+      { label: 'Duck', min: -24, max: 0, step: 0.5, initial: 0, format: (v) => `${v} dB` },
+      { label: 'Width', min: 0, max: 360, step: 5, initial: 360, format: (v) => `${Math.round(v)}°` },
+      { label: 'Blend', min: 0, max: 1, step: 0.01, initial: 0.3, shown: 100, format: percent },
+      ...['Front', 'Back', 'Left', 'Right'].map(
+        (side): Control => ({ label: `${side} decay`, min: 0.2, max: 12, step: 0.1, initial: 1.8, log: true, format: (v) => `${v.toFixed(1)} s` }),
+      ),
+      ...['100 Hz', '400 Hz', '1.6 kHz', '5 kHz', '10 kHz'].map(
+        (at, i): Control => ({
+          label: `Decay at ${at}`, min: 0.2, max: 2, step: 0.01, initial: [1.1, 1.05, 1, 0.75, 0.55][i]!, log: true,
+          format: (v) => `× ${v.toFixed(2)}`,
+        }),
+      ),
+      {
+        label: 'Height', min: -1, max: 1, step: 0.05, initial: 0,
+        format: (v) => (v > 0.02 ? 'more above' : v < -0.02 ? 'more below' : 'even'),
+      },
+      { label: 'Distance', min: 0.5, max: 20, step: 0.1, initial: 3, log: true, format: (v) => `${v.toFixed(1)} m` },
+      { ...freq('Tone', 1000, 20000, 10000), format: hz },
+      {
+        label: 'Hold the tail', min: 0, max: 1, step: 1, initial: 0,
+        choices: ['Off', 'On'].map((label, value) => ({ value, label })), format: String,
+      },
+      {
+        label: 'Goes to', min: 0, max: 2, step: 1, initial: 1,
+        choices: ['Its own', 'Space 1', 'Space 2'].map((label, value) => ({ value, label })), format: String,
+      },
+      { label: 'Send', min: -48, max: 0, step: 0.5, initial: -12, format: db },
+    ],
+  },
 };
+
+/** Where Harmattan's numbers are that the app reads. */
+export const HARMATTAN = {
+  type: 0, before: 1, size: 2, early: 3, density: 4, drift: 5, duck: 6, width: 7, blend: 8, front: 9, pitch: 13,
+  height: 18, distance: 19, tone: 20, hold: 21, goes: 22, send: 23,
+  /** How many of them the engine's reverb takes; the last two say where the sound goes. */
+  engine: 22,
+} as const;
 
 /** A sound takes this many inserts at most. */
 export const MAX_INSERTS = 6;
@@ -205,8 +266,8 @@ export const MAX_INSERTS = 6;
 /** The engine has this many delay lines (engine/engine.h). */
 export const MAX_DELAYS = 8;
 
-/** Inserts can be put in any order; delay and reverb always take what comes out of them. */
-export const isSend = (type: FxType) => type === 'delay' || type === 'reverb';
+/** Inserts can be put in any order; delay and the reverbs always take what comes out of them. */
+export const isSend = (type: FxType) => type === 'delay' || type === 'reverb' || type === 'harmattan';
 
 export const newEffect = (type: FxType): Effect => ({ type, on: true, p: EFFECTS[type].controls.map((c) => c.initial) });
 

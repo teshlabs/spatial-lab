@@ -56,6 +56,10 @@ Engine::Engine() {
   for (auto& source : sources_)
     for (int side = 0; side < 2; ++side)
       for (int i = 0; i < 3; ++i) source.decor[side][i].delay = delays[side][i];
+  for (int k = 0; k < harmattan::kDirections; ++k) {
+    const float* d = harmattan::direction(k);
+    encode3(std::atan2(d[1], d[0]), std::asin(d[2]), echoGains_[k]);
+  }
   // The reverb's lines are heard from sixteen directions spread evenly over a sphere.
   for (int i = 0; i < RoomReverb::kLines; ++i) {
     const float z = 1 - 2 * (float(i) + 0.5f) / RoomReverb::kLines;
@@ -168,6 +172,31 @@ void Engine::setEffects(int index, const FxSlot* slots, int count) {
     s.delayIn = 0;
   }
   if (!s.effects.find(Fx::Reverb)) s.send = 0;
+  const FxSlot* space = s.effects.find(Fx::Harmattan);
+  if (!space) s.spaceSend = 0;
+  if (space && space->p[harmattan::kParams] == 0) {
+    ownSpace_ = index;
+    spaces_[kOwnSpace].set(space->p);
+    spaceOn_[kOwnSpace] = true;
+  } else if (ownSpace_ == index) {
+    ownSpace_ = -1;
+    spaceOn_[kOwnSpace] = false;
+    spaces_[kOwnSpace].clear();
+  }
+}
+
+void Engine::setSpace(int slot, const float* p, float gain) {
+  if (slot < 0 || slot >= kOwnSpace || !std::isfinite(gain)) return;
+  spaces_[size_t(slot)].set(p);
+  spaceGain_[slot] = std::min(4.f, std::max(0.f, gain));
+  if (!spaceOn_[slot]) spaceGainNow_[slot] = spaceGain_[slot];
+  spaceOn_[slot] = true;
+}
+
+void Engine::removeSpace(int slot) {
+  if (slot < 0 || slot >= kOwnSpace || !spaceOn_[slot]) return;
+  spaceOn_[slot] = false;
+  spaces_[size_t(slot)].clear();
 }
 
 void Engine::setReverb(float seconds, float damping, float predelayMs) {
@@ -238,6 +267,10 @@ void Engine::clear(Source& s) {
   s.effects.clear();
   if (s.delayUnit >= 0) delays_[s.delayUnit].clear();
   s.delayIn = s.send = 0;
+  s.spaceSend = 0;
+  s.spaceSlot = -1;
+  s.echoing = false;
+  for (auto& r : s.reflectors) r.clear();
   for (auto& e : s.echo) std::fill(e, e + kField, 0.f);
   for (auto& d : s.dip) d.s1 = d.s2 = 0;
 }
@@ -260,6 +293,9 @@ void Engine::reset() {
   reverb_.clear();
   predelay_.clear();
   quietReverb_ = 1 << 30;
+  for (auto& room : spaces_) room.clear();
+  std::fill(&echoTone_[0][0], &echoTone_[0][0] + kSpaces * harmattan::kDirections, 0.f);
+  std::copy(spaceGain_, spaceGain_ + kSpaces, spaceGainNow_);
   speech_.clear();
   live_.restart();
   peakLeft_ = TruePeak();
@@ -343,6 +379,9 @@ void Engine::render(Source& s, int index) {
       s.air[c] += a * (in[c][i] - s.air[c]);
       signal[c][i] = in[c][i] + wet * (s.air[c] - in[c][i]);
     }
+  // A sound with its own Harmattan is blended with it.
+  const FxSlot* room = s.effects.find(Fx::Harmattan);
+  const float blended = ownSpace_ == index && room && room->on ? spaces_[kOwnSpace].dryLevel() : 1.f;
   // Where the sound goes and how loud, for a given amount of speech.
   struct Aim {
     Gains gains = {};
@@ -357,8 +396,8 @@ void Engine::render(Source& s, int index) {
     Aim aim;
     Gains& to = aim.gains;
     const float gain = p.gain * (space_.down() ? dbToGain(-space_.downDb * amount) : 1.f);
-    const float level = gain * (p.lockLevel ? 1.f : 1.f / near);
-    const float roomLevel = gain * (p.lockLevel ? std::sqrt(near) : 1.f / std::sqrt(near));
+    const float level = gain * blended * (p.lockLevel ? 1.f : 1.f / near);
+    const float roomLevel = gain * blended * (p.lockLevel ? std::sqrt(near) : 1.f / std::sqrt(near));
     float azimuth = std::atan2(s.pos[1], s.pos[0]);
     float spread = p.width;
     if (space_.moves() && amount > 0) {
@@ -515,6 +554,7 @@ void Engine::render(Source& s, int index) {
   }
   s.now.reflection = to.reflection;
   sends(s, signal, now.azimuth, elevation, now.fader, starting ? before.fader : -1);
+  space(s, index, signal, now.fader, p.lockLevel ? 1.f : 1.f / near, starting ? before.fader : -1);
   s.fresh = false;
 }
 
@@ -615,6 +655,73 @@ void Engine::runReverb() {
   }
 }
 
+void Engine::space(Source& s, int index, const float signal[][kBlock], float fader, float level, float startFader) {
+  const FxSlot* slot = s.effects.find(Fx::Harmattan);
+  int to = -1;
+  float share = 0;
+  if (slot) {
+    const int where = std::min(2, std::max(0, int(slot->p[harmattan::kParams])));
+    to = where ? where - 1 : ownSpace_ == index ? kOwnSpace : -1;
+    if (to >= 0 && slot->on)
+      share = where ? dbToGain(std::min(6.f, std::max(-60.f, slot->p[harmattan::kParams + 1]))) : 1.f;
+  }
+  const bool sounding = std::any_of(s.reflectors, s.reflectors + kSpaces,
+                                    [](const harmattan::Reflector& r) { return r.sounding(); });
+  if (to < 0 && !sounding) {
+    s.echoing = false;
+    return;
+  }
+  auto& line = echoLines_[size_t(index)];
+  if (!s.echoing) line.clear();
+  s.echoing = true;
+  float mono[kBlock];
+  for (int i = 0; i < kBlock; ++i) {
+    mono[i] = s.channels == 2 ? 0.5f * (signal[0][i] + signal[1][i]) : signal[0][i];
+    line.push(mono[i]);
+  }
+  if (to >= 0) {
+    const float target = fader * share;
+    if (s.spaceSlot != to) s.spaceSend = s.fresh ? (startFader < 0 ? target : startFader * share) : 0.f;
+    addGlide(mono, s.spaceSend, target, spaceBus_[to]);
+    s.spaceSlot = to;
+  }
+  for (int k = 0; k < kSpaces; ++k) {
+    float early = 0;
+    float half[3] = {1, 1, 1}, ahead = 0;
+    if (spaceOn_[k]) spaces_[size_t(k)].box(half, ahead);
+    if (k == to && spaceOn_[k]) early = fader * share * level * spaces_[size_t(k)].earlyLevel() * spaceGain_[k];
+    s.reflectors[k].run(line, s.pos, half, ahead, early, echoBus_[k]);
+  }
+}
+
+void Engine::runSpaces() {
+  for (int k = 0; k < kSpaces; ++k) {
+    if (spaceOn_[k]) {
+      harmattan::Harmattan& room = spaces_[size_t(k)];
+      float in[kBlock] = {};
+      addGlide(spaceBus_[k], spaceGainNow_[k], spaceGain_[k], in);
+      room.process(in, directBus_);
+      levels_[kMaxSources + 1 + k] = std::max(levels_[kMaxSources + 1 + k], room.level());
+      // The walls take the same treble from the reflections as from the tail.
+      const float pole = room.tone();
+      for (int d = 0; d < harmattan::kDirections; ++d) {
+        float y = echoTone_[k][d];
+        float heard[kBlock];
+        float any = std::fabs(y);
+        for (int i = 0; i < kBlock; ++i) {
+          y += pole * (echoBus_[k][d][i] - y);
+          heard[i] = y;
+          any = std::max(any, std::fabs(echoBus_[k][d][i]));
+        }
+        echoTone_[k][d] = std::fabs(y) > 1e-9f ? y : 0.f;
+        if (any <= 1e-9f) continue;
+        for (int h = 0; h < kField; ++h)
+          for (int i = 0; i < kBlock; ++i) directBus_[h][i] += heard[i] * echoGains_[d][h];
+      }
+    }
+  }
+}
+
 // Runs a filter unless its input has been silent for longer than the filter is, when it holds
 // only zeros and has nothing left to say. This spares the room while the short filters or
 // stereo playback leave its input empty.
@@ -631,6 +738,8 @@ void Engine::process(float* left, float* right) {
   std::fill(&roomBus_[0][0], &roomBus_[0][0] + kField * kBlock, 0.f);
   std::fill(&dryBus_[0][0], &dryBus_[0][0] + 2 * kBlock, 0.f);
   std::fill(reverbBus_, reverbBus_ + kBlock, 0.f);
+  std::fill(&spaceBus_[0][0], &spaceBus_[0][0] + kSpaces * kBlock, 0.f);
+  std::fill(&echoBus_[0][0][0], &echoBus_[0][0][0] + kSpaces * harmattan::kDirections * kBlock, 0.f);
 
   voices_.begin();
   overflow_ = 0;
@@ -647,6 +756,7 @@ void Engine::process(float* left, float* right) {
     if (sources_[i].active) render(sources_[i], i);
   resetPending_ = false;
   runReverb();
+  runSpaces();
   if (heads()) renderSpeakers();
 
   const int bank = int(heads() ? Renderer::Heads : Renderer::Field);

@@ -31,8 +31,12 @@ const keyOf = (target: string, control: string) => `${target}/${control}`;
 function setting(p: Project, target: string, control: string): { get: () => number; set: (v: number) => void } | null {
   const sound = p.sounds.find((s) => s.id === target);
   if (!sound) {
-    const group = p.groups.find((g) => g.id === target) ?? p.returns.find((r) => r.id === target);
-    return group && control === 'gain' ? { get: () => group.gainDb, set: (v) => (group.gainDb = v) } : null;
+    const back = p.returns.find((r) => r.id === target);
+    const group = p.groups.find((g) => g.id === target) ?? back;
+    if (control === 'gain') return group ? { get: () => group.gainDb, set: (v) => (group.gainDb = v) } : null;
+    const [, , k] = control.split('.');
+    const plugin = back?.space;
+    return plugin ? { get: () => plugin.p[Number(k)]!, set: (v) => (plugin.p[Number(k)] = v) } : null;
   }
   if (control === 'gain') return { get: () => sound.gainDb, set: (v) => (sound.gainDb = v) };
   const [fx, type, index] = control.split('.');

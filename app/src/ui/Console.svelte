@@ -1,14 +1,14 @@
 <script lang="ts">
   // The desk: a strip for each sound, group and return, side by side, and the headphones.
   import { onMount } from 'svelte';
-  import { MODES, RETURN_LEVEL, SIGNALS, LEVEL_SLOTS, type Mode, type Signal } from '../audio/engine.ts';
+  import { MODES, RETURN_LEVEL, SIGNALS, LEVEL_SLOTS, SPACE_LEVEL, type Mode, type Signal } from '../audio/engine.ts';
   import { levelText, OFF, toTravel } from '../console/fader.ts';
   import { SLOT_COLOURS } from '../console/slots.ts';
   import { membersOf, strips } from '../console/strips.ts';
   import { openDecision } from '../decisions.ts';
   import { EFFECTS } from '../effects.ts';
-  import type { Group, Return, Sound } from '../project.ts';
-  import { addSignal, addSounds, app, edit, setMonitor, setReference, undo } from '../state.svelte.ts';
+  import { sendsTo, SPACES, type Group, type Return, type Sound, type SpaceSlot } from '../project.ts';
+  import { addSignal, addSounds, app, edit, openSpace, setMonitor, setReference, undo } from '../state.svelte.ts';
   import { hasLane, letGo, shown, steer } from '../steer.svelte.ts';
   import AutoMode from './AutoMode.svelte';
   import { Meters } from '../stage/meters.ts';
@@ -28,7 +28,11 @@
 
   const list = $derived(app.project ? strips(app.project, app.console.open) : []);
   const open = $derived(app.project ? openDecision(app.project) : undefined);
-  const senders = $derived(app.project?.sounds.filter((s) => s.effects.some((e) => e.type === 'reverb' && e.on)).length ?? 0);
+  /** How many sounds send to the room (-1) or a space return. */
+  const senders = (space: number) =>
+    app.project?.sounds.filter((s) =>
+      s.effects.some((e) => e.on && (space < 0 ? e.type === 'reverb' : e.type === 'harmattan' && sendsTo(e) === space)),
+    ).length ?? 0;
 
   let inserts = $state<number | null>(null);
   let details = $state<number | null>(null);
@@ -77,6 +81,7 @@
           const out = Math.max(...app.transport.ears) + (app.transport.playing ? db + (dim ? -20 : 0) : -200);
           fill = Math.min(1, Math.max(0, 1 + out / 48));
         } else if (key === 'return') fill = meters.fill(RETURN_LEVEL);
+        else if (key.startsWith('space')) fill = meters.fill(SPACE_LEVEL + Number(key.slice(5)));
         // A group's meter is its loudest member's: its sounds are never added together.
         else fill = Math.max(0, ...key.split(',').map((i) => meters.fill(Number(i))));
         const clip = `inset(${((1 - fill) * 100).toFixed(1)}% 0 0 0)`;
@@ -185,13 +190,20 @@
           </li>
         {:else}
           {const r = $derived(app.project!.returns[strip.index]!)}
+          {const space = $derived(SPACES.indexOf(r.id as (typeof SPACES)[number]))}
+          {const inward = $derived(senders(space))}
+          {const colours = $derived(SLOT_COLOURS[space < 0 ? 'reverb' : 'harmattan'])}
           <li class="strip" data-testid="return">
-            <button class="slots" aria-label="Room of {r.name}" onclick={() => (app.screen = 'master')}>
-              <span class="slot" style:background={SLOT_COLOURS.reverb[0]} style:color={SLOT_COLOURS.reverb[1]}>Reverb</span>
+            <button
+              class="slots"
+              aria-label={space < 0 ? `Room of ${r.name}` : `Harmattan of ${r.name}`}
+              onclick={() => (space < 0 ? (app.screen = 'master') : openSpace(space as SpaceSlot))}
+            >
+              <span class="slot" style:background={colours[0]} style:color={colours[1]}>{space < 0 ? 'Reverb' : 'Harmattan'}</span>
             </button>
-            <div class="place"><div class="in" title="{senders} sending">{senders}<small>in</small></div></div>
+            <div class="place"><div class="in" title="{inward} sending">{inward}<small>in</small></div></div>
             <div class="mode label">Return</div>
-            {@render channel('return', {
+            {@render channel(space < 0 ? 'return' : `space${space}`, {
               db: r.gainDb,
               label: `Level of ${r.name}`,
               set: (db) => changeReturn(strip.index, (x) => (x.gainDb = db), `level:${r.id}`),

@@ -2,6 +2,7 @@
 import { Engine, RATE } from '../audio/engine.ts';
 import type { FilterSet } from '../audio/filters.ts';
 import { inStep } from '../audio/late.ts';
+import { loadRooms } from '../audio/rooms.ts';
 import { storedChunks } from '../audio/stored.ts';
 import { measure, trims } from '../match/loudness.ts';
 import { dbToGain, type Render, type Track } from '../project.ts';
@@ -42,6 +43,8 @@ self.onmessage = async (event: MessageEvent<ExportRequest>) => {
     const engines = [new Engine(module, filters), new Engine(module, filters)];
     const channels = tracks.map((t) => t.channels);
     const load = await storedChunks(projectId, tracks);
+    await loadRooms(engines[0]!, projectId, space.rooms);
+    await loadRooms(engines[1]!, projectId, stereo.rooms);
     let { trim } = event.data;
     const measuring = trim ? 0 : 0.5;
     if (!trim) {

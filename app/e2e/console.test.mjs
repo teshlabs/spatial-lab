@@ -62,7 +62,7 @@ export default async function ({ page, context, size, shot }) {
   assert.deepEqual(await order(), ['compressor', 'reverb']);
   await shot('inserts');
   await sheet.getByRole('button', { name: 'Done' }).click();
-  assert.match(await page.getByRole('button', { name: /^Effects on Vox/ }).getAttribute('aria-label'), /Compressor, Space reverb/);
+  assert.match(await page.getByRole('button', { name: /^Effects on Vox/ }).getAttribute('aria-label'), /Compressor, Room reverb/);
 
   // The dial turns a sound round the head, and a tap on it goes to the Stage.
   const dial = page.getByRole('button', { name: /^Place of Vox/ });

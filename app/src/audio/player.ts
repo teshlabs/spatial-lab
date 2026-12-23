@@ -1,5 +1,5 @@
 // The page's side of playback: owns the audio context, the audio thread and the reader.
-import type { FxType } from '../effects.ts';
+import type { FxType, RoomRef } from '../effects.ts';
 import { pack } from '../motion.ts';
 import { render, songFrames, tracks, type Project, type Side } from '../project.ts';
 import { loadSettings } from '../settings.ts';
@@ -9,6 +9,7 @@ import { judgeLoad, LEVELS, WINDOW_BLOCKS, type Load } from './governor.ts';
 import type { ClockRun } from '../check/clock.worker.ts';
 import { startLate } from './start-late.ts';
 import type { FromReader, FromWorklet, ToReader, ToWorklet } from './messages.ts';
+import { readRoom } from './rooms.ts';
 import workletUrl from './worklet.ts?worker&url';
 
 export interface Transport {
@@ -63,6 +64,8 @@ export class Player {
   private sentEffects: string[] = [];
   private sentLanes = '[]';
   private sentLoop = '';
+  /** The loaded room each space was last given. The engine keeps them from song to song. */
+  private readonly sentRooms = ['', '', ''];
   /** The song and the channels of its sounds that the audio thread was last set up for. */
   private loaded = '';
   private lastFrame = { frame: 0, at: 0, running: false };
@@ -259,15 +262,31 @@ export class Player {
     return false;
   }
 
+  private async sendRooms(projectId: string, rooms: readonly (RoomRef | null)[]): Promise<void> {
+    for (const [space, ref] of rooms.entries()) {
+      const id = ref?.id ?? '';
+      if (this.sentRooms[space] === id) continue;
+      this.sentRooms[space] = id;
+      try {
+        const channels = ref ? await readRoom(projectId, ref) : null;
+        // A later choice may have overtaken this one while it was read.
+        if (this.sentRooms[space] === id) this.send({ type: 'room', space, channels });
+      } catch (error) {
+        this.onError(`could not read the room ${ref!.name}: ${(error as Error).message}`);
+      }
+    }
+  }
+
   /** Sends the current settings of every sound. Cheap enough to call on every touch. */
   apply(project: Project, side: Side, trimDb: number, held?: ReadonlySet<string>): void {
-    const { layout, settings, paths, through, effects, reverb, master, space, moves } = render(project, side, trimDb, held);
+    const { layout, settings, paths, through, effects, reverb, spaces, rooms, master, space, moves } = render(project, side, trimDb, held);
+    if (this.node) void this.sendRooms(project.id, rooms);
     const lanes = JSON.stringify(moves.map((m) => [m.source, m.lanes, m.group]));
     // Effects a lane has been changing are sent again when the lanes change.
     if (lanes !== this.sentLanes) this.sentEffects = [];
     this.send({ type: 'sources', settings });
     this.send({ type: 'layout', layout });
-    this.send({ type: 'master', reverb, master });
+    this.send({ type: 'master', reverb, master, spaces });
     this.send({ type: 'space', space });
     const loop = JSON.stringify(project.loop);
     // Only when it changes, since it makes sounds that are read ahead start that again.

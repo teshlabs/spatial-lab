@@ -6,7 +6,8 @@ import { engineAssets } from './audio/assets.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
-import { FX, isSend, MAX_DELAYS, MAX_INSERTS, newEffect, ordered, type FxType } from './effects.ts';
+import { FX, isSend, MAX_DELAYS, MAX_INSERTS, newEffect, ordered, type FxType, type RoomRef } from './effects.ts';
+import { readRoomFile } from './import/room.ts';
 import type { Point } from './automation.ts';
 import { keepClose, valueAt } from './curve.ts';
 import { History } from './history.ts';
@@ -19,7 +20,7 @@ import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts'
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import {
   applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inserts, isFrozen, KIND_ROLE, madeFrom,
-  newSound, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound,
+  newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound, type SpaceSlot,
 } from './project.ts';
 import {
   audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject,
@@ -79,6 +80,8 @@ export const app = $state({
   stage: { mode: 'room' as 'room' | 'above', view: 3, heat: true },
   /** The effect whose face the rack has up. */
   face: null as FxType | null,
+  /** The space return whose face the rack has up. */
+  space: null as SpaceSlot | null,
   /** The sound the screens are about. */
   selected: 0,
   /** Armed to record a movement: the next drag on the stage is written as the song plays. */
@@ -313,13 +316,24 @@ export function endLead() {
 }
 
 export function addEffect(index: number, type: FxType) {
-  edit((p) => (p.sounds[index]!.effects = ordered([...p.sounds[index]!.effects, newEffect(type)])));
+  edit((p) => {
+    p.sounds[index]!.effects = ordered([...p.sounds[index]!.effects, newEffect(type)]);
+    settleSpaces(p);
+  });
 }
 
 /** Shows the face of one of a sound's effects. */
 export function openFace(index: number, type: FxType) {
   app.selected = index;
   app.face = type;
+  app.space = null;
+  app.screen = 'rack';
+}
+
+/** Shows the face of a space return. */
+export function openSpace(slot: SpaceSlot) {
+  app.face = null;
+  app.space = slot;
   app.screen = 'rack';
 }
 
@@ -472,6 +486,7 @@ async function show(project: Project) {
   app.screen = 'session';
   app.timeline = newTimeline();
   app.face = null;
+  app.space = null;
   app.selected = 0;
   app.recording = false;
   app.writing = [];
@@ -682,7 +697,28 @@ export async function addSignal(kind: Signal) {
   await loadAudio(project);
 }
 
+/** Reads a WAV impulse response into the open song, for a Harmattan to load. */
+export async function importRoom(file: File): Promise<{ room: RoomRef; cut: boolean }> {
+  const project = current();
+  app.busy = 'Loading';
+  try {
+    const { wasm } = await engineAssets();
+    const { channels, cut } = await readRoomFile(instantiate(new WebAssembly.Module(wasm)), file);
+    const id = await writeAudio(project.id, channels);
+    const count = channels.length as RoomRef['channels'];
+    return { room: { id, channels: count, frames: channels[0]!.length, name: cleanName(file.name) }, cut };
+  } finally {
+    app.busy = '';
+  }
+}
+
 async function storeAudio(projectId: string, channels: Float32Array<ArrayBuffer>[]): Promise<AudioRef> {
+  const id = await writeAudio(projectId, channels);
+  return { id, channels: channels.length === 2 ? 2 : 1, frames: channels[0]!.length };
+}
+
+/** Stores channels of audio under a new name, interleaved. */
+async function writeAudio(projectId: string, channels: Float32Array<ArrayBuffer>[]): Promise<string> {
   const id = crypto.randomUUID();
   const frames = channels[0]!.length;
   const out = await (await audioHandle(projectId, id, true)).createWritable();
@@ -690,7 +726,7 @@ async function storeAudio(projectId: string, channels: Float32Array<ArrayBuffer>
   channels.forEach((c, k) => c.forEach((v, i) => (interleaved[i * channels.length + k] = v)));
   await out.write(interleaved);
   await out.close();
-  return { id, channels: channels.length === 2 ? 2 : 1, frames };
+  return id;
 }
 
 /** A song made in code: a voice with music around it, already placed, with making space on. */

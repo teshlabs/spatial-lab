@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false, danfo = false, lagoon = false;
+  bool contour = false, danfo = false, lagoon = false, harmattan = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -56,6 +56,20 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
   if (scene.danfo) slots = {slot(Fx::Danfo, {24, -10, 100, 200, 0, 1, 90, 0.5f})};
   if (scene.lagoon) slots = {slot(Fx::Lagoon, {70, 8, 0, 0, 1, 0.3f})};
   for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
+  // Both returns fed by every sound, and the first sound with its own.
+  if (scene.harmattan) {
+    const float room[harmattan::kParams] = {harmattan::kHall, 20, 30, 0.5f, 0.8f, 0.5f, 0, 360, 0.5f,
+                                            1.6f, 3.5f, 2.4f, 2.4f, 1.2f, 1.1f, 1, 0.8f, 0.6f, 0, 4, 7000, 0};
+    FxSlot send = slot(Fx::Harmattan, {});
+    std::copy(room, room + harmattan::kParams, send.p);
+    for (int i = 0; i < scene.sounds; ++i) {
+      send.p[harmattan::kParams] = float(i ? 1 + i % 2 : 0);
+      send.p[harmattan::kParams + 1] = -18;
+      engine->setEffects(i, &send, 1);
+    }
+    engine->setSpace(0, room, 1);
+    engine->setSpace(1, room, 1);
+  }
 
   Noise noise;
   std::vector<float> signal(48000);
@@ -105,6 +119,7 @@ int main(int argc, char** argv) {
       {"32 mono, 8 bands of Contour", 32, 1, false, false, false, Renderer::Heads, true},
       {"32 mono, Danfo at work", 32, 1, false, false, false, Renderer::Heads, false, true},
       {"32 mono, Lagoon at work", 32, 1, false, false, false, Renderer::Heads, false, false, true},
+      {"32 mono, three Harmattans", 32, 1, false, false, false, Renderer::Heads, false, false, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

@@ -4,7 +4,7 @@ import { copy } from './copy.ts';
 import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
 import type { Decision } from './decisions.ts';
-import { isSend, MASTER, REVERB, type Effect, type Master, type Reverb } from './effects.ts';
+import { HARMATTAN, isSend, MASTER, newEffect, REVERB, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
 import { NO_SPACE, spaceSettings, type MakeSpace, type SpaceSettings } from './make-space.ts';
 import type { MotionPoint } from './motion.ts';
 import { movementOf, travelOf, type Movement } from './movement.ts';
@@ -118,7 +118,50 @@ export interface Return {
   name: string;
   gainDb: number;
   mute: boolean;
-  reverb: Reverb;
+  /** The room reverb's settings, on the room return. */
+  reverb?: Reverb;
+  /** The Harmattan on a space return. */
+  space?: Effect;
+}
+
+/** The sound whose Harmattan is its own, if one is. */
+export const ownSpace = (p: Pick<Project, 'sounds'>): Sound | undefined =>
+  p.sounds.find((s) => s.effects.some((e) => e.type === 'harmattan' && sendsTo(e) === null));
+
+/** Keeps one sound at most with its own Harmattan, and makes the returns that sounds send to. */
+export function settleSpaces(p: Pick<Project, 'sounds' | 'returns'>): void {
+  const keeper = ownSpace(p);
+  for (const sound of p.sounds) {
+    for (const effect of sound.effects) {
+      if (effect.type !== 'harmattan') continue;
+      if (sendsTo(effect) === null && sound !== keeper) effect.p[HARMATTAN.goes] = 1;
+      const slot = sendsTo(effect);
+      if (slot !== null && !spaceOf(p, slot)) {
+        p.returns.push(spaceReturn(slot));
+        p.returns.sort((a, b) => a.id.localeCompare(b.id));
+      }
+    }
+  }
+}
+
+/** The space returns, in the order the engine holds them. */
+export const SPACES = ['space1', 'space2'] as const;
+export type SpaceSlot = 0 | 1;
+
+export const spaceOf = (p: Pick<Project, 'returns'>, slot: SpaceSlot): Return | undefined =>
+  p.returns.find((r) => r.id === SPACES[slot]);
+
+/** A space return as first made: all reverb, since what is sent to it is heard dry elsewhere. */
+export function spaceReturn(slot: SpaceSlot): Return {
+  const space = newEffect('harmattan');
+  space.p[HARMATTAN.blend] = 1;
+  return { id: SPACES[slot], name: `Space ${slot + 1}`, gainDb: 0, mute: false, space };
+}
+
+/** The return a sound's Harmattan sends to, or null when it is the sound's own. */
+export function sendsTo(effect: Effect): SpaceSlot | null {
+  const goes = Math.round(effect.p[HARMATTAN.goes] ?? 1);
+  return goes === 1 || goes === 2 ? ((goes - 1) as SpaceSlot) : null;
 }
 
 export interface Tempo {
@@ -144,7 +187,7 @@ export interface Project {
   session: number;
   sounds: Sound[];
   groups: Group[];
-  /** The first is the room reverb that every reverb send feeds. */
+  /** The first is the room reverb that every reverb send feeds; then any space returns. */
   returns: Return[];
   lanes: Lane[];
   /** Paths shared by sounds that travel round them. */
@@ -237,7 +280,7 @@ export function applyMix(p: Project, mix: Mix): void {
       if (now) Object.assign(now, old);
     }
   }
-  const then = new Set([...kept.sounds, ...kept.groups].map((x) => x.id));
+  const then = new Set([...kept.sounds, ...kept.groups, ...kept.returns].map((x) => x.id));
   p.lanes = [...kept.lanes, ...p.lanes.filter((l) => !then.has(l.target))];
   // Sounds added since keep travelling as they do.
   const newer = p.movements.map((m) => ({ ...m, members: m.members.filter((id) => !then.has(id)) })).filter((m) => m.members.length);
@@ -249,6 +292,7 @@ export function applyMix(p: Project, mix: Mix): void {
     const sound = p.sounds.find((s) => s.id === old.id);
     if (sound) Object.assign(sound, old);
   }
+  settleSpaces(p);
 }
 
 export const sameMix = (a: Mix, b: Mix): boolean => heard(a) === heard(b);
@@ -377,10 +421,24 @@ export interface Render {
   through: boolean[];
   effects: Effect[][];
   reverb: Reverb;
+  /** The two space returns, null where the song has none. */
+  spaces: (SpaceRender | null)[];
+  /** The loaded room of each space: the two returns, then the sound whose Harmattan is its own. */
+  rooms: (RoomRef | null)[];
   master: Master;
   space: SpaceSettings;
   /** The sources that have lanes. */
   moves: Moves[];
+}
+
+export interface SpaceRender {
+  p: number[];
+  /** On what is sent to it: the return's level, or 0 when it is muted or off. */
+  gain: number;
+  /** Its level as set, which a lane may move, and what mute and loudness match multiply it by. */
+  gainDb: number;
+  scale: number;
+  lanes: Lane[];
 }
 
 const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lockLevel: true, room: 1 } as const;
@@ -456,7 +514,19 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     paths,
     through: p.sounds.map((s) => s.through),
     effects,
-    reverb: room.reverb,
+    reverb: room.reverb!,
+    spaces: [0, 1].map((slot) => {
+      const back = spaceOf(p, slot as SpaceSlot);
+      if (!back?.space) return null;
+      const scale = space && !back.mute && back.space.on ? 1 : 0;
+      const lanes = p.lanes.filter((l) => l.target === back.id && !held?.has(`${l.target}/${l.control}`));
+      return { p: back.space.p, gain: scale * dbToGain(back.gainDb), gainDb: back.gainDb, scale, lanes };
+    }),
+    rooms: [
+      spaceOf(p, 0)?.space?.room ?? null,
+      spaceOf(p, 1)?.space?.room ?? null,
+      ownSpace(p)?.effects.find((e) => e.type === 'harmattan')!.room ?? null,
+    ],
     master: space ? p.master : MASTER,
     space: spaceSettings(space ? p.makeSpace : NO_SPACE, p.sounds.map((s) => s.id)),
     moves,

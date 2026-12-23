@@ -57,7 +57,8 @@ note. On the Console the question mark on a strip asks.
 
 Rack gives each sound Contour (a sixteen-band equaliser with cuts, shelves, tilt and bands that
 move with the level), Danfo (a FET-style compressor), Lagoon (an optical leveller), an EQ, low and high cut, compressor (Clean, FET or Opto), saturation, spatial
-delay and a send to the space reverb. Inserts can be dragged into any order, up to six. Each opens a face with
+delay, a send to the room reverb and Harmattan (a reverb that can ring longer one way than another).
+Inserts can be dragged into any order, up to six. Each opens a face with
 knobs: drag up or right to raise (or turn a mouse wheel), a second finger for finer steps, two
 taps to reset, a tap on the number to type one. A|B holds two settings to compare. Each effect has a short note beside its code
 in `engine/effects`.
@@ -67,6 +68,10 @@ width, tap twice for a new one, hold a button to hear the band alone, and start 
 Danfo's is the yellow bus: drive into a fixed threshold, five ratios, and a needle that shows what
 is really being taken off. Lagoon's is hammered green paint round a lamp that glows with the
 reduction, over a bar showing how much its light cell remembers.
+
+Harmattan runs as one of two returns that sounds send to, or as one sound's own. Pull the handles on
+its compass to make one side ring longer, shape the decay at five pitches, or load a room from a WAV
+impulse response (mono, stereo or first-order ambisonic).
 
 Master, reached from the Console or the loudness reading, has snapshots A to D, which hold whole
 mixes (tap to keep or recall, hold to replace), the reverb's room, the limiter, loudness, true peak and a

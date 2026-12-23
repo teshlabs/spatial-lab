@@ -5,6 +5,8 @@
 #include "core/fft.h"
 #include "core/limiter.h"
 #include "core/pool.h"
+#include "effects/harmattan/harmattan.h"
+#include "effects/harmattan/reflections.h"
 #include "effects/chain.h"
 #include "effects/delay/spatial_delay.h"
 #include "effects/make_space/make_space.h"
@@ -47,8 +49,11 @@ class Engine {
  public:
   // 48 sounds and the stereo mix they are compared with.
   static constexpr int kMaxSources = 49;
-  // Levels reported: one for each sound, then what the reverb gives back.
-  static constexpr int kLevels = kMaxSources + 1;
+  // Harmattan can run three times: as two returns, and as one sound's own.
+  static constexpr int kSpaces = 3;
+  static constexpr int kOwnSpace = 2;
+  // Levels reported: one for each sound, then what the reverb and each Harmattan give back.
+  static constexpr int kLevels = kMaxSources + 1 + kSpaces;
   static constexpr int kDirectTaps = 256;
   static constexpr int kMaxPathPoints = 256;
   static constexpr int kMaxDelays = 8;       // sounds that can have the spatial delay at once
@@ -104,6 +109,13 @@ class Engine {
 
   // The sound's effects. The order of the inserts is the order they run in.
   void setEffects(int index, const FxSlot* slots, int count);
+
+  // A Harmattan return, 0 or 1: its harmattan::kParams numbers and the gain on what is sent
+  // to it. A sound's own Harmattan is set with its effects.
+  void setSpace(int slot, const float* p, float gain);
+  void removeSpace(int slot);
+  /** The room loaded into a space: 0 and 1 are the returns, 2 the sound's own. */
+  LoadedRoom& room(int space) { return spaces_[size_t(std::max(0, std::min(space, kSpaces - 1)))].room(); }
 
   // The reverb all sends feed.
   void setReverb(float seconds, float damping, float predelayMs);
@@ -240,6 +252,10 @@ class Engine {
     float delayIn = 0;
     float echo[SpatialDelay::kEchoes][kField] = {};
     float send = 0;
+    float spaceSend = 0;
+    int spaceSlot = -1;       // the Harmattan its send last went to
+    bool echoing = false;     // whether its line for reflections holds its latest samples
+    harmattan::Reflector reflectors[kSpaces];
     Bell dip[2] = {};
   };
 
@@ -252,6 +268,9 @@ class Engine {
   void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation, float fader,
              float startFader);
   void runReverb();
+  // Sends the sound to its Harmattan and adds its reflections in that box.
+  void space(Source& source, int index, const float signal[][kBlock], float fader, float level, float startFader);
+  void runSpaces();
   void render(Source& source, int index);
   static void addField(const float* signal, float now[kField], const float target[kField],
                        float bus[kField][kBlock]);
@@ -294,6 +313,15 @@ class Engine {
   int factor_ = 2;
   Pool<SpatialDelay, kMaxDelays> delays_;
   RoomReverb reverb_;
+  std::array<harmattan::Harmattan, kSpaces> spaces_;
+  std::array<DelayLine<harmattan::kEchoSize>, kMaxSources> echoLines_;
+  bool spaceOn_[kSpaces] = {};
+  int ownSpace_ = -1;       // the sound whose own Harmattan is in the third
+  float spaceGain_[kSpaces] = {0, 0, 1}, spaceGainNow_[kSpaces] = {0, 0, 1};
+  float spaceBus_[kSpaces][kBlock] = {};
+  float echoBus_[kSpaces][harmattan::kDirections][kBlock] = {};
+  float echoTone_[kSpaces][harmattan::kDirections] = {};
+  float echoGains_[harmattan::kDirections][kField] = {};
   DelayLine<8192> predelay_;
   int predelaySamples_ = 480;
   float reverbSeconds_ = 1.6f;

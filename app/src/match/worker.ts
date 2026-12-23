@@ -1,4 +1,5 @@
 // Loudness measuring off the main thread. It is stopped and started afresh when the mix changes.
+import { loadRooms } from '../audio/rooms.ts';
 import { Engine } from '../audio/engine.ts';
 import type { FilterSet } from '../audio/filters.ts';
 import { storedChunks } from '../audio/stored.ts';
@@ -25,6 +26,8 @@ self.onmessage = async (event: MessageEvent<MatchRequest>) => {
     const module = new WebAssembly.Module(wasm);
     const engines = [new Engine(module, filters), new Engine(module, filters)];
     const load = await storedChunks(projectId, tracks);
+    await loadRooms(engines[0]!, projectId, space.rooms);
+    await loadRooms(engines[1]!, projectId, stereo.rooms);
     await measure(engines, [space, stereo], tracks.map((t) => t.channels), length, load, (done, lufs) =>
       self.postMessage({ type: 'progress', done, space: lufs[0]!, stereo: lufs[1]! } satisfies MatchReply),
     );

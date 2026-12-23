@@ -7,8 +7,9 @@
   import Contour from './faces/Contour.svelte';
   import Danfo from './faces/Danfo.svelte';
   import Lagoon from './faces/Lagoon.svelte';
+  import Space from './faces/Space.svelte';
   import Knob from './Knob.svelte';
-  import { PRESETS, presetOf } from '../presets.ts';
+  import { fromPreset, PRESETS, presetOf } from '../presets.ts';
   import ObjectList from './ObjectList.svelte';
   import PluginFrame from './PluginFrame.svelte';
 
@@ -158,7 +159,11 @@
     </div>
   </div>
 
-  {#if shown}
+  {#if app.space !== null}
+    <Space slot={app.space} onback={() => (app.space = null)} />
+  {:else if shown?.type === 'harmattan'}
+    <Space {index} onback={() => (app.face = null)} />
+  {:else if shown}
     {const info = $derived(EFFECTS[shown.type])}
     {const still = $derived(fixed(shown.type))}
     {const presets = $derived(PRESETS[shown.type])}
@@ -181,7 +186,7 @@
         choose: (name: string) =>
           change((effects) => {
             const e = effects.find((x) => x.type === shown.type)!;
-            e.p = [...presets.find((each) => each.name === name)!.p];
+            e.p = fromPreset(e, presets.find((each) => each.name === name)!);
             e.preset = name;
           }),
       }}

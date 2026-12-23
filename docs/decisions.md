@@ -356,6 +356,19 @@ named by a hash of the audio and the settings, so freezing the same thing again 
 sound's inserts cannot be edited until it is unfrozen; if an undo or a kept mix changes them, the
 sound plays live again by itself. Renders nothing refers to are deleted when the song is next opened.
 
+## Harmattan keeps its sides apart
+Each of its sixteen lines has one direction, four to a side, and a side passes very little to the
+next, because lines spread all round and mixed with every neighbour level out the decays within a
+few hundred milliseconds. There are two returns, made when a sound first sends to them, and one sound
+may have its own: three in all, each costing about 2% of the audio budget natively. It stays on the
+audio thread, being recursive, and export uses the same sixteen lines.
+
+## Loaded rooms
+A response is stored at unit energy and at 48 kHz, cut to 6 s, so that any room sits at the level of
+the built ones. Four channels are read as AmbiX. The convolver's memory is taken when the engine
+starts, which raised the engine's heap from 64 to 96 MB. While a room is loaded the controls that
+only shape the built tail are faded out, and choosing a type takes the room out.
+
 ## Stepping down on a slower phone
 Playback keeps the average time per block, which costs nothing. Only when that passes 22% of a
 block does a worker start a fine clock, for one window, to time each block, because a spinning clock

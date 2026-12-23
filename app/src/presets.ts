@@ -1,6 +1,6 @@
 // Settings to start from, by plugin.
 import { BELL, HIGH_SHELF, LOW_CUT, LOW_SHELF, numbers, TILT, type Band } from './contour.ts';
-import type { Effect, FxType } from './effects.ts';
+import { HARMATTAN, type Effect, type FxType } from './effects.ts';
 
 export interface Preset {
   name: string;
@@ -27,6 +27,16 @@ function lagoon(name: string, squeeze: number, gain: number, mode: number, speec
   return { name, p: [squeeze, gain, mode, speech, mix, valve] };
 }
 const [LEVEL, LIMIT] = [0, 1];
+
+/** Harmattan's settings by name. Blend and where it goes are left as they are. */
+function harmattan(
+  name: string, type: number, before: number, size: number, early: number, density: number, drift: number, duck: number,
+  decays: [number, number, number, number], pitch: [number, number, number, number, number], height: number,
+  distance: number, tone: number,
+): Preset {
+  return { name, p: [type, before, size, early, density, drift, duck, 360, 1, ...decays, ...pitch, height, distance, tone, 0] };
+}
+const [ROOM, CHAMBER, HALL, PLATE, HAZE] = [0, 1, 2, 3, 4];
 
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
   contour: [
@@ -60,12 +70,33 @@ export const PRESETS: Partial<Record<FxType, Preset[]>> = {
     lagoon('Choir, Sunday morning', 55, 7, LEVEL, 0, 1, 0.3),
     lagoon('Limit, hold the crowd', 70, 8, LIMIT, 0, 1, 0.2),
   ],
+  harmattan: [
+    harmattan('Dry season hall', HALL, 28, 38, 0.55, 0.8, 0.4, -6, [1.6, 3.5, 2.4, 2.4], [1.1, 1.15, 1.1, 0.75, 0.55], 0.4, 4.2, 7000),
+    harmattan('Yaba front room', ROOM, 8, 7, 0.4, 0.8, 0.2, 0, [0.6, 0.6, 0.6, 0.6], [1.15, 1.05, 1, 0.8, 0.6], 0, 2, 9000),
+    harmattan('Balcony chamber', CHAMBER, 14, 14, 0.5, 0.9, 0.3, 0, [1.1, 1.4, 1.2, 1.2], [1.05, 1, 1, 0.85, 0.7], 0.2, 3, 11000),
+    harmattan('Tin roof plate', PLATE, 0, 20, 1, 0.9, 0.3, 0, [1.8, 1.8, 1.8, 1.8], [0.8, 1, 1.05, 1, 0.85], 0.3, 3, 14000),
+    harmattan('Church on Sunday', HALL, 40, 55, 0.65, 0.85, 0.5, 0, [3.8, 4.6, 4.2, 4.2], [1.2, 1.15, 1, 0.7, 0.5], 0.6, 6, 8000),
+    harmattan('Harmattan haze', HAZE, 60, 60, 0.85, 1, 1, 0, [6, 8, 7, 7], [1.1, 1.05, 1, 0.65, 0.45], 0.3, 8, 6000),
+    harmattan('Behind you, Oshodi', CHAMBER, 25, 24, 0.6, 0.8, 0.4, 0, [0.8, 2.6, 1.4, 1.4], [1.05, 1.05, 1, 0.8, 0.65], 0, 4, 9000),
+    harmattan('Under the singer', PLATE, 40, 18, 0.9, 0.85, 0.3, -12, [2.2, 2.4, 2.3, 2.3], [0.7, 0.95, 1.05, 0.9, 0.7], 0.2, 3, 12000),
+    harmattan('Wide veranda', ROOM, 18, 30, 0.45, 0.6, 0.2, 0, [0.7, 0.9, 1.7, 1.7], [0.9, 1, 1, 0.8, 0.6], -0.2, 3, 10000),
+  ],
 };
+
+/** The numbers a preset leaves as they are on this effect. */
+const kept: Partial<Record<FxType, number[]>> = { harmattan: [HARMATTAN.blend, HARMATTAN.goes, HARMATTAN.send] };
+
+/** The settings a preset gives an effect. */
+export function fromPreset(effect: Effect, preset: Preset): number[] {
+  const p = [...preset.p];
+  for (const k of kept[effect.type] ?? []) p[k] = effect.p[k]!;
+  return p;
+}
 
 const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 /** The preset an effect's settings are, or were last set from, and whether they differ from it. */
 export function presetOf(effect: Effect): { at: string | undefined; changed: boolean } {
-  const exact = PRESETS[effect.type]?.find((preset) => same(preset.p, effect.p));
+  const exact = PRESETS[effect.type]?.find((preset) => same(fromPreset(effect, preset), effect.p));
   return exact ? { at: exact.name, changed: false } : { at: effect.preset, changed: true };
 }

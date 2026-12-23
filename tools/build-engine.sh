@@ -15,4 +15,4 @@ cp "$root"/third_party/sadie/*.s16 "$root"/third_party/sadie/*.f32 "$root"/third
 em++ "$root/engine/wasm/api.cpp" "$root/engine/engine.cpp" -o "$out/engine.wasm" \
   -std=c++17 -O3 -msimd128 -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
   --no-entry -sSTANDALONE_WASM -sFILESYSTEM=0 \
-  -sINITIAL_MEMORY=67108864 -sSTACK_SIZE=262144
+  -sINITIAL_MEMORY=100663296 -sSTACK_SIZE=262144

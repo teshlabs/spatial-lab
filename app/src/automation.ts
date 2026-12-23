@@ -62,6 +62,25 @@ export interface Moves {
   travel?: Travel;
 }
 
+/** A space return as automation needs it: what it is set to and the lanes that change it. */
+interface Space {
+  p: number[];
+  gain: number;
+  gainDb: number;
+  scale: number;
+  lanes: Lane[];
+}
+
+interface MovingSpace {
+  slot: number;
+  p: number[];
+  gain: number;
+  scale: number;
+  gainDb: number;
+  compiled: Compiled[];
+  stale: boolean;
+}
+
 /** A lane worked out once: what it sets and the values it may give. */
 interface Compiled {
   points: Point[];
@@ -90,6 +109,7 @@ const DEGREES = 180 / Math.PI;
  */
 export class Automator {
   private moving: Moving[] = [];
+  private spaces: MovingSpace[] = [];
   private settings: readonly SourceSettings[] = [];
   private readonly effects: (readonly Effect[])[] = [];
   private readonly spot = new Float64Array(3);
@@ -97,8 +117,22 @@ export class Automator {
   /** Forgets everything, for another song. */
   clear(): void {
     this.moving = [];
+    this.spaces = [];
     this.settings = [];
     this.effects.length = 0;
+  }
+
+  /** Gives the engine the space returns, and keeps those that lanes move. */
+  setSpaces(spaces: readonly (Space | null)[], engine: Engine): void {
+    this.spaces = [];
+    spaces.forEach((space, slot) => {
+      if (!space) return engine.removeSpace(slot);
+      engine.setSpace(slot, space.p, space.gain);
+      const compiled = compile(space.lanes);
+      if (compiled.length) {
+        this.spaces.push({ slot, p: [...space.p], gain: space.gain, scale: space.scale, gainDb: space.gainDb, compiled, stale: true });
+      }
+    });
   }
 
   setMoves(moves: readonly Moves[]): void {
@@ -125,6 +159,7 @@ export class Automator {
 
   /** Gives the engine the values at `frame`, where they differ from what it has. */
   apply(engine: Engine, channels: readonly number[], frame: number): void {
+    for (let i = 0; i < this.spaces.length; i++) this.applySpace(engine, this.spaces[i]!, frame);
     for (let i = 0; i < this.moving.length; i++) {
       const m = this.moving[i]!;
       const settings = m.settings;
@@ -154,6 +189,27 @@ export class Automator {
       if (changed) engine.setEffects(m.source, m.effects);
       m.stale = false;
     }
+  }
+
+  private applySpace(engine: Engine, space: MovingSpace, frame: number): void {
+    let changed = space.stale;
+    let gainDb = space.gainDb;
+    for (let k = 0; k < space.compiled.length; k++) {
+      const lane = space.compiled[k]!;
+      const v = Math.min(lane.max, Math.max(lane.min, valueAt(lane.points, frame)));
+      if (lane.name === 'gain') gainDb = v;
+      else if (space.p[lane.index] !== v) {
+        space.p[lane.index] = v;
+        changed = true;
+      }
+    }
+    const gain = space.scale * gainOf(gainDb);
+    if (gain !== space.gain) {
+      space.gain = gain;
+      changed = true;
+    }
+    if (changed) engine.setSpace(space.slot, space.p, space.gain);
+    space.stale = false;
   }
 
   /** Puts a sound where its movement has it. True when that is somewhere new. */

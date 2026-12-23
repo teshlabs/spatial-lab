@@ -99,7 +99,7 @@
     <h3>Reverb room</h3>
     <div class="knobs">
       {#each room as [key, control]}
-        <Knob {control} value={app.project.returns[0]!.reverb[key]} onchange={(v) => edit((p) => (p.returns[0]!.reverb[key] = v), `room:${key}`)} />
+        <Knob {control} value={app.project.returns[0]!.reverb![key]} onchange={(v) => edit((p) => (p.returns[0]!.reverb![key] = v), `room:${key}`)} />
       {/each}
     </div>
   </section>

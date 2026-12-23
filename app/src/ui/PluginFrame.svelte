@@ -6,7 +6,7 @@
 
   let { title, number, name, colour, side, frozen, on, onback, onswap, onfreeze, onon, presets, bare = false, children }: {
     title: string;
-    number: number;
+    number: number | string;
     name: string;
     colour: string;
     /** Which of the two settings is in use. */
@@ -51,6 +51,7 @@
           onchange={(e) => presets.choose(e.currentTarget.value)}
         >
           {#if presets.changed}<option value="">{presets.at ?? 'Your own'}, changed</option>{/if}
+          {#if !presets.changed && presets.at && !presets.names.includes(presets.at)}<option>{presets.at}</option>{/if}
           {#each presets.names as each}<option value={each}>{each}</option>{/each}
         </select>
         <button aria-label="Next preset" disabled={frozen} onclick={() => step(1)}>›</button>

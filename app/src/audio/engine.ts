@@ -2,7 +2,7 @@
 // use it, so what is heard and what is exported go through the same code.
 import { BANDS } from '../contour.ts';
 import { SIZE as SPECTRUM } from '../spectrum.ts';
-import { FX, PARAMS, type Effect, type FxType, type Master, type Reverb } from '../effects.ts';
+import { FX, HARMATTAN, PARAMS, type Effect, type FxType, type Master, type Reverb } from '../effects.ts';
 import { SPACE_MODES, type SpaceSettings } from '../make-space.ts';
 import type { FilterSet, HeadFilters } from './filters.ts';
 
@@ -11,9 +11,13 @@ export const RATE = 48000;
 export const MAX_SOUNDS = 48;
 /** The sounds, and the stereo mix they are compared with. */
 export const MAX_SOURCES = MAX_SOUNDS + 1;
-/** The engine reports a level for each sound and then, at `RETURN_LEVEL`, the reverb's. */
+/**
+ * The engine reports a level for each sound, then the room reverb's at `RETURN_LEVEL`, then each
+ * space return's from `SPACE_LEVEL`, then a sound's own Harmattan.
+ */
 export const RETURN_LEVEL = MAX_SOURCES;
-export const LEVEL_SLOTS = MAX_SOURCES + 1;
+export const SPACE_LEVEL = MAX_SOURCES + 1;
+export const LEVEL_SLOTS = MAX_SOURCES + 4;
 
 export const MODES = ['dry', 'near', 'room', 'far'] as const;
 export type Mode = (typeof MODES)[number];
@@ -59,6 +63,9 @@ export function instantiate(module: WebAssembly.Module): Exports {
   return wasm;
 }
 
+/** How far apart the channels of a room's part are put, in samples. */
+const ROOM_CHUNK = 1024;
+
 export interface Exports {
   memory: WebAssembly.Memory;
   _initialize(): void;
@@ -93,6 +100,13 @@ export interface Exports {
   sl_effects_buffer(): number;
   sl_set_effects(index: number, count: number): void;
   sl_set_reverb(seconds: number, damping: number, predelayMs: number): void;
+  sl_space_params(): number;
+  sl_room_begin(space: number, frames: number, channels: number): number;
+  sl_room_part_start(space: number, part: number): number;
+  sl_room_staging(space: number): number;
+  sl_room_take(space: number, part: number): void;
+  sl_set_space(slot: number, gain: number): void;
+  sl_remove_space(slot: number): void;
   sl_set_master(pushDb: number, ceilingDb: number, releaseMs: number): void;
   sl_set_high_quality(on: number): void;
   sl_set_make_space(mode: number, voice: number, downDb: number, dipDb: number, radians: number): void;
@@ -158,6 +172,8 @@ export class Engine {
   private readonly levels: Float32Array;
   private readonly effectBuffer: Float32Array;
   private readonly meterView: Float32Array;
+  private readonly spaceView: Float32Array;
+  private readonly roomViews: Float32Array[];
   private readonly contourValues: Float32Array;
 
   /** Synchronous, because the audio thread cannot wait. */
@@ -187,6 +203,10 @@ export class Engine {
     this.late = [view(this.wasm.sl_late_in(0)), view(this.wasm.sl_late_in(1))];
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
     this.meterView = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_read_meter(-1, 0), 3);
+    this.spaceView = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_space_params(), HARMATTAN.engine);
+    this.roomViews = [0, 1, 2].map(
+      (space) => new Float32Array(this.wasm.memory.buffer, this.wasm.sl_room_staging(space), 4 * ROOM_CHUNK),
+    );
     this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
     this.levels = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_levels(), LEVEL_SLOTS);
     this.contourValues = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_contour_read(), CONTOUR_VALUES);
@@ -285,6 +305,41 @@ export class Engine {
 
   setReverb(r: Reverb): void {
     this.wasm.sl_set_reverb(r.seconds, r.damping, r.predelayMs);
+  }
+
+  /** A space return's Harmattan and the gain on what is sent to it. */
+  setSpace(slot: number, p: readonly number[], gain: number): void {
+    for (let k = 0; k < HARMATTAN.engine; k++) this.spaceView[k] = p[k] ?? 0;
+    this.wasm.sl_set_space(slot, gain);
+  }
+
+  removeSpace(slot: number): void {
+    this.wasm.sl_remove_space(slot);
+  }
+
+  /**
+   * Starts loading a room, channel by channel, into a space: 0 and 1 are the returns, 2 the
+   * sound's own. Returns how many parts it goes in; null or an empty room drops the one there.
+   */
+  beginRoom(space: number, room: readonly Float32Array[] | null): number {
+    return this.wasm.sl_room_begin(space, room?.[0]?.length ?? 0, room?.length ?? 0);
+  }
+
+  /** Takes one part of the room. Parts go in order, and it plays once all are in. */
+  takeRoomPart(space: number, part: number, room: readonly Float32Array[]): void {
+    const start = this.wasm.sl_room_part_start(space, part);
+    const view = this.roomViews[space]!;
+    for (let c = 0; c < room.length; c++) {
+      const from = room[c]!;
+      const n = Math.min(ROOM_CHUNK, from.length - start);
+      for (let i = 0; i < n; i++) view[c * ROOM_CHUNK + i] = from[start + i]!;
+    }
+    this.wasm.sl_room_take(space, part);
+  }
+
+  setRoom(space: number, room: readonly Float32Array[] | null): void {
+    const parts = this.beginRoom(space, room);
+    for (let part = 0; part < parts; part++) this.takeRoomPart(space, part, room!);
   }
 
   setMaster(m: Master): void {

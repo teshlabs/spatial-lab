@@ -26,6 +26,8 @@ class EngineProcessor extends AudioWorkletProcessor {
   private late: LateReader | null = null;
   private timer = new BlockTimer(null);
   private readonly automator = new Automator();
+  /** Rooms still going into the engine, and the next part of each. */
+  private readonly incoming: ({ channels: Float32Array[]; parts: number; next: number } | null)[] = [null, null, null];
   private readonly slots: Slot[] = [0, 1, 2].map(() => ({ index: -1, data: null, stale: false }));
   private channels: number[] = [];
   /** The numbers of the pieces needed next. */
@@ -131,8 +133,14 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'automation':
         this.automator.setMoves(message.moves);
         break;
+      case 'room': {
+        const parts = this.engine.beginRoom(message.space, message.channels);
+        this.incoming[message.space] = parts ? { channels: message.channels!, parts, next: 0 } : null;
+        break;
+      }
       case 'master':
         this.engine.setReverb(message.reverb);
+        this.automator.setSpaces(message.spaces, this.engine);
         this.engine.setMaster(message.master);
         break;
       case 'space':
@@ -291,11 +299,23 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.timer.clear();
   }
 
+  // Two parts a quantum, so that a room coming in costs a small part of the block.
+  private takeRooms(): void {
+    let left = 2;
+    for (let space = 0; space < this.incoming.length && left; space++) {
+      const room = this.incoming[space];
+      if (!room) continue;
+      for (; left && room.next < room.parts; left--) this.engine.takeRoomPart(space, room.next++, room.channels);
+      if (room.next === room.parts) this.incoming[space] = null;
+    }
+  }
+
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     // Paths and lanes are read at the song time of the block about to be filled.
     const time = this.seekTo >= 0 && this.fade === 0 ? this.seekTo : this.position;
     this.engine.setTime(time);
     this.automator.apply(this.engine, this.channels, time);
+    this.takeRooms();
     if (this.playing) this.timer.start();
     this.fillFromSong();
     this.late?.before();

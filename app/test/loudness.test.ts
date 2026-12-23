@@ -44,6 +44,8 @@ test('trimming by the measurement matches the two sides within 0.5 LU', async ()
     through: [false],
     effects: [[]],
     reverb: REVERB,
+    spaces: [null, null],
+    rooms: [null, null, null],
     master: MASTER,
     space: spaceSettings(NO_SPACE, []),
     moves: [],

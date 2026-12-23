@@ -6,9 +6,11 @@
   import Knob from '../Knob.svelte';
   import { control, moved, set, value } from './face.svelte.ts';
 
-  let { settings, index, k, still, x, y, size, gap, large = false }: {
+  let { settings, index, k, still, x, y, size, gap, large = false, target }: {
     settings: Effect;
     index: number;
+    /** What its lane belongs to, where that is not the sound: a space return. */
+    target?: string;
     /** Which of the plugin's controls. */
     k: number;
     still: boolean;
@@ -21,7 +23,7 @@
     large?: boolean;
   } = $props();
 
-  const sound = $derived(app.project!.sounds[index]!);
+  const of = $derived(target ?? app.project!.sounds[index]!.id);
 </script>
 
 <!-- The cap is a little up and left of the square's centre, to leave room for its shadow. -->
@@ -35,11 +37,11 @@
 >
   <Knob
     control={control(settings.type, k)}
-    value={value(settings, sound.id, k)}
+    value={value(settings, of, k)}
     disabled={still}
-    moved={moved(sound.id, settings.type, k)}
-    onchange={(v) => set(sound.id, index, settings.type, k, v)}
-    onrelease={() => letGo(sound.id, `fx.${settings.type}.${k}`)}
+    moved={moved(of, settings.type, k)}
+    onchange={(v) => set(of, index, settings.type, k, v)}
+    onrelease={() => letGo(of, `fx.${settings.type}.${k}`)}
   />
 </div>
 

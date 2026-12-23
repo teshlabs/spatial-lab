@@ -9,11 +9,11 @@ import { readFilters } from '../src/audio/filters.ts';
 import { inStep, lateMemory, LateServer } from '../src/audio/late.ts';
 import type { ReaderToWorklet, ToWorklet, WorkletToReader } from '../src/audio/messages.ts';
 import { decodeChannel, readWavHeader } from '../src/audio/wav.ts';
-import { newEffect } from '../src/effects.ts';
+import { HARMATTAN, newEffect } from '../src/effects.ts';
 import { PRESETS } from '../src/presets.ts';
 import { exportWav, TAIL } from '../src/export/render.ts';
 import { pack } from '../src/motion.ts';
-import { emptyProject, newSound, render, songFrames, tracks, type Project } from '../src/project.ts';
+import { emptyProject, newSound, render, settleSpaces, songFrames, tracks, type Project } from '../src/project.ts';
 
 const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.meta.url));
 const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
@@ -53,8 +53,13 @@ const loader = (p: Project) => async (index: number): Promise<Chunk> =>
     return out;
   }));
 
+// A stereo room: two different runs of noise dying away, long enough to reach the later stage.
+const rooms: Record<string, Float32Array[]> = {
+  hall: [3, 4].map((seed) => noise(seed, 1).slice(0, 12000).map((v, i) => v * Math.exp(-i / 3000) * 0.5)),
+};
+
 // Everything that can make the two differ: movement, lanes, a group, cut and faded clips,
-// inserts, sends, a speaker layout and making space.
+// inserts, sends, both kinds of Harmattan with a loaded room, a speaker layout and making space.
 function song(): Project {
   const p = emptyProject('song');
   p.sounds = [1, 2].map((channels, i) => newSound({ id: `${i}`, channels: channels as 1 | 2, frames }, `s${i}`));
@@ -87,6 +92,16 @@ function song(): Project {
   ];
   p.master.pushDb = 6;
   p.makeSpace = { mode: 'dipAndAside', voice: p.sounds[0]!.id, amount: 1 };
+  // A send to a return with a loaded room, and a Harmattan of one sound's own.
+  const send = newEffect('harmattan');
+  send.p[HARMATTAN.send] = -6;
+  const own = newEffect('harmattan');
+  own.p[HARMATTAN.goes] = 0;
+  p.sounds[0]!.effects.push(send);
+  p.sounds[1]!.effects.push(own);
+  settleSpaces(p);
+  p.returns.find((r) => r.id === 'space1')!.space!.room = { id: 'hall', channels: 2, frames: 12000, name: 'Hall' };
+  p.lanes.push({ target: 'space1', control: 'fx.harmattan.8', points: points(1, 0.5) });
   return p;
 }
 
@@ -94,7 +109,9 @@ async function exported(p: Project) {
   const module = new WebAssembly.Module(wasm);
   const parts: Uint8Array[] = [];
   const engine = new Engine(module, filters);
-  await exportWav([engine], [render(p, 'space')], tracks(p).map((t) => t.channels), songFrames(p), loader(p),
+  const r = render(p, 'space');
+  for (const [space, ref] of r.rooms.entries()) engine.setRoom(space, ref ? rooms[ref.id]! : null);
+  await exportWav([engine], [r], tracks(p).map((t) => t.channels), songFrames(p), loader(p),
     (_, bytes) => parts.push(bytes.slice()), () => {}, [inStep(engine, module, filters)]);
   return new Blob(parts as BlobPart[]);
 }
@@ -126,10 +143,11 @@ test('the export is what playback plays', async () => {
   const tail = new LateServer(instantiate(new WebAssembly.Module(wasm)), [directLeft, directRight, ambientLeft, ambientRight], memory);
   send({ type: 'late', memory });
   send({ type: 'load', generation: 1, channels: [1, 2], length: frames });
-  const { settings, paths, through, layout, effects, reverb, master, space, moves } = render(p, 'space');
+  const { settings, paths, through, layout, effects, reverb, spaces, rooms: wanted, master, space, moves } = render(p, 'space');
+  wanted.forEach((ref, k) => send({ type: 'room', space: k, channels: ref ? rooms[ref.id]! : null }));
   send({ type: 'sources', settings });
   send({ type: 'layout', layout });
-  send({ type: 'master', reverb, master });
+  send({ type: 'master', reverb, master, spaces });
   send({ type: 'space', space });
   effects.forEach((list, index) => send({ type: 'effects', index, effects: list }));
   paths.forEach((path, index) => send({ type: 'path', index, packed: pack(path ?? []), through: through[index] ?? false }));

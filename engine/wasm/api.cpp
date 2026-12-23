@@ -156,6 +156,19 @@ float* SL_EXPORT(sl_read_meter)(int index, int type) {
 void SL_EXPORT(sl_set_reverb)(float seconds, float damping, float predelayMs) {
   engine->setReverb(seconds, damping, predelayMs);
 }
+// A Harmattan return: fill sl_space_params() with its numbers, then set it.
+float* SL_EXPORT(sl_space_params)() {
+  static float params[harmattan::kParams];
+  return params;
+}
+void SL_EXPORT(sl_set_space)(int slot, float gain) { engine->setSpace(slot, sl_space_params(), gain); }
+void SL_EXPORT(sl_remove_space)(int slot) { engine->removeSpace(slot); }
+// A loaded room is given in parts: sl_room_begin says how many, and each part's samples are put
+// in the staging memory, channels 1024 floats apart, before it is taken. No frames drops it.
+int SL_EXPORT(sl_room_begin)(int space, int frames, int channels) { return engine->room(space).begin(frames, channels); }
+int SL_EXPORT(sl_room_part_start)(int space, int part) { return engine->room(space).partStart(part); }
+float* SL_EXPORT(sl_room_staging)(int space) { return engine->room(space).staging(); }
+void SL_EXPORT(sl_room_take)(int space, int part) { engine->room(space).take(part); }
 void SL_EXPORT(sl_set_master)(float pushDb, float ceilingDb, float releaseMs) {
   engine->setMaster(pushDb, ceilingDb, releaseMs);
 }

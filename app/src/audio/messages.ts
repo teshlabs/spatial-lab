@@ -6,7 +6,7 @@ import type { Layout, SourceSettings } from './engine.ts';
 import type { Load } from './governor.ts';
 import type { Effect, Master, Reverb } from '../effects.ts';
 import type { SpaceSettings } from '../make-space.ts';
-import type { Track } from '../project.ts';
+import type { SpaceRender, Track } from '../project.ts';
 
 export type ToWorklet =
   | { type: 'reader'; port: MessagePort }
@@ -22,7 +22,9 @@ export type ToWorklet =
   | { type: 'path'; index: number; packed: Float32Array; through: boolean }
   | { type: 'layout'; layout: Layout }
   | { type: 'effects'; index: number; effects: Effect[] }
-  | { type: 'master'; reverb: Reverb; master: Master }
+  /** A space's loaded room, channel by channel, or null to drop it. */
+  | { type: 'room'; space: number; channels: Float32Array[] | null }
+  | { type: 'master'; reverb: Reverb; master: Master; spaces: (SpaceRender | null)[] }
   | { type: 'space'; space: SpaceSettings }
   /** The controls that have lanes, applied block by block over what the other messages set. */
   | { type: 'automation'; moves: Moves[] }

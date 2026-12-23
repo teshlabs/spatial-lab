@@ -17,7 +17,7 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon'],
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan'],
     'one of each at most',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
@@ -109,7 +109,7 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('button', { name: '48 dB per octave' }).click();
   assert.deepEqual((await effect('cut')).p.slice(0, 3), [1000, 20000, 48]);
   await back.click();
-  for (const name of ['EQ', 'Saturation', 'Compressor', 'Spatial delay', 'Space reverb']) {
+  for (const name of ['EQ', 'Saturation', 'Compressor', 'Spatial delay', 'Room reverb']) {
     await page.getByRole('button', { name: `${name} on` }).click();
   }
   await screen(page, 'Master');

@@ -2,7 +2,7 @@
   // A sound's effects: open one, switch it, move it, replace it, copy it to another sound, or
   // take it off.
   import { EFFECTS, isSend, newEffect, ordered, type Effect, type FxType } from '../../effects.ts';
-  import { isFrozen } from '../../project.ts';
+  import { isFrozen, settleSpaces } from '../../project.ts';
   import { addable, addEffect, app, edit, openFace, unfreezeSound } from '../../state.svelte.ts';
 
   let { index, onclose }: { index: number; onclose: () => void } = $props();
@@ -17,7 +17,10 @@
     app.project!.sounds.flatMap((s, i) => (i !== index && addable(app.project!, s).includes(type) ? [{ s, i }] : []));
 
   function change(f: (effects: Effect[]) => Effect[]) {
-    edit((p) => (p.sounds[index]!.effects = ordered(f(p.sounds[index]!.effects))));
+    edit((p) => {
+      p.sounds[index]!.effects = ordered(f(p.sounds[index]!.effects));
+      settleSpaces(p);
+    });
   }
 
   /** Inserts run in order; the sends come after them all and have none. */
@@ -41,6 +44,7 @@
     edit((p) => {
       const from = p.sounds[index]!.effects.find((e) => e.type === type)!;
       p.sounds[to]!.effects = ordered([...p.sounds[to]!.effects, { ...from, p: [...from.p] }]);
+      settleSpaces(p);
     });
   }
 

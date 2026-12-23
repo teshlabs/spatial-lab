@@ -77,6 +77,23 @@ const icon = (size, share, round) => {
       <path d="M60 33.5A30 30 0 0 1 60 86.5A30 30 0 0 1 60 33.5Z" fill="#ffb000"/></g></svg>`;
 };
 
+// Dark brown bakelite with a toothed grip, for Harmattan.
+const brown = knob
+  .replaceAll('#6a635a', '#6b4320').replaceAll('#262320', '#3a220e').replaceAll('#0d0c0b', '#1a0f06')
+  .replaceAll('#57514a', '#8a5a30').replaceAll('#2b2825', '#5c3718').replaceAll('#171513', '#3a220e')
+  .replace('r="45" fill="none"', 'r="41" fill="none"')
+  .replace('stroke-width="5" stroke-dasharray', 'stroke-width="9" stroke-dasharray');
+
+// Dust in the air with a low sun through it.
+const harmattan = `<svg xmlns="http://www.w3.org/2000/svg" width="915" height="412">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#e3bd82"/><stop offset=".55" stop-color="#cfa468"/><stop offset="1" stop-color="#b08550"/></linearGradient>
+  <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff0c8" stop-opacity=".9"/><stop offset="1" stop-color="#fff0c8" stop-opacity="0"/></radialGradient>
+  ${noise('c', '.006 .022', 5, '0 0 0 0 1  0 0 0 0 .93  0 0 0 0 .78  0 0 0 2.2 -1', 5)}
+  ${noise('s', '.85', 7, '0 0 0 0 .35  0 0 0 0 .22  0 0 0 0 .08  0 0 0 .7 -.28', 2)}</defs>
+  <rect width="915" height="412" fill="url(#g)"/><rect width="915" height="412" filter="url(#c)" opacity=".55"/>
+  <circle cx="770" cy="52" r="180" fill="url(#sun)"/><rect width="915" height="412" filter="url(#s)" opacity=".45"/></svg>`;
+
 const jobs = [
   { file: 'src/assets/baked/wood.webp', svg: wood, scale: 2 },
   { file: 'src/assets/baked/brushed.webp', svg: brushed, scale: 2 },
@@ -84,6 +101,8 @@ const jobs = [
   { file: 'src/assets/baked/danfo.webp', svg: danfo, scale: 1 },
   { file: 'src/assets/baked/knob-cream.webp', svg: cream, scale: 2 },
   { file: 'src/assets/baked/lagoon.webp', svg: lagoon, scale: 1 },
+  { file: 'src/assets/baked/knob-brown.webp', svg: brown, scale: 2 },
+  { file: 'src/assets/baked/harmattan.webp', svg: harmattan, scale: 1 },
   { file: 'public/icons/192.png', svg: icon(192, 0.72, 0.18), scale: 1 },
   { file: 'public/icons/512.png', svg: icon(512, 0.72, 0.18), scale: 1 },
   { file: 'public/icons/maskable.png', svg: icon(512, 0.58, 0), scale: 1 },

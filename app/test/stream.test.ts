@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import { CHUNK, fillInputs, type Chunk, type Loop } from '../src/audio/chunks.ts';
 import type { Engine } from '../src/audio/engine.ts';
 import { decodeChannel, readWavHeader } from '../src/audio/wav.ts';
-// @ts-expect-error plain JavaScript helper shared with the browser tests
 import { wav } from '../e2e/wav.mjs';
 
 for (const [bits, float] of [[8, false], [16, false], [24, false], [32, false], [32, true]] as const) {
