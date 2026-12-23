@@ -64,6 +64,10 @@ export const app = $state({
   project: null as Project | null,
   screen: 'session' as Screen,
   timeline: newTimeline(),
+  /** Groups opened on the console. */
+  console: { open: [] as string[] },
+  /** What is done to the sound on its way to the headphones. Exports never hear it. */
+  monitor: { db: 0, dim: false, mono: false },
   /** How the Stage shows the song. */
   stage: { mode: 'room' as 'room' | 'above', view: 3, heat: true },
   /** The effect whose face the rack has up. */
@@ -200,6 +204,14 @@ export function toggle() {
 export function record() {
   app.recording = !app.recording;
   if (app.recording) app.screen = 'stage';
+}
+
+const DIM_DB = -20;
+
+export function setMonitor(change: Partial<typeof app.monitor>) {
+  Object.assign(app.monitor, change);
+  const { db, dim, mono } = app.monitor;
+  player.setMonitor(10 ** ((db + (dim ? DIM_DB : 0)) / 20), mono);
 }
 
 export function listen(side: Side) {

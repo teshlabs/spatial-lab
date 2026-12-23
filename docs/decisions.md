@@ -92,7 +92,26 @@ cosine, so a fade out under a fade in keeps the sum level. Recordings are never 
 
 ## Groups and returns
 A group gives its sounds one more gain, mute and solo; the sounds are never summed. Reverb is a
-return with its own level, which is added to every sound's send.
+return with its own level, which is added to every sound's send. A group is made by choosing New
+group for a sound, and goes when its last sound leaves. It stands on the console where its first
+member would, its members behind it until opened.
+
+## The console
+It has no bar across the top: the strips need the height, and the transport sits among them. The
+effect slots of a strip are one button, because four slots of the drawn size are each too small to
+touch; it opens a sheet where each effect can be opened, switched, moved, replaced, copied or removed.
+A strip draws four slots and counts the rest.
+
+The fader law has unity three quarters of the way up and 12 dB above it in even steps; below, the
+level is 40 log10 of the travel over 0.75, silent at the very bottom. The headphone fader stops at
+unity.
+
+A group's meter shows its loudest member, since nothing sums them. The room return's meter shows the
+peak of the reverb's output. A return has mute but no solo: the engine cannot yet silence the direct
+sound and keep the sends. Group and master slots arrive with the plugins that live there.
+
+Headphone level, Dim (20 dB) and Mono are applied after the engine and its meters, on the way out of
+the browser, so they are not part of the song and no export hears them.
 
 ## Lanes
 A lane is a list of points for one control of a sound or group: level, position, width, room, or a

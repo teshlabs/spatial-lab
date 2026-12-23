@@ -34,13 +34,18 @@ a sound to place it, set its height, choose Dry, Near, Room or Far, set a width,
 movement while the song plays. The ring round a sound is its level, and the shape on the floor shows
 where the energy is coming from. You can also listen through virtual 5.1, 7.1 or 7.1.4 speakers.
 
-Console has level, solo, mute, mode and role for each sound. The Stereo | Space switch compares the
-mix with your own stereo mix at matched loudness. Without one, Stereo plays the sounds with nothing
-placed. Undo, or two
-fingers tapped together, takes back the last change. Everything saves by itself.
+Console is a desk: a strip for each sound, group and return, swiped along sideways, with its effects,
+position, headphone mode, fader, meter, mute and solo. Tap a name to rename it or put it in a group,
+tap the effects to add, order, replace or copy them, and drag round the dial to turn a sound about
+your head. The Headphones strip holds the transport, Stereo | Space, and a headphone level, Dim and
+Mono that no export ever hears.
+
+The Stereo | Space switch compares the mix with your own stereo mix at matched loudness. Without one,
+Stereo plays the sounds with nothing placed. Undo, or two fingers tapped together, takes back the last
+change. Everything saves by itself.
 
 After a change, one tap records why: Clearer, Wider, Softer, Space for vox or Fun, with an optional
-note.
+note. On the Console the question mark on a strip asks.
 
 Rack gives each sound an EQ, low and high cut, compressor (Clean, FET or Opto), saturation, spatial
 delay and a send to the space reverb. Inserts can be dragged into any order. Each opens a face with

@@ -47,6 +47,8 @@ class Engine {
  public:
   // 48 sounds and the stereo mix they are compared with.
   static constexpr int kMaxSources = 49;
+  // Levels reported: one for each sound, then what the reverb gives back.
+  static constexpr int kLevels = kMaxSources + 1;
   static constexpr int kDirectTaps = 256;
   static constexpr int kMaxPathPoints = 256;
   static constexpr int kMaxDelays = 8;       // sounds that can have the spatial delay at once
@@ -131,9 +133,10 @@ class Engine {
 
   // Of the output: loudness over the last 400 ms, and the highest true peak since last asked.
   // Each sound's highest sample since last asked, after its inserts and level and before it is
-  // placed, so that it says what is playing and not how far away. Writes kMaxSources values.
+  // placed, so that it says what is playing and not how far away; then the highest of the
+  // reverb's output. Writes kLevels values.
   void takeLevels(float* out) {
-    for (int i = 0; i < kMaxSources; ++i) {
+    for (int i = 0; i < kLevels; ++i) {
       out[i] = levels_[i];
       levels_[i] = 0;
     }
@@ -250,7 +253,7 @@ class Engine {
   Layout layout_ = Layout::Free;
   double time_ = 0;
   std::array<Source, kMaxSources> sources_;
-  float levels_[kMaxSources] = {};
+  float levels_[kLevels] = {};
   float directBus_[kField][kBlock] = {};
   float roomBus_[kField][kBlock] = {};
   float lateIn_[2][kBlock] = {};

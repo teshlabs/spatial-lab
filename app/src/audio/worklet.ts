@@ -5,7 +5,7 @@ import { Automator } from '../automation.ts';
 import { CHUNK, endOf, fillInputs, type Chunk, type Loop } from './chunks.ts';
 import { BlockTimer } from './block-timer.ts';
 import { summarise } from '../check/stats.ts';
-import { BLOCK, Engine, MAX_SOURCES } from './engine.ts';
+import { BLOCK, Engine, LEVEL_SLOTS, MAX_SOURCES } from './engine.ts';
 import { WINDOW_BLOCKS } from './governor.ts';
 import { LateReader } from './late.ts';
 import type { FilterSet } from './filters.ts';
@@ -46,7 +46,7 @@ class EngineProcessor extends AudioWorkletProcessor {
   private stalls = 0;
   private waiting = false;
   private blocks = 0;
-  private readonly levels = new Float32Array(MAX_SOURCES);
+  private readonly levels = new Float32Array(LEVEL_SLOTS);
   private readonly find = (index: number): Chunk | null => {
     for (const slot of this.slots) if (slot.index === index) return slot.data;
     return null;

@@ -150,7 +150,7 @@ void SL_EXPORT(sl_set_high_quality)(int on) { engine->setHighQuality(on != 0); }
 float SL_EXPORT(sl_momentary_lufs)() { return engine->momentaryLufs(); }
 float SL_EXPORT(sl_take_true_peak)() { return engine->takeTruePeak(); }
 const float* SL_EXPORT(sl_take_levels)() {
-  static float levels[Engine::kMaxSources];
+  static float levels[Engine::kLevels];
   engine->takeLevels(levels);
   return levels;
 }

@@ -1,0 +1,11 @@
+// How each effect looks as a slot on the console: its ground and its ink.
+import type { FxType } from '../effects.ts';
+
+export const SLOT_COLOURS: Record<FxType, [string, string]> = {
+  eq: ['#4a4137', '#f3eadb'],
+  compressor: ['#c4601f', '#fff3dd'],
+  cut: ['#33655a', '#f3eadb'],
+  saturator: ['#2b1d14', '#f29a3c'],
+  delay: ['#8b3040', '#ffe9d6'],
+  reverb: ['#c89b5e', '#241708'],
+};

@@ -17,7 +17,10 @@ export interface Transport {
   stalls: number;
   /** Points going through the shared field because every voice is taken. */
   overflow: number;
-  /** Each sound's highest sample since the last report, as a gain, in the order of the sounds. */
+  /**
+   * Each sound's highest sample since the last report, as a gain, in the order of the sounds,
+   * and at `RETURN_LEVEL` what the reverb gave back.
+   */
   levels: Float32Array;
   /** Times the room's late tail was not ready, or -1 while the audio thread does it all itself. */
   lateMisses: number;
@@ -44,6 +47,8 @@ export class Player {
   private reader = new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' });
   private generation = 0;
   private samples = new Float32Array(2048);
+  private monitor: GainNode | null = null;
+  private headphones = { gain: 1, mono: false };
   private idle: ReturnType<typeof setTimeout> | undefined;
   private loading: Promise<void> = Promise.resolve();
   private wanted = false;
@@ -88,7 +93,12 @@ export class Player {
       this.reader.postMessage({ type: 'port', port: channel.port2 } satisfies ToReader, [channel.port2]);
       const analyser = context.createAnalyser();
       analyser.fftSize = this.samples.length;
-      node.connect(analyser).connect(context.destination);
+      // The headphones' own level and mono come last, so that meters and exports never see them.
+      const monitor = context.createGain();
+      monitor.channelCountMode = 'explicit';
+      node.connect(analyser).connect(monitor).connect(context.destination);
+      this.monitor = monitor;
+      this.applyMonitor();
       const split = context.createChannelSplitter(2);
       node.connect(split);
       this.sides = [0, 1].map((ear) => {
@@ -103,6 +113,19 @@ export class Player {
     })();
     this.starting.catch(() => (this.starting = null));
     return this.starting;
+  }
+
+  setMonitor(gain: number, mono: boolean): void {
+    this.headphones = { gain, mono };
+    this.applyMonitor();
+  }
+
+  private applyMonitor(): void {
+    const node = this.monitor;
+    if (!node) return;
+    // One channel in explicit mode folds the two ears together, and both ears then hear it.
+    node.channelCount = this.headphones.mono ? 1 : 2;
+    node.gain.setTargetAtTime(this.headphones.gain, node.context.currentTime, 0.015);
   }
 
   /** Browsers let sound start only from a touch or a key, so the first one does it. */

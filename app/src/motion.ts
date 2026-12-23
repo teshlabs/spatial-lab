@@ -103,6 +103,12 @@ export function stretch(points: readonly MotionPoint[], factor: number): MotionP
   return points.map((p) => ({ ...p, t: start + (p.t - start) * factor }));
 }
 
+/** A path turned about the head's upright axis; positive is to the left. */
+export function turn(points: readonly MotionPoint[], degrees: number): MotionPoint[] {
+  const [c, s] = [Math.cos(degrees * RADIANS), Math.sin(degrees * RADIANS)];
+  return points.map((p) => ({ t: p.t, x: p.x * c - p.y * s, y: p.x * s + p.y * c, z: p.z }));
+}
+
 export function shift(points: readonly MotionPoint[], dx: number, dy: number, dz: number): MotionPoint[] {
   return points.map((p) => ({ t: p.t, x: p.x + dx, y: p.y + dy, z: p.z + dz }));
 }

@@ -8,7 +8,7 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('vox.wav', wav({ frames: 48000 * 12, sample: tone(440, 0.2) }))]);
   await screen(page, 'Console');
   await page.getByLabel('Add a test signal').selectOption('pink noise');
-  await page.getByText('mono, 0:10').waitFor();
+  await page.getByTestId('sound').filter({ hasText: 'pink noise' }).waitFor();
   await page.getByRole('button', { name: 'Mute pink noise' }).click();
 
   await screen(page, 'Rack');

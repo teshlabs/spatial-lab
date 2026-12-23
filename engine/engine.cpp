@@ -251,7 +251,7 @@ void Engine::reset() {
   std::fill(&lateIn_[0][0], &lateIn_[0][0] + 2 * kBlock, 0.f);
   voices_.reset();
   overflow_ = 0;
-  std::fill(levels_, levels_ + kMaxSources, 0.f);
+  std::fill(levels_, levels_ + kLevels, 0.f);
   for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) speakerQuiet_[i] = Head::kParts + 1;
   limiter_.reset();
   dryDelay_[0].clear();
@@ -606,6 +606,9 @@ void Engine::runReverb() {
     predelay_.push(reverbBus_[i]);
     float out[RoomReverb::kLines];
     reverb_.tick(0.25f * predelay_.read(predelaySamples_), out);
+    float energy = 0;
+    for (float line : out) energy += line * line;
+    levels_[kMaxSources] = std::max(levels_[kMaxSources], std::sqrt(energy));
     for (int line = 0; line < RoomReverb::kLines; ++line)
       for (int h = 0; h < kField; ++h) directBus_[h][i] += out[line] * reverbField_[line][h];
   }

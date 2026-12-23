@@ -3,6 +3,8 @@
   // right ring records. Each ring fills with its ear's level.
   import { app, player, toggle, record } from '../state.svelte.ts';
 
+  let { compact = false }: { compact?: boolean } = $props();
+
   const RING = 2 * Math.PI * 22;
   /** The quietest level a ring shows. */
   const FLOOR_DB = -48;
@@ -18,7 +20,7 @@
 </script>
 
 <div
-  class="notch"
+  class={['notch', { compact }]}
   role="group"
   aria-label="Transport"
   data-testid="transport"
@@ -27,8 +29,12 @@
   data-stalls={app.transport.stalls}
   data-late={app.transport.lateMisses}
 >
-  <svg aria-hidden="true" width="178" height="58">
-    <path d="M8 0H170V32a26 26 0 0 1 -26 26H34A26 26 0 0 1 8 32Z" fill="#0e0e0c" stroke="#5a5044" />
+  <svg aria-hidden="true" width={compact ? 124 : 178} height="58" viewBox="{compact ? 27 : 0} 0 {compact ? 124 : 178} 58">
+    {#if compact}
+      <rect x="29" y="1" width="120" height="56" rx="10" fill="#0e0e0c" stroke="#5a5044" />
+    {:else}
+      <path d="M8 0H170V32a26 26 0 0 1 -26 26H34A26 26 0 0 1 8 32Z" fill="#0e0e0c" stroke="#5a5044" />
+    {/if}
     <g fill="none" stroke-width="8">
       <circle cx="76.4" cy="29" r="22" stroke="#3a3630" />
       <circle cx="101.6" cy="29" r="22" stroke="#3a3630" />
@@ -81,5 +87,20 @@
   .record {
     left: 114px;
     width: 54px;
+  }
+  .compact {
+    width: 124px;
+  }
+  .compact .back {
+    left: 0;
+    width: 40px;
+  }
+  .compact .play {
+    left: 40px;
+    width: 44px;
+  }
+  .compact .record {
+    left: 84px;
+    width: 40px;
   }
 </style>

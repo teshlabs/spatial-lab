@@ -9,6 +9,9 @@ export const RATE = 48000;
 export const MAX_SOUNDS = 48;
 /** The sounds, and the stereo mix they are compared with. */
 export const MAX_SOURCES = MAX_SOUNDS + 1;
+/** The engine reports a level for each sound and then, at `RETURN_LEVEL`, the reverb's. */
+export const RETURN_LEVEL = MAX_SOURCES;
+export const LEVEL_SLOTS = MAX_SOURCES + 1;
 
 export const MODES = ['dry', 'near', 'room', 'far'] as const;
 export type Mode = (typeof MODES)[number];
@@ -172,7 +175,7 @@ export class Engine {
     this.late = [view(this.wasm.sl_late_in(0)), view(this.wasm.sl_late_in(1))];
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
     this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
-    this.levels = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_levels(), MAX_SOURCES);
+    this.levels = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_levels(), LEVEL_SLOTS);
   }
 
   /** Takes memory and time, so not for while sound is running. */
@@ -274,7 +277,7 @@ export class Engine {
     this.wasm.sl_set_master(m.pushDb, m.ceilingDb, m.releaseMs);
   }
 
-  /** Each sound's highest sample since the last call, as a gain, written into `into`. */
+  /** Each sound's highest sample since the last call, as a gain, then the reverb's. */
   takeLevels(into: Float32Array): void {
     this.wasm.sl_take_levels();
     into.set(this.levels);

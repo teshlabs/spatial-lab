@@ -1,17 +1,48 @@
 <script lang="ts">
-  import { MODES, SIGNALS, type Mode, type Signal } from '../audio/engine.ts';
-  import { ROLES, soundEnd, type Role, type Sound } from '../project.ts';
-  import { addSignal, addSounds, app, edit, seconds, setReference } from '../state.svelte.ts';
+  // The desk: a strip for each sound, group and return, side by side, and the headphones.
+  import { onMount } from 'svelte';
+  import { MODES, RETURN_LEVEL, SIGNALS, LEVEL_SLOTS, type Mode, type Signal } from '../audio/engine.ts';
+  import { levelText, OFF, toTravel } from '../console/fader.ts';
+  import { SLOT_COLOURS } from '../console/slots.ts';
+  import { membersOf, strips } from '../console/strips.ts';
+  import { openDecision } from '../decisions.ts';
+  import { EFFECTS } from '../effects.ts';
+  import type { Group, Return, Sound } from '../project.ts';
+  import { addSignal, addSounds, app, edit, setMonitor, setReference, undo } from '../state.svelte.ts';
+  import { Meters } from '../stage/meters.ts';
+  import Dial from './console/Dial.svelte';
+  import Fader from './console/Fader.svelte';
+  import GroupDialog from './console/GroupDialog.svelte';
+  import InsertsDialog from './console/InsertsDialog.svelte';
+  import SoundDialog from './console/SoundDialog.svelte';
   import FileButton from './FileButton.svelte';
   import Reasons from './Reasons.svelte';
+  import Switch from './Switch.svelte';
+  import Transport from './Transport.svelte';
 
-  const QUIETEST = -60;
-  const roleName = (role: Role) => (role === 'accompanying_parts' ? 'accompaniment' : role);
+  /** Slots drawn on a strip; more effects than this are counted in the last. */
+  const SHOWN = 4;
   const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
-  const level = (db: number) => (db <= QUIETEST ? 'off' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`);
+
+  const list = $derived(app.project ? strips(app.project, app.console.open) : []);
+  const open = $derived(app.project ? openDecision(app.project) : undefined);
+  const senders = $derived(app.project?.sounds.filter((s) => s.effects.some((e) => e.type === 'reverb' && e.on)).length ?? 0);
+
+  let inserts = $state<number | null>(null);
+  let details = $state<number | null>(null);
+  let grouped = $state<string | null>(null);
+  let why = $state(false);
 
   function change(i: number, set: (s: Sound) => void, key = '') {
     edit((p) => set(p.sounds[i]!), key);
+  }
+
+  function changeGroup(id: string, set: (g: Group) => void, key = '') {
+    edit((p) => set(p.groups.find((g) => g.id === id)!), key);
+  }
+
+  function changeReturn(i: number, set: (r: Return) => void, key = '') {
+    edit((p) => set(p.returns[i]!), key);
   }
 
   function setMode(i: number, mode: Mode) {
@@ -21,182 +52,445 @@
     });
   }
 
-  // The bottom of the slider is silence, not merely -60 dB.
-  const setLevel = (i: number, db: number) =>
-    change(i, (s) => (s.gainDb = db <= QUIETEST ? -200 : db), `level:${i}`);
+  function fold(id: string) {
+    const open = app.console.open;
+    app.console.open = open.includes(id) ? open.filter((g) => g !== id) : [...open, id];
+  }
+
+  let root = $state<HTMLElement>();
+  const meters = new Meters();
+
+  onMount(() => {
+    let frame = 0;
+    const draw = () => {
+      frame = requestAnimationFrame(draw);
+      if (!root || !app.project) return;
+      meters.update(app.transport.levels, LEVEL_SLOTS, performance.now() / 1000);
+      for (const bar of root.querySelectorAll<HTMLElement>('[data-meter]')) {
+        const key = bar.dataset.meter!;
+        let fill: number;
+        if (key === 'out') {
+          // What reaches the headphones, on the same scale as the other meters.
+          const { db, dim } = app.monitor;
+          const out = Math.max(...app.transport.ears) + (app.transport.playing ? db + (dim ? -20 : 0) : -200);
+          fill = Math.min(1, Math.max(0, 1 + out / 48));
+        } else if (key === 'return') fill = meters.fill(RETURN_LEVEL);
+        // A group's meter is its loudest member's: its sounds are never added together.
+        else fill = Math.max(0, ...key.split(',').map((i) => meters.fill(Number(i))));
+        const clip = `inset(${((1 - fill) * 100).toFixed(1)}% 0 0 0)`;
+        if (bar.style.clipPath !== clip) bar.style.clipPath = clip;
+      }
+    };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  });
 </script>
 
+{#snippet channel(
+  meter: string,
+  fader: { db: number; label: string; ceiling?: number; set: (db: number) => void },
+)}
+  <div class="travel">
+    <Fader db={fader.db} label={fader.label} ceiling={fader.ceiling} oninput={fader.set} />
+    <div class="meter" aria-hidden="true"><i data-meter={meter}></i></div>
+  </div>
+{/snippet}
+
+{#snippet plate(name: string, colour: string, db: number, press: (() => void) | null)}
+  {#if press}
+    <button class="plate" style:background={colour} onclick={press}>
+      <b>{name}</b><span>{levelText(db)}</span>
+    </button>
+  {:else}
+    <div class="plate" style:background={colour}><b>{name}</b><span>{levelText(db)}</span></div>
+  {/if}
+{/snippet}
+
 {#if app.project}
-  <div class="console">
-    <ul class="strips" aria-label="Sounds">
-      {#each app.project.sounds as sound, i (sound.id)}
-        <li data-testid="sound">
-          <div class="head">
-            <span class="number" style:background={sound.colour}>{i + 1}</span>
-            <div class="name">
-              <b>{sound.name}</b>
-              <small>{sound.channels === 2 ? 'stereo' : 'mono'}, {seconds(soundEnd(sound))}</small>
+  <div class="console" bind:this={root}>
+    <ul class="bank" aria-label="Channels">
+      {#each list as strip (strip.key)}
+        {#if strip.kind === 'sound'}
+          {const s = $derived(app.project!.sounds[strip.index]!)}
+          {const names = $derived(s.effects.map((e) => e.type))}
+          <li class="strip" data-testid="sound">
+            <button class="slots" aria-label="Effects on {s.name}: {names.map((t) => EFFECTS[t].name).join(', ') || 'none'}" onclick={() => (inserts = strip.index)}>
+              {#each { length: SHOWN }, k}
+                {const type = $derived(names[k])}
+                {#if type && k === SHOWN - 1 && names.length > SHOWN}
+                  <span class="slot more">+{names.length - k}</span>
+                {:else if type}
+                  <span class={['slot', { off: !s.effects[k]!.on }]} style:background={SLOT_COLOURS[type][0]} style:color={SLOT_COLOURS[type][1]}>{EFFECTS[type].name}</span>
+                {:else}
+                  <span class="slot empty"></span>
+                {/if}
+              {/each}
+            </button>
+            <div class="place">
+              <Dial index={strip.index} />
+              {#if open?.soundId === s.id}
+                <button class="why" aria-label="Why did you change {s.name}?" onclick={() => (why = true)}>?</button>
+              {/if}
             </div>
-            <button aria-label="Solo {sound.name}" aria-pressed={sound.solo} onclick={() => change(i, (s) => (s.solo = !s.solo))}>S</button>
-            <button aria-label="Mute {sound.name}" aria-pressed={sound.mute} onclick={() => change(i, (s) => (s.mute = !s.mute))}>M</button>
-          </div>
-          <div class="choices">
-            <select aria-label="Mode of {sound.name}" value={sound.mode} onchange={(e) => setMode(i, e.currentTarget.value as Mode)}>
+            <select class="mode" aria-label="Mode of {s.name}" value={s.mode} onchange={(e) => setMode(strip.index, e.currentTarget.value as Mode)}>
               {#each MODES as mode}<option value={mode}>{modeName[mode]}</option>{/each}
             </select>
-            <select
-              aria-label="Role of {sound.name}"
-              value={sound.role}
-              onchange={(e) => change(i, (s) => (s.role = e.currentTarget.value as Role))}
-            >
-              {#each ROLES as role}<option value={role}>{roleName(role)}</option>{/each}
-            </select>
-          </div>
-          <div class="level">
-            <input
-              type="range"
-              min={QUIETEST}
-              max="12"
-              step="0.5"
-              aria-label="Level of {sound.name}"
-              value={Math.max(QUIETEST, sound.gainDb)}
-              oninput={(e) => setLevel(i, Number(e.currentTarget.value))}
-              ondblclick={() => setLevel(i, 0)}
-            />
-            <span>{level(sound.gainDb)}</span>
-          </div>
-        </li>
+            {@render channel(`${strip.index}`, {
+              db: s.gainDb,
+              label: `Level of ${s.name}`,
+              set: (db) => change(strip.index, (x) => (x.gainDb = db), `level:${strip.index}`),
+            })}
+            <div class="ms">
+              <button aria-label="Mute {s.name}" aria-pressed={s.mute} onclick={() => change(strip.index, (x) => (x.mute = !x.mute))}>M</button>
+              <button aria-label="Solo {s.name}" aria-pressed={s.solo} onclick={() => change(strip.index, (x) => (x.solo = !x.solo))}>S</button>
+            </div>
+            {@render plate(s.name, s.colour, s.gainDb, () => (details = strip.index))}
+          </li>
+        {:else if strip.kind === 'group'}
+          {const g = $derived(strip.group)}
+          {const shown = $derived(app.console.open.includes(g.id))}
+          <li class="strip group" data-testid="group">
+            <div class="slots"></div>
+            <div class="place">
+              <button class="count" aria-label="{g.name}: {strip.members.length} objects" aria-expanded={shown} onclick={() => fold(g.id)}>
+                {strip.members.length}
+              </button>
+            </div>
+            <div class="mode label">Group</div>
+            {@render channel(membersOf(app.project!, g.id).join(), {
+              db: g.gainDb,
+              label: `Level of ${g.name}`,
+              set: (db) => changeGroup(g.id, (x) => (x.gainDb = db), `level:${g.id}`),
+            })}
+            <div class="ms">
+              <button aria-label="Mute {g.name}" aria-pressed={g.mute} onclick={() => changeGroup(g.id, (x) => (x.mute = !x.mute))}>M</button>
+              <button aria-label="Solo {g.name}" aria-pressed={g.solo} onclick={() => changeGroup(g.id, (x) => (x.solo = !x.solo))}>S</button>
+            </div>
+            {@render plate(g.name, app.project.sounds[strip.members[0]!]!.colour, g.gainDb, () => (grouped = g.id))}
+          </li>
+        {:else}
+          {const r = $derived(app.project!.returns[strip.index]!)}
+          <li class="strip" data-testid="return">
+            <button class="slots" aria-label="Room of {r.name}" onclick={() => (app.screen = 'master')}>
+              <span class="slot" style:background={SLOT_COLOURS.reverb[0]} style:color={SLOT_COLOURS.reverb[1]}>Reverb</span>
+            </button>
+            <div class="place"><div class="in" title="{senders} sending">{senders}<small>in</small></div></div>
+            <div class="mode label">Return</div>
+            {@render channel('return', {
+              db: r.gainDb,
+              label: `Level of ${r.name}`,
+              set: (db) => changeReturn(strip.index, (x) => (x.gainDb = db), `level:${r.id}`),
+            })}
+            <div class="ms">
+              <button aria-label="Mute {r.name}" aria-pressed={r.mute} onclick={() => changeReturn(strip.index, (x) => (x.mute = !x.mute))}>M</button>
+            </div>
+            {@render plate(r.name, '#c89b5e', r.gainDb, null)}
+          </li>
+        {/if}
       {/each}
+      <li class="add">
+        <FileButton label="Add sounds" multiple testid="add-sounds" onfiles={addSounds} />
+        <FileButton
+          label={app.project.reference ? 'Replace stereo mix' : 'Add stereo mix'}
+          testid="add-mix"
+          onfiles={setReference}
+        />
+        <select
+          aria-label="Add a test signal"
+          value=""
+          onchange={(e) => {
+            if (e.currentTarget.value) void addSignal(e.currentTarget.value as Signal);
+            e.currentTarget.value = '';
+          }}
+        >
+          <option value="">Add test signal</option>
+          {#each SIGNALS as signal}<option value={signal}>{signal}</option>{/each}
+        </select>
+        <p>
+          {app.project.reference
+            ? 'Stereo plays your stereo mix.'
+            : 'Without a stereo mix, Stereo plays the sounds at these levels with nothing placed.'}
+        </p>
+      </li>
     </ul>
 
-    <aside>
-      <button class="master" onclick={() => (app.screen = 'master')}>
-        <b>Master</b>
-        <small>Room, limiter, meters, export</small>
-      </button>
-      <FileButton label="Add sounds" multiple testid="add-sounds" onfiles={addSounds} />
-      <FileButton
-        label={app.project.reference ? 'Replace stereo mix' : 'Add stereo mix'}
-        testid="add-mix"
-        onfiles={setReference}
-      />
-      <select
-        aria-label="Add a test signal"
-        value=""
-        onchange={(e) => {
-          if (e.currentTarget.value) void addSignal(e.currentTarget.value as Signal);
-          e.currentTarget.value = '';
-        }}
-      >
-        <option value="">Add test signal</option>
-        {#each SIGNALS as signal}<option value={signal}>{signal}</option>{/each}
-      </select>
-      <p>
-        {app.project.reference
-          ? 'Stereo plays your stereo mix.'
-          : 'Without a stereo mix, Stereo plays the sounds at these levels with nothing placed.'}
-      </p>
-      <Reasons />
-    </aside>
+    <section class="strip phones" aria-label="Headphones">
+      <button class="master" aria-label="Master: room, limiter, meters and export" onclick={() => (app.screen = 'master')}>Master</button>
+      <div class="side"><Switch /></div>
+      <div class="mark"><Transport compact /></div>
+      {@render channel('out', {
+        db: app.monitor.db,
+        label: 'Headphone level',
+        // Nothing above unity: there is nothing over full scale to give.
+        ceiling: 0,
+        set: (db) => setMonitor({ db }),
+      })}
+      <div class="ms">
+        <button aria-pressed={app.monitor.dim} onclick={() => setMonitor({ dim: !app.monitor.dim })}>Dim</button>
+        <button aria-pressed={app.monitor.mono} onclick={() => setMonitor({ mono: !app.monitor.mono })}>Mono</button>
+        <button aria-label="Undo" disabled={!app.undoable} onclick={undo}>↶</button>
+      </div>
+      {@render plate('Headphones', '#ffb000', app.monitor.db, null)}
+    </section>
   </div>
+
+  {#if inserts !== null && app.project.sounds[inserts]}
+    <InsertsDialog index={inserts} onclose={() => (inserts = null)} />
+  {/if}
+  {#if details !== null && app.project.sounds[details]}
+    <SoundDialog index={details} onclose={() => (details = null)} />
+  {/if}
+  {#if grouped !== null}
+    <GroupDialog id={grouped} onclose={() => (grouped = null)} />
+  {/if}
+  {#if why}
+    <dialog class="why" {@attach (d: HTMLDialogElement) => d.showModal()} onclose={() => (why = false)} aria-label="Reasons">
+      <Reasons />
+      <button class="primary" onclick={() => (why = false)}>Done</button>
+    </dialog>
+  {/if}
 {/if}
 
 <style>
   .console {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 204px;
+    grid-template-columns: minmax(0, 1fr) 124px;
     height: 100%;
   }
-  .strips {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    align-content: start;
-    gap: 6px;
-    margin: 0;
-    padding: 8px 10px;
-    overflow-y: auto;
-    list-style: none;
-  }
-  li {
-    padding: 6px 8px 2px;
-    background: linear-gradient(#2a251e, #1f1b16);
-    border-radius: 8px;
-    box-shadow: inset 0 1px 0 #4a4238, 0 2px 4px #000;
-  }
-  .head,
-  .choices,
-  .level {
+  .bank {
     display: flex;
-    align-items: center;
-    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: auto hidden;
+    list-style: none;
+    scroll-snap-type: x proximity;
+    background: #1a1612;
   }
-  .number {
+  .strip {
+    display: flex;
+    flex: 0 0 82px;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    background: linear-gradient(90deg, #332d26, #26211b 40%, #211c17);
+    border-right: 1px solid #0a0807;
+    box-shadow: inset 1px 0 0 #4a4238;
+    scroll-snap-align: start;
+  }
+  .group {
+    background: linear-gradient(90deg, #3b3126, #2c241b 40%, #261f18);
+  }
+  .strip button,
+  .strip select {
+    min-width: 0;
+  }
+  /* The slots are one control, so that it is big enough to touch. */
+  .slots {
+    display: flex;
+    flex: 0 1 107px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 3px;
+    height: 107px;
+    min-height: 45px;
+    padding: 4px 5px 0;
+    overflow: hidden;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .slot {
+    flex: none;
+    height: 23px;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 23px;
+    white-space: nowrap;
+    text-align: center;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 #ffffff2e, 0 1px 3px #000;
+  }
+  .slot.off {
+    opacity: 0.45;
+  }
+  .slot.empty,
+  .slot.more {
+    background: #14110d;
+    box-shadow: inset 0 1px 3px #000;
+  }
+  .place {
+    position: relative;
     display: flex;
     flex: none;
+    justify-content: center;
+    height: 58px;
+    padding-top: 2px;
+  }
+  .why {
+    position: absolute;
+    top: 0;
+    right: -2px;
+    width: 40px;
+    height: 40px;
+    padding: 0 0 14px 14px;
+    color: var(--amber);
+    background: radial-gradient(circle at 68% 32%, #14110d 11px, #ffb000 12px, transparent 13px);
+    border: 0;
+    box-shadow: none;
+  }
+  .count,
+  .in {
+    box-sizing: border-box;
+    min-height: 56px;
+    display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 36px;
+    width: 56px;
+    height: 56px;
+    font-size: 20px;
     font-weight: 700;
-    color: #17100a;
-    border-radius: 4px;
+    color: #ffc46b;
+    background: #17130f;
+    border: 1px solid #4a4238;
+    border-radius: 50%;
+    box-shadow: inset 0 2px 5px #000;
   }
-  .name {
-    display: flex;
+  .count[aria-expanded='true'] {
+    color: #1a1208;
+    background: var(--amber);
+  }
+  .in {
     flex-direction: column;
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
+    line-height: 18px;
   }
-  .name small {
-    font-size: 13px;
-    color: var(--muted);
+  .in small {
+    font-size: 12px;
   }
-  .choices {
-    margin-top: 5px;
-  }
-  .choices select {
-    flex: 1;
-    min-width: 0;
-  }
-  .choices select:first-child {
-    flex: 0 0 6.5em;
-  }
-  .level input {
-    flex: 1;
-    min-width: 0;
-  }
-  .level span {
-    width: 8ch;
-    text-align: right;
+  .mode {
+    flex: none;
+    height: 40px;
+    min-height: 40px;
+    margin: 0;
+    padding: 0;
     font-size: 14px;
-    color: var(--muted);
+    text-align: center;
+    text-align-last: center;
+    color: #ffc46b;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    appearance: none;
   }
-  aside {
+  .mode option {
+    background: #2a251e;
+  }
+  .label {
+    line-height: 40px;
+  }
+  .travel {
     display: flex;
+    flex: 1;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 2px 0 4px;
+  }
+  .meter {
+    width: 9px;
+    margin: 4px 0;
+    background: repeating-linear-gradient(#14110d 0 3px, transparent 3px 6px), #2b261f;
+  }
+  .meter i {
+    display: block;
+    height: 100%;
+    background: repeating-linear-gradient(transparent 0 2px, #0000 2px 3px, transparent 3px),
+      linear-gradient(#ff7a5c 0 4%, #ffb000 4% 16%, #c9cf7a 16%);
+    mask: repeating-linear-gradient(#000 0 3px, transparent 3px 6px);
+    clip-path: inset(100% 0 0 0);
+  }
+  .ms {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    gap: 2px;
+    padding-bottom: 2px;
+  }
+  .ms button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .strip .plate {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    justify-content: center;
+    height: 40px;
+    padding: 0 2px;
+    color: #17100a;
+    text-align: center;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .plate b {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 15px;
+    line-height: 19px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .plate span {
+    font-size: 13px;
+    line-height: 15px;
+  }
+  .add {
+    display: flex;
+    flex: 0 0 172px;
     flex-direction: column;
     gap: 6px;
     min-height: 0;
-    padding: 8px 10px 8px 14px;
+    padding: 8px 10px;
     overflow-y: auto;
-    background: linear-gradient(90deg, #0b0907, #2a251e 8px, #211d18);
   }
-  aside > :global(*) {
+  .add > :global(*) {
     flex: none;
   }
-  .master {
-    flex-direction: column;
-    height: 48px;
-    line-height: 1.2;
-  }
-  .master small {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--muted);
-  }
-  p {
+  .add p {
     margin: 0;
     font-size: 13px;
     color: var(--muted);
+  }
+  .phones {
+    border-left: 3px solid #0a0807;
+  }
+  .master {
+    flex: none;
+    height: 40px;
+    margin: 3px 5px 2px;
+  }
+  .side {
+    display: flex;
+    flex: none;
+    justify-content: center;
+  }
+  .mark {
+    display: flex;
+    flex: none;
+    justify-content: center;
+  }
+  dialog.why {
+    width: 320px;
+  }
+  dialog.why button {
+    display: flex;
+    margin: 8px 0 0 auto;
   }
 </style>

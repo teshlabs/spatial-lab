@@ -282,7 +282,7 @@ static void distance(Engine& e) {
 
 // A sound's level is its own, after its level setting, wherever it is placed.
 static void levels(Engine& e) {
-  float l[kBlock], r[kBlock], out[Engine::kMaxSources];
+  float l[kBlock], r[kBlock], out[Engine::kLevels];
   e.reset();
   SourceParams p;
   p.gain = 0.5f;
@@ -298,6 +298,18 @@ static void levels(Engine& e) {
     expect(std::fabs(out[0] - 0.4f) < 1e-3f, "a level is the highest sample since it was last asked");
     expect(out[1] == 0, "a sound that is not there has no level");
   }
+  expect(out[Engine::kMaxSources] == 0, "nothing comes back from a reverb nothing is sent to");
+  FxSlot send;
+  send.type = int(Fx::Reverb);
+  e.setEffects(0, &send, 1);
+  for (int block = 0; block < 40; ++block) {
+    for (int i = 0; i < kBlock; ++i) e.input(0, 0)[i] = block < 2 ? 0.5f : 0.f;
+    e.process(l, r);
+  }
+  e.takeLevels(out);
+  expect(out[Engine::kMaxSources] > 0.01f, "the reverb's output has a level");
+  e.setEffects(0, nullptr, 0);
+  e.removeSource(0);
   e.takeLevels(out);
   expect(out[0] == 0, "asking takes the level away");
 }
@@ -314,7 +326,7 @@ static void noAllocation(Engine& e) {
   for (int b = 0; b < 200; ++b) {
     e.setSource(b % 32, 1 + (b % 32) % 2, at(float(b), 10, Mode(b % 4), 2));
     e.process(l, r);
-    float out[Engine::kMaxSources];
+    float out[Engine::kLevels];
     e.takeLevels(out);
   }
   near("allocations while processing", double(allocations - before), 0, 0);

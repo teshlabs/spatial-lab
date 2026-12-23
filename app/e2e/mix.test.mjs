@@ -1,7 +1,7 @@
 // Balances on the Mix screen, compares Stereo with Space at matched loudness, keeps and
 // recalls mixes, and undoes.
 import assert from 'node:assert/strict';
-import { newSong, saved, screen } from './app.mjs';
+import { newSong, saved, screen, setLevel } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 /** Two fingers down and up together, through the browser's own touch handling. */
@@ -58,7 +58,7 @@ export default async function ({ page, size, shot }) {
     await screen(page, 'Console');
   };
   await snapshot('Snapshot A, empty');
-  await page.getByLabel('Level of Vox').fill('-9');
+  await setLevel(page, 'Vox', -9);
   await page.getByRole('button', { name: 'Mute Keys' }).click();
   await page.getByLabel('Mode of Vox').selectOption('room');
   await snapshot('Snapshot B, empty');
@@ -83,7 +83,7 @@ export default async function ({ page, size, shot }) {
   assert.ok(project.sounds.every((s) => !s.solo));
 
   // Two fingers undo, and the finger that lands on a button does not press it.
-  await page.getByLabel('Level of Keys').fill('-20');
+  await setLevel(page, 'Keys', -20);
   const keys = () => saved(page).then((p) => p.sounds.find((s) => s.name === 'Keys'));
   assert.equal((await keys()).gainDb, -20);
   if (size.mouse) await page.keyboard.press('z');
@@ -96,13 +96,15 @@ export default async function ({ page, size, shot }) {
   assert.equal(project.sounds.find((s) => s.name === 'Vox').mute, false, 'and nothing was pressed');
 
   // Say why, then save the decision file.
-  await page.getByLabel('Level of Keys').fill('-6');
+  await setLevel(page, 'Keys', -6);
+  await page.getByRole('button', { name: 'Why did you change Keys?' }).click();
   await page.getByRole('button', { name: 'Clearer' }).click();
   await page.getByRole('button', { name: 'Space for vox' }).click();
   await page.getByRole('button', { name: 'Note', exact: true }).click();
   await page.getByLabel('Note about Keys').fill('under the voice');
   await page.getByLabel('Note about Keys').press('Enter');
   await shot('reasons');
+  await page.getByRole('dialog', { name: 'Reasons' }).getByRole('button', { name: 'Done' }).click();
   await screen(page, 'Master');
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save decision file' }).click();
@@ -134,7 +136,7 @@ export default async function ({ page, size, shot }) {
 
   // Saved by itself: still there after a reload.
   await screen(page, 'Console');
-  await page.getByLabel('Level of Vox').fill('-60');
+  await setLevel(page, 'Vox', -200);
   await page.getByText('off', { exact: true }).waitFor();
   await saved(page);
   await page.reload();

@@ -1,0 +1,162 @@
+// The console: groups, the effects on a strip, the dial, the meters and what Dim and Mono do to
+// the headphones.
+import assert from 'node:assert/strict';
+import { newSong, saved, screen, setLevel } from './app.mjs';
+import { file, tone, wav } from './wav.mjs';
+
+/** Keeps hold of the gain nodes the app makes, so that what leaves the headphones can be read. */
+const watchGains = () => {
+  const make = BaseAudioContext.prototype.createGain;
+  window.gains = [];
+  BaseAudioContext.prototype.createGain = function () {
+    const node = make.call(this);
+    window.gains.push(node);
+    return node;
+  };
+};
+
+export default async function ({ page, context, size, shot }) {
+  await page.addInitScript(watchGains);
+  await page.reload();
+  await newSong(page, [
+    file('kick.wav', wav({ frames: 48000 * 12, sample: tone(90, 0.3) })),
+    file('snare.wav', wav({ frames: 48000 * 12, sample: tone(330, 0.1) })),
+    file('vox.wav', wav({ frames: 48000 * 12, sample: tone(1000, 0.1) })),
+  ]);
+  await screen(page, 'Console');
+  const sound = async (name) => (await saved(page)).sounds.find((s) => s.name === name);
+  const groups = async () => (await saved(page)).groups;
+  const strip = (name) => page.getByTestId('sound').filter({ has: page.getByRole('button', { name: `Mute ${name}`, exact: true }) });
+
+  // Two sounds go into a new group, which stands for them until opened.
+  for (const [name, to] of [['Kick', 'new'], ['Snare', { label: 'Group 1' }]]) {
+    await strip(name).locator('.plate').click();
+    const sheet = page.getByRole('dialog', { name: /^Sound/ });
+    await sheet.getByLabel(`Group of ${name}`).selectOption(to);
+    await sheet.getByRole('button', { name: 'Done' }).click();
+  }
+  assert.equal(await page.getByTestId('sound').count(), 1, 'the members are folded away');
+  assert.equal((await groups()).length, 1);
+  await setLevel(page, 'Group 1', -12);
+  assert.equal((await groups())[0].gainDb, -12);
+  await page.getByRole('button', { name: 'Group 1: 2 objects' }).click();
+  assert.equal(await page.getByTestId('sound').count(), 3);
+  await page.getByRole('button', { name: 'Mute Group 1' }).click();
+  assert.equal((await groups())[0].mute, true);
+  await page.getByRole('button', { name: 'Mute Group 1' }).click();
+
+  // The effects sheet: add, reorder, switch off, replace, copy and remove.
+  await page.getByRole('button', { name: /^Effects on Vox/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Effects on Vox' });
+  const order = async (name = 'Vox') => (await sound(name)).effects.map((e) => `${e.type}${e.on ? '' : ' off'}`);
+  for (const type of ['reverb', 'eq', 'compressor']) await sheet.getByLabel('Add effect to Vox').selectOption(type);
+  assert.deepEqual(await order(), ['eq', 'compressor', 'reverb']);
+  await sheet.getByRole('button', { name: 'Move Compressor earlier' }).click();
+  await sheet.getByRole('button', { name: 'EQ on' }).click();
+  assert.deepEqual(await order(), ['compressor', 'eq off', 'reverb']);
+  await sheet.getByLabel('Replace EQ').selectOption('saturator');
+  assert.deepEqual(await order(), ['compressor', 'saturator', 'reverb']);
+  await sheet.getByLabel('Copy Compressor to').selectOption({ label: '1 Kick' });
+  assert.deepEqual(await order('Kick'), ['compressor']);
+  await sheet.getByRole('button', { name: 'Remove Saturation' }).click();
+  assert.deepEqual(await order(), ['compressor', 'reverb']);
+  await shot('inserts');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  assert.match(await page.getByRole('button', { name: /^Effects on Vox/ }).getAttribute('aria-label'), /Compressor, Space reverb/);
+
+  // The dial turns a sound round the head, and a tap on it goes to the Stage.
+  const dial = page.getByRole('button', { name: /^Place of Vox/ });
+  const box = await dial.boundingBox();
+  const centre = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(centre[0], centre[1] - box.height * 0.36);
+  await page.mouse.down();
+  await page.mouse.move(centre[0] - box.width * 0.36, centre[1], { steps: 8 });
+  await page.mouse.up();
+  assert.ok(Math.abs((await sound('Vox')).azimuth - 90) <= 3, `turned to ${(await sound('Vox')).azimuth}`);
+  assert.equal(await page.getByTestId('space').count(), 0, 'a drag stays on the console');
+
+  // The headphone cap stops at unity, and both it and the level say so.
+  const phones = page.getByLabel('Headphone level');
+  await phones.fill('1000');
+  assert.equal(await phones.inputValue(), '750');
+
+  // Meters move while it plays, the return's with them.
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.waitForFunction(() => {
+    const full = (key) => 100 - parseFloat(document.querySelector(`[data-meter="${key}"]`)?.style.clipPath.slice(6) ?? '100');
+    return full('2') > 30 && full('return') > 5 && full('out') > 30;
+  }, null, { timeout: 10000 });
+  await shot('console');
+
+  // What leaves the headphones: Vox alone, to the left, so the ears differ until Mono.
+  await page.getByRole('button', { name: 'Solo Vox' }).click();
+  await page.evaluate(() => {
+    // The app's one gain node is the headphones'; what comes out of it is what is heard.
+    const [monitor] = window.gains;
+    const context = monitor.context;
+    const split = context.createChannelSplitter(2);
+    // As the speakers would take it: two channels, a single one going to both.
+    const output = context.createGain();
+    output.channelCount = 2;
+    output.channelCountMode = 'explicit';
+    monitor.connect(output).connect(split);
+    window.ears = [0, 1].map((ear) => {
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 4096;
+      split.connect(analyser, ear);
+      return analyser;
+    });
+  });
+  const ears = async () => {
+    await page.waitForTimeout(500);
+    return page.evaluate(() => window.ears.map((analyser) => {
+      const data = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(data);
+      return 20 * Math.log10(Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length) + 1e-9);
+    }));
+  };
+  const open = await ears();
+  assert.ok(open[0] - open[1] > 3, `left is louder: ${open}`);
+  await page.getByRole('button', { name: 'Mono' }).click();
+  const mono = await ears();
+  assert.ok(Math.abs(mono[0] - mono[1]) < 0.01, `both ears the same: ${mono}`);
+  await page.getByRole('button', { name: 'Mono' }).click();
+  await page.getByRole('button', { name: 'Dim' }).click();
+  const dim = await ears();
+  assert.ok(Math.abs(open[0] - dim[0] - 20) < 1.5, `20 dB down: ${open[0]} to ${dim[0]}`);
+  const fed = Number(await page.getByTestId('transport').getAttribute('data-peak'));
+  assert.ok(fed > -30, 'what the engine makes is not turned down');
+  await page.getByRole('button', { name: 'Dim' }).click();
+  await page.getByRole('button', { name: 'Pause' }).click();
+
+  // Ungrouping keeps the sounds.
+  await page.getByRole('button', { name: /^Group 1/ }).last().click();
+  await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Ungroup' }).click();
+  assert.equal((await groups()).length, 0);
+  assert.equal(await page.getByTestId('sound').count(), 3);
+
+  // With more strips than fit, a finger swipes along them without moving a fader.
+  if (!size.mouse) {
+    for (let i = 0; i < 7; i++) {
+      await page.getByLabel('Add a test signal').selectOption('pink noise');
+      await page.getByTestId('sound').nth(3 + i).waitFor({ state: 'attached' });
+    }
+    const bank = page.getByRole('list', { name: 'Channels' });
+    await bank.evaluate((list) => (list.scrollLeft = 0));
+    const levels = () => saved(page).then((p) => p.sounds.map((s) => s.gainDb));
+    const before = await levels();
+    const box = await dial.boundingBox();
+    const touch = await context.newCDPSession(page);
+    const at = (x) => [{ x, y: box.y + box.height * 1.5 }];
+    const from = size.width * 0.75;
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
+    for (let i = 1; i <= 10; i++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from - i * 30) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForFunction(() => document.querySelector('[aria-label=Channels]').scrollLeft > 100);
+    assert.deepEqual(await levels(), before);
+    await bank.evaluate((list) => (list.scrollLeft = 0));
+  }
+
+  await dial.click();
+  await page.getByTestId('space').waitFor();
+}

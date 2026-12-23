@@ -59,7 +59,7 @@
 <svelte:window onkeydown={keys} onclick={letGo} />
 
 {#if app.project}
-  <div class="shell" {@attach undoTap(undo)}>
+  <div class={['shell', { desk: app.screen === 'console' }]} {@attach undoTap(undo)}>
     <div class="wood">
       <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
       <nav aria-label="Screens">
@@ -89,45 +89,48 @@
       </nav>
     </div>
 
-    <header class="bar">
-      <div class="title">
-        <input
-          aria-label="Song name"
-          value={app.project.name}
-          onchange={(e) => edit((p) => (p.name = e.currentTarget.value.trim() || p.name))}
-        />
-        <small>{count}{app.project.key ? `, ${app.project.key}` : ''}</small>
-      </div>
-      <div class="clock">
-        <div class="seek">
-          <span class="time">{clock(app.transport.frame)}</span>
-          <i style:width="{92 * Math.min(1, app.transport.frame / Math.max(1, length()))}px"></i>
+    <!-- The console has the transport among its strips, and the whole height for them. -->
+    {#if app.screen !== 'console'}
+      <header class="bar">
+        <div class="title">
           <input
-            type="range"
-            aria-label="Position"
-            min="0"
-            max={length()}
-            value={app.transport.frame}
-            oninput={(e) => {
-              app.transport.frame = Number(e.currentTarget.value);
-              player.seek(app.transport.frame);
-            }}
+            aria-label="Song name"
+            value={app.project.name}
+            onchange={(e) => edit((p) => (p.name = e.currentTarget.value.trim() || p.name))}
           />
+          <small>{count}{app.project.key ? `, ${app.project.key}` : ''}</small>
         </div>
-        <button class="tempo" aria-label="Tempo and key" onclick={() => (timing = true)}>
-          {#if tempo?.bpm}
-            <span>bar {barAt({ ...tempo, bpm: tempo.bpm }, app.transport.frame)}</span><span>{tempo.bpm} BPM</span>
-          {:else}
-            <span>of {seconds(length())}</span><span>Set tempo</span>
-          {/if}
-        </button>
-      </div>
-      <div class="centre"><Transport /></div>
-      <button class="undo" aria-label="Undo" disabled={!app.undoable} onclick={undo}>Undo</button>
-      <button class="loop" aria-pressed={app.project.loop.on} onclick={loop}>Loop</button>
-      <Loudness />
-      <Switch />
-    </header>
+        <div class="clock">
+          <div class="seek">
+            <span class="time">{clock(app.transport.frame)}</span>
+            <i style:width="{92 * Math.min(1, app.transport.frame / Math.max(1, length()))}px"></i>
+            <input
+              type="range"
+              aria-label="Position"
+              min="0"
+              max={length()}
+              value={app.transport.frame}
+              oninput={(e) => {
+                app.transport.frame = Number(e.currentTarget.value);
+                player.seek(app.transport.frame);
+              }}
+            />
+          </div>
+          <button class="tempo" aria-label="Tempo and key" onclick={() => (timing = true)}>
+            {#if tempo?.bpm}
+              <span>bar {barAt({ ...tempo, bpm: tempo.bpm }, app.transport.frame)}</span><span>{tempo.bpm} BPM</span>
+            {:else}
+              <span>of {seconds(length())}</span><span>Set tempo</span>
+            {/if}
+          </button>
+        </div>
+        <div class="centre"><Transport /></div>
+        <button class="undo" aria-label="Undo" disabled={!app.undoable} onclick={undo}>Undo</button>
+        <button class="loop" aria-pressed={app.project.loop.on} onclick={loop}>Loop</button>
+        <Loudness />
+        <Switch />
+      </header>
+    {/if}
 
     <main>
       {#if app.screen === 'session'}<Session />
@@ -315,6 +318,9 @@
     margin-left: auto;
     width: 52px;
     padding: 0;
+  }
+  .desk main {
+    grid-row: 1 / 3;
   }
   main {
     min-width: 0;

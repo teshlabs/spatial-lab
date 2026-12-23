@@ -1,4 +1,5 @@
 // The steps most tests share.
+import { toTravel } from '../src/console/fader.ts';
 
 export const saved = (page) =>
   page.evaluate(async () => {
@@ -24,6 +25,10 @@ export async function screen(page, name) {
   await nav.getByRole('button', { name: name === 'Master' ? 'Console' : name }).click();
   if (name === 'Master') await page.getByRole('button', { name: /^Master/ }).click();
 }
+
+/** Puts a console fader where it reads this level; anything very low is off. */
+export const setLevel = (page, name, db) =>
+  page.getByLabel(`Level of ${name}`, { exact: true }).fill(String(Math.round(toTravel(db) * 1000)));
 
 export const pick = (page, sound) => page.getByRole('list', { name: 'Objects' }).getByRole('button', { name: sound }).click();
 
