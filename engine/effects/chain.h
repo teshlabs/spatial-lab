@@ -165,7 +165,7 @@ class Chain {
       case Fx::Cut: for (int c = 0; c < 2; ++c) { lowCut_[c].clear(); highCut_[c].clear(); } break;
       case Fx::Compressor: comp_.fast = comp_.slow = comp_.lastOut = 0; break;
       case Fx::Saturator:
-        for (int c = 0; c < 2; ++c) { sat_[c].x1 = 0; over_[c].clear(); dry_[c].clear(); }
+        for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); }
         break;
       default: break;
     }
