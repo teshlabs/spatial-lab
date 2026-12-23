@@ -51,7 +51,9 @@ class CheckProcessor extends AudioWorkletProcessor {
     // The first second is thrown away while the engine warms up.
     if (++this.blocks === 375) this.timer.clear();
     // Sent seldom, because every copy is memory the audio thread must later tidy up.
-    if (this.blocks % 750 === 0) this.port.postMessage(this.timer.timing);
+    if (this.blocks % 750 === 0) {
+      this.port.postMessage({ timing: this.timer.timing, lateMisses: this.late?.misses ?? -1 });
+    }
     return true;
   }
 }

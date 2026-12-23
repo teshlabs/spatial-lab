@@ -1,6 +1,10 @@
 // The late part of the room's tail, worked out on a thread of its own and passed through shared
 // memory. The audio thread writes the room's input block by block and reads the tail back 3072
 // samples later. It never waits: a piece that is not ready in time is faded out, and back in.
+//
+// Browsers may render several blocks at once and then pause, so the worker is given as long as
+// it can have: the piece after the one playing is only looked for in that one's last two blocks,
+// which is where the fade out goes if it is not there.
 import { BLOCK, type Exports } from './engine.ts';
 
 export const LATE_BLOCK = 1024;
@@ -36,10 +40,7 @@ export class LateReader {
   private readonly bus: Float32Array;
   private readonly late: readonly Float32Array[];
   private block = 0;
-  private from = 1;
-  private target = 1;
-  private ready = false;
-  private whole = true;
+  private gain = 1;
   /** Times the tail has had to be faded out because it was not ready. */
   misses = 0;
 
@@ -53,8 +54,7 @@ export class LateReader {
   /** Call with the engine's reset: what was heard before is forgotten. */
   restart(): void {
     this.block = 0;
-    this.from = this.target = 1;
-    this.whole = true;
+    this.gain = 1;
     const { control } = this.shared;
     Atomics.store(control, WRITTEN, 0);
     Atomics.add(control, EPOCH, 1);
@@ -72,25 +72,23 @@ export class LateReader {
     const chunk = Math.floor(at / LATE_BLOCK);
     const offset = at % LATE_BLOCK;
     const { control, output } = this.shared;
-    if (offset === 0) {
-      const current = Atomics.load(control, ACK) === Atomics.load(control, EPOCH);
-      const done = current ? Atomics.load(control, DONE) : 0;
-      // The next piece should be ready by now too. If it is not, this one is faded out ahead
-      // of the gap, and the tail comes back the same way.
-      this.ready = done > chunk;
-      const next = done > chunk + 1;
-      this.from = this.ready ? this.target : 0;
-      this.target = this.ready && next ? 1 : 0;
-      if (this.target === 0 && this.whole) this.misses++;
-      this.whole = this.target === 1;
-    }
-    if (!this.ready) return this.silence();
+    const current = Atomics.load(control, ACK) === Atomics.load(control, EPOCH);
+    const done = current ? Atomics.load(control, DONE) : 0;
+    const ready = done > chunk;
+    const last = offset >= LATE_BLOCK - 2 * BLOCK;
+    // Out over two blocks, ahead of the gap, and back in over a whole piece.
+    const from = ready ? this.gain : 0;
+    let to = 0;
+    if (ready && (!last || done > chunk + 1)) to = Math.min(1, from + BLOCK / LATE_BLOCK);
+    else if (ready) to = offset === LATE_BLOCK - BLOCK ? 0 : from / 2;
+    if (this.gain === 1 && to < 1) this.misses++;
+    this.gain = to;
+    if (!ready) return this.silence();
     const slot = (chunk % OUT_CHUNKS) * 2 * LATE_BLOCK;
     for (let ear = 0; ear < 2; ear++) {
       const out = this.late[ear]!;
       for (let i = 0; i < BLOCK; i++) {
-        const gain = this.from + ((this.target - this.from) * (offset + i + 1)) / LATE_BLOCK;
-        out[i] = gain * output[slot + ear * LATE_BLOCK + offset + i]!;
+        out[i] = (from + ((to - from) * (i + 1)) / BLOCK) * output[slot + ear * LATE_BLOCK + offset + i]!;
       }
     }
   }

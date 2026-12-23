@@ -11,6 +11,8 @@ export interface Progress extends Summary {
   /** Gaps in the sound, as the browser or the clocks report them. */
   dropouts: number;
   precise: boolean;
+  /** Pieces of the room's late tail that were not ready, or -1 without a thread for it. */
+  lateMisses: number;
 }
 
 export interface Result extends Progress {
@@ -47,7 +49,8 @@ export async function runCheck(
     processorOptions: { wasm, filters, short, clock, late: late?.memory ?? null },
   });
   let timing = new Timing();
-  node.port.onmessage = (e) => (timing = e.data);
+  let lateMisses = late ? 0 : -1;
+  node.port.onmessage = (e: MessageEvent<{ timing: Timing; lateMisses: number }>) => ({ timing, lateMisses } = e.data);
   node.connect(context.destination);
 
   // Keeping the screen on stops the phone from slowing the page down.
@@ -69,7 +72,7 @@ export async function runCheck(
     const dropouts = stats
       ? Math.max(0, stats.underrunEvents - Math.max(0, underrunsAtStart))
       : lag > 0.25 ? Math.ceil(lag / 0.25) : 0;
-    return { ...summarise(timing), seconds: elapsed, dropouts, precise };
+    return { ...summarise(timing), seconds: elapsed, dropouts, precise, lateMisses };
   };
 
   const close = (result: Result | null) => {

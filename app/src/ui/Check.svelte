@@ -52,7 +52,8 @@
       `Engine check ${result.verdict.toUpperCase()}, ${result.short ? 'short filters' : 'full room'}, ` +
         `${clockTime(result.seconds)}\naverage ${ms(result.averageMs)}, 99.9% ${result.precise ? ms(result.slowMs) : 'n/a'}, ` +
         `worst ${result.precise ? ms(result.worstMs) : 'n/a'}\nblocks over budget ${result.over} of ${result.blocks}, ` +
-        `dropouts ${result.dropouts}\n${result.device}`,
+        `dropouts ${result.dropouts}, late tail pieces ${result.lateMisses < 0 ? 'no second thread' : result.lateMisses}\n` +
+        result.device,
   );
 </script>
 
@@ -104,6 +105,10 @@
       <dd>{shown.over} of {shown.blocks}</dd>
       <dt>Gaps in the sound</dt>
       <dd>{shown.dropouts}</dd>
+      {#if shown.lateMisses >= 0}
+        <dt>Room tail pieces that came late</dt>
+        <dd>{shown.lateMisses}</dd>
+      {/if}
     </dl>
   {/if}
 

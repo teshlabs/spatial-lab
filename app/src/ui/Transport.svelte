@@ -57,8 +57,9 @@
       {/if}
     </p>
   {/if}
-  {#if app.transport.lateMisses > 0}
-    <p class="full" role="status">The end of the room's tail was not ready {app.transport.lateMisses === 1 ? 'once' : `${app.transport.lateMisses} times`} and was faded out.</p>
+  <!-- One or two late pieces, such as at a start, pass unnoticed. -->
+  {#if app.transport.lateMisses > 2}
+    <p class="full" role="status">The end of the room's tail has been late {app.transport.lateMisses} times and was faded out.</p>
   {/if}
   {#if app.transport.overflow > 0}
     <p class="full" role="status">
