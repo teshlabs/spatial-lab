@@ -1,11 +1,11 @@
 <script lang="ts">
   // Sections, the loop, clips and the open lane, drawn on one canvas. Only what is on screen is
   // drawn, from the peaks kept beside each recording.
+  import { isMoving, whereAt } from '../steer.svelte.ts';
   import { onMount } from 'svelte';
   import { valueAt, type Point } from '../automation.ts';
   import { RATE } from '../audio/engine.ts';
   import { fadeAt } from '../audio/compose.ts';
-  import { pathAt } from '../motion.ts';
   import { dbToGain, songFrames, type Clip, type Sound } from '../project.ts';
   import { laneRange, laneText, laneValue, trackRows } from '../session/lanes.ts';
   import { onPeaks, peaksOf } from '../session/load-peaks.ts';
@@ -408,15 +408,15 @@
       if (to < 0 || from > width) continue;
       box(g, from, to, y + 3, h - 6, s.colour, view.clip === clip.id);
       wave(g, from, to, y + h / 2, h / 2 - 6, s.colour, (px) => level(s, clip, px));
-      if (s.motion?.length) movement(g, s, from, to, y, h);
+      if (isMoving(s)) movement(g, s, from, to, y, h);
     }
   }
 
-  /** The angle of a recorded movement, dotted across the clips it moves: left is up. */
+  /** The angle of a movement, dotted across the clips it moves: left is up. */
   function movement(g: CanvasRenderingContext2D, s: Sound, from: number, to: number, y: number, h: number) {
     g.beginPath();
     for (let px = Math.max(0, from); px <= Math.min(width, to); px += 4) {
-      const [mx, my] = pathAt(s.motion!, frameAt(px) / RATE, s.through);
+      const [mx, my] = whereAt(project, s, frameAt(px));
       g.lineTo(px, y + h / 2 - (Math.atan2(my, mx) / Math.PI) * (h / 2 - 7));
     }
     g.setLineDash([1, 4]);

@@ -10,6 +10,7 @@
   import Loudness from './Loudness.svelte';
   import Rack from './Rack.svelte';
   import Session from './Session.svelte';
+  import Motion from './Motion.svelte';
   import Stage from './Stage.svelte';
   import TempoDialog from './TempoDialog.svelte';
   import Switch from './Switch.svelte';
@@ -59,13 +60,13 @@
 <svelte:window onkeydown={keys} onclick={letGo} />
 
 {#if app.project}
-  <div class={['shell', { desk: app.screen === 'console' }]} {@attach undoTap(undo)}>
+  <div class={['shell', { desk: app.screen === 'console' || app.screen === 'motion' }]} {@attach undoTap(undo)}>
     <div class="wood">
       <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
       <nav aria-label="Screens">
         {#each SCREENS as screen}
           <button
-            aria-current={app.screen === screen || (screen === 'console' && app.screen === 'master')}
+            aria-current={app.screen === screen || (screen === 'console' && app.screen === 'master') || (screen === 'stage' && app.screen === 'motion')}
             onclick={() => {
               app.screen = screen;
               app.face = null;
@@ -89,8 +90,8 @@
       </nav>
     </div>
 
-    <!-- The console has the transport among its strips, and the whole height for them. -->
-    {#if app.screen !== 'console'}
+    <!-- The console and Motion have their own bars, and the whole height. -->
+    {#if app.screen !== 'console' && app.screen !== 'motion'}
       <header class="bar">
         <div class="title">
           <input
@@ -136,6 +137,7 @@
       {#if app.screen === 'session'}<Session />
       {:else if app.screen === 'stage'}<Stage />
       {:else if app.screen === 'console'}<Console />
+      {:else if app.screen === 'motion'}<Motion />
       {:else if app.screen === 'rack'}<Rack />
       {:else}<Master />{/if}
     </main>

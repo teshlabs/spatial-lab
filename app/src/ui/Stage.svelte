@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { hasLane, hint, letGo, shown, steer, steerAll } from '../steer.svelte.ts';
+  import { hasLane, hint, letGo, shown, steer, steerAll, whereAt } from '../steer.svelte.ts';
+  import { movementOf } from '../movement.ts';
   import { onMount } from 'svelte';
   import { LAYOUTS, MODES, RATE, type Layout, type Mode } from '../audio/engine.ts';
   import { describe, FARTHEST, fromXyz, NEAREST, pathAt, shift, simplify, smooth, stretch, toXyz, type MotionPoint, type Spot } from '../motion.ts';
@@ -30,11 +31,11 @@
   const meters = new Meters();
   const heard = new Float32Array(SECTORS);
 
-  /** Where a sound is now: on its path at this moment, or where it was put. */
+  const inMovement = (s: Sound) => movementOf(app.project!.movements, s.id);
+
+  /** Where a sound is now: the finger has one being dragged; a playing one is where it has got to. */
   function xyzNow(s: Sound): Vec {
-    if (s.motion?.length) return pathAt(s.motion, player.heardFrame() / RATE, s.through);
-    const at = (control: string) => shown(app.project!, s.id, control, app.transport.frame);
-    return toXyz({ azimuth: at('azimuth'), elevation: at('elevation'), distance: at('distance') });
+    return whereAt(app.project!, s, app.transport.playing ? player.heardFrame() : app.transport.frame);
   }
 
   const reach = () => planReach(width, height);
@@ -154,6 +155,7 @@
     const i = hit(x, y);
     if (i < 0) return;
     app.selected = i;
+    if (inMovement(sounds[i]!)) return hint(`${sounds[i]!.name} travels in Motion. Change its path there.`);
     gesture++;
     canvas!.setPointerCapture(event.pointerId);
     const s = sounds[i]!;
@@ -224,6 +226,7 @@
 
   function setElevation(elevation: number) {
     const s = sound!;
+    if (inMovement(s)) return hint(`${s.name} travels in Motion. Change its path there.`);
     const now = fromXyz(...xyzNow(s));
     const from = { start: xyzNow(s), path: s.motion ? $state.snapshot(s.motion) : null, trail: null } as Drag;
     place(index, toXyz({ ...now, elevation }), from, `height:${index}`, 1000);
@@ -295,7 +298,7 @@
     const text = dragged ? `${sounds[dragged.index]!.name}: ${describe(fromXyz(...xyzNow(sounds[dragged.index]!)))}` : '';
     const r = ratio();
     const room = `${width},${height},${r},${app.stage.mode},${view},${fonts}`;
-    const path = sound?.motion;
+    const path = sound && !inMovement(sound) ? sound.motion : null;
     const key = [
       room, index, sound?.name, text,
       path ? path.reduce((sum, p) => sum + p.x * 3 + p.y * 5 + p.z * 7 + p.t, path.length) : '',
@@ -419,6 +422,8 @@
       {#if dry.length}<p class="dry">Dry: {dry.join(', ')}</p>{/if}
       {#if app.recording}
         <p class="hint">Drag {sound.name} while the song plays.</p>
+      {:else if inMovement(sound)}
+        <p class="hint">{sound.name} travels in Motion.</p>
       {:else if sound.motion}
         <div class="paths" role="group" aria-label="Recorded path">
           <button onclick={() => setPath(smooth)}>Smooth</button>
@@ -438,6 +443,7 @@
       <header>
         <h2>{sound.name}</h2>
         <button onclick={() => (app.screen = 'rack')}>Effects</button>
+        <button onclick={() => (app.screen = 'motion')}>Motion</button>
       </header>
       <div class="place">
         <div class="readings" data-testid="where">

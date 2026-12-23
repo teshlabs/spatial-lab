@@ -1,7 +1,9 @@
 // A control moved by hand: where its value goes, what it shows while a lane moves it, and
 // writing the movement into the lane in the touch and latch modes.
 import { valueAt, type Point } from './automation.ts';
-import type { Project } from './project.ts';
+import { travelOf, travelTo, type Movement, type Travel } from './movement.ts';
+import { fromXyz, pathAt, toXyz, type Spot } from './motion.ts';
+import type { Project, Sound } from './project.ts';
 import { laneOf, setPoints } from './session/view.ts';
 import { app, edit, player, transportWatchers } from './state.svelte.ts';
 import { commit } from './write.ts';
@@ -45,11 +47,61 @@ export const hasLane = (p: Project, target: string, control: string): boolean =>
 
 /** What a control reads at a frame: the hand's value, or its lane's while one moves it. */
 export function shown(p: Project, target: string, control: string, frame: number): number {
-  const set = setting(p, target, control)?.get() ?? 0;
+  return laned(p, target, control, setting(p, target, control)?.get() ?? 0, frame);
+}
+
+function laned(p: Project, target: string, control: string, set: number, frame: number): number {
   const lane = laneOf(p, target, control);
   if (!lane?.points.length || app.writing.includes(keyOf(target, control))) return set;
   return valueAt(lane.points, frame, control === 'azimuth' ? 360 : 0);
 }
+
+const travelled = new Float64Array(3);
+
+/**
+ * How each travelling sound goes, as plain objects: reading a movement through the project's
+ * proxies for every sound on every frame costs more than drawing them.
+ */
+const travels = $derived.by(() => {
+  const found = new Map<string, Travel>();
+  const p = app.project;
+  if (!p) return found;
+  for (const m of $state.snapshot(p.movements) as Movement[]) {
+    m.members.forEach((id, who) => found.set(id, travelOf(m, who, p.tempo.beats, p.tempo.bpm)));
+  }
+  return found;
+});
+
+/** The sounds some lane moves. Kept, so that the others are not searched for one on every frame. */
+const withLanes = $derived(new Set(app.project?.lanes.flatMap((l) => (l.points.length ? [l.target] : []))));
+
+/** Where a sound that does not travel is: as put, or as its lanes have it. */
+function stillAt(p: Project, s: Sound, frame: number): Spot {
+  if (!withLanes.has(s.id)) return { azimuth: s.azimuth, elevation: s.elevation, distance: s.distance };
+  const at = (control: 'azimuth' | 'elevation' | 'distance') => laned(p, s.id, control, s[control], frame);
+  return { azimuth: at('azimuth'), elevation: at('elevation'), distance: at('distance') };
+}
+
+/**
+ * Where a sound is at a frame, ahead, left and up in metres: on its movement, on its recorded
+ * path, where its lanes have it, or where it was put.
+ */
+export function whereAt(p: Project, s: Sound, frame: number): [number, number, number] {
+  const travel = travels.get(s.id);
+  if (travel) {
+    travelTo(travel, frame, travelled);
+    return [travelled[0]!, travelled[1]!, travelled[2]!];
+  }
+  if (s.motion?.length) return pathAt(s.motion, frame / RATE, s.through);
+  return toXyz(stillAt(p, s, frame));
+}
+
+/** The same as an angle and a distance. A sound that stays put keeps its own, overhead too. */
+export const spotAt = (p: Project, s: Sound, frame: number): Spot =>
+  isMoving(s) ? fromXyz(...whereAt(p, s, frame)) : stillAt(p, s, frame);
+
+/** Whether something other than the set position says where a sound is. */
+export const isMoving = (s: Sound): boolean => !!s.motion?.length || travels.has(s.id);
 
 let hinting: ReturnType<typeof setTimeout> | undefined;
 

@@ -2,9 +2,7 @@
   // The song's tempo, time signature and key. The tempo draws the grid and steps the snap: no
   // audio is ever moved to fit it.
   import { onMount } from 'svelte';
-  import { songFrames } from '../project.ts';
-  import { loadPeaks } from '../session/load-peaks.ts';
-  import { PEAK_BLOCK } from '../session/peaks.ts';
+  import { songLevels } from '../session/levels.ts';
   import { estimateTempo, Taps } from '../session/tempo.ts';
   import { app, edit } from '../state.svelte.ts';
 
@@ -39,19 +37,7 @@
       sounds = project.sounds;
       from = 'the song';
     }
-    const levels = new Float32Array(Math.ceil(songFrames(project) / PEAK_BLOCK));
-    for (const s of sounds) {
-      for (const clip of s.clips) {
-        const peaks = await loadPeaks(project.id, s.takes.find((t) => t.id === clip.audio)!);
-        const first = Math.ceil(clip.start / PEAK_BLOCK);
-        const end = Math.floor((clip.start + clip.length) / PEAK_BLOCK);
-        for (let i = first; i < end; i++) {
-          const at = clip.offset + i * PEAK_BLOCK - clip.start;
-          levels[i] = Math.max(levels[i]!, peaks.height(at, at + PEAK_BLOCK));
-        }
-      }
-    }
-    heard = estimateTempo(levels);
+    heard = estimateTempo(await songLevels(project, sounds));
   }
 
   function open(dialog: HTMLDialogElement) {

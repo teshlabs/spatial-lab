@@ -3,7 +3,11 @@
 // each new value.
 import type { Engine, SourceSettings } from './audio/engine.ts';
 import { EFFECTS, type Effect, type FxType } from './effects.ts';
+import { valueAt } from './curve.ts';
 import { FARTHEST, NEAREST } from './motion.ts';
+import { travelTo, type Travel } from './movement.ts';
+
+export { valueAt };
 
 /** How a point is joined to the next: a straight line, an eased curve, or held until then. */
 export const JOINS = ['line', 'curve', 'step'] as const;
@@ -45,28 +49,6 @@ export function rangeOf(control: string): [number, number] | null {
   return c ? [c.min, c.max] : null;
 }
 
-/** The value of a lane at a time. `turn` takes the short way round a circle of that size. */
-export function valueAt(points: readonly Point[], t: number, turn = 0): number {
-  let low = 0;
-  let high = points.length;
-  // Finds the first point after t.
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (points[middle]!.t <= t) low = middle + 1;
-    else high = middle;
-  }
-  if (low === 0) return points[0]!.v;
-  const a = points[low - 1]!;
-  if (low === points.length || a.join === 'step') return a.v;
-  const b = points[low]!;
-  let u = (t - a.t) / (b.t - a.t);
-  if (a.join === 'curve') u = u * u * (3 - 2 * u);
-  let change = b.v - a.v;
-  if (turn) change -= turn * Math.round(change / turn);
-  const v = a.v + u * change;
-  return turn ? v - turn * Math.round(v / turn) : v;
-}
-
 /** What moves one source, and what is needed to turn a level in dB into the gain it is given. */
 export interface Moves {
   source: number;
@@ -76,6 +58,8 @@ export interface Moves {
   groupDb: number;
   lanes: Lane[];
   group: Lane | null;
+  /** The movement it travels in, which then decides where it is. */
+  travel?: Travel;
 }
 
 /** A lane worked out once: what it sets and the values it may give. */
@@ -98,6 +82,7 @@ interface Moving extends Moves {
 }
 
 const gainOf = (db: number) => Math.pow(10, db / 20);
+const DEGREES = 180 / Math.PI;
 
 /**
  * Applies lanes to an engine that already holds the song's settings. It keeps copies of the
@@ -107,6 +92,7 @@ export class Automator {
   private moving: Moving[] = [];
   private settings: readonly SourceSettings[] = [];
   private readonly effects: (readonly Effect[])[] = [];
+  private readonly spot = new Float64Array(3);
 
   /** Forgets everything, for another song. */
   clear(): void {
@@ -158,6 +144,7 @@ export class Automator {
           placed = true;
         }
       }
+      if (m.travel) placed = this.travel(m.travel, frame, settings) || placed;
       const gain = m.scale * gainOf(gainDb) * gainOf(groupDb);
       if (settings.gain !== gain) {
         settings.gain = gain;
@@ -167,6 +154,24 @@ export class Automator {
       if (changed) engine.setEffects(m.source, m.effects);
       m.stale = false;
     }
+  }
+
+  /** Puts a sound where its movement has it. True when that is somewhere new. */
+  private travel(travel: Travel, frame: number, settings: SourceSettings): boolean {
+    travelTo(travel, frame, this.spot);
+    const x = this.spot[0]!;
+    const y = this.spot[1]!;
+    const z = this.spot[2]!;
+    // Math.hypot allocates in V8.
+    const flat = Math.sqrt(x * x + y * y);
+    const azimuth = Math.atan2(y, x) * DEGREES;
+    const elevation = Math.atan2(z, flat) * DEGREES;
+    const distance = Math.sqrt(flat * flat + z * z);
+    if (settings.azimuth === azimuth && settings.elevation === elevation && settings.distance === distance) return false;
+    settings.azimuth = azimuth;
+    settings.elevation = elevation;
+    settings.distance = distance;
+    return true;
   }
 }
 

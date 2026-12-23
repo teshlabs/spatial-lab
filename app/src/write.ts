@@ -1,8 +1,9 @@
 // Writing automation from a control held while the song plays. Touch writes while the control is
 // held and then returns to what the lane said; latch holds the last value until the song stops.
-import { valueAt, type Join, type Point } from './automation.ts';
+import type { Join, Point } from './automation.ts';
 import { RATE } from './audio/engine.ts';
 import { toTravel } from './console/fader.ts';
+import { keepClose, valueAt } from './curve.ts';
 import { EFFECTS, type FxType } from './effects.ts';
 import { place } from './knob.ts';
 import { FARTHEST, NEAREST } from './motion.ts';
@@ -28,35 +29,13 @@ export function share(control: string, v: number): number {
   return place(EFFECTS[type as FxType].controls[Number(index)]!, v);
 }
 
-/**
- * The fewest points whose straight joins stay close to all of them. Angles are compared the
- * long way unwound, so that a turn past the back is not a jump.
- */
+/** A gesture thinned. Angles are compared unwound, so a turn past the back is not a jump. */
 export function thin(control: string, points: readonly Point[]): Point[] {
-  if (points.length < 3) return [...points];
   const at = points.map((p) => share(control, p.v));
   if (control === 'azimuth') {
     for (let i = 1; i < at.length; i++) at[i]! -= Math.round(at[i]! - at[i - 1]!);
   }
-  const keep = new Set([0, points.length - 1]);
-  const spans: [number, number][] = [[0, points.length - 1]];
-  while (spans.length) {
-    const [a, b] = spans.pop()!;
-    let worst = CLOSE;
-    let found = -1;
-    for (let i = a + 1; i < b; i++) {
-      const u = (points[i]!.t - points[a]!.t) / (points[b]!.t - points[a]!.t);
-      const off = Math.abs(at[i]! - (at[a]! + u * (at[b]! - at[a]!)));
-      if (off > worst) {
-        worst = off;
-        found = i;
-      }
-    }
-    if (found < 0) continue;
-    keep.add(found);
-    spans.push([a, found], [found, b]);
-  }
-  return [...keep].sort((a, b) => a - b).map((i) => points[i]!);
+  return keepClose(points, at, CLOSE);
 }
 
 /** How the lane was joined at a moment. */

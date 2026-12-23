@@ -1,6 +1,7 @@
 <script lang="ts">
   // The song laid out in time: its sounds down the side, their clips and one lane across, the
   // tools underneath and the selected sound to the right.
+  import { isMoving } from '../steer.svelte.ts';
   import { RATE } from '../audio/engine.ts';
   import { songFrames, type Sound } from '../project.ts';
   import AutoMode from './AutoMode.svelte';
@@ -28,7 +29,7 @@
 
   function where(s: Sound): string {
     if (s.frozen) return `${modeName[s.mode]}, frozen`;
-    if (s.motion) return `${modeName[s.mode]}, moving`;
+    if (isMoving(s)) return `${modeName[s.mode]}, moving`;
     return s.width ? `${modeName[s.mode]}, ${s.width}° wide` : modeName[s.mode];
   }
 

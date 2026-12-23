@@ -44,6 +44,11 @@ The Stereo | Space switch compares the mix with your own stereo mix at matched l
 Stereo plays the sounds with nothing placed. Undo, or two fingers tapped together, takes back the last
 change. Everything saves by itself.
 
+Motion, from the Stage, sends sounds round a shape: circle, figure 8, spiral, pendulum, swarm,
+square, rise or one you draw. Any number of them share the path, evenly spaced. They go round in time
+with the song, faster and slower with their own loudness, or where your finger leads them, and six
+knobs set the size, height, tilt, stretch, spacing and wander.
+
 The Read button (Touch and Latch on further taps) sets what moving a level, knob or place does while
 the song plays. Touch writes the lane while you hold it; Latch goes on writing until you stop.
 

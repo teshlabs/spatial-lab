@@ -128,6 +128,30 @@ say so: the lane covers the whole song, so a change could not be heard. One undo
 pass. A Stage drag writes angle, height and distance; the record button still writes a movement,
 which wins over lanes.
 
+## Motion
+A movement is one shape with any number of sounds on it, spaced by the Apart angle. Playback, export
+and the drawings work the positions out in the same code (`app/src/movement.ts`), once a block, so
+they cannot disagree. While a sound is in a movement its recorded path and its position lanes are
+kept but not used. A dry sound that joins one becomes Near, since a sound that travels has to be
+placed.
+
+No shape brings a sound closer than 0.5 m to the middle of the head: a point that would is lifted
+over the top. A lap takes 1, 2, 4 or 8 bars. Until the song has a tempo it is timed at 100 BPM.
+
+By loudness, a sound at its own usual level travels as it would by tempo, faster when louder, and
+waits below -34 dB of peak. The levels come from the peaks already kept for drawing the clips, in
+50 ms steps, and are worked out again when the clips change. With several sounds on the path they are
+led by the loudest at each moment, so they keep their spacing.
+
+By finger, the laps the finger has made are written against song time, and after the last of them the
+sounds wait. Leading again from an earlier moment replaces only what that pass covers.
+
+The audio thread does this without allocating, which `app/test/alloc.test.ts` checks with V8's heap
+profiler. That is why positions are passed through a typed array and square roots are written out.
+
+With 48 sounds on one path and the processor slowed four times in desktop Chromium, without a
+graphics card, Motion held 60 frames a second and the Stage averaged 19 ms a frame.
+
 ## Songs saved earlier
 They are converted when opened. Wide becomes Room with its width. A sound that was Near keeps no
 room, which is what Near was, until a mode button is pressed for it. A frozen render is dropped and
@@ -203,6 +227,11 @@ is sampled every screen frame and reduced to points whose curve stays within 12 
 (more only if a path would need over 256 points). Both the engine and the
 drawing join them with the same Catmull-Rom curve in x, y and z. Dragging a sound that moves carries
 its whole path. Times are those of the audio being heard, corrected for the device's output delay.
+
+A movement bends round the head. Where the straight line between two recorded points would come
+within 0.5 m of its middle, the sound goes round instead, its distance gliding from one to the other,
+over the top if they are directly opposite. "Through me" on the Stage turns this off for one path, and
+paths recorded before this keep their straight lines.
 
 ## Speaker layouts
 5.1, 7.1 and 7.1.4 use the BS.2051 angles and pan each sound between virtual speakers (VBAP).

@@ -71,6 +71,9 @@ export function upgrade(p: Old): Project {
   if (p.version === 1) fromVersion1(p);
   // Songs saved before the loop was kept went round whole.
   p.loop ??= { ...WHOLE_SONG };
+  // Songs and kept mixes from before sounds could travel together.
+  p.movements ??= [];
+  for (const mix of (p.snapshots ?? []) as (Old | null)[]) if (mix) mix.movements ??= [];
   // Sounds saved before they had a type, a colour and a file name.
   (p.sounds as Old[]).forEach((s, i) => {
     s.kind ??= null;

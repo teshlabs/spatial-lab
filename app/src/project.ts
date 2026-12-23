@@ -6,6 +6,7 @@ import type { Decision } from './decisions.ts';
 import { isSend, MASTER, REVERB, type Effect, type Master, type Reverb } from './effects.ts';
 import { NO_SPACE, spaceSettings, type MakeSpace, type SpaceSettings } from './make-space.ts';
 import type { MotionPoint } from './motion.ts';
+import { movementOf, travelOf, type Movement } from './movement.ts';
 import { upgrade } from './upgrade.ts';
 
 export { upgrade };
@@ -145,6 +146,8 @@ export interface Project {
   /** The first is the room reverb that every reverb send feeds. */
   returns: Return[];
   lanes: Lane[];
+  /** Paths shared by sounds that travel round them. */
+  movements: Movement[];
   tempo: Tempo;
   /** Such as "D major", or null. */
   key: string | null;
@@ -167,6 +170,7 @@ export interface Mix {
   returns: Return[];
   groups: Group[];
   lanes: Lane[];
+  movements: Movement[];
   master: Master;
   makeSpace: MakeSpace;
   sounds: Pick<Sound, 'id' | (typeof MIXED)[number]>[];
@@ -193,6 +197,7 @@ export function emptyProject(name: string): Project {
     groups: [],
     returns: [roomReturn()],
     lanes: [],
+    movements: [],
     tempo: { bpm: null, beats: 4, unit: 4 },
     key: null,
     sections: [],
@@ -212,6 +217,7 @@ export function captureMix(p: Project): Mix {
     returns: p.returns,
     groups: p.groups,
     lanes: p.lanes,
+    movements: p.movements,
     master: p.master,
     makeSpace: p.makeSpace,
     sounds: p.sounds.map((s) => Object.fromEntries([['id', s.id], ...MIXED.map((k) => [k, s[k]])])) as Mix['sounds'],
@@ -232,6 +238,12 @@ export function applyMix(p: Project, mix: Mix): void {
   }
   const then = new Set([...kept.sounds, ...kept.groups].map((x) => x.id));
   p.lanes = [...kept.lanes, ...p.lanes.filter((l) => !then.has(l.target))];
+  // Sounds added since keep travelling as they do.
+  const newer = p.movements.map((m) => ({ ...m, members: m.members.filter((id) => !then.has(id)) })).filter((m) => m.members.length);
+  p.movements = [
+    ...kept.movements.map((m) => ({ ...m, members: [...m.members, ...(newer.find((n) => n.id === m.id)?.members ?? [])] })),
+    ...newer.filter((n) => !kept.movements.some((m) => m.id === n.id)),
+  ];
   for (const old of kept.sounds) {
     const sound = p.sounds.find((s) => s.id === old.id);
     if (sound) Object.assign(sound, old);
@@ -413,8 +425,11 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
         .filter((e) => (isSend(e.type) ? space && !(e.type === 'reverb' && room.mute) : !frozen))
         .map((e) => (e.type === 'reverb' && room.gainDb ? { ...e, p: [e.p[0]! + room.gainDb, ...e.p.slice(1)] } : e)),
     );
+    const movement = space ? movementOf(p.movements, s.id) : undefined;
     const lanes = p.lanes
       .filter((l) => l.target === s.id && !held?.has(`${l.target}/${l.control}`))
+      // A movement decides the place, so lanes for it wait.
+      .filter((l) => !(movement && ['azimuth', 'elevation', 'distance'].includes(l.control)))
       .filter((l) => (space || l.control === 'gain' || isInsertLane(l)) && !(frozen && isInsertLane(l)))
       .map((l) =>
         l.control === 'fx.reverb.0' && room.gainDb
@@ -423,11 +438,12 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
       );
     const groupLane =
       p.lanes.find((l) => l.target === group?.id && l.control === 'gain' && l.points.length && !held?.has(`${l.target}/gain`)) ?? null;
-    if (lanes.length || groupLane) {
-      moves.push({ source, scale, gainDb: s.gainDb, groupDb, lanes, group: groupLane });
+    const travel = movement && travelOf(movement, movement.members.indexOf(s.id), p.tempo.beats, p.tempo.bpm);
+    if (lanes.length || groupLane || travel) {
+      moves.push({ source, scale, gainDb: s.gainDb, groupDb, lanes, group: groupLane, travel });
     }
   });
-  const paths = p.sounds.map((s) => (space ? s.motion : null));
+  const paths = p.sounds.map((s) => (space && !movementOf(p.movements, s.id) ? s.motion : null));
   if (p.reference) {
     settings.push({ ...PLAIN, gain: space ? 0 : trim });
     paths.push(null);

@@ -1,21 +1,18 @@
 <script lang="ts">
   // Where a sound is, seen from above. A tap opens the Stage on it; a drag round the dial
   // turns it about your head.
-  import { RATE } from '../../audio/engine.ts';
-  import { fromXyz, pathAt, turn, type MotionPoint } from '../../motion.ts';
+  import { fromXyz, turn, type MotionPoint } from '../../motion.ts';
+  import { movementOf } from '../../movement.ts';
   import { app, edit, player } from '../../state.svelte.ts';
-  import { letGo, shown, steer } from '../../steer.svelte.ts';
+  import { hint, letGo, spotAt, steer } from '../../steer.svelte.ts';
 
   let { index }: { index: number } = $props();
 
   const sound = $derived(app.project!.sounds[index]!);
-  // Where it is now: a sound with a movement is wherever that has taken it.
-  const azimuth = $derived.by(() => {
-    if (!sound.motion?.length) return Math.round(shown(app.project!, sound.id, 'azimuth', app.transport.frame));
-    // Read so that the dial follows the song.
-    void app.transport.frame;
-    return fromXyz(...pathAt(sound.motion, player.heardFrame() / RATE, sound.through)).azimuth;
-  });
+  // Where it is now: a moving sound is wherever that has taken it.
+  const azimuth = $derived(
+    spotAt(app.project!, sound, app.transport.playing ? player.heardFrame() : app.transport.frame).azimuth,
+  );
   const angle = $derived((azimuth * Math.PI) / 180);
 
   let held: { pointer: number; x: number; y: number; turned: boolean } | null = null;
@@ -40,6 +37,7 @@
     // Up is the front and positive angles are to the left.
     const to = Math.round((Math.atan2(-x, -y) * 180) / Math.PI) || 0;
     if (to === azimuth) return;
+    if (movementOf(app.project!.movements, sound.id)) return hint(`${sound.name} travels in Motion. Change its path there.`);
     if (!sound.motion?.length) return steer(sound.id, 'azimuth', to, `turn:${index}`, 1000);
     // A movement turns as a whole, and is what decides the place while it is there.
     const by = to - azimuth;

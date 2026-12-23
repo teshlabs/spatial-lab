@@ -26,6 +26,7 @@
   data-testid="transport"
   data-frame={app.transport.frame}
   data-peak={app.transport.peakDb.toFixed(1)}
+  data-ears={app.transport.ears.map((v) => v.toFixed(1)).join()}
   data-stalls={app.transport.stalls}
   data-late={app.transport.lateMisses}
 >

@@ -6,7 +6,12 @@ import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
 import { FX, isSend, MAX_DELAYS, newEffect, ordered, type FxType } from './effects.ts';
+import type { Point } from './automation.ts';
+import { keepClose, valueAt } from './curve.ts';
 import { History } from './history.ts';
+import { movementOf, newMovement, travelFrom, type Movement, type Shape } from './movement.ts';
+import { songLevels } from './session/levels.ts';
+import { PEAK_BLOCK } from './session/peaks.ts';
 import type { AutoMode } from './write.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
@@ -25,7 +30,7 @@ export const player = new Player();
 
 /** The screens of an open song. */
 export const SCREENS = ['session', 'stage', 'console', 'rack'] as const;
-export type Screen = (typeof SCREENS)[number] | 'master';
+export type Screen = (typeof SCREENS)[number] | 'master' | 'motion';
 
 /** A file on its way in, as the Load stems screen lists it. */
 export interface Import {
@@ -191,6 +196,119 @@ export function addable(p: Project, s: Sound): FxType[] {
   );
 }
 
+/** A sound that travels is placed, so a dry one is brought near. */
+function placed(p: Project, ids: readonly string[]) {
+  for (const s of p.sounds) if (ids.includes(s.id) && s.mode === 'dry') s.mode = 'near';
+}
+
+/** Gives the chosen sound's movement a shape, starting one for it if it has none. */
+export function shapeFor(index: number, shape: Shape) {
+  edit((p) => {
+    const { id } = p.sounds[index]!;
+    const movement = movementOf(p.movements, id);
+    if (movement) movement.shape = shape;
+    else p.movements.push(newMovement(crypto.randomUUID(), shape, [id]));
+    placed(p, [id]);
+  });
+}
+
+export function changeMovement(id: string, change: (m: Movement) => void, key = '') {
+  edit((p) => {
+    const movement = p.movements.find((m) => m.id === id);
+    if (movement) change(movement);
+  }, key);
+}
+
+/** Who travels together. They are spaced evenly; a movement with nobody left goes. */
+export function setMembers(id: string, members: string[]) {
+  edit((p) => {
+    for (const m of p.movements) if (m.id !== id) m.members = m.members.filter((s) => !members.includes(s));
+    const movement = p.movements.find((m) => m.id === id);
+    if (movement) {
+      movement.members = members;
+      movement.apart = Math.round(360 / Math.max(1, members.length));
+    }
+    p.movements = p.movements.filter((m) => m.members.length);
+    placed(p, members);
+  });
+}
+
+/** Seconds of travel are worked out on a grid this fine, 50 ms. */
+const TRAVEL_BLOCKS = 9;
+
+/** What a movement's travel by loudness is made from. */
+function travelSource(p: Project, m: Movement): { sounds: Sound[]; from: string } {
+  const sounds = p.sounds.filter((s) => m.members.includes(s.id));
+  const clips = sounds.map((s) => s.clips.map((c) => [c.audio, c.start, c.offset, c.length]));
+  return { sounds, from: JSON.stringify([songFrames(p), clips]) };
+}
+
+/**
+ * Works out again how far the movements led by loudness have got, where their sounds or the
+ * song's length have changed. It follows from the song, so it is not a change to undo.
+ */
+async function refreshTravel() {
+  const project = app.project;
+  if (!project) return;
+  for (const movement of project.movements) {
+    if (movement.driver !== 'loudness') continue;
+    const { sounds, from } = travelSource(project, movement);
+    if (movement.travel?.from === from) continue;
+    const heights = await songLevels($state.snapshot(project) as Project, $state.snapshot(sounds) as Sound[]);
+    // The song may have changed while the peaks were read; a later call then has it in hand.
+    const now = app.project?.id === project.id ? app.project.movements.find((m) => m.id === movement.id) : undefined;
+    if (!now || now.travel?.from === from || travelSource(app.project!, now).from !== from) return;
+    const levels = new Float32Array(Math.ceil(heights.length / TRAVEL_BLOCKS));
+    for (let i = 0; i < heights.length; i++) {
+      const k = (i / TRAVEL_BLOCKS) | 0;
+      levels[k] = Math.max(levels[k]!, heights[i]! ** 2);
+    }
+    now.travel = { from, points: travelFrom(levels, TRAVEL_BLOCKS * PEAK_BLOCK) };
+    changed();
+  }
+}
+
+/** The pass of a finger leading a movement, while it is down. */
+let leading: { id: string; before: Point[]; taken: Point[]; gesture: number } | null = null;
+let leads = 0;
+
+const heldAt = (points: readonly Point[], t: number) => (points.length ? valueAt(points, t) : 0);
+
+/** The finger has a movement `laps` round at this moment of the song. */
+export function lead(id: string, laps: number) {
+  const movement = app.project?.movements.find((m) => m.id === id);
+  if (!movement) return;
+  leading ??= { id, before: $state.snapshot(movement.finger) as Point[], taken: [], gesture: ++leads };
+  const t = Math.round(player.heardFrame());
+  const last = leading.taken.at(-1);
+  // The song has gone back, or has not moved: the pass carries on from where it is.
+  if (last && t <= last.t) return;
+  leading.taken.push({ t, v: laps, join: 'line' });
+  writeLead(leading.taken, `lead:${leading.gesture}`);
+}
+
+/** Puts a pass into the finger's points: what was there before it, the pass, and what comes after. */
+function writeLead(taken: Point[], key: string) {
+  const { id, before } = leading!;
+  const [start, end] = [taken[0]!.t, taken.at(-1)!.t];
+  const held: Point[] = start > 0 ? [{ t: start - 1, v: heldAt(before, start - 1), join: 'step' }] : [];
+  edit(
+    (p) => {
+      const movement = p.movements.find((m) => m.id === id);
+      if (movement) movement.finger = [...before.filter((q) => q.t < start - 1), ...held, ...taken, ...before.filter((q) => q.t > end)];
+    },
+    key,
+    Infinity,
+  );
+}
+
+export function endLead() {
+  if (!leading) return;
+  const { taken, gesture } = leading;
+  if (taken.length) writeLead(keepClose(taken, taken.map((p) => p.v), 0.004), `lead:${gesture}`);
+  leading = null;
+}
+
 export function addEffect(index: number, type: FxType) {
   edit((p) => (p.sounds[index]!.effects = ordered([...p.sounds[index]!.effects, newEffect(type)])));
 }
@@ -238,6 +356,7 @@ function changed() {
   hear();
   save();
   matcher.update(current);
+  void refreshTravel();
 }
 
 /**
@@ -358,6 +477,7 @@ async function show(project: Project) {
   app.project = project;
   app.transport = { ...STOPPED };
   await loadAudio(app.project);
+  void refreshTravel();
 }
 
 /** Renders no sound refers to any more. Undo starts afresh on opening, so nothing can want them. */

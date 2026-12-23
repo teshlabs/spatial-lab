@@ -1,11 +1,10 @@
 <script lang="ts">
   // The sounds around the listener as they are now, and the one in hand: where it is and what
   // is on it.
-  import { shown } from '../steer.svelte.ts';
+  import { isMoving, spotAt, whereAt } from '../steer.svelte.ts';
   import { onMount } from 'svelte';
-  import { RATE } from '../audio/engine.ts';
   import { EFFECTS, type FxType } from '../effects.ts';
-  import { describe, fromXyz, pathAt, toXyz } from '../motion.ts';
+  import { describe } from '../motion.ts';
   import type { Sound } from '../project.ts';
   import { addable, addEffect, app, openFace, player } from '../state.svelte.ts';
   import { screen } from './screen.svelte.ts';
@@ -26,13 +25,6 @@
   const sounds = $derived(app.project?.sounds ?? []);
   const index = $derived(Math.min(app.selected, sounds.length - 1));
   const sound = $derived(sounds[index]);
-
-  /** Where a sound is at this moment: on its path, or as its lanes have it. */
-  function spot(s: Sound, frame: number): [number, number, number] {
-    if (s.motion?.length) return pathAt(s.motion, frame / RATE, s.through);
-    const at = (control: string) => shown(app.project!, s.id, control, frame);
-    return toXyz({ azimuth: at('azimuth'), elevation: at('elevation'), distance: at('distance') });
-  }
 
   /** A point of the room, right, up and ahead in metres, on the picture, with its nearness. */
   function project(x: number, y: number, z: number): [number, number, number] {
@@ -76,7 +68,7 @@
     const frame = app.transport.playing ? player.heardFrame() : app.transport.frame;
     const inside = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
     const dots = sounds.map((s, i) => {
-      const [ahead, left, up] = spot(s, frame);
+      const [ahead, left, up] = whereAt(app.project!, s, frame);
       const x = inside(-left, -ROOM, ROOM);
       const y = inside(up, FLOOR, CEILING);
       const z = inside(ahead, -ROOM, ROOM);
@@ -144,7 +136,7 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  const where = $derived(sound ? describe(sound.motion?.length ? fromXyz(...pathAt(sound.motion, 0)) : sound) : '');
+  const where = $derived(sound ? describe(spotAt(app.project!, sound, 0)) : '');
   const missing = $derived(sound ? addable(app.project!, sound) : []);
   const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 </script>
@@ -157,7 +149,7 @@
     <div class="who">
       <div>
         <h2>{sound.name}</h2>
-        <p>{sound.motion ? 'Moving' : capital(where)}</p>
+        <p>{isMoving(sound) ? 'Moving' : capital(where)}</p>
       </div>
       <span class="mode" style:background={sound.colour}>{modeName[sound.mode]}</span>
     </div>
