@@ -30,6 +30,8 @@ export class Player {
   private generation = 0;
   private samples = new Float32Array(2048);
   private idle: ReturnType<typeof setTimeout> | undefined;
+  private loading: Promise<void> = Promise.resolve();
+  private wanted = false;
   private superseded: () => void = () => {};
   /** What the audio thread was last told, so unchanged paths are not sent on every touch. */
   private sentPaths: string[] = [];
@@ -81,7 +83,12 @@ export class Player {
     });
   }
 
-  async load(project: Project): Promise<void> {
+  load(project: Project): Promise<void> {
+    this.loading = this.hand(project);
+    return this.loading;
+  }
+
+  private async hand(project: Project): Promise<void> {
     await this.start();
     const generation = ++this.generation;
     await new Promise<void>((resolve, reject) => {
@@ -144,13 +151,18 @@ export class Player {
     return !!this.analyser;
   }
 
+  /** Starts once the song that is loading has reached the audio thread. */
   async play(): Promise<void> {
+    this.wanted = true;
     clearTimeout(this.idle);
+    await this.loading.catch(() => {});
+    if (!this.wanted) return;
     await this.context?.resume();
     this.send({ type: 'play' });
   }
 
   pause(): void {
+    this.wanted = false;
     this.send({ type: 'pause' });
     // Let the tails ring out, then stop the audio thread to save the battery.
     clearTimeout(this.idle);
