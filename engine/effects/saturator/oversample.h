@@ -47,24 +47,36 @@ class Oversampled {
   float tick(const Filters& f, int factor, float x, Curve curve) {
     const float* h = factor == 4 ? f.four : f.two;
     const int taps = factor * kLatency + 1;
-    inAt_ = (inAt_ + 1) % kIn;
-    in_[inAt_] = x;
+    // Both histories are written twice, newest first, so that a filter reads straight through.
+    inAt_ = inAt_ ? inAt_ - 1 : kIn - 1;
+    in_[inAt_] = in_[inAt_ + kIn] = x;
     float y = 0;
     for (int p = 0; p < factor; ++p) {
+      // The filter has one more tap in its first phase than in the others.
       float v = 0;
-      for (int k = 0, i = p; i < taps; ++k, i += factor) v += h[i] * in_[(inAt_ + kIn - k) % kIn];
-      outAt_ = (outAt_ + 1) % kOut;
-      out_[outAt_] = curve(v * float(factor));
-      if (p == 0)
-        for (int i = 0; i < taps; ++i) y += h[i] * out_[(outAt_ + kOut - i) % kOut];
+      const float* past = &in_[inAt_];
+      for (int k = 0, i = p; i < taps; ++k, i += factor) v += h[i] * past[k];
+      outAt_ = outAt_ ? outAt_ - 1 : kOut - 1;
+      out_[outAt_] = out_[outAt_ + kOut] = curve(v * float(factor));
+      if (p == 0) y = dot(h, &out_[outAt_], taps);
     }
     return y;
   }
 
  private:
+  // Four running sums, which the compiler can do in one instruction.
+  static float dot(const float* a, const float* b, int n) {
+    float sum[4] = {};
+    int i = 0;
+    for (; i + 4 <= n; i += 4)
+      for (int j = 0; j < 4; ++j) sum[j] += a[i + j] * b[i + j];
+    for (; i < n; ++i) sum[0] += a[i] * b[i];
+    return (sum[0] + sum[1]) + (sum[2] + sum[3]);
+  }
+
   static constexpr int kIn = kLatency + 1;
   static constexpr int kOut = kMaxFactor * kLatency + 1;
-  std::array<float, kIn> in_{};
-  std::array<float, kOut> out_{};
+  std::array<float, 2 * kIn> in_{};
+  std::array<float, 2 * kOut> out_{};
   int inAt_ = 0, outAt_ = 0;
 };
