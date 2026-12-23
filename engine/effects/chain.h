@@ -3,6 +3,7 @@
 #include "../core/delay.h"
 #include "compressor/compressor.h"
 #include "contour/contour.h"
+#include "danfo/danfo.h"
 #include "cut/cut.h"
 #include "eq/eq.h"
 #include "saturator/oversample.h"
@@ -10,8 +11,8 @@
 
 // The effects a sound can have, at most one of each. Delay and reverb are sends taken after the
 // rest, which are inserts and run in the order they are listed.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour };
-constexpr int kFxTypes = 7;
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo };
+constexpr int kFxTypes = 8;
 // Contour, with sixteen bands, has the most numbers.
 constexpr int kFxParams = contour::kParams;
 inline bool isSend(int type) { return type == int(Fx::Delay) || type == int(Fx::Reverb); }
@@ -70,6 +71,9 @@ class Chain {
   int latency(int factor) const { return saturates() ? Oversampled::latency(factor) : 0; }
 
   const contour::Contour& contour() const { return contour_; }
+
+  // The most Danfo has turned the sound down, in dB, since this was last asked.
+  float takeReduction() { return danfo_.takeReduction(); }
 
   // Plays only what a band of Contour hears, while it is held. -1 for none.
   void listen(int band) { contour_.listen(band); }
@@ -133,6 +137,18 @@ class Chain {
           if (tap) {
             tap->write(tap->post, x, channels, n);
             tap->advance(n);
+          }
+          break;
+        case Fx::Danfo:
+          if (!idle) {
+            const bool fading = from != 1 || to != 1;
+            float dry[2][kRampSamples];
+            if (fading)
+              for (int c = 0; c < channels; ++c) std::copy(x[c], x[c] + n, dry[c]);
+            danfo_.process(x, channels, n, tables.filters);
+            if (fading)
+              for (int c = 0; c < channels; ++c)
+                for (int k = 0; k < n; ++k) x[c][k] = dry[c][k] + blend(k) * (x[c][k] - dry[c][k]);
           }
           break;
         default: break;
@@ -216,6 +232,7 @@ class Chain {
         break;
       }
       case Fx::Contour: contour_.set(p); break;
+      case Fx::Danfo: danfo_.set(p); break;
       case Fx::Saturator:
         drive_ = dbToGain(limit(p[0], 0, 36));
         satOut_ = dbToGain(limit(p[2], -24, 12)) / std::sqrt(drive_);
@@ -231,6 +248,7 @@ class Chain {
       case Fx::Cut: for (int c = 0; c < 2; ++c) { lowCut_[c].clear(); highCut_[c].clear(); } break;
       case Fx::Compressor: comp_.fast = comp_.slow = comp_.lastOut = 0; break;
       case Fx::Contour: contour_.clear(); break;
+      case Fx::Danfo: danfo_.clear(); break;
       case Fx::Saturator:
         for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); last_[c] = 0; }
         mix_ = fade_ = 0;
@@ -249,6 +267,7 @@ class Chain {
   bool lowCutOn_ = false, highCutOn_ = false;
   Compressor comp_;
   contour::Contour contour_;
+  danfo::Danfo danfo_;
   float makeup_ = 1;
   Saturator sat_[2];
   Oversampled over_[2];

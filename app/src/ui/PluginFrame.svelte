@@ -4,7 +4,7 @@
   import type { Snippet } from 'svelte';
   import Mark from './Mark.svelte';
 
-  let { title, number, name, colour, side, frozen, on, onback, onswap, onfreeze, onon, presets, children }: {
+  let { title, number, name, colour, side, frozen, on, onback, onswap, onfreeze, onon, presets, bare = false, children }: {
     title: string;
     number: number;
     name: string;
@@ -23,6 +23,8 @@
      * have been changed since. A face with presets draws its own title.
      */
     presets?: { names: string[]; at: string | undefined; changed: boolean; choose: (name: string) => void };
+    /** The face paints right to the edges. */
+    bare?: boolean;
     children: Snippet;
   } = $props();
 
@@ -62,7 +64,7 @@
     {#if onfreeze}<button aria-pressed={frozen} onclick={onfreeze}>{frozen ? 'Unfreeze' : 'Freeze'}</button>{/if}
     <button aria-label="{title} on" aria-pressed={on} disabled={frozen} onclick={onon}>{on ? 'On' : 'Off'}</button>
   </header>
-  <div class={['body', { flush: presets }]}>{@render children()}</div>
+  <div class={['body', { flush: presets, bare }]}>{@render children()}</div>
 </section>
 
 <style>
@@ -168,5 +170,9 @@
     justify-content: flex-start;
     gap: 6px;
     padding: 5px 11px 5px;
+  }
+  .body.bare {
+    padding: 0;
+    overflow: hidden;
   }
 </style>

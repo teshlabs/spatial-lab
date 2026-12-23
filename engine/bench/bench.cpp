@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false;
+  bool contour = false, danfo = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -53,6 +53,7 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
              slot(Fx::Saturator, {12, 1, 0})};
   if (scene.reverb) slots.push_back(slot(Fx::Reverb, {-18}));
   if (scene.contour) slots = {contourSlot()};
+  if (scene.danfo) slots = {slot(Fx::Danfo, {24, -10, 100, 200, 0, 1, 90, 0.5f})};
   for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
 
   Noise noise;
@@ -101,6 +102,7 @@ int main(int argc, char** argv) {
       {"32 mono, inserts and reverb", 32, 1, true, true, true, Renderer::Heads},
       {"32 stereo, inserts and reverb", 32, 2, true, true, true, Renderer::Heads},
       {"32 mono, 8 bands of Contour", 32, 1, false, false, false, Renderer::Heads, true},
+      {"32 mono, Danfo at work", 32, 1, false, false, false, Renderer::Heads, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

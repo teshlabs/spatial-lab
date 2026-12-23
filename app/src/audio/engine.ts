@@ -2,7 +2,7 @@
 // use it, so what is heard and what is exported go through the same code.
 import { BANDS } from '../contour.ts';
 import { SIZE as SPECTRUM } from '../spectrum.ts';
-import { FX, PARAMS, type Effect, type Master, type Reverb } from '../effects.ts';
+import { FX, PARAMS, type Effect, type FxType, type Master, type Reverb } from '../effects.ts';
 import { SPACE_MODES, type SpaceSettings } from '../make-space.ts';
 import type { FilterSet, HeadFilters } from './filters.ts';
 
@@ -102,6 +102,7 @@ export interface Exports {
   sl_contour_listen(index: number, band: number): void;
   sl_contour_tap(index: number): void;
   sl_contour_read(): number;
+  sl_take_reduction(index: number): number;
   sl_generate(kind: number, out: number, frames: number, level: number): void;
   sl_path_buffer(): number;
   sl_set_path(index: number, count: number, through: number): void;
@@ -297,6 +298,15 @@ export class Engine {
   /** Plays only what one band of a sound's Contour hears, or all of it again with -1. */
   contourListen(index: number, band: number): void {
     this.wasm.sl_contour_listen(index, band);
+  }
+
+  /**
+   * What a plugin's face draws that only the engine knows: for Danfo, the most it has turned the
+   * sound down since last asked, in dB; for Contour, see `contourRead`.
+   */
+  faceRead(index: number, fx: FxType, into: Float32Array): void {
+    if (fx === 'contour') this.contourRead(index, into);
+    else if (fx === 'danfo' && index >= 0) into[0] = this.wasm.sl_take_reduction(index);
   }
 
   /**

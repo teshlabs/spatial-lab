@@ -71,7 +71,8 @@ function song(): Project {
   p.returns[0]!.gainDb = -2;
   p.layout = '7.1.4';
   const contour = { ...newEffect('contour'), p: [...PRESETS.contour![1]!.p] };
-  p.sounds[0]!.effects = [contour, newEffect('compressor'), newEffect('saturator'), newEffect('reverb')];
+  const danfo = { ...newEffect('danfo'), p: [...PRESETS.danfo![5]!.p] };
+  p.sounds[0]!.effects = [contour, newEffect('compressor'), newEffect('saturator'), danfo, newEffect('reverb')];
   p.sounds[1]!.effects = [newEffect('eq'), newEffect('cut'), newEffect('delay')];
   p.sounds[0]!.effects[0]!.p[0] = -40;
   const points = (a: number, b: number) => [{ t: 24000, v: a, join: 'curve' as const }, { t: 96000, v: b, join: 'line' as const }];

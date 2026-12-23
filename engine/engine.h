@@ -134,6 +134,11 @@ class Engine {
     if (index != tapped_) tap_.clear();
     tapped_ = index;
   }
+  // The most Danfo has turned a sound down, in dB, since this was last asked.
+  float takeReduction(int index) {
+    return index >= 0 && index < kMaxSources ? sources_[index].effects.takeReduction() : 0;
+  }
+
   void readTap(float* out) const {
     tap_.read(out);
     float* moves = out + 2 * contour::Tap::kSize;

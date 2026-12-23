@@ -7,7 +7,7 @@
     BANDS, bandAt, BELL, CHANNELS, curve, describeBand, FIELDS, freeBand, HIGH_CUT, HIGH_SHELF, isCut, LOW_CUT,
     LOW_SHELF, moves, REST, slotOf, TILT, TYPES, type Band, type Field,
   } from '../../contour.ts';
-  import { EFFECTS, type Effect } from '../../effects.ts';
+  import { EFFECTS, type Effect, type FxType } from '../../effects.ts';
   import { snap } from '../../knob.ts';
   import { SIZE, spectrum } from '../../spectrum.ts';
   import { app, edit, player } from '../../state.svelte.ts';
@@ -183,7 +183,8 @@
       // Falls slowly, so that it can be read.
       for (let k = 0; k < levels.length; k++) levels[k] = Math.max(fresh[k]!, levels[k]! - 2, FLOOR);
     };
-    const got = (from: number, values: Float32Array) => {
+    const got = (from: number, values: Float32Array, fx: FxType) => {
+      if (fx !== 'contour') return;
       buffer = values as Float32Array<ArrayBuffer>;
       if (from !== index) return;
       take(before, values.subarray(0, SIZE));
@@ -196,7 +197,7 @@
       if ((odd = !odd) || still) return;
       // An answer that never came, as when sound was stopped, is not waited for for ever.
       if (!buffer && performance.now() - asked > 500) buffer = new Float32Array(CONTOUR_VALUES);
-      if (buffer && player.draw(index, buffer, got)) {
+      if (buffer && player.draw(index, 'contour', buffer, got)) {
         buffer = null;
         asked = performance.now();
       }
@@ -205,7 +206,7 @@
     return () => {
       cancelAnimationFrame(frame);
       player.listen(index, -1);
-      player.draw(-1, new Float32Array(1), () => {});
+      player.draw(-1, 'contour', new Float32Array(1), () => {});
     };
   });
 

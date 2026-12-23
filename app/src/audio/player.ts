@@ -1,4 +1,5 @@
 // The page's side of playback: owns the audio context, the audio thread and the reader.
+import type { FxType } from '../effects.ts';
 import { pack } from '../motion.ts';
 import { render, songFrames, tracks, type Project, type Side } from '../project.ts';
 import { loadSettings } from '../settings.ts';
@@ -146,16 +147,16 @@ export class Player {
   }
 
   /** Where the answer to `draw` goes. */
-  private drawn: ((index: number, buffer: Float32Array) => void) | null = null;
+  private drawn: ((index: number, buffer: Float32Array, fx: FxType) => void) | null = null;
 
   /**
-   * Asks what a sound's Contour is doing, filling the buffer and handing it back; index -1 ends
+   * Asks what a sound's plugin is doing, filling the buffer and handing it back; index -1 ends
    * it. Nothing comes back before sound has been started.
    */
-  draw(index: number, buffer: Float32Array, done: (index: number, buffer: Float32Array) => void): boolean {
+  draw(index: number, fx: FxType, buffer: Float32Array, done: (index: number, buffer: Float32Array, fx: FxType) => void): boolean {
     if (!this.node) return false;
     this.drawn = done;
-    this.node.port.postMessage({ type: 'draw', index, buffer } satisfies ToWorklet, [buffer.buffer]);
+    this.node.port.postMessage({ type: 'draw', index, fx, buffer } satisfies ToWorklet, [buffer.buffer]);
     return true;
   }
 
@@ -191,7 +192,7 @@ export class Player {
 
   private fromWorklet(message: FromWorklet) {
     if (message.type === 'load') return this.keepUp(message.load);
-    if (message.type === 'drawn') return this.drawn?.(message.index, message.buffer);
+    if (message.type === 'drawn') return this.drawn?.(message.index, message.buffer, message.fx);
     if (message.type !== 'position') return;
     const ears = this.sides.map((meter) => {
       meter.getFloatTimeDomainData(this.samples);

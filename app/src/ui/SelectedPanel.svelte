@@ -17,7 +17,7 @@
   const CEILING = 1.9;
   const modeName = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
   const COLOURS: Record<FxType, string> = {
-    eq: '#35675a', cut: '#4a4137', compressor: '#6b1a2a', saturator: '#8a4b1f', delay: '#c99a5e', reverb: '#4a5a3a', contour: '#35675a',
+    eq: '#35675a', cut: '#4a4137', compressor: '#6b1a2a', saturator: '#8a4b1f', delay: '#c99a5e', reverb: '#4a5a3a', contour: '#35675a', danfo: '#b3261a',
   };
 
   let canvas = $state<HTMLCanvasElement>();

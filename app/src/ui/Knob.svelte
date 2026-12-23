@@ -174,11 +174,11 @@
     pointer-events: none;
   }
   .tick {
-    stroke: var(--muted);
+    stroke: var(--knob-tick, var(--muted));
     stroke-width: 1.5;
   }
   .pointer {
-    stroke: #ffc46b;
+    stroke: var(--knob-pointer, #ffc46b);
     stroke-width: 3;
     stroke-linecap: round;
   }
@@ -195,6 +195,7 @@
     stroke-dasharray: 3 4;
   }
   .label {
+    margin-top: var(--knob-gap, 0);
     font-size: 14px;
     font-weight: 600;
     line-height: 15px;

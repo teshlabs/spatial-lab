@@ -147,6 +147,8 @@ float* SL_EXPORT(sl_contour_read)() {
   engine->readTap(tapScratch);
   return tapScratch;
 }
+// The most Danfo has turned a sound down, in dB, since this was last asked.
+float SL_EXPORT(sl_take_reduction)(int index) { return engine->takeReduction(index); }
 void SL_EXPORT(sl_set_reverb)(float seconds, float damping, float predelayMs) {
   engine->setReverb(seconds, damping, predelayMs);
 }

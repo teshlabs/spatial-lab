@@ -292,6 +292,12 @@ A design depends only on the band's numbers, so playback from any point and expo
 same filter. A change takes 5 to 120 µs on the development machine, on the audio thread; a moving
 band with a range of 24 dB is the dear case.
 
+## Danfo's loop is solved, not delayed
+A feedback compressor listens to its own output. Taking last sample's output would put a delay in
+the loop, and a 20 µs attack is one sample long. So each sample solves for the reduction that the
+output it produces would ask for. Only the distortion the gain element adds is oversampled: the
+clean signal is left alone, so that a compressor at rest is bit for bit.
+
 ## Oversampling with all-pass half-bands
 The saturator ran between two linear-phase filters, which was most of its cost. It now runs between
 half-band filters made of two chains of first-order all-passes, and reads tanh and its

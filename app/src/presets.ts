@@ -16,6 +16,12 @@ const high = (hz: number, db: number): Partial<Band> => ({ type: HIGH_SHELF, hz,
 const moving = (hz: number, range: number, q: number, threshold: number, attack = 5, release = 120): Partial<Band> =>
   ({ type: BELL, hz, q, range, threshold, attack, release });
 
+/** Danfo's settings by name, those not given being as when it is first put on. */
+function danfo(name: string, drive: number, output: number, attack: number, release: number, ratio: number, mix: number, bass: number, iron: number): Preset {
+  return { name, p: [drive, output, attack, release, ratio, mix, bass, iron] };
+}
+const [FOUR, EIGHT, TWELVE, ALL] = [0, 1, 2, 4];
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
   contour: [
     contour('Flat'),
@@ -27,6 +33,16 @@ export const PRESETS: Partial<Record<FxType, Preset[]>> = {
     contour('Owambe hall, less mud', low(120, -2), bell(260, -3, 0.8), high(8000, 2)),
     contour('Generator hum out', cut(35, 24), bell(50, -24, 30), bell(100, -24, 30), bell(150, -18, 30)),
     contour('Master, gentle tilt', { type: TILT, hz: 1000, db: 1 }),
+  ],
+  danfo: [
+    danfo('Snare, front seat', 18, -6, 50, 110, FOUR, 1, 90, 0.45),
+    danfo('Kick, conductor knocks', 14, -8, 600, 80, FOUR, 1, 60, 0.4),
+    danfo('Vocal, steady at the bus stop', 12, -7, 300, 400, FOUR, 1, 80, 0.3),
+    danfo('Bass, flat as Third Mainland', 10, -6, 800, 300, EIGHT, 1, 19, 0.5),
+    danfo('Talking drum, hold am', 16, -9, 120, 200, TWELVE, 1, 100, 0.3),
+    danfo('Room, all buttons', 24, -18, 20, 50, ALL, 1, 19, 0.6),
+    danfo('Drums, crush underneath', 30, -20, 60, 70, ALL, 0.35, 120, 0.5),
+    danfo('Gentle, one hand on the rail', 6, -4, 800, 600, FOUR, 1, 60, 0.2),
   ],
 };
 

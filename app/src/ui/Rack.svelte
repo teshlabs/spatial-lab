@@ -5,6 +5,7 @@
   import { addable, addEffect, app, delaysFull, edit, freezeSound, unfreezeSound } from '../state.svelte.ts';
   import { inserts, isFrozen } from '../project.ts';
   import Contour from './faces/Contour.svelte';
+  import Danfo from './faces/Danfo.svelte';
   import Knob from './Knob.svelte';
   import { PRESETS, presetOf } from '../presets.ts';
   import ObjectList from './ObjectList.svelte';
@@ -172,6 +173,7 @@
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isSend(shown.type) ? undefined : () => (frozen ? unfreezeSound(index) : freezeSound(index))}
       onon={() => toggle(shown.type)}
+      bare={shown.type === 'danfo'}
       presets={presets && {
         names: presets.map((each) => each.name),
         ...presetOf(shown),
@@ -185,6 +187,8 @@
     >
       {#if shown.type === 'contour'}
         <Contour settings={shown} {index} {still} />
+      {:else if shown.type === 'danfo'}
+        <Danfo settings={shown} {index} {still} />
       {:else}
       <div class="knobs">
         {#each info.controls as control, k}

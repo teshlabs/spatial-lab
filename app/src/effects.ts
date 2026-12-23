@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -75,6 +75,8 @@ export interface Control {
   initial: number;
   /** Frequencies and times move by ratios along the slider. */
   log?: boolean;
+  /** Turned clockwise it goes down, as a knob marked "faster" clockwise does. */
+  reverse?: boolean;
   /** What the value is multiplied by when shown and typed, as for percentages. */
   shown?: number;
   /** Shown only after More. */
@@ -158,6 +160,24 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
   contour: {
     name: 'Contour',
     controls: Array.from({ length: BANDS }, (_, i) => contourBand(i)).flat(),
+  },
+  // In the order of engine/effects/danfo/danfo.h.
+  danfo: {
+    name: 'Danfo',
+    controls: [
+      { label: 'Drive', min: 0, max: 36, step: 0.5, initial: 12, format: (v) => `+${v} dB in` },
+      { label: 'Output', min: -36, max: 0, step: 0.5, initial: -8, format: (v) => `${v} dB` },
+      { label: 'Attack', min: 20, max: 800, step: 1, initial: 200, log: true, reverse: true, format: (v) => `${v} µs` },
+      { label: 'Release', min: 50, max: 1100, step: 1, initial: 250, log: true, reverse: true, format: ms },
+      {
+        label: 'Ratio', min: 0, max: 4, step: 1, initial: 0,
+        choices: ['4', '8', '12', '20', 'All'].map((label, value) => ({ value, label })), format: String,
+      },
+      { label: 'Mix', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
+      // Below 20 Hz the detector hears everything.
+      { label: 'Bass skip', min: 19, max: 300, step: 1, initial: 19, log: true, format: (v) => (v < 20 ? 'off' : hz(v)) },
+      { label: 'Iron', min: 0, max: 1, step: 0.01, initial: 0.3, shown: 100, format: percent },
+    ],
   },
 };
 

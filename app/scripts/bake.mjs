@@ -39,6 +39,15 @@ const knob = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120">
   <circle cx="60" cy="58" r="36" fill="none" stroke="#000" stroke-opacity=".6"/>
   <path d="M33 47A29 29 0 0 1 49 31" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 
+// The yellow of the bus, weathered: streaks of rust and the grain of old paint.
+const danfo = `<svg xmlns="http://www.w3.org/2000/svg" width="915" height="412">
+  <defs><linearGradient id="y" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffcf2e"/><stop offset=".5" stop-color="#f4b50c"/><stop offset="1" stop-color="#d8930a"/></linearGradient>
+  ${noise('r', '.012 .4', 11, '0 0 0 0 .3  0 0 0 0 .14  0 0 0 0 .03  0 0 0 5 -3.1', 4)}
+  ${noise('s', '.9', 2, '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 -.18', 3)}</defs>
+  <rect width="915" height="412" fill="url(#y)"/><rect width="915" height="412" filter="url(#r)" opacity=".3"/>
+  <rect width="915" height="412" filter="url(#s)" opacity=".5"/></svg>`;
+
 // The mark on its ground, `share` of the icon's width across.
 const icon = (size, share, round) => {
   const scale = (size * share) / 98; // the rings span 98 units of the mark's 120
@@ -53,6 +62,7 @@ const jobs = [
   { file: 'src/assets/baked/wood.webp', svg: wood, scale: 2 },
   { file: 'src/assets/baked/brushed.webp', svg: brushed, scale: 2 },
   { file: 'src/assets/baked/knob.webp', svg: knob, scale: 2 },
+  { file: 'src/assets/baked/danfo.webp', svg: danfo, scale: 1 },
   { file: 'public/icons/192.png', svg: icon(192, 0.72, 0.18), scale: 1 },
   { file: 'public/icons/512.png', svg: icon(512, 0.72, 0.18), scale: 1 },
   { file: 'public/icons/maskable.png', svg: icon(512, 0.58, 0), scale: 1 },

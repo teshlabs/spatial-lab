@@ -8,6 +8,7 @@ import { readFilters } from '../src/audio/filters.ts';
 import { numbers } from '../src/contour.ts';
 import { newEffect } from '../src/effects.ts';
 import { freeze, freezeKey } from '../src/freeze/render.ts';
+import { PRESETS } from '../src/presets.ts';
 
 const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.meta.url));
 const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
@@ -20,6 +21,7 @@ const inserts = [
   // A dip that moves with the level, so that the render has to follow it too.
   { ...newEffect('contour'), p: numbers([{ hz: 220, range: -9, threshold: -20, attack: 3, release: 60 }, { type: 3, hz: 60 }]) },
   newEffect('compressor'),
+  { ...newEffect('danfo'), p: [...PRESETS.danfo![0]!.p] },
   newEffect('saturator'),
 ];
 
