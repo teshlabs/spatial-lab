@@ -82,7 +82,7 @@ four-core virtual machine, ten-minute runs in headless Chromium gave:
 
 The two were run one after the other on an otherwise idle machine. Other runs with the effects read
 66% and 141%, so single runs there scatter widely. These are not phone figures. A phone that fails
-gets the short filters while mixing, which took a third less time when measured natively.
+gets the short filters while mixing, which took about 40% less time when measured natively.
 
 ## After a failed check
 The device switches to the short filters for mixing. The choice is stored on the device, can be
