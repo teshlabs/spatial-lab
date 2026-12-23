@@ -14,6 +14,7 @@
 #include "space/convolver.h"
 #include "space/encode.h"
 #include "space/head.h"
+#include "space/late_room.h"
 #include "space/layout.h"
 #include "space/path.h"
 #include "space/voices.h"
@@ -47,6 +48,8 @@ class Engine {
   static constexpr int kMaxPathPoints = 256;
   static constexpr int kMaxDelays = 8;       // sounds that can have the spatial delay at once
   static constexpr int kAmbientTaps = 8192;
+  // The shorter room tail a device that cannot keep up is given.
+  static constexpr int kShortTail = 4096;
   // Where the front filters peak, so that the dry path lines up with the filtered one.
   static constexpr int kDryDelay = 8;
   static constexpr int kFieldDryDelay = 104;
@@ -61,6 +64,12 @@ class Engine {
   static constexpr float kBinauralGain = 1.059254f;   // +0.5 dB
 
   Engine();
+
+  // The room filter of one field channel and ear as the head renderer uses it: the tail alone,
+  // at its level, its silent start dropped. `tail` holds kAmbientTaps - kTailLead values.
+  static void roomTail(const float* direct, const float* ambient, float* tail);
+  // Fades a room tail out so that it ends after kShortTail taps, and returns that length.
+  static int shorten(float* tail);
 
   // The field's direct and room filters. Each argument holds 16 channels one after another, in
   // ACN order. Not for the audio thread.
@@ -100,9 +109,10 @@ class Engine {
     return sources_[index].active ? sources_[index].effects.latency(factor_) : 0;
   }
 
-  // Runs the effects over `count` samples from input(), at most a block, and throws the result
-  // away: what a sound that has just begun to be read ahead would otherwise have missed.
-  void prime(int index, int count);
+  // Runs the sound's inserts over the first `count` samples of input(), at most a block, in
+  // place. A host uses it for what a sound that has just begun to be read ahead would otherwise
+  // have missed, and drops the result; freezing a sound keeps it.
+  void runInserts(int index, int count);
 
   // Export runs the saturator at 4 times the sample rate instead of 2.
   void setHighQuality(bool on) { factor_ = on ? 4 : 2; }
@@ -125,6 +135,18 @@ class Engine {
 
   // Short filters leave out the room, for devices that cannot keep up with it.
   void setShortFilters(bool on) { shortFilters_ = on; }
+
+  // What playback gives up on a device that cannot keep up: the second half of each head
+  // filter, then most of the room's tail. Export never does.
+  void setHeadTaps(int taps) { voices_.setParts(taps / kBlock); }
+  void setShortTail(bool on) { shortTail_ = on; }
+
+  // With the late room elsewhere, the engine convolves only the start of the tail. The host
+  // then passes roomBus() of each block on, and fills late(ear) before the block in which that
+  // part of the tail is due. Only the head renderer does this.
+  void setLate(bool on) { late_ = on; }
+  const float* roomBus() const { return &roomBus_[0][0]; }
+  float* late(int ear) { return lateIn_[ear]; }
 
   // Clears all tails. The next block starts exactly at the current settings, without gliding.
   void reset();
@@ -211,6 +233,9 @@ class Engine {
   std::array<Source, kMaxSources> sources_;
   float directBus_[kField][kBlock] = {};
   float roomBus_[kField][kBlock] = {};
+  float lateIn_[2][kBlock] = {};
+  bool late_ = false;
+  bool shortTail_ = false;
   float dryBus_[2][kBlock] = {};
   DelayLine<256> dryDelay_[2];
   float reflectionGains_[2][kField] = {};

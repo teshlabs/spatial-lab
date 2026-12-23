@@ -3,7 +3,10 @@ import { pack } from '../motion.ts';
 import { render, songFrames, tracks, type Project, type Side } from '../project.ts';
 import { loadSettings } from '../settings.ts';
 import { engineAssets } from './assets.ts';
-import { RATE } from './engine.ts';
+import { BLOCK, RATE } from './engine.ts';
+import { judgeLoad, LEVELS, WINDOW_BLOCKS, type Load } from './governor.ts';
+import type { ClockRun } from '../check/clock.worker.ts';
+import { startLate } from './start-late.ts';
 import type { FromReader, FromWorklet, ToReader, ToWorklet } from './messages.ts';
 import workletUrl from './worklet.ts?worker&url';
 
@@ -14,6 +17,8 @@ export interface Transport {
   stalls: number;
   /** Points going through the shared field because every voice is taken. */
   overflow: number;
+  /** Times the room's late tail was not ready, or -1 while the audio thread does it all itself. */
+  lateMisses: number;
   /** Highest output sample since the last report, in dB. */
   peakDb: number;
   /** Loudness over the last 400 ms, and highest true peak since the last report, in dB. */
@@ -32,6 +37,10 @@ export class Player {
   private idle: ReturnType<typeof setTimeout> | undefined;
   private loading: Promise<void> = Promise.resolve();
   private wanted = false;
+  private level = 0;
+  private clock: SharedArrayBuffer | null = null;
+  private clockWorker: Worker | null = null;
+  private timeAgain = 0;
   private superseded: () => void = () => {};
   /** What the audio thread was last told, so unchanged paths are not sent on every touch. */
   private sentPaths: string[] = [];
@@ -39,6 +48,8 @@ export class Player {
   private lastFrame = { frame: 0, at: 0, running: false };
 
   onTransport: (t: Transport) => void = () => {};
+  /** How far playback has stepped down to keep up: an index into the governor's LEVELS. */
+  onLevel: (level: number) => void = () => {};
   onError: (reason: string) => void = () => {};
 
   private start(): Promise<void> {
@@ -54,6 +65,12 @@ export class Player {
       node.port.onmessage = (event: MessageEvent<FromWorklet>) => this.fromWorklet(event.data);
       const channel = new MessageChannel();
       node.port.postMessage({ type: 'reader', port: channel.port1 } satisfies ToWorklet, [channel.port1]);
+      const late = await startLate(wasm, filters);
+      if (late) node.port.postMessage({ type: 'late', memory: late.memory } satisfies ToWorklet);
+      if (self.crossOriginIsolated) {
+        this.clock = new SharedArrayBuffer(8);
+        node.port.postMessage({ type: 'clock', memory: this.clock } satisfies ToWorklet);
+      }
       this.reader.postMessage({ type: 'port', port: channel.port2 } satisfies ToReader, [channel.port2]);
       const analyser = context.createAnalyser();
       analyser.fftSize = this.samples.length;
@@ -70,7 +87,29 @@ export class Player {
     this.node?.port.postMessage(message);
   }
 
+  private keepUp(load: Load) {
+    const next = judgeLoad(load, this.clock !== null);
+    if (next === 'time it' && performance.now() >= this.timeAgain) {
+      // The clock runs long enough to cover the window now starting. One found to be fine is
+      // not timed again for a while, to leave the battery alone.
+      this.timeAgain = performance.now() + 60000;
+      this.clockWorker ??= new Worker(new URL('../check/clock.worker.ts', import.meta.url), { type: 'module' });
+      this.clockWorker.postMessage({ memory: this.clock!, onMs: (WINDOW_BLOCKS * 1000 * BLOCK) / RATE + 1000, offMs: 0 } satisfies ClockRun);
+    } else if (next === 'down') {
+      this.timeAgain = 0;
+      this.setLevel(Math.min(LEVELS.length - 1, this.level + 1));
+    }
+  }
+
+  private setLevel(level: number) {
+    if (level === this.level) return;
+    this.level = level;
+    this.send({ type: 'level', level });
+    this.onLevel(level);
+  }
+
   private fromWorklet(message: FromWorklet) {
+    if (message.type === 'load') return this.keepUp(message.load);
     if (message.type !== 'position') return;
     this.analyser!.getFloatTimeDomainData(this.samples);
     let peak = 0;
@@ -163,6 +202,7 @@ export class Player {
 
   pause(): void {
     this.wanted = false;
+    this.setLevel(0);
     this.send({ type: 'pause' });
     // Let the tails ring out, then stop the audio thread to save the battery.
     clearTimeout(this.idle);

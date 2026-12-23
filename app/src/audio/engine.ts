@@ -62,6 +62,16 @@ export interface Exports {
   sl_set_head(directions: number, count: number, taps: number, scale: number, field: number): void;
   sl_set_renderer(renderer: number): void;
   sl_overflow(): number;
+  sl_set_head_taps(taps: number): void;
+  sl_set_short_tail(on: number): void;
+  sl_set_late(on: number): void;
+  sl_room_bus(): number;
+  sl_late_in(ear: number): number;
+  sl_late_new(dl: number, dr: number, al: number, ar: number): number;
+  sl_late_input(late: number): number;
+  sl_late_output(late: number, ear: number): number;
+  sl_late_run(late: number, shortTail: number): void;
+  sl_late_reset(late: number): void;
   sl_input(index: number, channel: number): number;
   sl_output(ear: number): number;
   sl_set_source(
@@ -72,7 +82,7 @@ export interface Exports {
   sl_set_short_filters(on: number): void;
   sl_latency(): number;
   sl_lead(index: number): number;
-  sl_prime(index: number, count: number): void;
+  sl_run_inserts(index: number, count: number): void;
   sl_effects_buffer(): number;
   sl_set_effects(index: number, count: number): void;
   sl_set_reverb(seconds: number, damping: number, predelayMs: number): void;
@@ -125,6 +135,9 @@ export class Engine {
   readonly inputs: [Float32Array, Float32Array][] = [];
   readonly left: Float32Array;
   readonly right: Float32Array;
+  /** The room's input for the last block, and where the late part of its tail comes back in. */
+  readonly roomBus: Float32Array;
+  readonly late: readonly Float32Array[];
   private readonly pathBuffer: Float32Array;
   private readonly effectBuffer: Float32Array;
 
@@ -151,6 +164,8 @@ export class Engine {
     }
     this.left = view(this.wasm.sl_output(0));
     this.right = view(this.wasm.sl_output(1));
+    this.roomBus = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_room_bus(), 16 * BLOCK);
+    this.late = [view(this.wasm.sl_late_in(0)), view(this.wasm.sl_late_in(1))];
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
     this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
   }
@@ -168,6 +183,20 @@ export class Engine {
     const [directions, taps, field] = [copy(head.directions), copy(head.taps), copy(head.field)];
     this.wasm.sl_set_head(directions, head.directions.length / 3, taps, head.scale, field);
     for (const pointer of [directions, taps, field]) this.wasm.sl_free(pointer);
+  }
+
+  /** Says whether the late part of the room's tail is worked out elsewhere (see late.ts). */
+  setLate(on: boolean): void {
+    this.wasm.sl_set_late(on ? 1 : 0);
+  }
+
+  /** Taps of each head filter used, 256 or 128. */
+  setHeadTaps(taps: 128 | 256): void {
+    this.wasm.sl_set_head_taps(taps);
+  }
+
+  setShortTail(on: boolean): void {
+    this.wasm.sl_set_short_tail(on ? 1 : 0);
   }
 
   setRenderer(renderer: Renderer): void {
@@ -189,9 +218,9 @@ export class Engine {
     return this.wasm.sl_lead(index);
   }
 
-  /** Runs a sound's effects over the first `count` samples of its inputs and drops the result. */
-  prime(index: number, count: number): void {
-    this.wasm.sl_prime(index, count);
+  /** Runs a sound's inserts alone over the first `count` samples of its inputs, in place. */
+  runInserts(index: number, count: number): void {
+    this.wasm.sl_run_inserts(index, count);
   }
 
   /** `packed` holds t, x, y, z for each point; empty removes the path. */

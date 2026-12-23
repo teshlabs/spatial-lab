@@ -16,6 +16,14 @@ export interface AudioRef {
   frames: number;
 }
 
+/** A render of a sound's inserts that playback uses in their place. */
+export interface Frozen {
+  /** A hash of the audio and the settings it was made from, and its file's name. */
+  key: string;
+  /** The inserts it holds, as `insertsOf` writes them. */
+  inserts: string;
+}
+
 export interface Sound extends AudioRef {
   name: string;
   role: Role;
@@ -31,6 +39,7 @@ export interface Sound extends AudioRef {
   /** Recorded movement. While present it decides where the sound is. */
   motion: MotionPoint[] | null;
   effects: Effect[];
+  frozen?: Frozen | null;
 }
 
 export interface Project {
@@ -137,8 +146,19 @@ export function newSound(ref: AudioRef, name: string): Sound {
 
 export const dbToGain = (db: number): number => Math.pow(10, db / 20);
 
-/** What the engine plays: every sound, then the stereo mix if there is one. */
-export const tracks = (p: Project): AudioRef[] => (p.reference ? [...p.sounds, p.reference] : p.sounds);
+export const inserts = (s: Sound): Effect[] => s.effects.filter((e) => !isSend(e.type));
+export const insertsOf = (s: Sound): string => JSON.stringify(inserts(s));
+
+/** A frozen sound whose inserts have changed since, by an undo or a kept mix, plays live. */
+export const isFrozen = (s: Sound): boolean => !!s.frozen && s.frozen.inserts === insertsOf(s);
+
+export const frozenId = (key: string) => `frozen-${key}`;
+
+/** What the engine plays: every sound, or its frozen render, then the stereo mix if there is one. */
+export function tracks(p: Project): AudioRef[] {
+  const sounds = p.sounds.map((s) => (isFrozen(s) ? { id: frozenId(s.frozen!.key), channels: s.channels, frames: s.frames } : s));
+  return p.reference ? [...sounds, p.reference] : sounds;
+}
 
 export const songFrames = (p: Project): number => Math.max(0, ...tracks(p).map((s) => s.frames));
 
@@ -181,7 +201,10 @@ export function render(p: Project, side: Side, trimDb = 0): Render {
       : { ...PLAIN, gain: p.reference ? 0 : heard(s) },
   );
   const paths = p.sounds.map((s) => (space ? s.motion : null));
-  const effects = p.sounds.map((s) => (space ? s.effects : s.effects.filter((e) => !isSend(e.type))));
+  // A frozen sound's inserts are already in its audio.
+  const effects = p.sounds.map((s) =>
+    s.effects.filter((e) => (isSend(e.type) ? space : !isFrozen(s))),
+  );
   if (p.reference) {
     settings.push({ ...PLAIN, gain: space ? 0 : trim });
     paths.push(null);

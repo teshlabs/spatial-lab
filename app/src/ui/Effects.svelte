@@ -1,6 +1,7 @@
 <script lang="ts">
   import { EFFECTS, FX, isSend, MAX_DELAYS, newEffect, ordered, type Control, type Effect, type FxType } from '../effects.ts';
-  import { app, edit } from '../state.svelte.ts';
+  import { app, edit, freezeSound, unfreezeSound } from '../state.svelte.ts';
+  import { inserts, isFrozen } from '../project.ts';
   import Master from './Master.svelte';
   import Slider from './Slider.svelte';
 
@@ -14,7 +15,13 @@
   const sound = $derived(sounds[index]);
   const delaysFull = $derived(sounds.filter((s) => s.effects.some((e) => e.type === 'delay')).length >= MAX_DELAYS);
   const missing = $derived(
-    FX.filter((t) => !sound?.effects.some((e) => e.type === t) && !(t === 'delay' && delaysFull)),
+    FX.filter(
+      (t) =>
+        !sound?.effects.some((e) => e.type === t) &&
+        !(t === 'delay' && delaysFull) &&
+        // A new insert would undo the freeze, so it waits for Unfreeze.
+        !(sound && isFrozen(sound) && !isSend(t)),
+    ),
   );
 
   function change(f: (effects: Effect[]) => Effect[] | void, key = '') {
@@ -71,6 +78,17 @@
     {/each}
   </div>
 
+  {#if isFrozen(sound)}
+    <p class="muted" role="status">
+      {sound.name} is frozen: it plays a render of its effects, made at export quality.
+      <button onclick={() => unfreezeSound(index)}>Unfreeze</button>
+    </p>
+  {:else if inserts(sound).length}
+    <button class="freeze" disabled={!!app.freezing} onclick={() => freezeSound(index)}>
+      {app.freezing === sound.name ? `Freezing ${sound.name}` : `Freeze ${sound.name}`}
+    </button>
+  {/if}
+
   <div bind:this={list}>
     {#each sound.effects as effect (effect.type)}
       {@render card(effect)}
@@ -103,7 +121,10 @@
 
 {#snippet card(effect: Effect)}
   {const info = $derived(EFFECTS[effect.type])}
+  {const fixed = $derived(!!sound && isFrozen(sound) && !isSend(effect.type))}
   <section class={['card', { off: !effect.on }]} aria-label={info.name} data-insert={isSend(effect.type) ? undefined : effect.type}>
+    <!-- A frozen sound's inserts are in its audio, so they cannot be changed until it is unfrozen. -->
+    <fieldset disabled={fixed}>
     <div class="head">
       {#if !isSend(effect.type)}
         <button
@@ -143,6 +164,7 @@
         {open[effect.type] ? 'Less' : 'More'}
       </button>
     {/if}
+    </fieldset>
   </section>
 {/snippet}
 
@@ -176,7 +198,17 @@
     touch-action: none;
     cursor: grab;
   }
-  .add {
+  .add,
+  .freeze {
     width: 100%;
+  }
+  .freeze {
+    margin-bottom: 8px;
+  }
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
   }
 </style>

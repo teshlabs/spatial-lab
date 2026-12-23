@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK, type Chunk } from '../src/audio/chunks.ts';
-import { BLOCK, Engine, RATE } from '../src/audio/engine.ts';
+import { BLOCK, instantiate, Engine, RATE } from '../src/audio/engine.ts';
 import { readFilters } from '../src/audio/filters.ts';
+import { lateMemory, LateServer } from '../src/audio/late.ts';
 import type { ReaderToWorklet, ToWorklet, WorkletToReader } from '../src/audio/messages.ts';
 import { decodeChannel, readWavHeader } from '../src/audio/wav.ts';
 import { newEffect } from '../src/effects.ts';
@@ -97,6 +98,11 @@ test('the export is what playback plays', async () => {
     },
   };
   send({ type: 'reader', port: reader as unknown as MessagePort });
+  // Playback leaves the end of the room's tail to a second thread, stepped here by hand.
+  const memory = lateMemory();
+  const { directLeft, directRight, ambientLeft, ambientRight } = filters;
+  const tail = new LateServer(instantiate(new WebAssembly.Module(wasm)), [directLeft, directRight, ambientLeft, ambientRight], memory);
+  send({ type: 'late', memory });
   send({ type: 'load', generation: 1, channels: [1, 2], length: frames });
   const { settings, paths, layout, effects, reverb, master, space } = render(p, 'space');
   send({ type: 'sources', settings });
@@ -109,6 +115,7 @@ test('the export is what playback plays', async () => {
   const output = [[new Float32Array(BLOCK), new Float32Array(BLOCK)]];
   const step = async () => {
     node.process([], output);
+    while (tail.step());
     await new Promise((r) => setImmediate(r));   // let the pieces asked for arrive
   };
   // The page is open for a moment before play is pressed.

@@ -3,17 +3,15 @@
 #include <utility>
 #include "math.h"
 
-// Real FFT of kFftSize points, returned as kBins split real and imaginary values.
-// Split arrays let the compiler vectorise the multiply in the convolver.
-constexpr int kFftSize = 256;
-constexpr int kBins = kFftSize / 2 + 1;
-
-class RealFft {
+// Real FFT of Size points, returned as Size / 2 + 1 split real and imaginary values.
+// Split arrays let the compiler vectorise the multiply in the convolvers.
+template <int Size>
+class Fft {
  public:
-  RealFft() {
+  Fft() {
     for (int i = 0; i < kHalf; ++i) {
       const double a = -2.0 * 3.141592653589793 * i / kHalf;
-      const double b = -2.0 * 3.141592653589793 * i / kFftSize;
+      const double b = -2.0 * 3.141592653589793 * i / Size;
       cos_[i] = float(std::cos(a));  sin_[i] = float(std::sin(a));
       wr_[i] = float(std::cos(b));   wi_[i] = float(std::sin(b));
       int r = 0;
@@ -54,7 +52,8 @@ class RealFft {
   }
 
  private:
-  static constexpr int kHalf = kFftSize / 2;
+  static constexpr int kHalf = Size / 2;
+
   void butterflies(float* zr, float* zi) const {
     for (int len = 2; len <= kHalf; len <<= 1) {
       const int half = len / 2, step = kHalf / len;
@@ -71,3 +70,8 @@ class RealFft {
   float cos_[kHalf], sin_[kHalf], wr_[kHalf], wi_[kHalf];
   int rev_[kHalf];
 };
+
+// The size the head filters and the field convolver work in: two blocks of 128.
+constexpr int kFftSize = 256;
+constexpr int kBins = kFftSize / 2 + 1;
+using RealFft = Fft<kFftSize>;

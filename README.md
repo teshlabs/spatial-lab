@@ -12,7 +12,7 @@ ears by partitioned convolution. A dry stereo path is kept in time with both, an
 true-peak limiter. In the browser you can import WAV stems, give each a role and play the song. Stems stay in
 the browser's private storage on the device and are read two seconds at a time.
 
-"Engine check" runs sixteen moving sounds for ten minutes and reports the time per block and any gaps
+"Engine check" runs thirty-two moving sounds for ten minutes and reports the time per block and any gaps
 in the sound, to show whether a device can mix with the full room.
 
 The Space screen is a view of your head from above. Drag a sound to place it, set its height on the

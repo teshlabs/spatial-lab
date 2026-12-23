@@ -1,10 +1,10 @@
-// The load the check puts on the engine: sixteen sounds that never stop moving, most with
+// The load the check puts on the engine: thirty-two sounds that never stop moving, most with
 // the room and some spread wide, which is the most the engine is asked to do for one sound, with a working set of effects.
 import type { Engine, SourceSettings } from '../audio/engine.ts';
 import { BLOCK, RATE } from '../audio/engine.ts';
 import { newEffect, REVERB } from '../effects.ts';
 
-export const SOUNDS = 16;
+export const SOUNDS = 32;
 
 export function createScene(engine: Engine) {
   // One second of soft noise, read from a different point by each sound.
@@ -19,7 +19,7 @@ export function createScene(engine: Engine) {
   const settings: SourceSettings[] = Array.from({ length: SOUNDS }, (_, i) => ({
     azimuth: 0, elevation: 0, distance: 1, width: 90, gain: 1, mode: i % 4 === 3 ? 'wide' : 'room', lockLevel: false,
   }));
-  // A full set of effects on four of them, and reverb on all.
+  // A full set of effects on eight of them, delay on four, and reverb on all.
   engine.setReverb(REVERB);
   for (let i = 0; i < SOUNDS; i++) {
     const effects = i % 4 === 0 ? (['eq', 'cut', 'compressor', 'saturator'] as const).map(newEffect) : [];

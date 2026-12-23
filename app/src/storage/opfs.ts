@@ -48,6 +48,12 @@ export async function deleteProject(id: string): Promise<void> {
   await (await root()).removeEntry(id, { recursive: true });
 }
 
+export async function listAudio(projectId: string): Promise<string[]> {
+  const ids: string[] = [];
+  for await (const name of (await audioDir(projectId)).keys()) ids.push(name.replace(/\.f32$/, ''));
+  return ids;
+}
+
 export async function deleteAudio(projectId: string, soundId: string): Promise<void> {
   await (await audioDir(projectId)).removeEntry(`${soundId}.f32`);
 }

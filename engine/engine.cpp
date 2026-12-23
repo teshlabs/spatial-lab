@@ -4,6 +4,7 @@
 #include <vector>
 
 namespace {
+constexpr int kShortBank = 2;
 
 constexpr float kRate = 48000.f;
 constexpr float kPositionSeconds = 0.025f;   // hides the shake of a finger
@@ -72,13 +73,29 @@ void Engine::setFilters(const float* directLeft, const float* directRight,
     for (int c = 0; c < kField; ++c) {
       const float* d = direct[ear] + c * kDirectTaps;
       direct_.setFilter(fft_, int(Renderer::Field), c, ear, d, kDirectTaps);
-      std::copy(ambient[ear] + c * kAmbientTaps, ambient[ear] + (c + 1) * kAmbientTaps, tail.begin());
-      for (int i = 0; i < kDirectTaps; ++i) tail[i] -= kAmbientDirectGain * d[i];
+      const float* a = ambient[ear] + c * kAmbientTaps;
+      for (int i = 0; i < kAmbientTaps; ++i) tail[i] = a[i] - (i < kDirectTaps ? kAmbientDirectGain * d[i] : 0);
       room_.setFilter(fft_, int(Renderer::Field), c, ear, tail.data(), kAmbientTaps);
-      // For the head filters the tail starts earlier and is already at its level.
-      for (float& v : tail) v *= kBinauralGain;
-      room_.setFilter(fft_, int(Renderer::Heads), c, ear, tail.data() + kTailLead, kAmbientTaps - kTailLead);
+      roomTail(d, a, tail.data());
+      room_.setFilter(fft_, int(Renderer::Heads), c, ear, tail.data(), kAmbientTaps - kTailLead);
+      const int length = shorten(tail.data());
+      room_.setFilter(fft_, kShortBank, c, ear, tail.data(), length);
     }
+}
+
+void Engine::roomTail(const float* direct, const float* ambient, float* tail) {
+  // The head renderer's tail starts earlier than the field's and is already at its level.
+  for (int i = 0; i < kAmbientTaps - kTailLead; ++i) {
+    const int at = i + kTailLead;
+    tail[i] = kBinauralGain * (ambient[at] - (at < kDirectTaps ? kAmbientDirectGain * direct[at] : 0));
+  }
+}
+
+int Engine::shorten(float* tail) {
+  constexpr int kFade = 512;
+  for (int i = 0; i < kFade; ++i)
+    tail[kShortTail - kFade + i] *= float(0.5 + 0.5 * std::cos(3.141592653589793 * (i + 1) / kFade));
+  return kShortTail;
 }
 
 void Engine::setHead(const float* directions, int count, const int16_t* taps, float scale, const float* field) {
@@ -184,7 +201,7 @@ void Engine::take(const Source& s, float in[2][kBlock], int count) {
     }
 }
 
-void Engine::prime(int index, int count) {
+void Engine::runInserts(int index, int count) {
   Source& s = sources_[index];
   if (!s.active || count <= 0) return;
   count = std::min(count, int(kBlock));
@@ -192,6 +209,7 @@ void Engine::prime(int index, int count) {
   take(s, in, count);
   float* channels[2] = {in[0], in[1]};
   s.effects.process(channels, s.channels, count, factor_, tables_);
+  for (int c = 0; c < s.channels; ++c) std::copy_n(in[c], count, s.in[c]);
 }
 
 void Engine::setPath(int index, const PathPoint* points, int count) {
@@ -229,6 +247,7 @@ void Engine::reset() {
   }
   direct_.reset();
   room_.reset();
+  std::fill(&lateIn_[0][0], &lateIn_[0][0] + 2 * kBlock, 0.f);
   voices_.reset();
   overflow_ = 0;
   for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) speakerQuiet_[i] = Head::kParts + 1;
@@ -599,8 +618,11 @@ void Engine::process(float* left, float* right) {
 
   const int bank = int(heads() ? Renderer::Heads : Renderer::Field);
   float spectrum[2][2 * kPadded] = {};
-  if (convolve(direct_, fft_, directBus_, quietDirect_)) direct_.accumulate(bank, spectrum);
-  if (convolve(room_, fft_, roomBus_, quietRoom_)) room_.accumulate(bank, spectrum);
+  if (convolve(direct_, fft_, directBus_, quietDirect_)) direct_.accumulate(bank, spectrum, direct_.partitions());
+  const bool late = late_ && heads();
+  const int roomBank = heads() && shortTail_ ? kShortBank : bank;
+  const int roomParts = late ? LateRoom::kStart / kBlock : roomBank == kShortBank ? kShortTail / kBlock : room_.partitions();
+  if (convolve(room_, fft_, roomBus_, quietRoom_)) room_.accumulate(roomBank, spectrum, roomParts);
   float filtered[2][kBlock];
   voices_.finish(fft_, spectrum, filtered[0], filtered[1]);
   // The head's filters are stored at their level; the field's are raised here.
@@ -610,7 +632,7 @@ void Engine::process(float* left, float* right) {
   for (int ear = 0; ear < 2; ++ear)
     for (int i = 0; i < kBlock; ++i) {
       dryDelay_[ear].push(dryBus_[ear][i]);
-      out[ear][i] = dryDelay_[ear].read(delay) + level * filtered[ear][i];
+      out[ear][i] = dryDelay_[ear].read(delay) + level * filtered[ear][i] + (late ? lateIn_[ear][i] : 0.f);
     }
   if (push_ != 1 || pushNow_ != 1) {
     const float step = (push_ - pushNow_) / kBlock;

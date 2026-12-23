@@ -1,7 +1,11 @@
 // The whole engine runs here, on the audio thread. process() reads no files, waits for
 // nothing and creates no objects, apart from the short messages it sends now and then.
 import { CHUNK, fillInputs, type Chunk } from './chunks.ts';
+import { BlockTimer } from './block-timer.ts';
+import { summarise } from '../check/stats.ts';
 import { BLOCK, Engine, MAX_SOURCES } from './engine.ts';
+import { WINDOW_BLOCKS } from './governor.ts';
+import { LateReader } from './late.ts';
 import type { FilterSet } from './filters.ts';
 import type { FromWorklet, ReaderToWorklet, ToWorklet, WorkletToReader } from './messages.ts';
 
@@ -15,6 +19,8 @@ interface Slot {
 class EngineProcessor extends AudioWorkletProcessor {
   private readonly engine: Engine;
   private reader: MessagePort | null = null;
+  private late: LateReader | null = null;
+  private timer = new BlockTimer(null);
   private readonly slots: Slot[] = [0, 1, 2].map(() => ({ index: -1, data: null }));
   private channels: number[] = [];
   /** How far ahead of the position each sound has been read. */
@@ -49,9 +55,24 @@ class EngineProcessor extends AudioWorkletProcessor {
         this.reader = message.port;
         this.reader.onmessage = (event: MessageEvent<ReaderToWorklet>) => this.receiveChunk(event.data);
         break;
+      case 'late':
+        this.late = new LateReader(message.memory, this.engine.roomBus, this.engine.late);
+        break;
+      case 'clock':
+        this.timer = new BlockTimer(message.memory);
+        break;
+      case 'level':
+        this.engine.setHeadTaps(message.level >= 1 ? 128 : 256);
+        this.engine.setShortTail(message.level >= 2);
+        this.late?.setShort(message.level >= 2);
+        break;
       case 'load':
         for (let i = 0; i < this.sources; i++) this.engine.removeSource(i);
         this.engine.reset();
+        if (this.late) {
+          this.engine.setLate(true);
+          this.late.restart();
+        }
         this.sources = 0;
         for (const slot of this.slots) this.release(slot);
         this.generation = message.generation;
@@ -197,11 +218,25 @@ class EngineProcessor extends AudioWorkletProcessor {
     }
   }
 
+  private measure(): void {
+    this.timer.stop();
+    if (this.timer.coarseCount < WINDOW_BLOCKS) return;
+    const { coarseSum, coarseCount, timing } = this.timer;
+    // Only a window timed nearly throughout says anything about its slowest blocks.
+    const slow = timing.count > 0.8 * coarseCount ? summarise(timing).slowMs : null;
+    this.port.postMessage({ type: 'load', load: { average: coarseSum / coarseCount, slow } } satisfies FromWorklet);
+    this.timer.clear();
+  }
+
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     // Paths are read at the song time of the block about to be filled.
     this.engine.setTime(this.seekTo >= 0 && this.fade === 0 ? this.seekTo : this.position);
+    if (this.playing) this.timer.start();
     this.fillFromSong();
+    this.late?.before();
     this.engine.process();
+    this.late?.after();
+    if (this.playing) this.measure();
     const output = outputs[0]!;
     output[0]!.set(this.engine.left);
     output[1]!.set(this.engine.right);
@@ -216,6 +251,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         lufs: this.engine.momentaryLufs(),
         truePeak: this.engine.takeTruePeak(),
         overflow: this.engine.overflow,
+        lateMisses: this.late?.misses ?? -1,
       } satisfies FromWorklet);
     }
     return true;

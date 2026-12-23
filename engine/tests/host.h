@@ -12,7 +12,7 @@ void feed(Engine& e, int index, int channels, int at, int& fed, F sample) {
     const int n = std::min(int(kBlock), lead - fed);
     for (int c = 0; c < channels; ++c)
       for (int i = 0; i < n; ++i) e.input(index, c)[i] = sample(c, at + fed + i);
-    e.prime(index, n);
+    e.runInserts(index, n);
     fed += n;
   }
   fed = lead;

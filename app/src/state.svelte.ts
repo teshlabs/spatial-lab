@@ -5,21 +5,27 @@ import { engineAssets } from './audio/assets.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
-import { MASTER, newEffect, REVERB } from './effects.ts';
+import { MASTER, newEffect, REVERB, type FxType } from './effects.ts';
 import { NO_SPACE } from './make-space.ts';
 import { History } from './history.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
-import { applyMix, captureMix, newSound, songFrames, type Project, type Side, type AudioRef, type Sound } from './project.ts';
-import { audioHandle, deleteAudio, deleteProject, exportHandle, listProjects, loadProject, saveProject } from './storage/opfs.ts';
+import {
+  applyMix, captureMix, frozenId, inserts, insertsOf, isFrozen, newSound, songFrames, tracks,
+  type AudioRef, type Project, type Side, type Sound,
+} from './project.ts';
+import {
+  audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject,
+} from './storage/opfs.ts';
+import type { FreezeReply, FreezeRequest } from './freeze/worker.ts';
 
 export const player = new Player();
 
 export const app = $state({
   project: null as Project | null,
   projects: [] as Project[],
-  transport: { frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, peakDb: -120, lufs: -Infinity, truePeak: -120 } as Transport,
+  transport: { frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, lateMisses: -1, peakDb: -120, lufs: -Infinity, truePeak: -120 } as Transport,
   /** What is being imported, as a line to show. */
   busy: '',
   problems: [] as string[],
@@ -29,12 +35,17 @@ export const app = $state({
   /** The loudness match in use, in dB for each side. */
   trim: { space: 0, stereo: 0 },
   undoable: false,
+  /** How far playback has stepped down to keep up (see audio/governor.ts). */
+  level: 0,
+  /** The name of the sound being frozen, or nothing. */
+  freezing: '',
   /** A render under way, or the files it made. Any change to the song discards both. */
   export: null as null | { done: number; files: { kind: string; file: File }[] },
 });
 
 player.onTransport = (t) => (app.transport = t);
 player.onError = (reason) => app.problems.push(reason);
+player.onLevel = (level) => (app.level = level);
 
 export async function refresh() {
   app.projects = await listProjects();
@@ -63,8 +74,23 @@ let waitingForMatch = false;
 
 const current = () => $state.snapshot(app.project) as Project;
 
+/** The audio the player was last given, to notice when a change calls for other audio. */
+let loaded = '';
+const audioOf = (project: Project) => tracks(project).map((t) => t.id).join();
+
 function hear() {
-  if (app.project) player.apply(current(), app.side, app.trim[app.side]);
+  if (!app.project) return;
+  // Freezing, unfreezing and undoing either swap a sound's audio.
+  if (audioOf(current()) !== loaded) return void reload();
+  player.apply(current(), app.side, app.trim[app.side]);
+}
+
+/** Loads the song's audio again and carries on from where it was. */
+async function reload() {
+  const { frame, playing } = app.transport;
+  await loadAudio(app.project!);
+  player.seek(frame);
+  if (playing) void player.play();
 }
 
 // Trims change when the switch is tapped, and afterwards only to finish a match that was still
@@ -187,8 +213,10 @@ function forgetHistory() {
 }
 
 async function loadAudio(project: Project) {
+  const song = $state.snapshot(project) as Project;
+  loaded = audioOf(song);
   try {
-    await player.load($state.snapshot(project) as Project);
+    await player.load(song);
     hear();
   } catch (error) {
     app.problems.push(`playback is not available: ${(error as Error).message}`);
@@ -202,13 +230,72 @@ async function show(project: Project) {
   app.side = 'space';
   app.trim = { space: 0, stereo: 0 };
   app.project = project;
-  app.transport = { frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, peakDb: -120, lufs: -Infinity, truePeak: -120 };
+  app.transport = { frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, lateMisses: -1, peakDb: -120, lufs: -Infinity, truePeak: -120 };
   await loadAudio(app.project);
+}
+
+/** Renders no sound refers to any more. Undo starts afresh on opening, so nothing can want them. */
+async function dropUnused(project: Project) {
+  const used = new Set(project.sounds.map((s) => s.frozen && frozenId(s.frozen.key)));
+  for (const id of await listAudio(project.id)) if (id.startsWith('frozen-') && !used.has(id)) await deleteAudio(project.id, id);
+}
+
+let freezer: Worker | null = null;
+
+/** Renders the sound's inserts to storage and plays that in their place. */
+export async function freezeSound(index: number) {
+  const project = current();
+  const sound = project.sounds[index]!;
+  if (app.freezing || !inserts(sound).length || isFrozen(sound)) return;
+  app.freezing = sound.name;
+  app.problems = [];
+  try {
+    const { wasm, filters } = await engineAssets();
+    const made = insertsOf(sound);
+    const worker = (freezer = new Worker(new URL('./freeze/worker.ts', import.meta.url), { type: 'module' }));
+    const key = await new Promise<string>((resolve, reject) => {
+      worker.onerror = (e) => reject(new Error(e.message));
+      worker.onmessage = (event: MessageEvent<FreezeReply>) =>
+        event.data.type === 'done' ? resolve(event.data.key) : reject(new Error(event.data.reason));
+      const { id, channels, frames } = sound;
+      worker.postMessage({
+        projectId: project.id, wasm, filters, sound: { id, channels, frames }, inserts: inserts(sound),
+      } satisfies FreezeRequest);
+    });
+    // The song may have been closed or the sound changed while it was rendering.
+    const now = app.project?.id === project.id ? app.project.sounds.find((s) => s.id === sound.id) : undefined;
+    if (now && insertsOf($state.snapshot(now) as Sound) === made) edit(() => (now.frozen = { key, inserts: made }));
+  } catch (error) {
+    app.problems.push(`${sound.name} was not frozen: ${(error as Error).message}`);
+  } finally {
+    freezer?.terminate();
+    freezer = null;
+    app.freezing = '';
+  }
+}
+
+export function unfreezeSound(index: number) {
+  edit((p) => (p.sounds[index]!.frozen = null));
+}
+
+/** The sounds whose inserts cost the most to run live, dearest first. */
+export function dearest(project: Project): number[] {
+  // Relative cost per channel, from the engine's benchmark.
+  const cost: Partial<Record<FxType, number>> = { saturator: 4, compressor: 1, eq: 1, cut: 1 };
+  return project.sounds
+    .map((s, i) => ({
+      i,
+      cost: isFrozen(s) ? 0 : inserts(s).reduce((sum, e) => sum + (e.on ? (cost[e.type] ?? 0) : 0), 0) * s.channels,
+    }))
+    .filter((s) => s.cost > 0)
+    .sort((a, b) => b.cost - a.cost)
+    .map((s) => s.i);
 }
 
 export async function open(id: string) {
   app.problems = [];
   const project = await loadProject(id);
+  await dropUnused(project);
   // What was left open last time belongs to that session.
   closeDecision(project);
   project.session += 1;

@@ -14,6 +14,13 @@ float output[2][kBlock];
 PathPoint pathScratch[Engine::kMaxPathPoints];
 float effectScratch[kFxTypes * (2 + kFxParams)];
 
+// The late part of the room, for the thread that works it out.
+struct Late {
+  LateRoom room{Engine::kAmbientTaps - Engine::kTailLead};
+  float in[kField][LateRoom::kBlockSize];
+  float out[2][LateRoom::kBlockSize];
+};
+
 struct Converter {
   Resampler resampler;
   std::vector<float> out;
@@ -40,6 +47,35 @@ void SL_EXPORT(sl_set_renderer)(int renderer) {
   if (renderer == 0 || renderer == 1) engine->setRenderer(static_cast<Renderer>(renderer));
 }
 int SL_EXPORT(sl_overflow)() { return engine->overflow(); }
+
+void SL_EXPORT(sl_set_head_taps)(int taps) { engine->setHeadTaps(taps); }
+void SL_EXPORT(sl_set_short_tail)(int on) { engine->setShortTail(on != 0); }
+void SL_EXPORT(sl_set_late)(int on) { engine->setLate(on != 0); }
+const float* SL_EXPORT(sl_room_bus)() { return engine->roomBus(); }
+float* SL_EXPORT(sl_late_in)(int ear) { return engine->late(ear); }
+
+// The late room runs in an instance of its own, without an engine. The filters are the same
+// four that sl_set_filters takes.
+Late* SL_EXPORT(sl_late_new)(const float* directLeft, const float* directRight, const float* ambientLeft,
+                             const float* ambientRight) {
+  Late* late = new Late();
+  const float* direct[2] = {directLeft, directRight};
+  const float* ambient[2] = {ambientLeft, ambientRight};
+  std::vector<float> tail(Engine::kAmbientTaps);
+  for (int ear = 0; ear < 2; ++ear)
+    for (int c = 0; c < kField; ++c) {
+      Engine::roomTail(direct[ear] + c * Engine::kDirectTaps, ambient[ear] + c * Engine::kAmbientTaps, tail.data());
+      late->room.setFilter(0, c, ear, tail.data(), Engine::kAmbientTaps - Engine::kTailLead);
+      late->room.setFilter(1, c, ear, tail.data(), Engine::shorten(tail.data()));
+    }
+  return late;
+}
+float* SL_EXPORT(sl_late_input)(Late* late) { return &late->in[0][0]; }
+float* SL_EXPORT(sl_late_output)(Late* late, int ear) { return late->out[ear]; }
+void SL_EXPORT(sl_late_run)(Late* late, int shortTail) {
+  late->room.process(shortTail != 0, late->in, late->out[0], late->out[1]);
+}
+void SL_EXPORT(sl_late_reset)(Late* late) { late->room.reset(); }
 
 float* SL_EXPORT(sl_input)(int index, int channel) { return engine->input(index, channel); }
 float* SL_EXPORT(sl_output)(int ear) { return output[ear]; }
@@ -75,12 +111,13 @@ void SL_EXPORT(sl_set_layout)(int layout) {
 // Samples by which the output trails the song time.
 int SL_EXPORT(sl_latency)() { return engine->latency(); }
 
-// How far ahead of the song time to feed a sound, and the samples to run first when that grows.
+// How far ahead of the song time to feed a sound, and running its inserts alone over what that
+// skips or for freezing it.
 int SL_EXPORT(sl_lead)(int index) {
   return index >= 0 && index < Engine::kMaxSources ? engine->lead(index) : 0;
 }
-void SL_EXPORT(sl_prime)(int index, int count) {
-  if (index >= 0 && index < Engine::kMaxSources) engine->prime(index, count);
+void SL_EXPORT(sl_run_inserts)(int index, int count) {
+  if (index >= 0 && index < Engine::kMaxSources) engine->runInserts(index, count);
 }
 
 // Fill sl_effects_buffer with, for each effect, its type, whether it is on and its numbers.

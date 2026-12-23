@@ -1,6 +1,8 @@
 // Starts and stops a run of the check and gathers what it finds.
 import { engineAssets } from '../audio/assets.ts';
+import { startLate } from '../audio/start-late.ts';
 import { RATE } from '../audio/engine.ts';
+import type { ClockRun } from './clock.worker.ts';
 import workletUrl from './check-worklet.ts?worker&url';
 import { judge, summarise, Timing, type Summary, type Verdict } from './stats.ts';
 
@@ -35,12 +37,14 @@ export async function runCheck(
   const precise = self.crossOriginIsolated;
   const clock = precise ? new SharedArrayBuffer(8) : null;
   const clockWorker = clock ? new Worker(new URL('./clock.worker.ts', import.meta.url), { type: 'module' }) : null;
-  clockWorker?.postMessage(clock);
+  // Two seconds in every eight.
+  if (clock) clockWorker!.postMessage({ memory: clock, onMs: 2000, offMs: 6000 } satisfies ClockRun);
 
+  const late = await startLate(wasm, filters);
   const node = new AudioWorkletNode(context, 'engine-check', {
     numberOfInputs: 0,
     outputChannelCount: [2],
-    processorOptions: { wasm, filters, short, clock },
+    processorOptions: { wasm, filters, short, clock, late: late?.memory ?? null },
   });
   let timing = new Timing();
   node.port.onmessage = (e) => (timing = e.data);
@@ -71,6 +75,7 @@ export async function runCheck(
   const close = (result: Result | null) => {
     clearInterval(timer);
     clockWorker?.terminate();
+    late?.worker.terminate();
     node.disconnect();
     void context.close();
     void lock?.release();

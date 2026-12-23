@@ -63,7 +63,7 @@
 
 <main>
   <p class="muted">
-    Sixteen moving sounds for {MINUTES} minutes. Each block of sound has {BUDGET_MS.toFixed(2)} ms to be made, and
+    Thirty-two moving sounds for {MINUTES} minutes. Each block of sound has {BUDGET_MS.toFixed(2)} ms to be made, and
     the check passes if the engine needs less than half of that and no sound is lost. Plug in your earphones, close
     other apps and leave this screen open. You will hear a faint hiss.
   </p>

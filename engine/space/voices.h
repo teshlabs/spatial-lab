@@ -26,6 +26,10 @@ class VoicePool {
 
   int used() const { return used_; }
 
+  // How many blocks of each head filter are used: 2 for all 256 taps, 1 for the first 128,
+  // which saves half the work of a moving voice.
+  void setParts(int parts) { parts_ = std::min(Head::kParts, std::max(1, parts)); }
+
   // A free voice, or -1 when all are sounding.
   int take() {
     for (int i = 0; i < kVoices; ++i)
@@ -68,10 +72,10 @@ class VoicePool {
     fft.forward(block, x, x + kPadded);
 
     if (v.direction < 0 || v.direction == direction) {
-      multiply(v, head, direction, steady_);
+      multiply(v, head, direction, parts_, steady_);
     } else {
-      multiply(v, head, v.direction, from_);
-      multiply(v, head, direction, to_);
+      multiply(v, head, v.direction, parts_, from_);
+      multiply(v, head, direction, parts_, to_);
       moving_ = true;
     }
     v.direction = direction;
@@ -112,8 +116,8 @@ class VoicePool {
     bool used = false;
   };
 
-  static void multiply(const Voice& v, const Head& head, int direction, float out[2][Head::kStride]) {
-    for (int part = 0; part < Head::kParts; ++part) {
+  static void multiply(const Voice& v, const Head& head, int direction, int parts, float out[2][Head::kStride]) {
+    for (int part = 0; part < parts; ++part) {
       const float* __restrict x = v.history[(v.newest + Head::kParts - part) % Head::kParts];
       const float* __restrict l = head.spectrum(direction, part, 0);
       const float* __restrict r = head.spectrum(direction, part, 1);
@@ -131,6 +135,7 @@ class VoicePool {
 
   std::vector<Voice> voices_;
   int used_ = 0;
+  int parts_ = Head::kParts;
   bool moving_ = false;
   float steady_[2][Head::kStride] = {}, from_[2][Head::kStride] = {}, to_[2][Head::kStride] = {};
 };

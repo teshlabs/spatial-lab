@@ -1,12 +1,18 @@
 // What the page, the audio thread and the reader worker say to each other.
 import type { Chunk } from './chunks.ts';
 import type { Layout, SourceSettings } from './engine.ts';
+import type { Load } from './governor.ts';
 import type { Effect, Master, Reverb } from '../effects.ts';
 import type { SpaceSettings } from '../make-space.ts';
 import type { AudioRef } from '../project.ts';
 
 export type ToWorklet =
   | { type: 'reader'; port: MessagePort }
+  /** Shared memory to a running late-tail worker. Used from the next load on. */
+  | { type: 'late'; memory: SharedArrayBuffer }
+  | { type: 'clock'; memory: SharedArrayBuffer | null }
+  /** How far playback has had to step down (see governor.ts). */
+  | { type: 'level'; level: number }
   | { type: 'load'; generation: number; channels: number[]; length: number }
   | { type: 'sources'; settings: SourceSettings[] }
   | { type: 'path'; index: number; packed: Float32Array }
@@ -21,8 +27,10 @@ export type ToWorklet =
   | { type: 'short'; on: boolean };
 
 export type FromWorklet =
-  | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number; lufs: number; truePeak: number; overflow: number }
-  | { type: 'ended' };
+  | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number; lufs: number; truePeak: number; overflow: number; lateMisses: number }
+  | { type: 'ended' }
+  /** How long blocks took over the last ten seconds of playing. */
+  | { type: 'load'; load: Load };
 
 export type ToReader =
   | { type: 'port'; port: MessagePort }

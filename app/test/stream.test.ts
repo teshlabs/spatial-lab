@@ -51,7 +51,7 @@ const primed: number[] = [];
 const engine = {
   inputs: [[new Float32Array(128), new Float32Array(128)]],
   lead: () => ahead,
-  prime: (_: number, count: number) => void primed.push(...engine.inputs[0]![0].subarray(0, count)),
+  runInserts: (_: number, count: number) => void primed.push(...engine.inputs[0]![0].subarray(0, count)),
 } as unknown as Engine;
 const fed = new Int32Array(1);
 const fill = (position: number, loop: boolean, have = [0, 1, 2]) =>

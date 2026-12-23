@@ -24,7 +24,7 @@ int main() {
       for (int i = 0; i < kBlock; ++i) field[c][i] = in[size_t(c) * n + b * kBlock + i];
     convolver->push(fft, field);
     float spectrum[2][2 * kPadded] = {};
-    convolver->accumulate(0, spectrum);
+    convolver->accumulate(0, spectrum, convolver->partitions());
     for (int ear = 0; ear < 2; ++ear) {
       float time[kFftSize];
       fft.inverse(spectrum[ear], spectrum[ear] + kPadded, time);

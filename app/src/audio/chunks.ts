@@ -42,7 +42,7 @@ export function fillInputs(
     for (let done = fed[s]!; done < ahead; done += BLOCK) {
       const count = Math.min(BLOCK, ahead - done);
       copy(engine.inputs[s]!, channels[s]!, s, find, position + done, count, length, loop);
-      engine.prime(s, count);
+      engine.runInserts(s, count);
     }
     fed[s] = ahead;
     copy(engine.inputs[s]!, channels[s]!, s, find, position + ahead, BLOCK, length, loop);

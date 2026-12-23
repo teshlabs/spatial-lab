@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, length, player, seconds } from '../state.svelte.ts';
+  import { app, dearest, freezeSound, length, player, seconds } from '../state.svelte.ts';
 
   function toggle() {
     if (app.transport.playing) {
@@ -11,6 +11,12 @@
     }
   }
 
+  const costly = $derived(app.level >= 3 && app.project ? dearest(app.project).slice(0, 2) : []);
+
+  async function freezeCostly() {
+    for (const index of costly.slice()) await freezeSound(index);
+  }
+
   const level = $derived(Math.max(0, Math.min(1, (app.transport.peakDb + 48) / 48)));
 </script>
 
@@ -20,6 +26,7 @@
   data-frame={app.transport.frame}
   data-peak={app.transport.peakDb.toFixed(1)}
   data-stalls={app.transport.stalls}
+  data-late={app.transport.lateMisses}
 >
   <button aria-label={app.transport.playing ? 'Pause' : 'Play'} onclick={toggle}>
     {app.transport.playing ? '❚❚' : '▶'}
@@ -39,6 +46,20 @@
     <div class="meter" aria-hidden="true"><div style:width="{level * 100}%"></div></div>
   </div>
   <span class="time">{seconds(app.transport.frame)}</span>
+  {#if app.level > 0}
+    <p class="full" role="status">
+      This device is struggling, so it is playing with shorter head filters{app.level > 1 ? ' and a shorter room tail' : ''}. Export is
+      not affected.
+      {#if costly.length}
+        <button disabled={!!app.freezing} onclick={freezeCostly}>
+          Freeze {costly.map((i) => app.project!.sounds[i]!.name).join(' and ')}
+        </button>
+      {/if}
+    </p>
+  {/if}
+  {#if app.transport.lateMisses > 0}
+    <p class="full" role="status">The end of the room's tail was not ready {app.transport.lateMisses === 1 ? 'once' : `${app.transport.lateMisses} times`} and was faded out.</p>
+  {/if}
   {#if app.transport.overflow > 0}
     <p class="full" role="status">
       {app.transport.overflow === 1 ? '1 point is' : `${app.transport.overflow} points are`} past the voice pool and placed less

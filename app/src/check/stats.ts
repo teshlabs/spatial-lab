@@ -12,6 +12,11 @@ export class Timing {
   worst = 0;
   over = 0;
 
+  clear(): void {
+    this.bins.fill(0);
+    this.count = this.sum = this.worst = this.over = 0;
+  }
+
   add(ms: number): void {
     this.bins[Math.min(BINS - 1, Math.max(0, Math.floor(ms / BIN_MS)))]!++;
     this.count++;

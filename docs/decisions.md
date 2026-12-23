@@ -103,9 +103,11 @@ half. The single worst block is shown but does not decide, because a phone inter
 now and then. Gaps come from the browser's own count (`AudioContext.playbackStats`) where it has one.
 
 ## What the check plays
-Sixteen moving sounds, four of them through EQ, cut, compressor and saturation, two with the spatial
-delay and all with reverb, because that is closer to a session than bare sounds. On a shared
-four-core virtual machine, ten-minute runs in headless Chromium gave:
+Thirty-two moving sounds, eight of them through EQ, cut, compressor and saturation, four with the
+spatial delay and all with reverb, because that is closer to a session than bare sounds, with the
+tail worker running as playback has it. On the development machine a short run averaged 23% of a
+block with 999 in 1000 under 41%. The figures below are from the earlier sixteen-sound check, on a
+shared four-core virtual machine, ten-minute runs in headless Chromium:
 
 | Build | Average | 999 of 1000 within | Result |
 |---|---|---|---|
@@ -209,6 +211,32 @@ on song time, and nothing is added to what is heard after pressing play. When an
 added while the song plays, its sound is first run over the few samples this skips.
 
 Stereo keeps each sound's inserts and leaves out delay, reverb and the master push.
+
+## The end of the room's tail runs on a second thread
+The 8192-tap room filters were the largest single cost that does not grow with the song: about 5%
+of a block on the development machine. When the page has shared memory, the audio thread now
+convolves only the first 3072 taps and a worker does the rest in blocks of 1024, so each result is
+wanted 43 ms after its input is complete. The two halves add up to the single convolution to within
+-130 dB, so export, which does it all in one, matches playback. A piece that is late is faded out
+before it is missed, faded back in and counted, and the count is shown. Without shared memory the
+audio thread does everything, as before. The reverb network stays on the audio thread: it is
+recursive, so it cannot be cut into late pieces, and it is cheap.
+
+## Freezing
+Freeze renders a sound's inserts once, at export quality, into storage, and playback and export read
+that instead. Delay and reverb stay live, because they depend on where the sound is. The render is
+named by a hash of the audio and the settings, so freezing the same thing again finds it. A frozen
+sound's inserts cannot be edited until it is unfrozen; if an undo or a kept mix changes them, the
+sound plays live again by itself. Renders nothing refers to are deleted when the song is next opened.
+
+## Stepping down on a slower phone
+Playback keeps the average time per block, which costs nothing. Only when that passes 22% of a
+block does a worker start a fine clock, for one window, to time each block, because a spinning clock
+costs battery, and not again for a minute if the window was fine. If more than one block in a thousand takes over 60% of its time, playback shortens
+the head filters to 128 taps (what that drops is 40 dB below the filter over all directions, 20 dB in
+the worst one), then the room tail, then offers to freeze the dearest sounds by name.
+Without shared memory there is no fine clock and an average over 40% decides. It steps back up only
+when playback stops, and export is never affected.
 
 ## Making space for speech
 One sound is marked as speech, and a level detector on it drives all the others, so the music only
