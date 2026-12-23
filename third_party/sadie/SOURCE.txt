@@ -1,0 +1,8 @@
+Head filters made from the SADIE II Database, version 2-2, University of York, Apache License 2.0.
+https://zenodo.org/records/12092466
+Subjects D1 (Neumann KU100 dummy head), H5, H6 and H8, 48 kHz 24-bit 256-tap HRIRs.
+Changed from the original by prepare_heads.py: moved to one even grid of 2998 directions, made
+minimum-phase with the time between the ears put back as a delay, made the same on both sides, and
+brought to equal average energy.
+Please cite: C. Armstrong, L. Thresh, D. Murphy, G. Kearney, "A Perceptual Evaluation of Individual and
+Non-Individual HRTFs: A Case Study of the SADIE II Database", Applied Sciences 8(11), 2029, 2018.
