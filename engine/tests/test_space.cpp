@@ -60,19 +60,19 @@ int main() {
   float at[3];
   double miss = 0;
   for (const auto& p : path) {
-    pathAt(path, 4, p.t, at);
+    pathAt(path, 4, p.t, true, at);
     miss = std::max(miss, double(std::fabs(at[0] - p.x) + std::fabs(at[1] - p.y) + std::fabs(at[2] - p.z)));
   }
   near("the curve passes through every recorded point", miss, 0, 1e-6);
-  pathAt(path, 4, 0, at);
+  pathAt(path, 4, 0, true, at);
   near("before the recording it waits at the start", at[0], 1, 0);
-  pathAt(path, 4, 9, at);
+  pathAt(path, 4, 9, true, at);
   near("after it, it stays at the end", at[1], -1, 0);
   float previous[3];
-  pathAt(path, 4, 1, previous);
+  pathAt(path, 4, 1, true, previous);
   double jump = 0;
   for (double t = 1; t <= 5; t += 0.001) {
-    pathAt(path, 4, t, at);
+    pathAt(path, 4, t, true, at);
     jump = std::max(jump, std::hypot(double(at[0] - previous[0]), double(at[1] - previous[1])));
     std::copy(at, at + 3, previous);
   }

@@ -31,7 +31,7 @@
 
   /** Where a sound is now: on its path at this moment, or where it was put. */
   function xyzNow(s: Sound): Vec {
-    return s.motion?.length ? pathAt(s.motion, player.heardFrame() / RATE) : toXyz(s);
+    return s.motion?.length ? pathAt(s.motion, player.heardFrame() / RATE, s.through) : toXyz(s);
   }
 
   const reach = () => planReach(width, height);
@@ -197,6 +197,8 @@
       edit((p) => {
         const s = p.sounds[done.index]!;
         s.motion = points.length > 1 ? points : done.path;
+        // A new recording goes round the head until told otherwise.
+        if (points.length > 1) s.through = false;
         if (points.length > 1) Object.assign(s, fromXyz(points[0]!.x, points[0]!.y, points[0]!.z));
       }, dragKey(), Infinity);
       if (points.length > 1) app.recording = false;
@@ -246,12 +248,12 @@
     });
   }
 
-  function pathPoints(path: MotionPoint[]): [number, number][] {
+  function pathPoints(path: MotionPoint[], through: boolean): [number, number][] {
     const lens = lensFor(width, height);
     const start = path[0]!.t;
     const length = path.at(-1)!.t - start;
     return Array.from({ length: 101 }, (_, i) => {
-      const at = pathAt(path, start + (length * i) / 100);
+      const at = pathAt(path, start + (length * i) / 100, through);
       if (above) return fromTop(at);
       const p = project(lens, inRoom(at, view));
       return [p.x, p.y];
@@ -305,7 +307,7 @@
     const g = sized(canvas, r);
     g.drawImage(behind, 0, 0, width, height);
     if (app.stage.heat) drawHeat(g, heatPoints());
-    if (path?.length) drawPath(g, pathPoints(path));
+    if (path?.length) drawPath(g, pathPoints(path, sound!.through));
     // In the room your head stands among the sounds: farther ones go behind it.
     const lens = lensFor(width, height);
     const headDepth = project(lens, [0, 0, 0]).depth;
@@ -411,6 +413,7 @@
           <button onclick={() => setPath(smooth)}>Smooth</button>
           <button onclick={() => setPath((p) => stretch(p, 2))}>Slower</button>
           <button onclick={() => setPath((p) => stretch(p, 0.5))}>Faster</button>
+          <button aria-pressed={sound.through} onclick={() => edit((p) => (p.sounds[index]!.through = !sound.through))}>Through me</button>
           <button class="danger" aria-label="Remove path" onclick={() => setPath(() => null)}>Remove</button>
         </div>
       {:else if app.side === 'stereo'}

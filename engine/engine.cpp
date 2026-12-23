@@ -212,7 +212,7 @@ void Engine::runInserts(int index, int count) {
   for (int c = 0; c < s.channels; ++c) std::copy_n(in[c], count, s.in[c]);
 }
 
-void Engine::setPath(int index, const PathPoint* points, int count) {
+void Engine::setPath(int index, const PathPoint* points, int count, bool through) {
   Source& s = sources_[index];
   count = std::min(count, kMaxPathPoints);
   int kept = 0;
@@ -223,6 +223,7 @@ void Engine::setPath(int index, const PathPoint* points, int count) {
     s.path[kept++] = p;
   }
   s.pathCount = kept;
+  s.pathThrough = through;
 }
 
 void Engine::clear(Source& s) {
@@ -289,7 +290,7 @@ void Engine::render(Source& s, int index) {
   float want[3] = {p.distance * std::cos(p.azimuth) * std::cos(p.elevation),
                    p.distance * std::sin(p.azimuth) * std::cos(p.elevation),
                    p.distance * std::sin(p.elevation)};
-  if (s.pathCount) pathAt(s.path, s.pathCount, time_, want);
+  if (s.pathCount) pathAt(s.path, s.pathCount, time_, s.pathThrough, want);
   // A sound that starts playing begins where it is put. One added mid-play fades in.
   const bool jump = s.fresh;
   const float posStep = jump ? 1.f : smoothing(kPositionSeconds);

@@ -50,3 +50,19 @@ test('stretching doubles the time and smoothing keeps the ends', () => {
   assert.deepEqual(soft[0], points[0]);
   assert.deepEqual(soft.at(-1), points.at(-1));
 });
+
+test('a path goes round the head, as the engine plays it, unless it goes through', () => {
+  const across = [{ t: 0, x: 1, y: 0, z: 0 }, { t: 2, x: -1, y: 0, z: 0 }];
+  const near = (got: number[], want: number[]) => got.every((v, k) => Math.abs(v - want[k]!) < 1e-9);
+  assert.ok(near(pathAt(across, 1), [0, 0, 1]), 'front to back goes over the top');
+  assert.ok(near(pathAt(across, 1, true), [0, 0, 0]));
+  const past = [{ t: 0, x: 1, y: 0.2, z: 0 }, { t: 1, x: -2, y: 0.2, z: 0 }];
+  const [from, to] = [Math.hypot(1, 0.2), Math.hypot(2, 0.2)];
+  for (let i = 0; i <= 20; i++) {
+    const [x, y, z] = pathAt(past, i / 20);
+    assert.ok(y > 0 && Math.abs(z) < 1e-9, 'it stays on the side it passes');
+    assert.ok(Math.abs(Math.hypot(x, y) - (from + (i / 20) * (to - from))) < 1e-9);
+  }
+  const clear = [{ t: 0, x: 1, y: 0, z: 0 }, { t: 1, x: 0, y: 1, z: 0 }];
+  assert.deepEqual(pathAt(clear, 0.5), pathAt(clear, 0.5, true));
+});

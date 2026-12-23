@@ -18,7 +18,7 @@ export type ToWorklet =
   /** The same sounds with their clips changed: playing carries on. */
   | { type: 'clips'; generation: number; length: number }
   | { type: 'sources'; settings: SourceSettings[] }
-  | { type: 'path'; index: number; packed: Float32Array }
+  | { type: 'path'; index: number; packed: Float32Array; through: boolean }
   | { type: 'layout'; layout: Layout }
   | { type: 'effects'; index: number; effects: Effect[] }
   | { type: 'master'; reverb: Reverb; master: Master }

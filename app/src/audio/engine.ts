@@ -99,7 +99,7 @@ export interface Exports {
   sl_take_levels(): number;
   sl_generate(kind: number, out: number, frames: number, level: number): void;
   sl_path_buffer(): number;
-  sl_set_path(index: number, count: number): void;
+  sl_set_path(index: number, count: number, through: number): void;
   sl_set_time(seconds: number): void;
   sl_set_layout(layout: number): void;
   sl_meter_new(): number;
@@ -232,9 +232,9 @@ export class Engine {
   }
 
   /** `packed` holds t, x, y, z for each point; empty removes the path. */
-  setPath(index: number, packed: Float32Array): void {
+  setPath(index: number, packed: Float32Array, through: boolean): void {
     this.pathBuffer.set(packed);
-    this.wasm.sl_set_path(index, packed.length / 4);
+    this.wasm.sl_set_path(index, packed.length / 4, through ? 1 : 0);
   }
 
   /** Where in the song the next block starts. */

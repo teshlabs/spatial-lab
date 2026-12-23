@@ -95,6 +95,8 @@ export interface Sound {
   solo: boolean;
   /** Recorded movement. While present it decides where the sound is. */
   motion: MotionPoint[] | null;
+  /** The recorded movement may pass through the head, where otherwise it goes round. */
+  through: boolean;
   effects: Effect[];
   frozen?: Frozen | null;
 }
@@ -172,7 +174,7 @@ export interface Mix {
 
 const MIXED = [
   'group', 'azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'room', 'lockLevel', 'mute', 'solo',
-  'motion', 'effects',
+  'motion', 'through', 'effects',
 ] as const;
 
 export const WHOLE_SONG = { on: true, from: 0, to: 0 };
@@ -282,6 +284,7 @@ export function newSound(ref: AudioRef, name: string, number = 0, file = name): 
     mute: false,
     solo: false,
     motion: null,
+    through: false,
     effects: [],
   };
 }
@@ -357,6 +360,8 @@ export interface Render {
   layout: Layout;
   settings: SourceSettings[];
   paths: (MotionPoint[] | null)[];
+  /** For each path, whether it may pass through the head. */
+  through: boolean[];
   effects: Effect[][];
   reverb: Reverb;
   master: Master;
@@ -430,6 +435,7 @@ export function render(p: Project, side: Side, trimDb = 0): Render {
     layout: space ? p.layout : 'free',
     settings,
     paths,
+    through: p.sounds.map((s) => s.through),
     effects,
     reverb: room.reverb,
     master: space ? p.master : MASTER,

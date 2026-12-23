@@ -13,7 +13,7 @@
     if (!sound.motion?.length) return sound.azimuth;
     // Read so that the dial follows the song.
     void app.transport.frame;
-    return fromXyz(...pathAt(sound.motion, player.heardFrame() / RATE)).azimuth;
+    return fromXyz(...pathAt(sound.motion, player.heardFrame() / RATE, sound.through)).azimuth;
   });
   const angle = $derived((azimuth * Math.PI) / 180);
 

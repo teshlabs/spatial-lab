@@ -146,7 +146,7 @@ class Engine {
 
   // A sound with a path follows it instead of its azimuth, elevation and distance.
   // Times must rise. A count of 0 removes the path.
-  void setPath(int index, const PathPoint* points, int count);
+  void setPath(int index, const PathPoint* points, int count, bool through = false);
 
   // Where in the song the next block starts, which is where paths are read.
   void setTime(double seconds) { time_ = seconds; }
@@ -213,6 +213,7 @@ class Engine {
     float in[2][kBlock] = {};
     PathPoint path[kMaxPathPoints];
     int pathCount = 0;
+    bool pathThrough = false;
     Chain effects;
     int delayUnit = -1;       // which of the delay lines it holds
     float delayIn = 0;

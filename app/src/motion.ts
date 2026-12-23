@@ -34,13 +34,47 @@ export function fromXyz(x: number, y: number, z: number): Spot {
   };
 }
 
-/** Catmull-Rom through the points, the same curve as engine/space/path.h. */
-export function pathAt(points: readonly MotionPoint[], t: number): [number, number, number] {
+/** A path that would come this close to the middle of the head goes round it instead. */
+const ROUND_HEAD = 0.5;
+
+type Xyz = [number, number, number];
+
+function comesClose(a: MotionPoint, b: MotionPoint): boolean {
+  const d = [b.x - a.x, b.y - a.y, b.z - a.z] as const;
+  const length = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+  const t = length ? Math.min(1, Math.max(0, -(a.x * d[0] + a.y * d[1] + a.z * d[2]) / length)) : 0;
+  return Math.hypot(a.x + t * d[0], a.y + t * d[1], a.z + t * d[2]) < ROUND_HEAD;
+}
+
+/** From a to b round the head, over the top when they are opposite. As `roundAt` in path.h. */
+function roundAt(a: MotionPoint, b: MotionPoint, u: number): Xyz {
+  const ra = Math.hypot(a.x, a.y, a.z);
+  const rb = Math.hypot(b.x, b.y, b.z);
+  const from: Xyz = ra ? [a.x / ra, a.y / ra, a.z / ra] : [1, 0, 0];
+  const to: Xyz = rb ? [b.x / rb, b.y / rb, b.z / rb] : [1, 0, 0];
+  const c = Math.min(1, Math.max(-1, from[0] * to[0] + from[1] * to[1] + from[2] * to[2]));
+  let side: Xyz = [to[0] - c * from[0], to[1] - c * from[1], to[2] - c * from[2]];
+  if (c < -0.99999) {
+    const axis = Math.abs(from[2]) < 0.99 ? 2 : 0;
+    side = [0, 1, 2].map((k) => (k === axis ? 1 : 0) - from[axis] * from[k]!) as Xyz;
+  }
+  const length = Math.hypot(...side);
+  const angle = length > 1e-6 ? Math.acos(c) * u : 0;
+  const r = ra + (rb - ra) * u;
+  return from.map((v, k) => r * (v * Math.cos(angle) + (angle > 0 ? side[k]! / length : 0) * Math.sin(angle))) as Xyz;
+}
+
+/**
+ * Where a recorded movement is at a time: Catmull-Rom through the points, going round the head
+ * unless `through`. The same curve as engine/space/path.h.
+ */
+export function pathAt(points: readonly MotionPoint[], t: number, through = false): [number, number, number] {
   let i = 0;
   while (i + 1 < points.length && points[i + 1]!.t <= t) i++;
   const a = points[i]!;
   if (i + 1 >= points.length || t <= a.t) return [a.x, a.y, a.z];
   const b = points[i + 1]!;
+  if (!through && comesClose(a, b)) return roundAt(a, b, (t - a.t) / (b.t - a.t));
   const before = points[Math.max(i - 1, 0)]!;
   const after = points[Math.min(i + 2, points.length - 1)]!;
   const span = b.t - a.t;
@@ -59,7 +93,7 @@ export function pathAt(points: readonly MotionPoint[], t: number): [number, numb
  * Keeps only the points needed for the curve to stay within `tolerance` metres of every sample
  * of the trail. Each pass adds the worst-missed sample between each pair of kept points.
  */
-export function simplify(trail: readonly MotionPoint[], tolerance = 0.12): MotionPoint[] {
+export function simplify(trail: readonly MotionPoint[], tolerance = 0.12, through = false): MotionPoint[] {
   const rising = trail.filter((p, i) => i === 0 || p.t > trail[i - 1]!.t);
   if (rising.length < 3) return rising;
   const keep = [0, rising.length - 1];
@@ -71,7 +105,7 @@ export function simplify(trail: readonly MotionPoint[], tolerance = 0.12): Motio
       let at = -1;
       for (let i = keep[k]! + 1; i < keep[k + 1]!; i++) {
         const p = rising[i]!;
-        const [x, y, z] = pathAt(points, p.t);
+        const [x, y, z] = pathAt(points, p.t, through);
         const off = Math.hypot(p.x - x, p.y - y, p.z - z);
         if (off > worst) {
           worst = off;
@@ -81,7 +115,7 @@ export function simplify(trail: readonly MotionPoint[], tolerance = 0.12): Motio
       if (at >= 0) add.push(at);
     }
     if (!add.length) return points;
-    if (keep.length + add.length > MAX_POINTS) return simplify(rising, tolerance * 1.5);
+    if (keep.length + add.length > MAX_POINTS) return simplify(rising, tolerance * 1.5, through);
     keep.push(...add);
     keep.sort((a, b) => a - b);
   }

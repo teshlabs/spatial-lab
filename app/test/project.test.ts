@@ -68,6 +68,14 @@ test('a song of version 1 opens with the same settings', () => {
   assert.equal(upgrade(structuredClone(p) as never).sounds[0]!.room, 0, 'upgrading twice changes nothing');
 });
 
+test('a movement recorded before paths went round the head still goes through it', () => {
+  const song = old() as { sounds: { motion: unknown }[] };
+  song.sounds[0]!.motion = [{ t: 0, x: 1, y: 0, z: 0 }, { t: 1, x: -1, y: 0, z: 0 }];
+  const p = upgrade(song);
+  assert.deepEqual(p.sounds.slice(0, 2).map((s) => s.through), [true, false]);
+  assert.deepEqual(render(p, 'space').through.slice(0, 2), [true, false]);
+});
+
 // Two recordings whose samples say where they came from.
 const read: ReadAudio = async (id, channels, first, frames) =>
   Float32Array.from({ length: frames * channels }, (_, i) => (id === 'a' ? 1 : 1000) * (first + Math.floor(i / channels) + 1));

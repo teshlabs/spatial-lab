@@ -113,7 +113,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         break;
       }
       case 'path':
-        if (message.index < this.channels.length) this.engine.setPath(message.index, message.packed);
+        if (message.index < this.channels.length) this.engine.setPath(message.index, message.packed, message.through);
         break;
       case 'effects':
         if (message.index < this.channels.length) this.engine.setEffects(message.index, message.effects);

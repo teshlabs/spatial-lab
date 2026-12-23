@@ -431,6 +431,55 @@ static void paths(Engine& e) {
   e.setTime(0);
 }
 
+// A path that would go through the head goes round it, unless it is told otherwise.
+static void roundTheHead(Engine& e) {
+  const PathPoint across[] = {{0, 1, 0, 0}, {2, -1, 0, 0}};   // from the front to the back
+  float at_[3];
+  pathAt(across, 2, 1, false, at_);
+  expect(std::fabs(at_[0]) < 1e-3f && std::fabs(at_[2] - 1) < 1e-3f, "front to back goes over the top");
+  pathAt(across, 2, 1, true, at_);
+  expect(std::fabs(at_[0]) < 1e-3f && std::fabs(at_[2]) < 1e-3f, "unless it goes through");
+
+  const PathPoint past[] = {{0, 1, 0.2f, 0}, {1, -2, 0.2f, 0}};
+  bool round = true, evenly = true;
+  for (int i = 0; i <= 100; ++i) {
+    pathAt(past, 2, i / 100.0, false, at_);
+    const float r = std::sqrt(at_[0] * at_[0] + at_[1] * at_[1] + at_[2] * at_[2]);
+    const float want = std::hypot(1.f, 0.2f) + i / 100.f * (std::hypot(2.f, 0.2f) - std::hypot(1.f, 0.2f));
+    round = round && std::fabs(at_[1]) <= r && std::fabs(at_[2]) < 1e-3f && at_[1] > 0;
+    evenly = evenly && std::fabs(r - want) < 1e-3f;
+  }
+  expect(round, "a pass close by goes round on its own side");
+  expect(evenly, "at the distance between its ends");
+
+  // Catmull-Rom is left alone where the path keeps clear.
+  const PathPoint clear[] = {{0, 1, 0, 0}, {1, 0, 1, 0}};
+  float straight[3];
+  pathAt(clear, 2, 0.5, false, at_);
+  pathAt(clear, 2, 0.5, true, straight);
+  expect(at_[0] == straight[0] && at_[1] == straight[1], "a path clear of the head keeps its shape");
+
+  // The engine is told which: through the middle is closer, so louder.
+  const auto x = noise(4096, 0.05f);
+  auto level = [&](bool through) {
+    e.reset();
+    e.setSource(0, 1, at(0, 0));
+    e.setPath(0, across, 2, through);
+    e.setTime(1);
+    float l[kBlock], r[kBlock];
+    double total = 0;
+    for (int b = 0; b < 32; ++b) {
+      for (int i = 0; i < kBlock; ++i) e.input(0, 0)[i] = x[b * kBlock + i];
+      e.process(l, r);
+      for (int i = 0; i < kBlock; ++i) total += double(l[i]) * l[i];
+    }
+    return total;
+  };
+  expect(level(true) > 2 * level(false), "the engine takes the choice");
+  e.setPath(0, across, 0);
+  e.setTime(0);
+}
+
 // The plan's own figure: a layout narrows what the ears hear compared with a free sound.
 static void layouts(Engine& e) {
   const auto x = noise(8192, 0.05f);
@@ -514,6 +563,7 @@ static void behaviour(Engine& e) {
   layouts(e);
   repeatable(e);
   levels(e);
+  roundTheHead(e);
 }
 
 int main() {

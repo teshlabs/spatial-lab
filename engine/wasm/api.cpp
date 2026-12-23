@@ -102,8 +102,8 @@ void SL_EXPORT(sl_remove_source)(int index) {
 
 // Fill sl_path_buffer with t, x, y, z for each point, then call sl_set_path.
 float* SL_EXPORT(sl_path_buffer)() { return &pathScratch[0].t; }
-void SL_EXPORT(sl_set_path)(int index, int count) {
-  if (index >= 0 && index < Engine::kMaxSources) engine->setPath(index, pathScratch, count);
+void SL_EXPORT(sl_set_path)(int index, int count, int through) {
+  if (index >= 0 && index < Engine::kMaxSources) engine->setPath(index, pathScratch, count, through != 0);
 }
 void SL_EXPORT(sl_set_time)(double seconds) { engine->setTime(seconds); }
 void SL_EXPORT(sl_set_layout)(int layout) {

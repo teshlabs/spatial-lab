@@ -29,7 +29,7 @@
 
   /** Where a sound is at this moment: on its path, or as its lanes have it. */
   function spot(s: Sound, frame: number): [number, number, number] {
-    if (s.motion?.length) return pathAt(s.motion, frame / RATE);
+    if (s.motion?.length) return pathAt(s.motion, frame / RATE, s.through);
     const at = { azimuth: s.azimuth, elevation: s.elevation, distance: s.distance };
     for (const lane of app.project!.lanes) {
       const name = lane.control as keyof typeof at;

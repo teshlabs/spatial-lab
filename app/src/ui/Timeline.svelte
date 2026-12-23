@@ -416,7 +416,7 @@
   function movement(g: CanvasRenderingContext2D, s: Sound, from: number, to: number, y: number, h: number) {
     g.beginPath();
     for (let px = Math.max(0, from); px <= Math.min(width, to); px += 4) {
-      const [mx, my] = pathAt(s.motion!, frameAt(px) / RATE);
+      const [mx, my] = pathAt(s.motion!, frameAt(px) / RATE, s.through);
       g.lineTo(px, y + h / 2 - (Math.atan2(my, mx) / Math.PI) * (h / 2 - 7));
     }
     g.setLineDash([1, 4]);

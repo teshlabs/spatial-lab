@@ -9,7 +9,7 @@ import type { Render } from '../project.ts';
 /** Puts each engine at the start of its render, with no tails left over. */
 export function configure(engines: Engine[], renders: Render[], channels: number[]): Automator[] {
   return engines.map((engine, e) => {
-    const { layout, settings, paths, effects, reverb, master, space, moves } = renders[e]!;
+    const { layout, settings, paths, through, effects, reverb, master, space, moves } = renders[e]!;
     const automator = new Automator();
     engine.setReverb(reverb);
     engine.setMaster(master);
@@ -18,7 +18,7 @@ export function configure(engines: Engine[], renders: Render[], channels: number
     engine.setLayout(layout);
     settings.forEach((s, i) => {
       engine.setSource(i, channels[i]!, s);
-      engine.setPath(i, pack(paths[i] ?? []));
+      engine.setPath(i, pack(paths[i] ?? []), through[i] ?? false);
       engine.setEffects(i, effects[i] ?? []);
       automator.setEffects(i, effects[i] ?? []);
     });

@@ -76,6 +76,11 @@ export function upgrade(p: Old): Project {
     s.kind ??= null;
     s.colour ??= COLOURS[i % COLOURS.length];
     s.file ??= s.name;
+    // A movement recorded before paths went round the head keeps its shape.
+    s.through ??= !!s.motion;
   });
+  for (const mix of (p.snapshots ?? []) as (Old | null)[]) {
+    for (const s of (mix?.sounds ?? []) as Old[]) s.through ??= !!s.motion;
+  }
   return p as Project;
 }
