@@ -10,7 +10,7 @@ export const MAX_SOUNDS = 48;
 /** The sounds, and the stereo mix they are compared with. */
 export const MAX_SOURCES = MAX_SOUNDS + 1;
 
-export const MODES = ['dry', 'near', 'room', 'wide'] as const;
+export const MODES = ['dry', 'near', 'room', 'far'] as const;
 export type Mode = (typeof MODES)[number];
 
 export const SIGNALS = ['sine', 'sweep', 'pink noise', 'clicks'] as const;
@@ -29,7 +29,7 @@ export interface Placement {
   elevation: number;
   /** Metres. */
   distance: number;
-  /** Degrees between the two sides of a stereo or wide sound. */
+  /** Degrees between the two sides of a stereo sound; above 0 it also widens a mono one. */
   width: number;
 }
 
@@ -38,6 +38,8 @@ export interface SourceSettings extends Placement {
   gain: number;
   mode: Mode;
   lockLevel: boolean;
+  /** Multiplies the mode's share of the room. */
+  room: number;
 }
 
 export function instantiate(module: WebAssembly.Module): Exports {
@@ -76,7 +78,7 @@ export interface Exports {
   sl_output(ear: number): number;
   sl_set_source(
     index: number, channels: number, azimuth: number, elevation: number,
-    distance: number, width: number, gain: number, mode: number, lockLevel: number,
+    distance: number, width: number, gain: number, mode: number, lockLevel: number, room: number,
   ): void;
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
@@ -241,7 +243,7 @@ export class Engine {
   setSource(index: number, channels: number, s: SourceSettings): void {
     this.wasm.sl_set_source(
       index, channels, s.azimuth * RADIANS, s.elevation * RADIANS, s.distance,
-      s.width * RADIANS, s.gain, MODES.indexOf(s.mode), s.lockLevel ? 1 : 0,
+      s.width * RADIANS, s.gain, MODES.indexOf(s.mode), s.lockLevel ? 1 : 0, s.room,
     );
   }
 
@@ -250,12 +252,14 @@ export class Engine {
   }
 
   setEffects(index: number, effects: readonly Effect[]): void {
-    effects.forEach((effect, i) => {
+    // A plain loop, because automation calls this on the audio thread.
+    for (let i = 0; i < effects.length; i++) {
+      const effect = effects[i]!;
       const at = i * (2 + PARAMS);
       this.effectBuffer[at] = FX.indexOf(effect.type);
       this.effectBuffer[at + 1] = effect.on ? 1 : 0;
       for (let k = 0; k < PARAMS; k++) this.effectBuffer[at + 2 + k] = effect.p[k] ?? 0;
-    });
+    }
     this.wasm.sl_set_effects(index, effects.length);
   }
 

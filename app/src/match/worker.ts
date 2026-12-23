@@ -2,14 +2,14 @@
 import { Engine } from '../audio/engine.ts';
 import type { FilterSet } from '../audio/filters.ts';
 import { storedChunks } from '../audio/stored.ts';
-import type { AudioRef, Render } from '../project.ts';
+import type { Render, Track } from '../project.ts';
 import { measure } from './loudness.ts';
 
 export interface MatchRequest {
   projectId: string;
   wasm: ArrayBuffer;
   filters: FilterSet;
-  tracks: AudioRef[];
+  tracks: Track[];
   length: number;
   space: Render;
   stereo: Render;

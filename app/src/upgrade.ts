@@ -1,0 +1,73 @@
+// Brings songs saved by earlier versions up to date, so that they open and sound as they did.
+import { MASTER, REVERB } from './effects.ts';
+import { NO_SPACE } from './make-space.ts';
+import { roomReturn, VERSION, wholeClip, type Project } from './project.ts';
+
+// Earlier shapes are loose on purpose: songs from several versions come through here.
+type Old = Record<string, any>;
+
+/**
+ * Version 1 had Wide as a mode and Near with no room. Wide is now Room with a width, and a
+ * sound that was Near keeps no room until a mode is picked for it again.
+ */
+function modes(s: Old, channels: number): void {
+  if (s.mode === 'wide') {
+    s.mode = 'room';
+    s.width ||= 90;
+    s.room = 1;
+    return;
+  }
+  // A width left over from Wide did nothing to a mono sound in another mode, and now would.
+  if (channels === 1) s.width = 0;
+  s.room = s.mode === 'near' ? 0 : 1;
+}
+
+function fromVersion1(p: Old): void {
+  p.layout ??= 'free';
+  p.snapshots ??= [null, null, null, null];
+  p.decisions ??= [];
+  p.master ??= { ...MASTER };
+  p.makeSpace ??= { ...NO_SPACE };
+  p.returns = [roomReturn(p.reverb ?? REVERB)];
+  delete p.reverb;
+  p.groups = [];
+  p.lanes = [];
+  p.tempo = { bpm: null, beats: 4, unit: 4 };
+  p.key = null;
+  p.sections = [];
+  const channels = new Map<string, number>();
+  for (const s of p.sounds as Old[]) {
+    channels.set(s.id, s.channels);
+    const ref = { id: s.id, channels: s.channels, frames: s.frames };
+    s.takes = [ref];
+    s.clips = [wholeClip(ref)];
+    delete s.frames;
+    s.group = null;
+    s.motion ??= null;
+    s.effects ??= [];
+    s.frozen = null;
+    modes(s, s.channels);
+  }
+  for (const mix of p.snapshots as (Old | null)[]) {
+    if (!mix) continue;
+    mix.returns = [roomReturn(mix.reverb ?? REVERB)];
+    delete mix.reverb;
+    mix.groups = [];
+    mix.lanes = [];
+    mix.master ??= { ...MASTER };
+    mix.makeSpace ??= { ...NO_SPACE };
+    for (const s of mix.sounds as Old[]) {
+      s.group = null;
+      modes(s, channels.get(s.id) ?? 1);
+    }
+  }
+  for (const d of p.decisions as Old[]) {
+    for (const choice of [d.before, d.after]) if (choice) modes(choice, channels.get(d.soundId) ?? 1);
+  }
+  p.version = VERSION;
+}
+
+export function upgrade(p: Old): Project {
+  if (p.version === 1) fromVersion1(p);
+  return p as Project;
+}

@@ -14,6 +14,8 @@ export interface Choice {
   width: number;
   gainDb: number;
   mode: Mode;
+  /** Multiplies the mode's share of the room. */
+  room: number;
   motion: MotionPoint[] | null;
 }
 
@@ -36,6 +38,7 @@ export interface DecisionRecord {
   position: { azimuth: number; elevation: number; distance: number; width: number };
   gain_db: number;
   mode: Mode;
+  room: number;
   motion: MotionPoint[] | null;
   before: { azimuth: number; elevation: number; distance: number };
   reason: Reason[];
@@ -43,7 +46,7 @@ export interface DecisionRecord {
   status: 'hunch';
 }
 
-const FIELDS = ['azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'motion'] as const;
+const FIELDS = ['azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'room', 'motion'] as const;
 
 /**
  * The choices in force for each sound, cheap enough to take before every change. Paths are
@@ -54,8 +57,8 @@ export function glance(p: Project): Map<string, Choice> {
 }
 
 function choiceOf(s: Sound): Choice {
-  const { azimuth, elevation, distance, width, gainDb, mode, motion } = s;
-  return { azimuth, elevation, distance, width, gainDb, mode, motion };
+  const { azimuth, elevation, distance, width, gainDb, mode, room, motion } = s;
+  return { azimuth, elevation, distance, width, gainDb, mode, room, motion };
 }
 
 const same = (a: Choice, b: Choice) => FIELDS.every((k) => a[k] === b[k]);
@@ -99,13 +102,16 @@ const untouched = (s: Sound): Choice => ({
   width: s.channels === 2 ? 60 : 0,
   gainDb: 0,
   mode: 'near',
+  // A sound that was Near before the modes had a room keeps none; that is not a choice made.
+  room: s.mode === 'near' ? s.room : 1,
   motion: null,
 });
 
 const unlike = (a: Choice, b: Choice) => !same({ ...a, motion: null }, { ...b, motion: null }) || JSON.stringify(a.motion) !== JSON.stringify(b.motion);
 
 export function decisionFile(p: Project): DecisionRecord[] {
-  const renderer = p.layout === 'free' ? 'obr-3oa-ambient' : `obr-3oa-ambient-vbap-${p.layout}`;
+  // Direct sound through the D1 head's filters; the room is obr's, third order.
+  const renderer = p.layout === 'free' ? 'heads-d1' : `heads-d1-vbap-${p.layout}`;
   const record = (s: Sound, d: Omit<Decision, 'soundId' | 'after'>, after: Choice): DecisionRecord => ({
     song: p.name,
     renderer,
@@ -116,11 +122,12 @@ export function decisionFile(p: Project): DecisionRecord[] {
       azimuth: after.azimuth,
       elevation: after.elevation,
       distance: after.distance,
-      // Width means something only for a stereo sound or one spread wide.
-      width: s.channels === 2 || after.mode === 'wide' ? after.width : 0,
+      // Width means nothing to a dry sound.
+      width: after.mode === 'dry' ? 0 : after.width,
     },
     gain_db: Math.max(-120, after.gainDb),
     mode: after.mode,
+    room: after.room,
     motion: after.motion,
     before: { azimuth: d.before.azimuth, elevation: d.before.elevation, distance: d.before.distance },
     reason: d.reason,

@@ -7,15 +7,6 @@ export const CHUNK = 96000;
 /** One piece of every sound: its channels one after the other, each CHUNK long. */
 export type Chunk = Float32Array[];
 
-/** Splits an interleaved piece into the planar layout, padding the end of a short sound. */
-export function deinterleave(interleaved: Float32Array, channels: number, out: Float32Array): void {
-  const frames = interleaved.length / channels;
-  out.fill(0);
-  for (let c = 0; c < channels; c++) {
-    for (let i = 0; i < frames; i++) out[c * CHUNK + i] = interleaved[i * channels + c]!;
-  }
-}
-
 /**
  * Copies the block at `position` into the engine's inputs, wrapping at `length` when looping
  * and padding with silence otherwise. A sound whose effects make it late is read that far ahead.

@@ -1,12 +1,12 @@
 <script lang="ts">
   import { MODES, SIGNALS, type Mode, type Signal } from '../audio/engine.ts';
-  import { ROLES, type Role, type Sound } from '../project.ts';
+  import { ROLES, soundEnd, type Role, type Sound } from '../project.ts';
   import { addSignal, addSounds, app, downloadDecisions, edit, exportSong, saveExport, seconds, setReference } from '../state.svelte.ts';
   import FileButton from './FileButton.svelte';
 
   const QUIETEST = -60;
   const roleName = (role: Role) => (role === 'accompanying_parts' ? 'accompaniment' : role);
-  const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', wide: 'Wide' };
+  const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
   const level = (db: number) => (db <= QUIETEST ? 'off' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`);
 
   function change(i: number, set: (s: Sound) => void, key = '') {
@@ -16,7 +16,7 @@
   function setMode(i: number, mode: Mode) {
     change(i, (s) => {
       s.mode = mode;
-      if (mode === 'wide' && s.width === 0) s.width = 90;
+      s.room = 1;
     });
   }
 
@@ -32,7 +32,7 @@
         <div class="head">
           <div class="name">
             <div>{sound.name}</div>
-            <div class="muted">{sound.channels === 2 ? 'stereo' : 'mono'}, {seconds(sound.frames)}</div>
+            <div class="muted">{sound.channels === 2 ? 'stereo' : 'mono'}, {seconds(soundEnd(sound))}</div>
           </div>
           <button aria-label="Solo {sound.name}" aria-pressed={sound.solo} onclick={() => change(i, (s) => (s.solo = !s.solo))}>S</button>
           <button aria-label="Mute {sound.name}" aria-pressed={sound.mute} onclick={() => change(i, (s) => (s.mute = !s.mute))}>M</button>

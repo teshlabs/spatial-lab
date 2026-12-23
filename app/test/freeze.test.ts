@@ -20,7 +20,7 @@ const inserts = [newEffect('eq'), newEffect('compressor'), newEffect('saturator'
 function play(samples: Float32Array, effects: typeof inserts) {
   const engine = new Engine(module, filters);
   engine.setHighQuality(true);
-  engine.setSource(0, 1, { azimuth: 0, elevation: 0, distance: 1, width: 0, gain: 1, mode: 'dry', lockLevel: true });
+  engine.setSource(0, 1, { azimuth: 0, elevation: 0, distance: 1, width: 0, gain: 1, mode: 'dry', lockLevel: true, room: 1 });
   engine.setEffects(0, effects);
   const chunk = new Float32Array(CHUNK);
   chunk.set(samples);

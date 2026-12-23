@@ -16,7 +16,7 @@ function render(renderer: Renderer, azimuth: number, input: Float32Array) {
   const engine = new Engine(module, filters);
   engine.setRenderer(renderer);
   engine.setSource(0, 1, {
-    azimuth, elevation: 0, distance: 1, width: 0, gain: 1, mode: 'near', lockLevel: false,
+    azimuth, elevation: 0, distance: 1, width: 0, gain: 1, mode: 'near', lockLevel: false, room: 0,
   });
   const left = new Float32Array(input.length);
   const right = new Float32Array(input.length);

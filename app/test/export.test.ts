@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK, type Chunk } from '../src/audio/chunks.ts';
+import { composeChunk, type ReadAudio } from '../src/audio/compose.ts';
 import { BLOCK, instantiate, Engine, RATE } from '../src/audio/engine.ts';
 import { readFilters } from '../src/audio/filters.ts';
 import { lateMemory, LateServer } from '../src/audio/late.ts';
@@ -11,7 +12,7 @@ import { decodeChannel, readWavHeader } from '../src/audio/wav.ts';
 import { newEffect } from '../src/effects.ts';
 import { exportWav, TAIL } from '../src/export/render.ts';
 import { pack } from '../src/motion.ts';
-import { newSound, render, songFrames, tracks, upgrade, type Project } from '../src/project.ts';
+import { emptyProject, newSound, render, songFrames, tracks, type Project } from '../src/project.ts';
 
 const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.meta.url));
 const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
@@ -42,28 +43,44 @@ function noise(seed: number, channels: number) {
 }
 
 const audio = [noise(1, 1), noise(2, 2)];
-const load = async (index: number): Promise<Chunk> =>
-  audio.map((data) => {
-    const channels = data.length / frames;
-    const out = new Float32Array(CHUNK * channels);
-    for (let c = 0; c < channels; c++) {
-      for (let i = 0; i < CHUNK && index * CHUNK + i < frames; i++) out[c * CHUNK + i] = data[(index * CHUNK + i) * channels + c]!;
-    }
+/** Reads the two recordings from memory, as the workers read them from storage. */
+const read: ReadAudio = async (id, channels, first, count) => audio[Number(id)]!.slice(first * channels, (first + count) * channels);
+const loader = (p: Project) => async (index: number): Promise<Chunk> =>
+  Promise.all(tracks(p).map(async (track) => {
+    const out = new Float32Array(CHUNK * track.channels);
+    await composeChunk(track, index * CHUNK, read, out);
     return out;
-  });
+  }));
 
+// Everything that can make the two differ: movement, lanes, a group, cut and faded clips,
+// inserts, sends, a speaker layout and making space.
 function song(): Project {
-  const p = upgrade({
-    sounds: [1, 2].map((channels, i) => newSound({ id: `${i}`, channels: channels as 1 | 2, frames }, `s${i}`)),
-    reference: null,
-  } as unknown as Project);
+  const p = emptyProject('song');
+  p.sounds = [1, 2].map((channels, i) => newSound({ id: `${i}`, channels: channels as 1 | 2, frames }, `s${i}`));
   Object.assign(p.sounds[0]!, { mode: 'room', elevation: 20 });
   p.sounds[0]!.motion = [{ t: 0, x: 0, y: 1.5, z: 0 }, { t: 1.2, x: -1.5, y: 0, z: 0.5 }, { t: 2.4, x: 0, y: -1.5, z: 0 }];
-  Object.assign(p.sounds[1]!, { mode: 'wide', azimuth: -50, distance: 2, gainDb: -4 });
+  Object.assign(p.sounds[1]!, { mode: 'far', width: 120, azimuth: -50, distance: 4, gainDb: -4, group: 'g' });
+  // Two clips of the second recording, crossfaded across the seam of the stored pieces.
+  const clip = p.sounds[1]!.clips[0]!;
+  p.sounds[1]!.clips = [
+    { ...clip, id: 'a', length: CHUNK + 2400, fadeIn: 480, fadeOut: 4800 },
+    { ...clip, id: 'b', start: CHUNK - 2400, offset: 1000, length: frames - CHUNK + 2400, fadeIn: 4800, gainDb: -2 },
+  ];
+  p.groups = [{ id: 'g', name: 'Keys', gainDb: -1.5, mute: false, solo: false }];
+  p.returns[0]!.gainDb = -2;
   p.layout = '7.1.4';
   p.sounds[0]!.effects = [newEffect('compressor'), newEffect('saturator'), newEffect('reverb')];
   p.sounds[1]!.effects = [newEffect('eq'), newEffect('cut'), newEffect('delay')];
   p.sounds[0]!.effects[0]!.p[0] = -40;
+  const points = (a: number, b: number) => [{ t: 24000, v: a, join: 'curve' as const }, { t: 96000, v: b, join: 'line' as const }];
+  p.lanes = [
+    { target: '0', control: 'gain', points: points(0, -6) },
+    { target: '0', control: 'fx.saturator.0', points: points(2, 18) },
+    { target: '0', control: 'fx.reverb.0', points: points(-30, -12) },
+    { target: '1', control: 'azimuth', points: points(-170, 170) },
+    { target: '1', control: 'room', points: points(1, 0.2) },
+    { target: 'g', control: 'gain', points: points(0, -3) },
+  ];
   p.master.pushDb = 6;
   p.makeSpace = { mode: 'dipAndAside', voice: p.sounds[0]!.id, amount: 1 };
   return p;
@@ -72,7 +89,7 @@ function song(): Project {
 async function exported(p: Project) {
   const module = new WebAssembly.Module(wasm);
   const parts: Uint8Array[] = [];
-  await exportWav([new Engine(module, filters)], [render(p, 'space')], tracks(p).map((t) => t.channels), songFrames(p), load,
+  await exportWav([new Engine(module, filters)], [render(p, 'space')], tracks(p).map((t) => t.channels), songFrames(p), loader(p),
     (_, bytes) => parts.push(bytes.slice()), () => {});
   return new Blob(parts as BlobPart[]);
 }
@@ -94,7 +111,7 @@ test('the export is what playback plays', async () => {
     onmessage: (_: { data: ReaderToWorklet }) => {},
     postMessage: (message: WorkletToReader) => {
       if (message.type !== 'need') return;
-      void load(message.index).then((data) => reader.onmessage({ data: { generation: 1, index: message.index, data } }));
+      void loader(p)(message.index).then((data) => reader.onmessage({ data: { generation: 1, index: message.index, data } }));
     },
   };
   send({ type: 'reader', port: reader as unknown as MessagePort });
@@ -104,13 +121,14 @@ test('the export is what playback plays', async () => {
   const tail = new LateServer(instantiate(new WebAssembly.Module(wasm)), [directLeft, directRight, ambientLeft, ambientRight], memory);
   send({ type: 'late', memory });
   send({ type: 'load', generation: 1, channels: [1, 2], length: frames });
-  const { settings, paths, layout, effects, reverb, master, space } = render(p, 'space');
+  const { settings, paths, layout, effects, reverb, master, space, moves } = render(p, 'space');
   send({ type: 'sources', settings });
   send({ type: 'layout', layout });
   send({ type: 'master', reverb, master });
   send({ type: 'space', space });
   effects.forEach((list, index) => send({ type: 'effects', index, effects: list }));
   paths.forEach((path, index) => send({ type: 'path', index, packed: pack(path ?? []) }));
+  send({ type: 'automation', moves });
 
   const output = [[new Float32Array(BLOCK), new Float32Array(BLOCK)]];
   const step = async () => {

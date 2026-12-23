@@ -25,7 +25,7 @@
         <li class="card">
           <button class="wide plain" onclick={() => open(project.id)}>
             <span>{project.name}</span>
-            <span class="muted">{project.sounds.length} sounds, {seconds(songFrames(project))}</span>
+            <span class="muted">{project.sounds.length === 1 ? '1 sound' : `${project.sounds.length} sounds`}, {seconds(songFrames(project))}</span>
           </button>
           {#if confirming === project.id}
             <button class="danger" onclick={() => remove(project.id)}>Delete</button>

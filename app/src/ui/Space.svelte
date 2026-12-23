@@ -296,7 +296,7 @@
     });
   }
 
-  const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', wide: 'Wide' };
+  const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
   const layoutName: Record<Layout, string> = { free: 'Free', '5.1': '5.1', '7.1': '7.1', '7.1.4': '7.1.4' };
 </script>
 
@@ -370,12 +370,13 @@
           onclick={() => edit((p) => {
             const s = p.sounds[index]!;
             s.mode = mode;
-            if (mode === 'wide' && s.width === 0) s.width = 90;
+            // A song from before the modes changed may hold a sound that keeps the room out.
+            s.room = 1;
           })}>{modeName[mode]}</button
         >
       {/each}
     </div>
-    {#if sound.channels === 2 || sound.mode === 'wide'}
+    {#if sound.mode !== 'dry'}
       <label class="slider">
         <span>Width {sound.width}°</span>
         <input

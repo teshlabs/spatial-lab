@@ -1,5 +1,7 @@
 // The whole engine runs here, on the audio thread. process() reads no files, waits for
-// nothing and creates no objects, apart from the short messages it sends now and then.
+// nothing and creates no objects, apart from the short messages it sends now and then and the
+// copies it makes when the song's settings change.
+import { Automator } from '../automation.ts';
 import { CHUNK, fillInputs, type Chunk } from './chunks.ts';
 import { BlockTimer } from './block-timer.ts';
 import { summarise } from '../check/stats.ts';
@@ -21,6 +23,7 @@ class EngineProcessor extends AudioWorkletProcessor {
   private reader: MessagePort | null = null;
   private late: LateReader | null = null;
   private timer = new BlockTimer(null);
+  private readonly automator = new Automator();
   private readonly slots: Slot[] = [0, 1, 2].map(() => ({ index: -1, data: null }));
   private channels: number[] = [];
   /** How far ahead of the position each sound has been read. */
@@ -69,6 +72,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'load':
         for (let i = 0; i < this.sources; i++) this.engine.removeSource(i);
         this.engine.reset();
+        this.automator.clear();
         if (this.late) {
           this.engine.setLate(true);
           this.late.restart();
@@ -87,6 +91,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         for (let i = 0; i < n; i++) this.engine.setSource(i, this.channels[i]!, message.settings[i]!);
         for (let i = n; i < this.sources; i++) this.engine.removeSource(i);
         this.sources = n;
+        this.automator.setSettings(message.settings.slice(0, n));
         break;
       }
       case 'path':
@@ -94,6 +99,10 @@ class EngineProcessor extends AudioWorkletProcessor {
         break;
       case 'effects':
         if (message.index < this.channels.length) this.engine.setEffects(message.index, message.effects);
+        this.automator.setEffects(message.index, message.effects);
+        break;
+      case 'automation':
+        this.automator.setMoves(message.moves);
         break;
       case 'master':
         this.engine.setReverb(message.reverb);
@@ -229,8 +238,10 @@ class EngineProcessor extends AudioWorkletProcessor {
   }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
-    // Paths are read at the song time of the block about to be filled.
-    this.engine.setTime(this.seekTo >= 0 && this.fade === 0 ? this.seekTo : this.position);
+    // Paths and lanes are read at the song time of the block about to be filled.
+    const time = this.seekTo >= 0 && this.fade === 0 ? this.seekTo : this.position;
+    this.engine.setTime(time);
+    this.automator.apply(this.engine, this.channels, time);
     if (this.playing) this.timer.start();
     this.fillFromSong();
     this.late?.before();

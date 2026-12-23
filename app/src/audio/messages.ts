@@ -1,10 +1,11 @@
 // What the page, the audio thread and the reader worker say to each other.
+import type { Moves } from '../automation.ts';
 import type { Chunk } from './chunks.ts';
 import type { Layout, SourceSettings } from './engine.ts';
 import type { Load } from './governor.ts';
 import type { Effect, Master, Reverb } from '../effects.ts';
 import type { SpaceSettings } from '../make-space.ts';
-import type { AudioRef } from '../project.ts';
+import type { Track } from '../project.ts';
 
 export type ToWorklet =
   | { type: 'reader'; port: MessagePort }
@@ -20,6 +21,8 @@ export type ToWorklet =
   | { type: 'effects'; index: number; effects: Effect[] }
   | { type: 'master'; reverb: Reverb; master: Master }
   | { type: 'space'; space: SpaceSettings }
+  /** The controls that have lanes, applied block by block over what the other messages set. */
+  | { type: 'automation'; moves: Moves[] }
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }
@@ -34,7 +37,7 @@ export type FromWorklet =
 
 export type ToReader =
   | { type: 'port'; port: MessagePort }
-  | { type: 'load'; generation: number; projectId: string; sounds: AudioRef[] };
+  | { type: 'load'; generation: number; projectId: string; tracks: Track[] };
 
 export type FromReader = { type: 'loaded'; generation: number } | { type: 'failed'; reason: string };
 

@@ -88,7 +88,7 @@
   <section class="card" aria-label="Reverb room">
     <h3>Reverb room</h3>
     {#each room as [key, control]}
-      <Slider {control} value={app.project.reverb[key]} onchange={(v) => edit((p) => (p.reverb[key] = v), `room:${key}`)} />
+      <Slider {control} value={app.project.returns[0]!.reverb[key]} onchange={(v) => edit((p) => (p.returns[0]!.reverb[key] = v), `room:${key}`)} />
     {/each}
   </section>
   <section class="card" aria-label="Limiter">

@@ -13,7 +13,7 @@ const stored = (page) =>
         const data = new Float32Array(await (await (await audio.getFileHandle(`${sound.id}.f32`)).getFile()).arrayBuffer());
         let peak = 0;
         for (const v of data) peak = Math.max(peak, Math.abs(v));
-        files[sound.name] = { channels: sound.channels, frames: sound.frames, samples: data.length, peak };
+        files[sound.name] = { channels: sound.channels, frames: sound.takes[0].frames, samples: data.length, peak };
       }
       return { project, files };
     }

@@ -66,9 +66,12 @@ engine cross-fades between taps, so there is no pitch bend.
 Position is smoothed over 25 ms and every gain glides sample by sample across each 128-sample
 block. A change of render mode cross-fades over about 8 ms.
 
-## Wide mode
-A stereo sound places its two sides apart. A mono sound is split into two copies with different
-all-pass filters, so the two sides differ, at half power each.
+## Headphone modes and width
+Dry goes straight to the ears. Near, Room and Far go through the head with 0.4, all and 4 dB more
+than all of the room (early reflections and tail). Far also filters the direct sound as if it were
+twice as distant. Width works in all three: a stereo sound places its two sides apart, and a mono
+sound is split into two copies with different all-pass filters, at half power each, fully from 10
+degrees up.
 
 ## Safety limiter
 Look-ahead of 5 ms, peaks between samples estimated at 4x with 48 taps per phase, internal ceiling
@@ -80,6 +83,28 @@ Imports are converted once to 32-bit float at 48 kHz and read back in two-second
 converter is a windowed-sinc filter in the engine, flat to 20 kHz from 44.1 kHz. A stereo file
 whose two channels are identical (within -80 dB) is stored as mono, because many programs export
 mono sounds that way. Files with more than two channels are refused.
+
+## A song is a set of clips
+Each sound has its recordings and a list of clips that say which part of which plays when, with a
+level and fades. The reader, export, matching and freezing put a sound's clips together into the
+same two-second pieces as before, so the audio thread knows nothing of clips. Fades are a raised
+cosine, so a fade out under a fade in keeps the sum level. Recordings are never changed.
+
+## Groups and returns
+A group gives its sounds one more gain, mute and solo; the sounds are never summed. Reverb is a
+return with its own level, which is added to every sound's send.
+
+## Lanes
+A lane is a list of points for one control of a sound or group: level, position, width, room, or a
+control of one of its effects. Playback and export read it in the same code at the start of every
+128-sample block, and the engine glides as it does for any change. Points join in a straight line,
+an eased curve or a step, and an angle goes the short way round. A recorded movement path still
+decides position over a position lane.
+
+## Songs saved earlier
+They are converted when opened. Wide becomes Room with its width. A sound that was Near keeps no
+room, which is what Near was, until a mode button is pressed for it. A frozen render is dropped and
+can be made again.
 
 ## Where a new sound starts
 Every sound starts straight ahead at 1 m in Near mode. Guessing a placement from the file name would
@@ -155,7 +180,7 @@ levels do not move while mixing.
 ## Undo and snapshots
 Undo keeps the last 100 changes of the open song; one gesture is one step. Adding sounds or a stereo
 mix starts the history again, because it changes files. A snapshot holds placement, level, mode,
-mute, solo, movement and layout, not names or roles.
+mute, solo, movement, groups, returns, lanes and layout, not names, roles or where clips sit.
 
 ## The decision file
 A JSON array of records with the fields of the study plan's format. One record covers a run of
@@ -165,8 +190,9 @@ Recalling a snapshot is a comparison, not a choice, so it is not logged; when th
 sound that differs from its last record gets one more, so the file ends with what is heard. Sounds
 never touched have no record. Undo removes records with the changes they describe.
 
-`width` is 0 for a mono sound that is not in Wide mode. A sound turned off has `gain_db` -120. With a
-speaker layout other than Free, `renderer` ends in `-vbap-` and the layout.
+`width` is 0 for a dry sound and `room` is the share of the mode's room, 1 unless the song is older
+than the modes. `renderer` names the head, `heads-d1`, and with a speaker layout other than Free
+ends in `-vbap-` and the layout. A sound turned off has `gain_db` -120.
 
 ## Export
 The export worker drives the same engine as playback from the first frame, and a test runs the audio

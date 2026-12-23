@@ -17,7 +17,7 @@ export function createScene(engine: Engine) {
     noise[i] = 0.004 * low;
   }
   const settings: SourceSettings[] = Array.from({ length: SOUNDS }, (_, i) => ({
-    azimuth: 0, elevation: 0, distance: 1, width: 90, gain: 1, mode: i % 4 === 3 ? 'wide' : 'room', lockLevel: false,
+    azimuth: 0, elevation: 0, distance: 1, width: i % 4 === 3 ? 90 : 0, gain: 1, mode: 'room', lockLevel: false, room: 1,
   }));
   // A full set of effects on eight of them, delay on four, and reverb on all.
   engine.setReverb(REVERB);

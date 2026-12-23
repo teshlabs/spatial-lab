@@ -29,12 +29,16 @@ static std::unique_ptr<Engine> makeEngine(const HeadData& head) {
 
 struct Ears { std::vector<float> l, r; };
 
-static SourceParams at(float azimuthDeg, float elevationDeg, Mode mode = Mode::Near, float distance = 1) {
+// Near is given no room here, so that it is the direct sound alone.
+static SourceParams at(float azimuthDeg, float elevationDeg, Mode mode = Mode::Near, float distance = 1,
+                       float widthDeg = 0) {
   SourceParams p;
   p.azimuth = azimuthDeg * kPi / 180;
   p.elevation = elevationDeg * kPi / 180;
   p.mode = mode;
   p.distance = distance;
+  p.width = widthDeg * kPi / 180;
+  if (mode == Mode::Near) p.room = 0;
   return p;
 }
 
@@ -378,8 +382,8 @@ static void overflowSoundsRight(Engine& e) {
 static void repeatable(Engine& e) {
   const auto x = noise(4096, 0.2f);
   auto move = [](int b, SourceParams& p) { p.azimuth = float(b) * 0.1f; };
-  const Ears a = render(e, x, at(0, 30, Mode::Wide, 3), 8192, move);
-  const Ears b = render(e, x, at(0, 30, Mode::Wide, 3), 8192, move);
+  const Ears a = render(e, x, at(0, 30, Mode::Room, 3, 90), 8192, move);
+  const Ears b = render(e, x, at(0, 30, Mode::Room, 3, 90), 8192, move);
   expect(std::memcmp(a.l.data(), b.l.data(), a.l.size() * 4) == 0 &&
          std::memcmp(a.r.data(), b.r.data(), a.r.size() * 4) == 0,
          "the same movement gives the same samples after a reset");

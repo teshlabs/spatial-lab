@@ -81,7 +81,8 @@ float* SL_EXPORT(sl_input)(int index, int channel) { return engine->input(index,
 float* SL_EXPORT(sl_output)(int ear) { return output[ear]; }
 
 void SL_EXPORT(sl_set_source)(int index, int channels, float azimuth, float elevation,
-                              float distance, float width, float gain, int mode, int lockLevel) {
+                              float distance, float width, float gain, int mode, int lockLevel,
+                              float room) {
   if (index < 0 || index >= Engine::kMaxSources) return;
   SourceParams p;
   p.azimuth = azimuth;
@@ -91,6 +92,7 @@ void SL_EXPORT(sl_set_source)(int index, int channels, float azimuth, float elev
   p.gain = gain;
   p.mode = static_cast<Mode>(mode);
   p.lockLevel = lockLevel != 0;
+  p.room = room;
   engine->setSource(index, channels == 2 ? 2 : 1, p);
 }
 

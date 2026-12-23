@@ -1,12 +1,14 @@
-// Reads stored sounds two seconds at a time and sends them straight to the audio thread.
-import { audioFile } from '../storage/opfs.ts';
-import type { AudioRef } from '../project.ts';
-import { CHUNK, deinterleave } from './chunks.ts';
+// Puts the stored sounds together two seconds at a time and sends them straight to the audio thread.
+import type { Track } from '../project.ts';
+import { CHUNK } from './chunks.ts';
+import { composeChunk, type ReadAudio } from './compose.ts';
 import type { FromReader, ReaderToWorklet, ToReader, WorkletToReader } from './messages.ts';
+import { openAudio } from './stored.ts';
 
 let port: MessagePort | null = null;
 let generation = 0;
-let sounds: (AudioRef & { file: File })[] = [];
+let tracks: Track[] = [];
+let read: ReadAudio | null = null;
 // Buffers the audio thread has finished with, kept so that none are freed over there.
 const spare = new Map<number, Float32Array<ArrayBuffer>[]>();
 let queue = Promise.resolve();
@@ -14,11 +16,10 @@ let queue = Promise.resolve();
 async function send(index: number, forGeneration: number) {
   if (forGeneration !== generation || !port) return;
   const data: Float32Array<ArrayBuffer>[] = [];
-  for (const sound of sounds) {
-    const size = CHUNK * sound.channels;
-    const bytes = await sound.file.slice(index * size * 4, (index + 1) * size * 4).arrayBuffer();
+  for (const track of tracks) {
+    const size = CHUNK * track.channels;
     const out = spare.get(size)?.pop() ?? new Float32Array(size);
-    deinterleave(new Float32Array(bytes), sound.channels, out);
+    await composeChunk(track, index * CHUNK, read!, out);
     data.push(out);
   }
   const message: ReaderToWorklet = { generation: forGeneration, index, data };
@@ -50,9 +51,8 @@ self.onmessage = async (event: MessageEvent<ToReader>) => {
   try {
     generation = message.generation;
     spare.clear();
-    sounds = await Promise.all(
-      message.sounds.map(async (s) => ({ ...s, file: await audioFile(message.projectId, s.id) })),
-    );
+    tracks = message.tracks;
+    read = await openAudio(message.projectId, tracks);
     self.postMessage({ type: 'loaded', generation } satisfies FromReader);
   } catch (error) {
     self.postMessage({ type: 'failed', reason: (error as Error).message } satisfies FromReader);

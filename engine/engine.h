@@ -19,7 +19,9 @@
 #include "space/path.h"
 #include "space/voices.h"
 
-enum class Mode { Dry, Near, Room, Wide };
+// Dry goes straight to the ears. The others go through the head, with a little of the room
+// (Near), the room as measured (Room), or more of it and duller direct sound (Far).
+enum class Mode { Dry, Near, Room, Far };
 
 // Heads: every sound goes through the head's own filters for where it is. Field: the earlier
 // renderer, which mixes everything into the field first. It is kept to be compared with.
@@ -29,10 +31,11 @@ struct SourceParams {
   float azimuth = 0;     // radians, positive is left
   float elevation = 0;   // radians, positive is up
   float distance = 1;    // metres
-  float width = 0;       // radians between the two sides of a stereo or wide sound
+  float width = 0;       // radians between the two sides; above 0 it also widens a mono sound
   float gain = 1;        // fader, mute and solo already applied
   Mode mode = Mode::Near;
   bool lockLevel = false;
+  float room = 1;        // multiplies the mode's share of the room
 };
 
 // The whole mix. The direct sound of each object goes through its own pair of head filters, or
@@ -62,6 +65,12 @@ class Engine {
   // Brings a sound in front to the same loudness through the field's filters as on the dry
   // path (K-weighted pink noise).
   static constexpr float kBinauralGain = 1.059254f;   // +0.5 dB
+  // The room a sound gets in Near and Far, against Room. Far also loses treble from its direct
+  // sound as if it were twice as distant.
+  static constexpr float kNearRoom = 0.4f;
+  static constexpr float kFarRoom = 1.584893f;   // +4 dB
+  // A mono sound is fully widened from this width up.
+  static constexpr float kFullWidth = 0.174533f;   // 10 degrees
 
   Engine();
 
@@ -181,8 +190,10 @@ class Engine {
     int channels = 1;
     SourceParams params;
     float pos[3] = {1, 0, 0};
-    float mix[4] = {0, 1, 0, 0};
+    float mix[4] = {0, 1, 0, 0};   // how much of each mode is in force
+    float wide = 0;                // how far a mono sound is widened
     float air[2] = {0, 0};
+    float farAir[kPoints] = {};
     Gains now = {};
     Point points[kPoints];
     Allpass decor[2][3];

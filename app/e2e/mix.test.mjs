@@ -110,7 +110,7 @@ export default async function ({ page, shot }) {
   const records = JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'));
   const record = records.findLast((r) => r.sound === 'keys');
   assert.deepEqual(record.reason, ['clearer', 'space for vox']);
-  assert.deepEqual([record.gain_db, record.note, record.status, record.renderer], [-6, 'under the voice', 'hunch', 'obr-3oa-ambient']);
+  assert.deepEqual([record.gain_db, record.note, record.status, record.renderer], [-6, 'under the voice', 'hunch', 'heads-d1']);
   assert.equal(records.findLast((r) => r.sound === 'vox').gain_db, -9);
 
   // Render both files and save them.

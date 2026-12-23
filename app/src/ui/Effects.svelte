@@ -20,7 +20,7 @@
         !sound?.effects.some((e) => e.type === t) &&
         !(t === 'delay' && delaysFull) &&
         // A new insert would undo the freeze, so it waits for Unfreeze.
-        !(sound && isFrozen(sound) && !isSend(t)),
+        !(sound && isFrozen(app.project!, sound) && !isSend(t)),
     ),
   );
 
@@ -78,7 +78,7 @@
     {/each}
   </div>
 
-  {#if isFrozen(sound)}
+  {#if isFrozen(app.project!, sound)}
     <p class="muted" role="status">
       {sound.name} is frozen: it plays a render of its effects, made at export quality.
       <button onclick={() => unfreezeSound(index)}>Unfreeze</button>
@@ -121,7 +121,7 @@
 
 {#snippet card(effect: Effect)}
   {const info = $derived(EFFECTS[effect.type])}
-  {const fixed = $derived(!!sound && isFrozen(sound) && !isSend(effect.type))}
+  {const fixed = $derived(!!sound && isFrozen(app.project!, sound) && !isSend(effect.type))}
   <section class={['card', { off: !effect.on }]} aria-label={info.name} data-insert={isSend(effect.type) ? undefined : effect.type}>
     <!-- A frozen sound's inserts are in its audio, so they cannot be changed until it is unfrozen. -->
     <fieldset disabled={fixed}>

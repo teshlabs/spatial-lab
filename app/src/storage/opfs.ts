@@ -1,7 +1,8 @@
 // Songs live in the browser's private file space. Nothing is ever uploaded.
 //   projects/<id>/project.json
 //   projects/<id>/audio/<sound id>.f32    32-bit float, 48 kHz, channels interleaved
-import { upgrade, type Project } from '../project.ts';
+import type { Project } from '../project.ts';
+import { upgrade } from '../upgrade.ts';
 
 const root = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('projects', { create: true });
 const projectDir = async (id: string) => (await root()).getDirectoryHandle(id, { create: true });

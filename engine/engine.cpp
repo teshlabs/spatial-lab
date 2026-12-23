@@ -229,6 +229,7 @@ void Engine::clear(Source& s) {
   release(s);
   s.fresh = true;
   s.air[0] = s.air[1] = 0;
+  std::fill(s.farAir, s.farAir + kPoints, 0.f);
   s.now = {};
   s.reflections.clear();
   for (auto& side : s.decor)
@@ -298,6 +299,9 @@ void Engine::render(Source& s, int index) {
     s.mix[m] += modeStep * (to - s.mix[m]);
     if (std::fabs(to - s.mix[m]) < 1e-3f) s.mix[m] = to;
   }
+  const float widen = s.channels == 1 ? std::min(1.f, std::max(0.f, p.width / kFullWidth)) : 0.f;
+  s.wide += modeStep * (widen - s.wide);
+  if (std::fabs(widen - s.wide) < 1e-3f) s.wide = widen;
 
   // What making space asks of this sound just now. The voice is left as it is.
   const bool music = space_.mode != Space::Off && index != space_.voice;
@@ -308,7 +312,9 @@ void Engine::render(Source& s, int index) {
   const float distance = std::hypot(flat, s.pos[2]);
   const float near = std::max(distance, 0.5f);
   const float dryMix = s.mix[int(Mode::Dry)], nearMix = s.mix[int(Mode::Near)];
-  const float roomMix = s.mix[int(Mode::Room)], wideMix = s.mix[int(Mode::Wide)];
+  const float roomMix = s.mix[int(Mode::Room)], farMix = s.mix[int(Mode::Far)];
+  const float roomShare = std::max(0.f, p.room) * (kNearRoom * nearMix + roomMix + kFarRoom * farMix);
+  const float wide = dryMix < 1 ? s.wide : 0.f;
   const bool stereo = s.channels == 2;
   const float directShare = shortFilters_ ? 1.f : kAmbientDirectGain;
   const float tailShare = shortFilters_ ? 0.f : 1.f;
@@ -335,7 +341,6 @@ void Engine::render(Source& s, int index) {
       s.air[c] += a * (in[c][i] - s.air[c]);
       signal[c][i] = in[c][i] + wet * (s.air[c] - in[c][i]);
     }
-
   // Where the sound goes and how loud, for a given amount of speech.
   struct Aim {
     Gains gains = {};
@@ -360,7 +365,7 @@ void Engine::render(Source& s, int index) {
       // Sounds near the voice move furthest; one right behind it opposite to nothing at all.
       const float push = space_.radians * amount * (1 - std::fabs(from) / kPi);
       if (std::fabs(from) > 0.09f) azimuth += from > 0 ? push : -push;
-      else if (stereo || wideMix > 0) spread += 2 * push;
+      else if (stereo || wide > 0) spread += 2 * push;
       else azimuth += index % 2 ? push : -push;
     }
     aim.azimuth = azimuth;
@@ -382,23 +387,23 @@ void Engine::render(Source& s, int index) {
       aim.at[point] = azimuth + offset;
     };
     const float side = std::sin(azimuth) * std::cos(elevation);   // +1 hard left, -1 hard right
+    const float directGain = level * (nearMix + (roomMix + farMix) * directShare);
+    const float tail = roomLevel * roomShare * tailShare;
     if (stereo) {
-      const float direct = level * (nearMix + (roomMix + wideMix) * directShare);
-      const float tail = roomLevel * (roomMix + wideMix) * tailShare;
-      place(0, 0.5f * spread, direct, tail);
-      place(1, -0.5f * spread, direct, tail);
+      place(0, 0.5f * spread, directGain, tail);
+      place(1, -0.5f * spread, directGain, tail);
       to.dry[0][0] = level * dryMix * std::min(1.f, 1.f + side);
       to.dry[1][1] = level * dryMix * std::min(1.f, 1.f - side);
     } else {
-      place(0, 0, level * (nearMix + roomMix * directShare), roomLevel * roomMix * tailShare);
-      const float half = std::sqrt(0.5f) * wideMix;   // two copies, same total power as one
-      place(2, 0.5f * spread, level * half * directShare, roomLevel * half * tailShare);
-      place(3, -0.5f * spread, level * half * directShare, roomLevel * half * tailShare);
+      place(0, 0, directGain * (1 - wide), tail * (1 - wide));
+      const float half = std::sqrt(0.5f) * wide;   // two copies, same total power as one
+      place(2, 0.5f * spread, directGain * half, tail * half);
+      place(3, -0.5f * spread, directGain * half, tail * half);
       const float theta = (1.f - side) * kPi / 4;
       to.dry[0][0] = level * dryMix * std::cos(theta);
       to.dry[0][1] = level * dryMix * std::sin(theta);
     }
-    to.reflection = roomLevel * (roomMix + wideMix) * kReflectionLevel;
+    to.reflection = roomLevel * roomShare * kReflectionLevel;
     return aim;
   };
   Aim now = aimFor(speaking);
@@ -429,7 +434,9 @@ void Engine::render(Source& s, int index) {
   }
 
 
-  if (!stereo && (wideMix > 0 || s.now.direct[2][0] != 0)) {
+  // The widened copies are made for as long as anything still hears them.
+  const bool copies = !stereo && (wide > 0 || s.now.direct[2][0] != 0 || s.now.room[2][0] != 0 || s.now.head[2] != 0);
+  if (copies) {
     for (int sideIndex = 0; sideIndex < 2; ++sideIndex)
       for (int i = 0; i < kBlock; ++i) {
         float v = signal[0][i];
@@ -438,18 +445,35 @@ void Engine::render(Source& s, int index) {
       }
   }
 
+  // Far: the direct sound alone loses treble as at twice the distance. Reflections, the room
+  // and the sends keep what `signal` holds.
+  float farSignal[kPoints][kBlock];
+  const float (*direct)[kBlock] = signal;
+  if (farMix > 0) {
+    const float twice = 2 * distance;
+    const float farCutoff = 20000.f * (5.f / std::max(twice, 5.f)) * (5.f / std::max(twice, 5.f));
+    const float farStep = 1.f - std::exp(-2.f * kPi * farCutoff / kRate);
+    const float farWet = farMix * std::min(1.f, std::max(0.f, twice - 5.f));
+    for (int v = 0; v < kPoints; ++v)
+      for (int i = 0; i < kBlock; ++i) {
+        s.farAir[v] += farStep * (signal[v][i] + 1e-18f - s.farAir[v]);
+        farSignal[v][i] = signal[v][i] + farWet * (s.farAir[v] - signal[v][i]);
+      }
+    direct = farSignal;
+  }
+
   for (int v = 0; v < kPoints; ++v) {
     // Points that are silent now and were silent before have no signal written and are skipped.
-    addField(signal[v], s.now.direct[v], to.direct[v], directBus_);
+    addField(direct[v], s.now.direct[v], to.direct[v], directBus_);
     addField(signal[v], s.now.room[v], to.room[v], roomBus_);
-    renderVoice(s.points[v], signal[v], s.now.head[v], to.head[v], now.at[v], elevation);
+    renderVoice(s.points[v], direct[v], s.now.head[v], to.head[v], now.at[v], elevation);
     s.now.head[v] = to.head[v];
     for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) {
       float& level = s.now.speaker[v][k];
       const float target = to.speaker[v][k];
       if (level == 0 && target == 0) continue;
       speakerFed_[k] = true;
-      addGlide(signal[v], level, target, speakerBus_[k]);
+      addGlide(direct[v], level, target, speakerBus_[k]);
     }
     overflow_ += s.points[v].field;
   }

@@ -108,12 +108,16 @@ static double band(const std::vector<float>& x, double lo, double hi) {
   return total;
 }
 
-static SourceParams at(float azimuthDeg, float elevationDeg, Mode mode = Mode::Near, float distance = 1) {
+// Near is given no room here, so that it is the direct sound alone.
+static SourceParams at(float azimuthDeg, float elevationDeg, Mode mode = Mode::Near, float distance = 1,
+                       float widthDeg = 0) {
   SourceParams p;
   p.azimuth = azimuthDeg * kPi / 180;
   p.elevation = elevationDeg * kPi / 180;
   p.mode = mode;
   p.distance = distance;
+  p.width = widthDeg * kPi / 180;
+  if (mode == Mode::Near) p.room = 0;
   return p;
 }
 
@@ -407,15 +411,61 @@ static void layouts(Engine& e) {
 
 static void repeatable(Engine& e) {
   const auto x = noise(4096, 0.2f);
-  SourceParams p = at(70, 30, Mode::Wide, 3);
-  p.width = 1.5f;
+  const SourceParams p = at(70, 30, Mode::Room, 3, 86);
   const Ears a = render(e, x, p, 8192), b = render(e, x, p, 8192);
   expect(std::memcmp(a.l.data(), b.l.data(), a.l.size() * 4) == 0 &&
          std::memcmp(a.r.data(), b.r.data(), a.r.size() * 4) == 0,
          "the same settings give the same samples after a reset");
 }
 
+// Near has 0.4 of Room's room, and Far 4 dB more of it with duller direct sound. Past the
+// direct sound only the room is heard, so its level can be compared alone.
+static void modes(Engine& e) {
+  auto tail = [&](Mode mode, float room) {
+    SourceParams p = at(0, 0, mode);
+    p.room = room;
+    const Ears ears = render(e, click(), p, 12000);
+    double sum = 0;
+    for (size_t i = 3000; i < ears.l.size(); ++i) sum += double(ears.l[i]) * ears.l[i];
+    return sum;
+  };
+  const double whole = tail(Mode::Room, 1);
+  near("near has this much of the room, dB", 10 * std::log10(tail(Mode::Near, 1) / whole),
+       20 * std::log10(Engine::kNearRoom), 0.05);
+  near("far has this much more, dB", 10 * std::log10(tail(Mode::Far, 1) / whole), 4, 0.05);
+  near("the room amount scales it, dB", 10 * std::log10(tail(Mode::Room, 0.5f) / whole), -6.02, 0.05);
+  expect(tail(Mode::Near, 0) < 1e-12, "with no room, near is the direct sound alone");
+
+  // The direct sound of a far object 4 m away loses treble as if it were 8 m away.
+  auto treble = [&](Mode mode) {
+    SourceParams p = at(0, 0, mode, 4);
+    p.room = 0;
+    p.lockLevel = true;
+    const Ears ears = render(e, click(), p, 1024);
+    double sum = 0;
+    for (size_t i = 1; i < ears.l.size(); ++i) {
+      const double step = double(ears.l[i]) - ears.l[i - 1];
+      sum += step * step;
+    }
+    return sum;
+  };
+  expect(10 * std::log10(treble(Mode::Far) / treble(Mode::Near)) < -1, "far is duller than near at the same place");
+
+  // A width opens a mono sound out: the two ears no longer hear the same thing.
+  auto unlike = [&](float width) {
+    const Ears ears = render(e, noise(8192, 0.05f), at(0, 0, Mode::Room, 1, width), 9000);
+    double difference = 0, total = 0;
+    for (size_t i = 0; i < ears.l.size(); ++i) {
+      difference += double(ears.l[i] - ears.r[i]) * (ears.l[i] - ears.r[i]);
+      total += double(ears.l[i]) * ears.l[i] + double(ears.r[i]) * ears.r[i];
+    }
+    return difference / total;
+  };
+  expect(unlike(90) > 3 * unlike(0), "a wide mono sound differs between the ears");
+}
+
 static void behaviour(Engine& e) {
+  modes(e);
   alignment(e);
   glide(e);
   distance(e);

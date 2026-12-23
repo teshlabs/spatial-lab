@@ -1,0 +1,143 @@
+// The saved form of a song: old ones open and sound as they did, clips are put together
+// exactly, and lanes give the values they were drawn with.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { rangeOf, valueAt, type Point } from '../src/automation.ts';
+import { CHUNK } from '../src/audio/chunks.ts';
+import { composeChunk, fadeAt, type ReadAudio } from '../src/audio/compose.ts';
+import { decisionFile } from '../src/decisions.ts';
+import {
+  applyMix, captureMix, emptyProject, newSound, render, sameMix, songFrames, tracks, type Track,
+} from '../src/project.ts';
+import { upgrade } from '../src/upgrade.ts';
+
+/** A song as version 1 saved it. */
+function old() {
+  const sound = (id: string, channels: 1 | 2, more: object) => ({
+    id, channels, frames: 96000, name: id, role: 'others', azimuth: 10, elevation: 0, distance: 2, width: 0,
+    gainDb: -3, mode: 'near', lockLevel: false, mute: false, solo: false, motion: null,
+    effects: [{ type: 'reverb', on: true, p: [-20] }], ...more,
+  });
+  const sounds = [
+    sound('vox', 1, { width: 90 }),
+    sound('pad', 2, { mode: 'room', width: 60 }),
+    sound('fx', 1, { mode: 'wide', width: 0 }),
+    sound('untouched', 1, { azimuth: 0, distance: 1, gainDb: 0 }),
+  ];
+  const choice = (s: (typeof sounds)[number], mode: string) =>
+    ({ azimuth: s.azimuth, elevation: s.elevation, distance: s.distance, width: s.width, gainDb: s.gainDb, mode, motion: s.motion });
+  const reverb = { seconds: 2.5, damping: 0.5, predelayMs: 20 };
+  const master = { pushDb: 3, ceilingDb: -2, releaseMs: 200 };
+  const kept = sounds.map(({ id, azimuth, width, mode, gainDb, effects }) => ({ id, azimuth, width, mode, gainDb, effects }));
+  return {
+    version: 1, id: 'p', name: 'Old', created: '', session: 2, reference: null, layout: '5.1', sounds, reverb, master,
+    snapshots: [{ layout: 'free', reverb, master, makeSpace: { mode: 'off', voice: null, amount: 1 }, sounds: kept }, null, null, null],
+    decisions: [{ soundId: 'fx', session: 2, before: choice(sounds[2]!, 'near'), after: choice(sounds[2]!, 'wide'), reason: ['wider'], note: '' }],
+    makeSpace: { mode: 'off', voice: null, amount: 1 },
+  };
+}
+
+test('a song of version 1 opens with the same settings', () => {
+  const p = upgrade(old());
+  assert.equal(p.version, 2);
+  const [vox, pad, fx] = p.sounds;
+  // Near had no room, and a width did nothing to a mono sound that was not Wide.
+  assert.deepEqual([vox!.mode, vox!.room, vox!.width], ['near', 0, 0]);
+  assert.deepEqual([pad!.mode, pad!.room, pad!.width], ['room', 1, 60]);
+  assert.deepEqual([fx!.mode, fx!.room, fx!.width], ['room', 1, 90]);
+  assert.deepEqual(p.returns[0]!.reverb, { seconds: 2.5, damping: 0.5, predelayMs: 20 });
+  assert.equal(songFrames(p), 96000);
+  assert.deepEqual(vox!.takes, [{ id: 'vox', channels: 1, frames: 96000 }]);
+  assert.deepEqual(tracks(p)[0], {
+    channels: 1,
+    clips: [{ audio: 'vox', start: 0, offset: 0, length: 96000, gain: 1, fadeIn: 0, fadeOut: 0 }],
+  });
+  const space = render(p, 'space');
+  assert.deepEqual(space.settings.map((s) => [s.mode, s.room]), [['near', 0], ['room', 1], ['room', 1], ['near', 0]]);
+  assert.deepEqual(space.effects[0], [{ type: 'reverb', on: true, p: [-20] }]);
+  assert.deepEqual(space.moves, []);
+  assert.equal(space.layout, '5.1');
+  // The kept mix and the record of decisions are brought along.
+  assert.deepEqual(p.snapshots[0]!.sounds.map((s) => [s.mode, s.room]), [['near', 0], ['room', 1], ['room', 1], ['near', 0]]);
+  assert.equal(p.decisions[0]!.after!.mode, 'room');
+  assert.equal(decisionFile(p).filter((d) => d.sound === 'fx').length, 1);
+  assert.equal(decisionFile(p).filter((d) => d.sound === 'untouched').length, 0);
+  applyMix(p, p.snapshots[0]!);
+  assert.equal(p.returns[0]!.reverb.seconds, 2.5);
+  assert.equal(upgrade(structuredClone(p) as never).sounds[0]!.room, 0, 'upgrading twice changes nothing');
+});
+
+// Two recordings whose samples say where they came from.
+const read: ReadAudio = async (id, channels, first, frames) =>
+  Float32Array.from({ length: frames * channels }, (_, i) => (id === 'a' ? 1 : 1000) * (first + Math.floor(i / channels) + 1));
+
+async function compose(track: Track, from = 0) {
+  const out = new Float32Array(CHUNK * track.channels);
+  await composeChunk(track, from, read, out);
+  return out;
+}
+
+test('a clip is read from where it says, at its level', async () => {
+  const clip = { audio: 'a', start: 100, offset: 40, length: 50, gain: 1, fadeIn: 0, fadeOut: 0 };
+  const out = await compose({ channels: 2, clips: [clip, { ...clip, audio: 'b', start: 120, length: 10, gain: 0.5 }] });
+  assert.deepEqual([out[99], out[100], out[149], out[150]], [0, 41, 90, 0]);
+  assert.equal(out[120], 61 + 0.5 * 41000, 'clips that overlap are summed');
+  assert.equal(out[CHUNK + 100], 41);
+  const later = await compose({ channels: 1, clips: [{ ...clip, start: CHUNK - 10 }] }, CHUNK);
+  assert.deepEqual([later[0], later[39], later[40]], [51, 90, 0], 'a clip carries on into the next piece');
+});
+
+test('one clip fading out as another fades in keeps the level', () => {
+  const length = 4800;
+  for (let i = 0; i < 960; i += 7) {
+    const out = fadeAt({ length, fadeIn: 0, fadeOut: 960 }, length - 960 + i);
+    const up = fadeAt({ length, fadeIn: 960, fadeOut: 0 }, i);
+    assert.ok(Math.abs(out + up - 1) < 1e-12);
+  }
+  assert.equal(fadeAt({ length, fadeIn: 960, fadeOut: 960 }, 2000), 1);
+});
+
+test('a lane gives its points, joined as each says, and holds its ends', () => {
+  const points: Point[] = [{ t: 100, v: 0, join: 'line' }, { t: 200, v: 10, join: 'step' }, { t: 300, v: 20, join: 'curve' }, { t: 400, v: 0, join: 'line' }];
+  assert.deepEqual([0, 100, 150, 250, 300, 325, 350, 500].map((t) => valueAt(points, t)), [0, 0, 5, 10, 20, 16.875, 10, 0]);
+});
+
+test('an angle takes the short way round', () => {
+  const points: Point[] = [{ t: 0, v: 170, join: 'line' }, { t: 100, v: -170, join: 'line' }];
+  assert.deepEqual([25, 50, 75].map((t) => valueAt(points, t, 360)), [175, -180, -175]);
+});
+
+test('every control a lane may name has a range', () => {
+  assert.deepEqual(rangeOf('azimuth'), [-180, 180]);
+  assert.deepEqual(rangeOf('fx.saturator.0'), [0, 30]);
+  assert.equal(rangeOf('fx.saturator.9'), null);
+  assert.equal(rangeOf('nothing'), null);
+});
+
+test('groups move levels together, and their solo and mute reach their sounds', () => {
+  const p = emptyProject('g');
+  p.sounds = ['a', 'b', 'c'].map((id) => newSound({ id, channels: 1, frames: 48000 }, id));
+  p.groups = [{ id: 'g', name: 'G', gainDb: -6, mute: false, solo: false }];
+  p.sounds[0]!.group = p.sounds[1]!.group = 'g';
+  const gains = () => render(p, 'space').settings.map((s) => Math.round(1000 * s.gain) / 1000);
+  assert.deepEqual(gains(), [0.501, 0.501, 1]);
+  p.groups[0]!.solo = true;
+  assert.deepEqual(gains(), [0.501, 0.501, 0]);
+  p.groups[0]!.mute = true;
+  assert.deepEqual(gains(), [0, 0, 0]);
+});
+
+test('a kept mix brings back groups, returns and lanes, and leaves later ones alone', () => {
+  const p = emptyProject('k');
+  p.sounds = [newSound({ id: 'a', channels: 1, frames: 48000 }, 'a')];
+  p.lanes = [{ target: 'a', control: 'gain', points: [{ t: 0, v: -6, join: 'line' }] }];
+  const kept = captureMix(p);
+  p.lanes[0]!.points[0]!.v = 0;
+  p.returns[0]!.gainDb = -12;
+  applyMix(p, kept);
+  assert.ok(sameMix(captureMix(p), kept));
+  p.sounds.push(newSound({ id: 'b', channels: 1, frames: 48000 }, 'b'));
+  p.lanes.push({ target: 'b', control: 'room', points: [{ t: 0, v: 0, join: 'line' }] });
+  applyMix(p, kept);
+  assert.equal(p.lanes.length, 2);
+});

@@ -56,7 +56,7 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
       p.azimuth = std::remainder(float(i) * 0.7f + (scene.moving ? float(b) * 0.01f : 0.f), 2 * kPi);
       p.elevation = 0.5f * std::sin(float(i));
       p.distance = 1.5f;
-      p.width = 1.f;
+      p.width = scene.channels == 2 ? 1.f : 0.f;   // a width would widen a mono sound
       p.mode = Mode::Room;
       engine->setSource(i, scene.channels, p);
     }

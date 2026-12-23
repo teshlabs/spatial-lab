@@ -1,7 +1,7 @@
 // WAV decoding, and copying blocks across piece boundaries and the loop seam.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHUNK, deinterleave, fillInputs, type Chunk } from '../src/audio/chunks.ts';
+import { CHUNK, fillInputs, type Chunk } from '../src/audio/chunks.ts';
 import type { Engine } from '../src/audio/engine.ts';
 import { decodeChannel, readWavHeader } from '../src/audio/wav.ts';
 // @ts-expect-error plain JavaScript helper shared with the browser tests
@@ -35,13 +35,11 @@ test('a file that is not WAV is refused', async () => {
 // A song of 2.5 pieces whose every sample is its own position.
 const length = CHUNK * 2 + 48000;
 const chunk = (index: number): Chunk => {
-  const interleaved = new Float32Array(Math.max(0, Math.min(CHUNK, length - index * CHUNK)) * 2);
-  for (let i = 0; i < interleaved.length / 2; i++) {
-    interleaved[i * 2] = index * CHUNK + i;
-    interleaved[i * 2 + 1] = -(index * CHUNK + i);
-  }
   const out = new Float32Array(CHUNK * 2);
-  deinterleave(interleaved, 2, out);
+  for (let i = 0; i < CHUNK && index * CHUNK + i < length; i++) {
+    out[i] = index * CHUNK + i;
+    out[CHUNK + i] = -(index * CHUNK + i);
+  }
   return [out];
 };
 const chunks = [chunk(0), chunk(1), chunk(2)];

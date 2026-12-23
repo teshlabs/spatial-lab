@@ -3,7 +3,7 @@ import { Engine, RATE } from '../audio/engine.ts';
 import type { FilterSet } from '../audio/filters.ts';
 import { storedChunks } from '../audio/stored.ts';
 import { measure, trims } from '../match/loudness.ts';
-import { dbToGain, type AudioRef, type Render } from '../project.ts';
+import { dbToGain, type Render, type Track } from '../project.ts';
 import { exportHandle } from '../storage/opfs.ts';
 import { exportWav } from './render.ts';
 
@@ -13,7 +13,7 @@ export interface ExportRequest {
   projectId: string;
   wasm: ArrayBuffer;
   filters: FilterSet;
-  tracks: AudioRef[];
+  tracks: Track[];
   length: number;
   space: Render;
   stereo: Render;

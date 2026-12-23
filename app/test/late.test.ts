@@ -13,7 +13,7 @@ const filters = await readFilters(async (path) => new Uint8Array(readFileSync(ne
 
 function sound() {
   const engine = new Engine(module, filters);
-  engine.setSource(0, 1, { azimuth: 70, elevation: 10, distance: 2, width: 0, gain: 1, mode: 'room', lockLevel: false });
+  engine.setSource(0, 1, { azimuth: 70, elevation: 10, distance: 2, width: 0, gain: 1, mode: 'room', lockLevel: false, room: 1 });
   return engine;
 }
 

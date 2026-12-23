@@ -22,7 +22,7 @@ export function workFor(project: Project): Work {
   const whole = { ...project, sounds: project.sounds.map((s) => ({ ...s, solo: false })) };
   return {
     projectId: project.id,
-    tracks: tracks(project).map(({ id, channels, frames }) => ({ id, channels, frames })),
+    tracks: tracks(project),
     length: songFrames(project),
     space: render(whole, 'space'),
     stereo: render(whole, 'stereo'),

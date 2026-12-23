@@ -1,14 +1,16 @@
 // Rendering without the audio device, for measuring and export. It drives the engine the same
 // way the audio thread does, block by block from the same stored pieces.
+import { Automator } from '../automation.ts';
 import { CHUNK, fillInputs, type Chunk } from './chunks.ts';
 import { BLOCK, type Engine } from './engine.ts';
 import { pack } from '../motion.ts';
 import type { Render } from '../project.ts';
 
 /** Puts each engine at the start of its render, with no tails left over. */
-export function configure(engines: Engine[], renders: Render[], channels: number[]): void {
-  engines.forEach((engine, e) => {
-    const { layout, settings, paths, effects, reverb, master, space } = renders[e]!;
+export function configure(engines: Engine[], renders: Render[], channels: number[]): Automator[] {
+  return engines.map((engine, e) => {
+    const { layout, settings, paths, effects, reverb, master, space, moves } = renders[e]!;
+    const automator = new Automator();
     engine.setReverb(reverb);
     engine.setMaster(master);
     engine.setMakeSpace(space);
@@ -18,7 +20,11 @@ export function configure(engines: Engine[], renders: Render[], channels: number
       engine.setSource(i, channels[i]!, s);
       engine.setPath(i, pack(paths[i] ?? []));
       engine.setEffects(i, effects[i] ?? []);
+      automator.setEffects(i, effects[i] ?? []);
     });
+    automator.setSettings(settings);
+    automator.setMoves(moves);
+    return automator;
   });
 }
 
@@ -37,7 +43,7 @@ export async function renderBlocks(
   to: number,
   each: (position: number) => void,
 ): Promise<void> {
-  configure(engines, renders, channels);
+  const automators = configure(engines, renders, channels);
   // Only the pieces in use are held, however long the song is.
   const chunks = new Map<number, Chunk>();
   const find = (index: number) => chunks.get(index) ?? null;
@@ -56,6 +62,7 @@ export async function renderBlocks(
       }
     }
     engines.forEach((engine, e) => {
+      automators[e]!.apply(engine, channels, position);
       if (position < length) fillInputs(engine, channels, find, position, length, false, fed[e]!);
       else for (let i = 0; i < channels.length; i++) for (const input of engine.inputs[i]!) input.fill(0);
       engine.setTime(position);

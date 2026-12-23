@@ -2,7 +2,7 @@
 // frame to half a second past the end.
 import type { Chunk } from '../audio/chunks.ts';
 import { BLOCK, RATE, type Engine } from '../audio/engine.ts';
-import { configure, renderBlocks } from '../audio/offline.ts';
+import { renderBlocks } from '../audio/offline.ts';
 import { putFrame, wavHeader } from '../audio/wav.ts';
 import type { Render } from '../project.ts';
 
@@ -23,7 +23,6 @@ export async function exportWav(
 ): Promise<void> {
   const frames = length + TAIL;
   // The limiter looks ahead, so the output runs behind.
-  configure(engines, renders, channels);
   const late = engines.map((e) => e.latency);
   const buffers = engines.map(() => new Uint8Array(RATE * 6));
   const filled = engines.map(() => 0);

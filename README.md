@@ -16,7 +16,7 @@ the browser's private storage on the device and are read two seconds at a time.
 in the sound, to show whether a device can mix with the full room.
 
 The Space screen is a view of your head from above. Drag a sound to place it, set its height on the
-rail, choose Dry, Near, Room or Wide, and record its movement while the song plays. You can also
+rail, choose Dry, Near, Room or Far, set a width, and record its movement while the song plays. You can also
 listen through virtual 5.1, 7.1 or 7.1.4 speakers.
 
 The Mix screen has level, solo, mute, render mode and role for each sound. The Stereo | Space switch

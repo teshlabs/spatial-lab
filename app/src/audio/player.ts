@@ -45,6 +45,7 @@ export class Player {
   /** What the audio thread was last told, so unchanged paths are not sent on every touch. */
   private sentPaths: string[] = [];
   private sentEffects: string[] = [];
+  private sentLanes = '[]';
   private lastFrame = { frame: 0, at: 0, running: false };
 
   onTransport: (t: Transport) => void = () => {};
@@ -143,20 +144,24 @@ export class Player {
         type: 'load',
         generation,
         projectId: project.id,
-        sounds: tracks(project).map(({ id, channels, frames }) => ({ id, channels, frames })),
+        tracks: tracks(project),
       } satisfies ToReader);
     });
     if (generation !== this.generation) return;
     this.send({ type: 'short', on: loadSettings().shortFilters });
     this.sentPaths = [];
     this.sentEffects = [];
+    this.sentLanes = '[]';
     this.lastFrame = { frame: 0, at: 0, running: false };
     this.send({ type: 'load', generation, channels: tracks(project).map((s) => s.channels), length: songFrames(project) });
   }
 
   /** Sends the current settings of every sound. Cheap enough to call on every touch. */
   apply(project: Project, side: Side, trimDb: number): void {
-    const { layout, settings, paths, effects, reverb, master, space } = render(project, side, trimDb);
+    const { layout, settings, paths, effects, reverb, master, space, moves } = render(project, side, trimDb);
+    const lanes = JSON.stringify(moves.map((m) => [m.source, m.lanes, m.group]));
+    // Effects a lane has been changing are sent again when the lanes change.
+    if (lanes !== this.sentLanes) this.sentEffects = [];
     this.send({ type: 'sources', settings });
     this.send({ type: 'layout', layout });
     this.send({ type: 'master', reverb, master });
@@ -167,6 +172,9 @@ export class Player {
       this.sentEffects[index] = key;
       this.send({ type: 'effects', index, effects: list });
     });
+    // Sent every time, for the levels the lanes work from; the audio thread copies only then.
+    if (moves.length || this.sentLanes !== '[]') this.send({ type: 'automation', moves });
+    this.sentLanes = lanes;
     paths.forEach((path, index) => {
       const packed = pack(path ?? []);
       const key = packed.join();

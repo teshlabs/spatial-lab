@@ -45,7 +45,8 @@ test('trimming by the measurement matches the two sides within 0.5 LU', async ()
     reverb: REVERB,
     master: MASTER,
     space: spaceSettings(NO_SPACE, []),
-    settings: [{ azimuth: 0, elevation: 0, distance: 1, width: 0, gain, mode: 'dry', lockLevel: true, ...s }],
+    moves: [],
+    settings: [{ azimuth: 0, elevation: 0, distance: 1, width: 0, gain, mode: 'dry', lockLevel: true, room: 1, ...s }],
   });
   const space = (gain: number) => side({ azimuth: 70, mode: 'room' }, gain);
   const stereo = (gain: number) => side({}, gain);

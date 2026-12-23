@@ -1,14 +1,21 @@
-// A song as it is saved: the imported sounds and every mixing decision applied to them.
-import type { Layout, Mode, SourceSettings } from './audio/engine.ts';
+// A song as it is saved: the sounds, where their recordings sit in time and every mixing
+// decision applied to them.
+import type { Lane, Moves } from './automation.ts';
+import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
 import type { Decision } from './decisions.ts';
 import { isSend, MASTER, REVERB, type Effect, type Master, type Reverb } from './effects.ts';
 import { NO_SPACE, spaceSettings, type MakeSpace, type SpaceSettings } from './make-space.ts';
 import type { MotionPoint } from './motion.ts';
+import { upgrade } from './upgrade.ts';
+
+export { upgrade };
+export const VERSION = 2;
 
 /** The roles used by published work on automatic upmixing, so mixes can be compared. */
 export const ROLES = ['spotlight', 'foundation', 'percussion', 'accompanying_parts', 'atmosphere', 'others'] as const;
 export type Role = (typeof ROLES)[number];
 
+/** A stored recording. It is never changed. */
 export interface AudioRef {
   id: string;
   channels: 1 | 2;
@@ -16,16 +23,38 @@ export interface AudioRef {
   frames: number;
 }
 
+/** A stretch of one recording placed in the song. Times are in frames at 48 kHz. */
+export interface Clip {
+  id: string;
+  /** The recording it plays, one of its sound's takes. */
+  audio: string;
+  /** Where it starts in the song. */
+  start: number;
+  /** Where in the recording it starts. */
+  offset: number;
+  length: number;
+  gainDb: number;
+  fadeIn: number;
+  fadeOut: number;
+}
+
 /** A render of a sound's inserts that playback uses in their place. */
 export interface Frozen {
   /** A hash of the audio and the settings it was made from, and its file's name. */
   key: string;
-  /** The inserts it holds, as `insertsOf` writes them. */
-  inserts: string;
+  /** What it was made from, as `madeFrom` writes it. */
+  made: string;
 }
 
-export interface Sound extends AudioRef {
+export interface Sound {
+  id: string;
   name: string;
+  channels: 1 | 2;
+  /** The recordings it has, each with its number of channels. */
+  takes: AudioRef[];
+  clips: Clip[];
+  /** The id of its group. */
+  group: string | null;
   role: Role;
   azimuth: number;
   elevation: number;
@@ -33,6 +62,8 @@ export interface Sound extends AudioRef {
   width: number;
   gainDb: number;
   mode: Mode;
+  /** Multiplies the mode's share of the room. */
+  room: number;
   lockLevel: boolean;
   mute: boolean;
   solo: boolean;
@@ -42,70 +73,135 @@ export interface Sound extends AudioRef {
   frozen?: Frozen | null;
 }
 
+/** Sounds whose levels move together. */
+export interface Group {
+  id: string;
+  name: string;
+  gainDb: number;
+  mute: boolean;
+  solo: boolean;
+}
+
+/** Where sends go and what comes back into the mix. */
+export interface Return {
+  id: string;
+  name: string;
+  gainDb: number;
+  mute: boolean;
+  reverb: Reverb;
+}
+
+export interface Tempo {
+  /** Beats a minute, or null until the mixer has said. Audio is never moved to fit it. */
+  bpm: number | null;
+  beats: number;
+  unit: number;
+}
+
+export interface Section {
+  id: string;
+  name: string;
+  /** Where it starts, in frames. It ends where the next one starts. */
+  start: number;
+}
+
 export interface Project {
-  version: 1;
+  version: typeof VERSION;
   id: string;
   name: string;
   created: string;
   /** How many times the song has been opened for mixing. */
   session: number;
   sounds: Sound[];
+  groups: Group[];
+  /** The first is the room reverb that every reverb send feeds. */
+  returns: Return[];
+  lanes: Lane[];
+  tempo: Tempo;
+  /** Such as "D major", or null. */
+  key: string | null;
+  sections: Section[];
   /** The producer's own stereo mix, if one was added. */
   reference: AudioRef | null;
   layout: Layout;
   /** Whole mixes kept under A, B, C and D. */
   snapshots: (Mix | null)[];
   decisions: Decision[];
-  reverb: Reverb;
   master: Master;
   makeSpace: MakeSpace;
 }
 
-/** Everything about how a song is mixed, apart from what its sounds are called and are. */
+/** Everything about how a song is mixed, apart from what its sounds are and when they play. */
 export interface Mix {
   layout: Layout;
-  reverb: Reverb;
+  returns: Return[];
+  groups: Group[];
+  lanes: Lane[];
   master: Master;
   makeSpace: MakeSpace;
   sounds: Pick<Sound, 'id' | (typeof MIXED)[number]>[];
 }
 
-const MIXED = ['azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'lockLevel', 'mute', 'solo', 'motion', 'effects'] as const;
+const MIXED = [
+  'group', 'azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'room', 'lockLevel', 'mute', 'solo',
+  'motion', 'effects',
+] as const;
 
-/** Fills in what songs saved by earlier versions do not have. */
-export function upgrade(p: Project): Project {
-  p.layout ??= 'free';
-  p.snapshots ??= [null, null, null, null];
-  p.decisions ??= [];
-  p.reverb ??= { ...REVERB };
-  p.master ??= { ...MASTER };
-  p.makeSpace ??= { ...NO_SPACE };
-  for (const s of p.sounds) {
-    s.motion ??= null;
-    s.effects ??= [];
-  }
-  return p;
-}
+export const roomReturn = (reverb: Reverb = REVERB): Return =>
+  ({ id: 'room', name: 'Room reverb', gainDb: 0, mute: false, reverb: { ...reverb } });
 
-export function captureMix(p: Project): Mix {
+export function emptyProject(name: string): Project {
   return {
-    layout: p.layout,
-    reverb: { ...p.reverb },
-    master: { ...p.master },
-    makeSpace: { ...p.makeSpace },
-    sounds: p.sounds.map((s) => structuredClone(Object.fromEntries([['id', s.id], ...MIXED.map((k) => [k, s[k]])]))) as Mix['sounds'],
+    version: VERSION,
+    id: crypto.randomUUID(),
+    name,
+    created: new Date().toISOString(),
+    session: 1,
+    sounds: [],
+    groups: [],
+    returns: [roomReturn()],
+    lanes: [],
+    tempo: { bpm: null, beats: 4, unit: 4 },
+    key: null,
+    sections: [],
+    reference: null,
+    layout: 'free',
+    snapshots: [null, null, null, null],
+    decisions: [],
+    master: { ...MASTER },
+    makeSpace: { ...NO_SPACE },
   };
 }
 
-/** Sounds added since the mix was kept stay as they are. */
+export function captureMix(p: Project): Mix {
+  return structuredClone({
+    layout: p.layout,
+    returns: p.returns,
+    groups: p.groups,
+    lanes: p.lanes,
+    master: p.master,
+    makeSpace: p.makeSpace,
+    sounds: p.sounds.map((s) => Object.fromEntries([['id', s.id], ...MIXED.map((k) => [k, s[k]])])) as Mix['sounds'],
+  });
+}
+
+/** Sounds, groups and returns made since the mix was kept stay as they are. */
 export function applyMix(p: Project, mix: Mix): void {
-  p.layout = mix.layout;
-  p.reverb = { ...(mix.reverb ?? REVERB) };
-  p.master = { ...(mix.master ?? MASTER) };
-  p.makeSpace = { ...(mix.makeSpace ?? NO_SPACE) };
-  for (const kept of mix.sounds) {
-    const sound = p.sounds.find((s) => s.id === kept.id);
-    if (sound) Object.assign(sound, structuredClone(kept));
+  const kept = structuredClone(mix);
+  p.layout = kept.layout;
+  p.master = kept.master;
+  p.makeSpace = kept.makeSpace;
+  for (const list of ['returns', 'groups'] as const) {
+    for (const old of kept[list]) {
+      const now = p[list].find((x) => x.id === old.id);
+      if (now) Object.assign(now, old);
+    }
+  }
+  const then = new Set([...kept.sounds, ...kept.groups].map((x) => x.id));
+  p.lanes = [...kept.lanes, ...p.lanes.filter((l) => !then.has(l.target))];
+  for (const old of kept.sounds) {
+    const sound = p.sounds.find((s) => s.id === old.id);
+    if (sound) Object.assign(sound, old);
   }
 }
 
@@ -121,14 +217,22 @@ export function guessRole(name: string): Role {
   return 'others';
 }
 
+/** A clip that plays the whole of a recording from the start of the song. */
+export const wholeClip = (ref: AudioRef): Clip =>
+  ({ id: ref.id, audio: ref.id, start: 0, offset: 0, length: ref.frames, gainDb: 0, fadeIn: 0, fadeOut: 0 });
+
 /**
  * Every sound starts in front at one metre, so that each placement is the mixer's own
  * and never a default the app chose.
  */
 export function newSound(ref: AudioRef, name: string): Sound {
   return {
-    ...ref,
+    id: ref.id,
     name,
+    channels: ref.channels,
+    takes: [{ id: ref.id, channels: ref.channels, frames: ref.frames }],
+    clips: [wholeClip(ref)],
+    group: null,
     role: guessRole(name),
     azimuth: 0,
     elevation: 0,
@@ -136,6 +240,7 @@ export function newSound(ref: AudioRef, name: string): Sound {
     width: ref.channels === 2 ? 60 : 0,
     gainDb: 0,
     mode: 'near',
+    room: 1,
     lockLevel: false,
     mute: false,
     solo: false,
@@ -147,20 +252,65 @@ export function newSound(ref: AudioRef, name: string): Sound {
 export const dbToGain = (db: number): number => Math.pow(10, db / 20);
 
 export const inserts = (s: Sound): Effect[] => s.effects.filter((e) => !isSend(e.type));
-export const insertsOf = (s: Sound): string => JSON.stringify(inserts(s));
 
-/** A frozen sound whose inserts have changed since, by an undo or a kept mix, plays live. */
-export const isFrozen = (s: Sound): boolean => !!s.frozen && s.frozen.inserts === insertsOf(s);
+export const isInsertLane = (lane: Lane): boolean => {
+  const [fx, type] = lane.control.split('.');
+  return fx === 'fx' && !isSend(type as Effect['type']);
+};
+
+export const insertLanes = (p: Project, s: Sound): Lane[] => p.lanes.filter((l) => l.target === s.id && isInsertLane(l));
+
+/** Everything a frozen render depends on. */
+export const madeFrom = (p: Project, s: Sound): string => JSON.stringify([inserts(s), s.clips, insertLanes(p, s)]);
+
+/** A frozen sound that has changed since, by an edit, an undo or a kept mix, plays live. */
+export const isFrozen = (p: Project, s: Sound): boolean => !!s.frozen && s.frozen.made === madeFrom(p, s);
 
 export const frozenId = (key: string) => `frozen-${key}`;
 
-/** What the engine plays: every sound, or its frozen render, then the stereo mix if there is one. */
-export function tracks(p: Project): AudioRef[] {
-  const sounds = p.sounds.map((s) => (isFrozen(s) ? { id: frozenId(s.frozen!.key), channels: s.channels, frames: s.frames } : s));
-  return p.reference ? [...sounds, p.reference] : sounds;
+/** A frozen render runs on this long past the last clip, for what the inserts still hold. */
+export const FROZEN_TAIL = RATE;
+
+/** Where the last clip of a sound ends. */
+export const soundEnd = (s: Sound): number => s.clips.reduce((end, c) => Math.max(end, c.start + c.length), 0);
+
+/** A clip as it is read: `gain` in place of dB, and no id. */
+export interface Piece {
+  audio: string;
+  start: number;
+  offset: number;
+  length: number;
+  gain: number;
+  fadeIn: number;
+  fadeOut: number;
 }
 
-export const songFrames = (p: Project): number => Math.max(0, ...tracks(p).map((s) => s.frames));
+/** What one input of the engine plays. */
+export interface Track {
+  channels: 1 | 2;
+  clips: Piece[];
+}
+
+const piece = ({ audio, start, offset, length, gainDb, fadeIn, fadeOut }: Clip): Piece =>
+  ({ audio, start, offset, length, gain: dbToGain(gainDb), fadeIn, fadeOut });
+
+const whole = (audio: string, frames: number): Piece =>
+  ({ audio, start: 0, offset: 0, length: frames, gain: 1, fadeIn: 0, fadeOut: 0 });
+
+export const soundTrack = (s: Sound): Track => ({ channels: s.channels, clips: s.clips.map(piece) });
+
+/** What the engine plays: every sound, or its frozen render, then the stereo mix if there is one. */
+export function tracks(p: Project): Track[] {
+  const sounds = p.sounds.map((s) =>
+    isFrozen(p, s)
+      ? { channels: s.channels, clips: [whole(frozenId(s.frozen!.key), soundEnd(s) + FROZEN_TAIL)] }
+      : soundTrack(s),
+  );
+  const ref = p.reference;
+  return ref ? [...sounds, { channels: ref.channels, clips: [whole(ref.id, ref.frames)] }] : sounds;
+}
+
+export const songFrames = (p: Project): number => Math.max(p.reference?.frames ?? 0, ...p.sounds.map(soundEnd));
 
 export type Side = 'stereo' | 'space';
 
@@ -173,38 +323,66 @@ export interface Render {
   reverb: Reverb;
   master: Master;
   space: SpaceSettings;
+  /** The sources that have lanes. */
+  moves: Moves[];
 }
 
-const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lockLevel: true } as const;
+const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lockLevel: true, room: 1 } as const;
 
 /**
  * Space is the mix as placed. Stereo is the producer's own stereo mix or, without one, the
- * sounds at their fader levels with their inserts but nothing placed: no delay, reverb, master
- * push or room made for speech. `trimDb` is the loudness match.
+ * sounds at their levels with their inserts but nothing placed: no delay, reverb, master push
+ * or room made for speech. `trimDb` is the loudness match.
  */
 export function render(p: Project, side: Side, trimDb = 0): Render {
-  const soloed = p.sounds.some((s) => s.solo);
+  const soloed = p.sounds.some((s) => s.solo) || p.groups.some((g) => g.solo);
   const trim = dbToGain(trimDb);
-  const heard = (s: Sound) => (s.mute || (soloed && !s.solo) ? 0 : dbToGain(s.gainDb) * trim);
   const space = side === 'space';
-  const settings: SourceSettings[] = p.sounds.map((s) =>
-    space
-      ? {
-          azimuth: s.azimuth,
-          elevation: s.elevation,
-          distance: s.distance,
-          width: s.width,
-          gain: heard(s),
-          mode: s.mode,
-          lockLevel: s.lockLevel,
-        }
-      : { ...PLAIN, gain: p.reference ? 0 : heard(s) },
-  );
+  const room = p.returns[0]!;
+  const settings: SourceSettings[] = [];
+  const effects: Effect[][] = [];
+  const moves: Moves[] = [];
+  p.sounds.forEach((s, source) => {
+    const group = p.groups.find((g) => g.id === s.group);
+    const silent = s.mute || group?.mute || (soloed && !s.solo && !group?.solo);
+    const scale = silent || (!space && p.reference) ? 0 : trim;
+    const groupDb = group?.gainDb ?? 0;
+    const gain = scale * dbToGain(s.gainDb) * dbToGain(groupDb);
+    settings.push(
+      space
+        ? {
+            azimuth: s.azimuth,
+            elevation: s.elevation,
+            distance: s.distance,
+            width: s.width,
+            gain,
+            mode: s.mode,
+            lockLevel: s.lockLevel,
+            room: s.room,
+          }
+        : { ...PLAIN, gain },
+    );
+    // A frozen sound's inserts are already in its audio. A send's level includes its return's.
+    const frozen = isFrozen(p, s);
+    effects.push(
+      s.effects
+        .filter((e) => (isSend(e.type) ? space && !(e.type === 'reverb' && room.mute) : !frozen))
+        .map((e) => (e.type === 'reverb' && room.gainDb ? { ...e, p: [e.p[0]! + room.gainDb, ...e.p.slice(1)] } : e)),
+    );
+    const lanes = p.lanes
+      .filter((l) => l.target === s.id)
+      .filter((l) => (space || l.control === 'gain' || isInsertLane(l)) && !(frozen && isInsertLane(l)))
+      .map((l) =>
+        l.control === 'fx.reverb.0' && room.gainDb
+          ? { ...l, points: l.points.map((point) => ({ ...point, v: point.v + room.gainDb })) }
+          : l,
+      );
+    const groupLane = p.lanes.find((l) => l.target === group?.id && l.control === 'gain' && l.points.length) ?? null;
+    if (lanes.length || groupLane) {
+      moves.push({ source, scale, gainDb: s.gainDb, groupDb, lanes, group: groupLane });
+    }
+  });
   const paths = p.sounds.map((s) => (space ? s.motion : null));
-  // A frozen sound's inserts are already in its audio.
-  const effects = p.sounds.map((s) =>
-    s.effects.filter((e) => (isSend(e.type) ? space : !isFrozen(s))),
-  );
   if (p.reference) {
     settings.push({ ...PLAIN, gain: space ? 0 : trim });
     paths.push(null);
@@ -215,8 +393,9 @@ export function render(p: Project, side: Side, trimDb = 0): Render {
     settings,
     paths,
     effects,
-    reverb: p.reverb,
+    reverb: room.reverb,
     master: space ? p.master : MASTER,
     space: spaceSettings(space ? p.makeSpace : NO_SPACE, p.sounds.map((s) => s.id)),
+    moves,
   };
 }

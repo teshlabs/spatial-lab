@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { closeDecision, decisionFile, glance, openDecision, track } from '../src/decisions.ts';
-import { applyMix, captureMix, newSound, upgrade, type Project } from '../src/project.ts';
+import { applyMix, captureMix, emptyProject, newSound, type Project } from '../src/project.ts';
 
 function song(): Project {
-  return upgrade({
-    version: 1, id: 'p', name: 'demo-1', created: '', session: 3, reference: null,
+  return {
+    ...emptyProject('demo-1'),
+    session: 3,
     sounds: ['lead vocal', 'keys'].map((name) => newSound({ id: name, channels: 1, frames: 48000 }, name)),
-  } as unknown as Project);
+  };
 }
 
 function change(p: Project, f: (p: Project) => void) {
@@ -25,17 +26,17 @@ test('the file has exactly the fields of the plan', () => {
   openDecision(p)!.note = 'sat on top of the keys before';
   assert.deepEqual(decisionFile(p), [
     {
-      song: 'demo-1', renderer: 'obr-3oa-ambient', session: 3,
+      song: 'demo-1', renderer: 'heads-d1', session: 3,
       sound: 'lead vocal', role: 'spotlight',
       position: { azimuth: 0, elevation: 5, distance: 1.2, width: 0 },
-      gain_db: -3.5, mode: 'near', motion: null,
+      gain_db: -3.5, mode: 'near', room: 1, motion: null,
       before: { azimuth: 0, elevation: 0, distance: 1 },
       reason: ['clearer'], note: 'sat on top of the keys before',
       status: 'hunch',
     },
   ]);
   assert.deepEqual(Object.keys(decisionFile(p)[0]!), [
-    'song', 'renderer', 'session', 'sound', 'role', 'position', 'gain_db', 'mode', 'motion', 'before', 'reason', 'note', 'status',
+    'song', 'renderer', 'session', 'sound', 'role', 'position', 'gain_db', 'mode', 'room', 'motion', 'before', 'reason', 'note', 'status',
   ]);
 });
 

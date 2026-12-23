@@ -1,17 +1,24 @@
-// Loads two-second pieces of a song's stored sounds, for the loudness and export workers.
+// Reads a song's stored recordings and puts its tracks together, for the reader, loudness,
+// export and freeze workers.
+import type { Track } from '../project.ts';
 import { audioFile } from '../storage/opfs.ts';
-import type { AudioRef } from '../project.ts';
-import { CHUNK, deinterleave, type Chunk } from './chunks.ts';
+import { CHUNK, type Chunk } from './chunks.ts';
+import { composeChunk, type ReadAudio } from './compose.ts';
 
-export async function storedChunks(projectId: string, tracks: AudioRef[]): Promise<(index: number) => Promise<Chunk>> {
-  const files = await Promise.all(tracks.map((t) => audioFile(projectId, t.id)));
+export async function openAudio(projectId: string, tracks: Track[]): Promise<ReadAudio> {
+  const ids = [...new Set(tracks.flatMap((t) => t.clips.map((c) => c.audio)))];
+  const files = new Map(await Promise.all(ids.map(async (id) => [id, await audioFile(projectId, id)] as const)));
+  return async (audio, channels, first, frames) =>
+    new Float32Array(await files.get(audio)!.slice(first * channels * 4, (first + frames) * channels * 4).arrayBuffer());
+}
+
+export async function storedChunks(projectId: string, tracks: Track[]): Promise<(index: number) => Promise<Chunk>> {
+  const read = await openAudio(projectId, tracks);
   return async (index) => {
     const chunk: Chunk = [];
-    for (const [i, track] of tracks.entries()) {
-      const size = CHUNK * track.channels;
-      const bytes = await files[i]!.slice(index * size * 4, (index + 1) * size * 4).arrayBuffer();
-      const out = new Float32Array(size);
-      deinterleave(new Float32Array(bytes), track.channels, out);
+    for (const track of tracks) {
+      const out = new Float32Array(CHUNK * track.channels);
+      await composeChunk(track, index * CHUNK, read, out);
       chunk.push(out);
     }
     return chunk;

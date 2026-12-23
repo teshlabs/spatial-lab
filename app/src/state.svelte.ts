@@ -5,15 +5,14 @@ import { engineAssets } from './audio/assets.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
-import { MASTER, newEffect, REVERB, type FxType } from './effects.ts';
-import { NO_SPACE } from './make-space.ts';
+import { newEffect, type FxType } from './effects.ts';
 import { History } from './history.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import {
-  applyMix, captureMix, frozenId, inserts, insertsOf, isFrozen, newSound, songFrames, tracks,
-  type AudioRef, type Project, type Side, type Sound,
+  applyMix, captureMix, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inserts, isFrozen, madeFrom, newSound,
+  songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Project, type Side, type Sound,
 } from './project.ts';
 import {
   audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject,
@@ -76,7 +75,7 @@ const current = () => $state.snapshot(app.project) as Project;
 
 /** The audio the player was last given, to notice when a change calls for other audio. */
 let loaded = '';
-const audioOf = (project: Project) => tracks(project).map((t) => t.id).join();
+const audioOf = (project: Project) => JSON.stringify(tracks(project));
 
 function hear() {
   if (!app.project) return;
@@ -246,25 +245,25 @@ let freezer: Worker | null = null;
 export async function freezeSound(index: number) {
   const project = current();
   const sound = project.sounds[index]!;
-  if (app.freezing || !inserts(sound).length || isFrozen(sound)) return;
+  if (app.freezing || !inserts(sound).length || isFrozen(project, sound)) return;
   app.freezing = sound.name;
   app.problems = [];
   try {
     const { wasm, filters } = await engineAssets();
-    const made = insertsOf(sound);
+    const made = madeFrom(project, sound);
     const worker = (freezer = new Worker(new URL('./freeze/worker.ts', import.meta.url), { type: 'module' }));
     const key = await new Promise<string>((resolve, reject) => {
       worker.onerror = (e) => reject(new Error(e.message));
       worker.onmessage = (event: MessageEvent<FreezeReply>) =>
         event.data.type === 'done' ? resolve(event.data.key) : reject(new Error(event.data.reason));
-      const { id, channels, frames } = sound;
       worker.postMessage({
-        projectId: project.id, wasm, filters, sound: { id, channels, frames }, inserts: inserts(sound),
+        projectId: project.id, wasm, filters, track: soundTrack(sound), frames: soundEnd(sound) + FROZEN_TAIL,
+        inserts: inserts(sound), lanes: insertLanes(project, sound),
       } satisfies FreezeRequest);
     });
     // The song may have been closed or the sound changed while it was rendering.
     const now = app.project?.id === project.id ? app.project.sounds.find((s) => s.id === sound.id) : undefined;
-    if (now && insertsOf($state.snapshot(now) as Sound) === made) edit(() => (now.frozen = { key, inserts: made }));
+    if (now && madeFrom(current(), $state.snapshot(now) as Sound) === made) edit(() => (now.frozen = { key, made }));
   } catch (error) {
     app.problems.push(`${sound.name} was not frozen: ${(error as Error).message}`);
   } finally {
@@ -285,7 +284,7 @@ export function dearest(project: Project): number[] {
   return project.sounds
     .map((s, i) => ({
       i,
-      cost: isFrozen(s) ? 0 : inserts(s).reduce((sum, e) => sum + (e.on ? (cost[e.type] ?? 0) : 0), 0) * s.channels,
+      cost: isFrozen(project, s) ? 0 : inserts(s).reduce((sum, e) => sum + (e.on ? (cost[e.type] ?? 0) : 0), 0) * s.channels,
     }))
     .filter((s) => s.cost > 0)
     .sort((a, b) => b.cost - a.cost)
@@ -350,24 +349,6 @@ async function importFiles(projectId: string, files: File[]) {
 }
 
 const audioFiles = (list: FileList) => [...list].sort((a, b) => a.name.localeCompare(b.name));
-
-function emptyProject(name: string): Project {
-  return {
-    version: 1,
-    id: crypto.randomUUID(),
-    name,
-    created: new Date().toISOString(),
-    session: 1,
-    sounds: [],
-    reference: null,
-    layout: 'free',
-    snapshots: [null, null, null, null],
-    decisions: [],
-    reverb: { ...REVERB },
-    master: { ...MASTER },
-    makeSpace: { ...NO_SPACE },
-  };
-}
 
 export async function createSong(list: FileList) {
   app.problems = [];

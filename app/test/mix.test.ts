@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { History } from '../src/history.ts';
-import { applyMix, captureMix, newSound, render, sameMix, upgrade, type Project } from '../src/project.ts';
+import { applyMix, captureMix, emptyProject, newSound, render, sameMix, type Project } from '../src/project.ts';
 
-const song = (): Project =>
-  upgrade({
-    version: 1, id: 'p', name: 'Song', created: '', session: 1, reference: null,
-    sounds: ['vox', 'keys'].map((name) => newSound({ id: name, channels: 1, frames: 48000 }, name)),
-  } as unknown as Project);
+const song = (): Project => ({
+  ...emptyProject('Song'),
+  sounds: ['vox', 'keys'].map((name) => newSound({ id: name, channels: 1, frames: 48000 }, name)),
+});
 
 test('a kept mix comes back, apart from names and roles', () => {
   const p = song();
