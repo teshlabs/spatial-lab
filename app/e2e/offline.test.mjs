@@ -16,7 +16,11 @@ export default async function ({ page, context, shot }) {
   assert.deepEqual(manifest.errors, []);
 
   server.close();
-  await page.reload();
+  // Files that are pages of their own, such as the licence, open as themselves.
+  await page.goto(`${server.url}filters/LICENSE.txt`);
+  assert.doesNotMatch(await page.content(), /id="app"/);
+  assert.match(await page.innerText('body'), /Redistribution|License/i);
+  await page.goto(`${server.url}index.html`);
   await page.getByRole('button', { name: 'Demo song' }).click();
   await page.getByRole('button', { name: 'Play' }).click();
   await page.waitForTimeout(2500);
