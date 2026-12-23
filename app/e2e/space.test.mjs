@@ -1,5 +1,6 @@
 // Places a sound by dragging, sets height and mode, records a movement and hears it.
 import assert from 'node:assert/strict';
+import { inRoom, lensFor, project as see } from '../src/stage/room.ts';
 import { newSong, pick, saved } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
@@ -9,6 +10,32 @@ export default async function ({ page, size, shot }) {
     file('keys.wav', wav({ channels: 2, frames: 48000 * 12, sample: (i, c) => tone(c ? 660 : 550)(i) })),
   ]);
   const space = page.getByTestId('space');
+
+  // The room: drag the voice along the floor from a metre ahead to two metres on the left.
+  await pick(page, /Vox/);
+  const inWindow = async (metres) => {
+    const box = await space.boundingBox();
+    const [width, height] = await space.evaluate((canvas) => [canvas.offsetWidth, canvas.offsetHeight]);
+    const seen = see(lensFor(width, height), inRoom(metres, 3));
+    return { x: box.x + (seen.x * box.width) / width, y: box.y + (seen.y * box.height) / height };
+  };
+  const slide = async (from, to) => {
+    const [a, b] = [await inWindow(from), await inWindow(to)];
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await page.mouse.up();
+  };
+  await slide([1, 0, 0], [0, 2, 0]);
+  let placed = (await saved(page)).sounds.find((s) => s.name === 'Vox');
+  assert.ok(Math.abs(placed.azimuth - 90) <= 2, `in the room, azimuth ${placed.azimuth}`);
+  assert.ok(Math.abs(placed.distance - 2) < 0.08, `in the room, distance ${placed.distance}`);
+  assert.equal(placed.elevation, 0, 'sliding keeps the height');
+  await page.getByRole('group', { name: 'Why did you change Vox?' }).waitFor();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await shot('room');
+
+  await page.getByRole('button', { name: 'Above', exact: true }).click();
   let centre;
   let radius;
   // Where the view is, and how far out its ring reaches, in the window's own units.
@@ -31,7 +58,6 @@ export default async function ({ page, size, shot }) {
     await page.mouse.up();
   };
 
-  await pick(page, /Vox/);
   await drag(spot(0, 1), spot(90, 2));
   let vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.ok(Math.abs(vox.azimuth - 90) <= 2, `azimuth ${vox.azimuth}`);
@@ -39,7 +65,7 @@ export default async function ({ page, size, shot }) {
   assert.match((await page.getByTestId('where').innerText()).replace(/\s+/g, ' '), /Angle Left (89|90|91)° Height 0° Distance 2\.0 m/);
 
   await page.getByLabel('Height of Vox').fill('30');
-  await page.getByRole('button', { name: 'Room', exact: true }).click();
+  await page.getByRole('group', { name: 'Headphone mode' }).getByRole('button', { name: 'Room' }).click();
   await page.getByLabel('Speaker layout').selectOption('7.1');
   let project = await saved(page);
   vox = project.sounds.find((s) => s.name === 'Vox');

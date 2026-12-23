@@ -17,6 +17,8 @@ export interface Transport {
   stalls: number;
   /** Points going through the shared field because every voice is taken. */
   overflow: number;
+  /** Each sound's highest sample since the last report, as a gain, in the order of the sounds. */
+  levels: Float32Array;
   /** Times the room's late tail was not ready, or -1 while the audio thread does it all itself. */
   lateMisses: number;
   /** Highest output sample since the last report, in dB. */
@@ -30,7 +32,7 @@ export interface Transport {
 
 export const STOPPED: Transport = {
   frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, lateMisses: -1,
-  peakDb: -120, ears: [-120, -120], lufs: -Infinity, truePeak: -120,
+  peakDb: -120, ears: [-120, -120], lufs: -Infinity, truePeak: -120, levels: new Float32Array(),
 };
 
 export class Player {

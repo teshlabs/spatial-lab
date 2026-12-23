@@ -93,6 +93,7 @@ export interface Exports {
   sl_set_make_space(mode: number, voice: number, downDb: number, dipDb: number, radians: number): void;
   sl_momentary_lufs(): number;
   sl_take_true_peak(): number;
+  sl_take_levels(): number;
   sl_generate(kind: number, out: number, frames: number, level: number): void;
   sl_path_buffer(): number;
   sl_set_path(index: number, count: number): void;
@@ -141,6 +142,7 @@ export class Engine {
   readonly roomBus: Float32Array;
   readonly late: readonly Float32Array[];
   private readonly pathBuffer: Float32Array;
+  private readonly levels: Float32Array;
   private readonly effectBuffer: Float32Array;
 
   /** Synchronous, because the audio thread cannot wait. */
@@ -170,6 +172,7 @@ export class Engine {
     this.late = [view(this.wasm.sl_late_in(0)), view(this.wasm.sl_late_in(1))];
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
     this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
+    this.levels = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_levels(), MAX_SOURCES);
   }
 
   /** Takes memory and time, so not for while sound is running. */
@@ -269,6 +272,12 @@ export class Engine {
 
   setMaster(m: Master): void {
     this.wasm.sl_set_master(m.pushDb, m.ceilingDb, m.releaseMs);
+  }
+
+  /** Each sound's highest sample since the last call, as a gain, written into `into`. */
+  takeLevels(into: Float32Array): void {
+    this.wasm.sl_take_levels();
+    into.set(this.levels);
   }
 
   setMakeSpace(s: SpaceSettings): void {

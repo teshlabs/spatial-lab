@@ -3,39 +3,74 @@
   import { LAYOUTS, MODES, RATE, type Layout, type Mode } from '../audio/engine.ts';
   import { describe, FARTHEST, fromXyz, NEAREST, pathAt, shift, simplify, smooth, stretch, toXyz, type MotionPoint, type Spot } from '../motion.ts';
   import type { Sound } from '../project.ts';
+  import { drawBall, drawHead, drawHeat, drawLabel, drawPath, drawPlan, drawRoom, planReach, type Ball } from '../stage/draw.ts';
+  import { energy, Meters, SECTORS } from '../stage/meters.ts';
+  import { ballRadius, hold, inRoom, lensFor, project, ROOM, slide, type Vec } from '../stage/room.ts';
   import { app, edit, player, toggle } from '../state.svelte.ts';
   import ObjectList from './ObjectList.svelte';
   import Reasons from './Reasons.svelte';
   import { screen as device } from './screen.svelte.ts';
 
-  const HIT = 26;
+  const HIT = 22;   // the radius a finger gets, however small the ball is drawn
+  const EDGE = 14;
   const VIEWS = [3, 6, 10];
 
-  let view = $state(3);
   let canvas = $state<HTMLCanvasElement>();
   let width = $state(497);
-  let height = $state(364);
+  let height = $state(412);
 
   const sounds = $derived(app.project?.sounds ?? []);
   const index = $derived(Math.min(app.selected, sounds.length - 1));
   const sound = $derived(sounds[index]);
+  const view = $derived(app.stage.view);
+  const above = $derived(app.stage.mode === 'above');
+  const dry = $derived(sounds.filter((s) => s.mode === 'dry').map((s) => s.name));
+
+  const meters = new Meters();
+  const heard = new Float32Array(SECTORS);
 
   /** Where a sound is now: on its path at this moment, or where it was put. */
-  function xyzNow(s: Sound): [number, number, number] {
+  function xyzNow(s: Sound): Vec {
     return s.motion?.length ? pathAt(s.motion, player.heardFrame() / RATE) : toXyz(s);
   }
 
-  /** The radius of the farthest ring. */
-  const reach = () => Math.min(width, height) / 2 - 16;
+  const reach = () => planReach(width, height);
 
-  // Front is up and left is left. Distance on screen is real distance, whatever the height.
-  function screen([x, y, z]: [number, number, number]): [number, number] {
+  // Seen from above, front is up and left is left, and distance on screen is real distance
+  // whatever the height.
+  function fromTop([x, y, z]: Vec): [number, number] {
     const spot = Math.hypot(x, y, z);
     const flat = Math.hypot(x, y);
     const r = (Math.min(spot, view) / view) * reach();
     const a = flat ? Math.atan2(y, x) : 0;
     return [width / 2 - r * Math.sin(a), height / 2 - r * Math.cos(a)];
   }
+
+  function ball(i: number, at: Vec): Ball {
+    if (above) {
+      const [x, y] = fromTop(at);
+      // Higher sounds are drawn larger, lower ones smaller.
+      return { index: i, x, y, radius: 14 + (fromXyz(...at).elevation / 90) * 6, depth: 0, floor: null };
+    }
+    const lens = lensFor(width, height);
+    const p = inRoom(at, view);
+    const seen = project(lens, p);
+    const under = project(lens, [p[0], p[1], ROOM.floor]);
+    return {
+      index: i,
+      // A sound behind your back and out of the picture waits at its edge.
+      x: Math.min(width - EDGE, Math.max(EDGE, seen.x)),
+      y: Math.min(height - EDGE, Math.max(EDGE, seen.y)),
+      radius: ballRadius(lens, seen.depth),
+      depth: seen.depth,
+      floor: [under.x, under.y],
+    };
+  }
+
+  // A dry sound is not placed in the room, so it is only shown while it is the one in hand.
+  const balls = () =>
+    sounds.flatMap((s, i) => (s.mode !== 'dry' || i === index ? [ball(i, xyzNow(s))] : []))
+      .sort((a, b) => (a.index === index ? 1 : b.index === index ? -1 : b.depth - a.depth));
 
   /** A finger's place on the canvas, in its own units whatever the screen is scaled by. */
   function local(event: PointerEvent): [number, number] {
@@ -47,13 +82,13 @@
   interface Drag {
     pointer: number;
     index: number;
-    /** From the finger to the centre of the dot, so the dot does not jump when touched. */
+    /** From the finger to what it moves, so nothing jumps when touched. */
     grab: [number, number];
-    start: [number, number, number];
+    start: Vec;
     path: MotionPoint[] | null;
     trail: MotionPoint[] | null;
     /** Where the finger has the sound. */
-    at: [number, number, number];
+    at: Vec;
     moved: boolean;
     x: number;
     y: number;
@@ -64,7 +99,7 @@
   const dragKey = () => `drag:${gesture}`;
   let lastTap = { index: -1, at: 0 };
 
-  function place(i: number, xyz: [number, number, number], from: Drag, key = dragKey(), within = Infinity) {
+  function place(i: number, xyz: Vec, from: Drag, key = dragKey(), within = Infinity) {
     edit((p) => {
       const s = p.sounds[i]!;
       if (from.path && !from.trail) {
@@ -80,16 +115,29 @@
   function hit(x: number, y: number): number {
     let best = -1;
     let nearest = HIT;
-    sounds.forEach((s, i) => {
-      const [sx, sy] = screen(xyzNow(s));
+    for (const b of balls()) {
       // The selected sound wins when several sit on top of each other.
-      const d = Math.hypot(x - sx, y - sy) - (i === index ? 8 : 0);
-      if (d < nearest) {
+      const d = Math.hypot(x - b.x, y - b.y) - (b.index === index ? 8 : 0);
+      if (d <= nearest) {
         nearest = d;
-        best = i;
+        best = b.index;
       }
-    });
+    }
     return best;
+  }
+
+  /** The point on screen that the finger takes hold of. */
+  const grip = (at: Vec) => (above ? fromTop(at) : hold(lensFor(width, height), at, view));
+
+  /** Where the sound goes when what the finger holds is brought to this point on screen. */
+  function dropped(x: number, y: number, from: Vec): Vec {
+    // In the room a sound slides level; from above it keeps its angle of elevation.
+    if (!above) return slide(lensFor(width, height), x, y, from, view, NEAREST);
+    const dx = width / 2 - x;
+    const dy = height / 2 - y;
+    const distance = Math.min(FARTHEST, Math.max(NEAREST, (Math.hypot(dx, dy) / reach()) * view));
+    const azimuth = (Math.atan2(dx, dy) * 180) / Math.PI;
+    return toXyz({ azimuth, elevation: fromXyz(...from).elevation, distance });
   }
 
   function down(event: PointerEvent) {
@@ -102,7 +150,7 @@
     canvas!.setPointerCapture(event.pointerId);
     const s = sounds[i]!;
     const start = xyzNow(s);
-    const [sx, sy] = screen(start);
+    const [sx, sy] = grip(start);
     drag = {
       pointer: event.pointerId, index: i, grab: [sx - x, sy - y], start,
       path: s.motion ? $state.snapshot(s.motion) : null, trail: null, at: start, moved: false, x, y,
@@ -122,15 +170,9 @@
     drag.moved = true;
     drag.x = x;
     drag.y = y;
-    const dx = width / 2 - (x + drag.grab[0]);
-    const dy = height / 2 - (y + drag.grab[1]);
-    const radius = (Math.hypot(dx, dy) / reach()) * view;
-    const distance = Math.min(FARTHEST, Math.max(NEAREST, radius));
-    const azimuth = (Math.atan2(dx, dy) * 180) / Math.PI;
-    const current = fromXyz(...(drag.path && !drag.trail ? drag.start : toXyz(sounds[drag.index]!)));
-    const xyz = toXyz({ azimuth, elevation: current.elevation, distance });
-    drag.at = xyz;
-    place(drag.index, xyz, drag);
+    const from = drag.path && !drag.trail ? drag.start : toXyz(sounds[drag.index]!);
+    drag.at = dropped(x + drag.grab[0], y + drag.grab[1], from);
+    place(drag.index, drag.at, drag);
   }
 
   // Sampled on every frame, not on finger movement, so that holding still is recorded too.
@@ -174,102 +216,122 @@
     place(index, toXyz({ ...now, elevation }), from, `height:${index}`, 1000);
   }
 
+  const ratio = () => Math.min(3, (window.devicePixelRatio || 1) * device.scale);
+
+  function sized(c: HTMLCanvasElement, r: number): CanvasRenderingContext2D {
+    const wide = Math.round(width * r);
+    const tall = Math.round(height * r);
+    if (c.width !== wide || c.height !== tall) [c.width, c.height] = [wide, tall];
+    const g = c.getContext('2d')!;
+    g.setTransform(r, 0, 0, r, 0, 0);
+    g.clearRect(0, 0, width, height);
+    return g;
+  }
+
+  // The room or the plan itself, which only changes with its size, the view and its distance.
+  const behind = document.createElement('canvas');
+  let behindKey = '';
+
+  /** The energy round the head as points on screen, on the floor of the room. */
+  function heatPoints(): [number, number][] {
+    const lens = lensFor(width, height);
+    return Array.from(heard, (e, k) => {
+      const a = (k / SECTORS) * 2 * Math.PI;
+      if (above) {
+        const r = e * reach() * 0.66;
+        return [width / 2 - Math.sin(a) * r, height / 2 - Math.cos(a) * r];
+      }
+      const p = project(lens, [Math.cos(a) * e * 2, Math.sin(a) * e * 2, ROOM.floor]);
+      return [p.x, p.y];
+    });
+  }
+
+  function pathPoints(path: MotionPoint[]): [number, number][] {
+    const lens = lensFor(width, height);
+    const start = path[0]!.t;
+    const length = path.at(-1)!.t - start;
+    return Array.from({ length: 101 }, (_, i) => {
+      const at = pathAt(path, start + (length * i) / 100);
+      if (above) return fromTop(at);
+      const p = project(lens, inRoom(at, view));
+      return [p.x, p.y];
+    });
+  }
+
+  let drawn = '';
+  let drawnOn: HTMLCanvasElement | undefined;
+  let fonts = 0;
+
+  // Draws only when something that shows has changed.
   function draw() {
     // Nothing to draw on while the phone is held upright and the screen is hidden.
     if (!canvas || reach() <= 0) return;
-    const g = canvas.getContext('2d')!;
-    const ratio = Math.min(3, (window.devicePixelRatio || 1) * device.scale);
-    const wide = Math.round(width * ratio);
-    const tall = Math.round(height * ratio);
-    if (canvas.width !== wide || canvas.height !== tall) [canvas.width, canvas.height] = [wide, tall];
-    g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    g.clearRect(0, 0, width, height);
-    const [cx, cy] = [width / 2, height / 2];
-    const full = reach();
-
-    g.strokeStyle = '#8a6128';
-    g.fillStyle = '#d9c199';
-    g.font = "14px 'Barlow Condensed', sans-serif";
-    g.textAlign = 'center';
-    const step = view > 6 ? 2 : 1;
-    for (let m = step; m <= view; m += step) {
-      g.beginPath();
-      g.arc(cx, cy, (m / view) * full, 0, 2 * Math.PI);
-      g.stroke();
-      g.fillText(`${m} m`, cx + (m / view) * full * 0.71 + 10, cy + (m / view) * full * 0.71 + 8);
-    }
-    g.fillText('front', cx, cy - full + 14);
-    g.fillText('behind', cx, cy + full - 6);
-
-    // Your head from above, nose to the front.
-    g.fillStyle = '#fff3dd';
-    g.beginPath();
-    g.arc(cx, cy, 10, 0, 2 * Math.PI);
-    g.moveTo(cx - 5, cy - 8);
-    g.lineTo(cx, cy - 17);
-    g.lineTo(cx + 5, cy - 8);
-    g.fill();
-
+    meters.update(app.transport.levels, sounds.length, performance.now() / 1000);
+    energy(
+      app.stage.heat
+        ? sounds.flatMap((s, i) => {
+            if (s.mode === 'dry' || meters.fill(i) === 0) return [];
+            const { azimuth, distance } = fromXyz(...xyzNow(s));
+            return [{ azimuth, distance, fill: meters.fill(i), lockLevel: s.lockLevel }];
+          })
+        : [],
+      heard,
+    );
+    const all = balls();
+    const dragged = drag?.moved ? all.find((b) => b.index === drag!.index) : undefined;
+    const text = dragged ? `${sounds[dragged.index]!.name}: ${describe(fromXyz(...xyzNow(sounds[dragged.index]!)))}` : '';
+    const r = ratio();
+    const room = `${width},${height},${r},${app.stage.mode},${view},${fonts}`;
     const path = sound?.motion;
-    if (path?.length) {
-      g.strokeStyle = '#fff3dd';
-      g.setLineDash([1, 7]);
-      g.lineWidth = 2.5;
-      g.lineCap = 'round';
-      g.beginPath();
-      const end = path.at(-1)!.t;
-      for (let i = 0; i <= 100; i++) {
-        const [x, y] = screen(pathAt(path, path[0]!.t + ((end - path[0]!.t) * i) / 100));
-        if (i) g.lineTo(x, y);
-        else g.moveTo(x, y);
+    const key = [
+      room, index, sound?.name, text,
+      path ? path.reduce((sum, p) => sum + p.x * 3 + p.y * 5 + p.z * 7 + p.t, path.length) : '',
+      ...all.map((b) => {
+        const s = sounds[b.index]!;
+        return `${b.index},${b.x.toFixed(1)},${b.y.toFixed(1)},${b.radius.toFixed(1)},${(meters.fill(b.index) * 90).toFixed(0)},${s.mode},${s.mute},${s.colour}`;
+      }),
+      ...Array.from(heard, (e) => (e * 100).toFixed(0)),
+    ].join('|');
+    if (key === drawn && canvas === drawnOn) return;
+    drawn = key;
+    drawnOn = canvas;
+
+    if (room !== behindKey) {
+      behindKey = room;
+      const b = sized(behind, r);
+      if (above) drawPlan(b, width, height, view);
+      else drawRoom(b, lensFor(width, height), view, width);
+    }
+    const g = sized(canvas, r);
+    g.drawImage(behind, 0, 0, width, height);
+    if (app.stage.heat) drawHeat(g, heatPoints());
+    if (path?.length) drawPath(g, pathPoints(path));
+    // In the room your head stands among the sounds: farther ones go behind it.
+    const lens = lensFor(width, height);
+    const headDepth = project(lens, [0, 0, 0]).depth;
+    let headDrawn = above;
+    for (const b of all) {
+      if (!headDrawn && (b.depth < headDepth || b.index === index)) {
+        drawHead(g, lens);
+        headDrawn = true;
       }
-      g.stroke();
-      g.setLineDash([]);
-      g.lineWidth = 1;
+      const sounding = sounds[b.index]!;
+      drawBall(g, b, {
+        colour: sounding.colour,
+        chosen: b.index === index,
+        dry: sounding.mode === 'dry',
+        mute: sounding.mute,
+        level: meters.fill(b.index),
+      });
     }
-
-    const order = sounds.map((_, i) => i).filter((i) => i !== index).concat(index >= 0 ? [index] : []);
-    for (const i of order) {
-      const s = sounds[i]!;
-      const at = xyzNow(s);
-      const [x, y] = screen(at);
-      // Higher sounds are drawn larger, lower ones smaller.
-      const radius = 14 + (fromXyz(...at).elevation / 90) * 6;
-      g.globalAlpha = s.mute ? 0.4 : 1;
-      g.fillStyle = s.colour;
-      g.beginPath();
-      g.arc(x, y, radius, 0, 2 * Math.PI);
-      g.fill();
-      g.strokeStyle = i === index ? '#fff3dd' : '#0009';
-      g.lineWidth = i === index ? 2.5 : 4;
-      g.beginPath();
-      g.arc(x, y, radius + (i === index ? 4 : 2), 0, 2 * Math.PI);
-      g.stroke();
-      g.lineWidth = 1;
-      g.fillStyle = '#17100a';
-      g.font = "700 15px 'Barlow Condensed', sans-serif";
-      g.fillText(`${i + 1}`, x, y + 5.5);
-      g.globalAlpha = 1;
-    }
-
-    // The label floats above the finger, so the finger never hides what is being placed.
-    if (drag?.moved) {
-      const s = sounds[drag.index]!;
-      const at = xyzNow(s);
-      const [x, y] = screen(at);
-      const text = `${s.name}: ${describe(fromXyz(...at))}`;
-      g.font = "600 15px 'Barlow Condensed', sans-serif";
-      const across = Math.min(width, g.measureText(text).width + 16);
-      const left = Math.min(width - across, Math.max(0, x - across / 2));
-      const top = y > 90 ? y - 78 : y + 46;
-      g.fillStyle = '#322d26';
-      g.fillRect(left, top, across, 26);
-      g.fillStyle = '#f3eadb';
-      g.fillText(text, left + across / 2, top + 18);
-    }
+    if (!headDrawn) drawHead(g, lens);
+    const chosen = all.find((b) => b.index === index);
+    if (dragged) drawLabel(g, dragged, text, width, true);
+    else if (chosen && !above) drawLabel(g, chosen, sound!.name, width, false);
   }
 
   onMount(() => {
+    void document.fonts.ready.then(() => fonts++);
     let frame = 0;
     const loop = () => {
       sample();
@@ -309,7 +371,7 @@
       <canvas
         bind:this={canvas}
         data-testid="space"
-        aria-label="Top view. Drag a sound to place it."
+        aria-label="{above ? 'Seen from above' : 'The room'}. Drag a sound to place it."
         style:width="{width}px"
         style:height="{height}px"
         onpointerdown={down}
@@ -317,23 +379,31 @@
         onpointerup={up}
         onpointercancel={up}
       ></canvas>
-      <button class="view" aria-label="{view} m view" onclick={() => (view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>
-        {view} m view
-      </button>
-      <select
-        class="layout"
-        aria-label="Speaker layout"
-        value={app.project.layout}
-        onchange={(e) => edit((p) => (p.layout = e.currentTarget.value as Layout))}
-      >
-        {#each LAYOUTS as layout}<option value={layout}>{layoutName[layout]}</option>{/each}
-      </select>
-      <button
-        class="lock"
-        aria-label="Lock level"
-        aria-pressed={sound.lockLevel}
-        onclick={() => edit((p) => (p.sounds[index]!.lockLevel = !p.sounds[index]!.lockLevel))}>Lock level</button
-      >
+      <div class="corner left">
+        <div class="pair" role="group" aria-label="View">
+          <button aria-pressed={!above} onclick={() => (app.stage.mode = 'room')}>Room</button>
+          <button aria-pressed={above} onclick={() => (app.stage.mode = 'above')}>Above</button>
+        </div>
+        <button aria-label="{view} m view" onclick={() => (app.stage.view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>
+          {view} m view
+        </button>
+        <button
+          aria-label="Lock level"
+          aria-pressed={sound.lockLevel}
+          onclick={() => edit((p) => (p.sounds[index]!.lockLevel = !p.sounds[index]!.lockLevel))}>Lock level</button
+        >
+      </div>
+      <div class="corner right">
+        <select
+          aria-label="Speaker layout"
+          value={app.project.layout}
+          onchange={(e) => edit((p) => (p.layout = e.currentTarget.value as Layout))}
+        >
+          {#each LAYOUTS as layout}<option value={layout}>{layoutName[layout]}</option>{/each}
+        </select>
+        <button aria-pressed={app.stage.heat} onclick={() => (app.stage.heat = !app.stage.heat)}>Heat</button>
+      </div>
+      {#if dry.length}<p class="dry">Dry: {dry.join(', ')}</p>{/if}
       {#if app.recording}
         <p class="hint">Drag {sound.name} while the song plays.</p>
       {:else if sound.motion}
@@ -343,12 +413,18 @@
           <button onclick={() => setPath((p) => stretch(p, 0.5))}>Faster</button>
           <button class="danger" aria-label="Remove path" onclick={() => setPath(() => null)}>Remove</button>
         </div>
+      {:else if app.side === 'stereo'}
+        <p class="hint">Playing Stereo. Placements are heard in Space.</p>
+      {:else if !app.transport.playing}
+        <p class="hint">Tap the lens to hear it</p>
       {/if}
-      {#if app.side === 'stereo'}<p class="stereo">Playing Stereo. Placements are heard in Space.</p>{/if}
     </div>
 
     <section class="panel" aria-label="Selected object">
-      <h2>{sound.name}</h2>
+      <header>
+        <h2>{sound.name}</h2>
+        <button onclick={() => (app.screen = 'rack')}>Effects</button>
+      </header>
       <div class="place">
         <div class="readings" data-testid="where">
           <div><span>Angle</span><b>{angle(now)}</b></div>
@@ -414,23 +490,36 @@
     position: absolute;
     touch-action: none;
   }
-  .view,
-  .layout,
-  .lock {
+  .corner {
     position: absolute;
+    top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     font-size: 14px;
   }
-  .view {
-    top: 8px;
-    left: 8px;
+  .corner button,
+  .corner select {
+    font-size: 15px;
   }
-  .layout {
-    top: 8px;
+  .corner.left {
+    left: 8px;
+    align-items: flex-start;
+  }
+  .corner.right {
     right: 8px;
+    align-items: flex-end;
   }
-  .lock {
-    bottom: 8px;
-    left: 8px;
+  .pair {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 8px;
+    background: #0f0d0bcc;
+  }
+  .pair button {
+    min-width: 50px;
+    padding: 0 6px;
   }
   .paths {
     position: absolute;
@@ -444,16 +533,24 @@
     font-size: 14px;
   }
   .hint,
-  .stereo {
+  .dry {
     position: absolute;
-    right: 12px;
     bottom: 8px;
     margin: 0;
     font-size: 14px;
+    pointer-events: none;
+  }
+  .hint {
+    right: 12px;
     color: #ffcf8a;
   }
-  .stereo {
-    bottom: 60px;
+  .dry {
+    left: 10px;
+    max-width: 45%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #d9c199;
   }
   .panel {
     display: flex;
@@ -464,7 +561,15 @@
     overflow-y: auto;
     background: linear-gradient(90deg, #0b0907, #2a251e 8px, #211d18);
   }
+  header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
   h2 {
+    min-width: 0;
     margin: 0;
     font-size: 20px;
     overflow: hidden;
@@ -543,6 +648,7 @@
     flex: none;
   }
   .width span {
+    flex: none;
     width: 62px;
   }
   .width input {

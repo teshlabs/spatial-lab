@@ -64,6 +64,8 @@ export const app = $state({
   project: null as Project | null,
   screen: 'session' as Screen,
   timeline: newTimeline(),
+  /** How the Stage shows the song. */
+  stage: { mode: 'room' as 'room' | 'above', view: 3, heat: true },
   /** The effect whose face the rack has up. */
   face: null as FxType | null,
   /** The sound the screens are about. */

@@ -33,7 +33,7 @@ export type ToWorklet =
   | { type: 'short'; on: boolean };
 
 export type FromWorklet =
-  | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number; lufs: number; truePeak: number; overflow: number; lateMisses: number }
+  | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number; lufs: number; truePeak: number; overflow: number; levels: Float32Array; lateMisses: number }
   | { type: 'ended' }
   /** How long blocks took over the last ten seconds of playing. */
   | { type: 'load'; load: Load };

@@ -130,6 +130,14 @@ class Engine {
   static constexpr int latency() { return Limiter::kLatency; }
 
   // Of the output: loudness over the last 400 ms, and the highest true peak since last asked.
+  // Each sound's highest sample since last asked, after its inserts and level and before it is
+  // placed, so that it says what is playing and not how far away. Writes kMaxSources values.
+  void takeLevels(float* out) {
+    for (int i = 0; i < kMaxSources; ++i) {
+      out[i] = levels_[i];
+      levels_[i] = 0;
+    }
+  }
   float momentaryLufs() const { return float(live_.momentary()); }
   float takeTruePeak() { return std::max(peakLeft_.take(), peakRight_.take()); }
 
@@ -242,6 +250,7 @@ class Engine {
   Layout layout_ = Layout::Free;
   double time_ = 0;
   std::array<Source, kMaxSources> sources_;
+  float levels_[kMaxSources] = {};
   float directBus_[kField][kBlock] = {};
   float roomBus_[kField][kBlock] = {};
   float lateIn_[2][kBlock] = {};

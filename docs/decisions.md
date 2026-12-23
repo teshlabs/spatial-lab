@@ -147,10 +147,28 @@ gets the short filters while mixing, which took about 40% less time when measure
 The device switches to the short filters for mixing. The choice is stored on the device, can be
 changed by hand, and never affects an export.
 
-## The top view
-Front is up. A sound's distance on screen is its real distance from the head, whatever its height, so
-moving the height rail does not move the dot. Height changes the dot's size and is written in words.
-The view shows 3, 6 or 10 m.
+## The Stage views
+Both put front away from you and left on the left, show 3, 6 or 10 m, and draw a sound at its real
+distance whatever its height. In the room, a finger slides a sound level along the floor, so its
+height in metres stays and its angle of elevation follows; on a plane close under the camera the
+slide is taken lower down, where it can still be steered. From above, the angle of elevation stays
+and the dot's size shows it. The Up slider sets height in both.
+
+The camera is a pinhole, fitted once to the proportions of the design. A sound behind your back and
+out of the picture waits at its edge.
+
+A dry sound is not placed in the room. It is listed under the view and drawn, hollow, only while it
+is the one selected, so that it can still be steered to one side.
+
+## Levels and the heat layer
+The audio thread keeps each sound's highest sample after its inserts and level and before placing, so
+distance does not enter it, and reports it every 16 blocks. A ring is full at 0 dB, empty at -48 dB
+and falls at 24 dB a second. The heat layer adds up those levels, each weakened by distance and
+spread a little round its own direction: it says where the placed sounds put energy, not what
+reaches the ears after the head and room.
+
+The Stage redraws only when something in the picture has changed. With 48 sounds playing and the
+processor slowed four times in desktop Chromium it held 60 frames a second.
 
 ## Recorded movement
 Record is a switch, not a button to hold, so the screen still works with one hand. The finger's trail

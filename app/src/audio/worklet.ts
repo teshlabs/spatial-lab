@@ -46,6 +46,7 @@ class EngineProcessor extends AudioWorkletProcessor {
   private stalls = 0;
   private waiting = false;
   private blocks = 0;
+  private readonly levels = new Float32Array(MAX_SOURCES);
   private readonly find = (index: number): Chunk | null => {
     for (const slot of this.slots) if (slot.index === index) return slot.data;
     return null;
@@ -297,6 +298,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     output[1]!.set(this.engine.right);
     if (++this.blocks >= 16) {
       this.blocks = 0;
+      this.engine.takeLevels(this.levels);
       this.port.postMessage({
         type: 'position',
         frame: this.seekTo >= 0 ? this.seekTo : this.position,
@@ -306,6 +308,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         lufs: this.engine.momentaryLufs(),
         truePeak: this.engine.takeTruePeak(),
         overflow: this.engine.overflow,
+        levels: this.levels,
         lateMisses: this.late?.misses ?? -1,
       } satisfies FromWorklet);
     }

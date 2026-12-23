@@ -251,6 +251,7 @@ void Engine::reset() {
   std::fill(&lateIn_[0][0], &lateIn_[0][0] + 2 * kBlock, 0.f);
   voices_.reset();
   overflow_ = 0;
+  std::fill(levels_, levels_ + kMaxSources, 0.f);
   for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) speakerQuiet_[i] = Head::kParts + 1;
   limiter_.reset();
   dryDelay_[0].clear();
@@ -479,6 +480,10 @@ void Engine::render(Source& s, int index) {
   }
   for (int c = 0; c < s.channels; ++c)
     for (int ear = 0; ear < 2; ++ear) addGlide(signal[c], s.now.dry[c][ear], to.dry[c][ear], dryBus_[ear]);
+  float loudest = 0;
+  for (int c = 0; c < s.channels; ++c)
+    for (int i = 0; i < kBlock; ++i) loudest = std::max(loudest, std::fabs(signal[c][i]));
+  levels_[index] = std::max(levels_[index], loudest * now.fader);
 
   // Two early reflections, from walls to the left and right.
   float reflected[2][kBlock];

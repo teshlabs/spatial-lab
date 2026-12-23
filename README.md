@@ -29,9 +29,10 @@ Width, Room or an effect's control is drawn over the song. Set the tempo by typi
 taking the one heard in the drums: it draws the bars and steps the snap, and never moves audio. Pinch
 to zoom each way.
 
-Stage is a view of your head from above. Drag a sound to place it, set its height, choose Dry, Near,
-Room or Far, set a width, and record its movement while the song plays. You can also listen through
-virtual 5.1, 7.1 or 7.1.4 speakers.
+Stage shows the sounds round your head, in a room seen from behind you or in a plan from above. Drag
+a sound to place it, set its height, choose Dry, Near, Room or Far, set a width, and record its
+movement while the song plays. The ring round a sound is its level, and the shape on the floor shows
+where the energy is coming from. You can also listen through virtual 5.1, 7.1 or 7.1.4 speakers.
 
 Console has level, solo, mute, mode and role for each sound. The Stereo | Space switch compares the
 mix with your own stereo mix at matched loudness. Without one, Stereo plays the sounds with nothing

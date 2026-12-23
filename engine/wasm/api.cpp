@@ -149,6 +149,11 @@ void SL_EXPORT(sl_set_make_space)(int mode, int voice, float downDb, float dipDb
 void SL_EXPORT(sl_set_high_quality)(int on) { engine->setHighQuality(on != 0); }
 float SL_EXPORT(sl_momentary_lufs)() { return engine->momentaryLufs(); }
 float SL_EXPORT(sl_take_true_peak)() { return engine->takeTruePeak(); }
+const float* SL_EXPORT(sl_take_levels)() {
+  static float levels[Engine::kMaxSources];
+  engine->takeLevels(levels);
+  return levels;
+}
 void SL_EXPORT(sl_generate)(int kind, float* out, int n, float level) {
   generate(static_cast<Signal>(kind), out, n, level);
 }

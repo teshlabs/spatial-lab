@@ -32,7 +32,7 @@ export default async function ({ page, shot }) {
   await page.getByTestId('timeline').waitFor();
   await shot('upgraded-session');
   await screen(page, 'Stage');
-  assert.equal(await page.getByRole('button', { name: 'Room', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.getByRole('group', { name: 'Headphone mode' }).getByRole('button', { name: 'Room' }).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.getByRole('slider', { name: /Width/ }).inputValue(), '90');
 
   await page.getByRole('button', { name: 'Play', exact: true }).click();

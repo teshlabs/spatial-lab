@@ -280,6 +280,28 @@ static void distance(Engine& e) {
   expect(treble(10) - treble(1) < -6, "air softens the top at 10 m");
 }
 
+// A sound's level is its own, after its level setting, wherever it is placed.
+static void levels(Engine& e) {
+  float l[kBlock], r[kBlock], out[Engine::kMaxSources];
+  e.reset();
+  SourceParams p;
+  p.gain = 0.5f;
+  for (float distance : {1.f, 8.f}) {
+    p.distance = distance;
+    e.setSource(0, 1, p);
+    e.takeLevels(out);
+    for (int block = 0; block < 4; ++block) {
+      for (int i = 0; i < kBlock; ++i) e.input(0, 0)[i] = block == 1 && i == 7 ? -0.8f : 0.1f;
+      e.process(l, r);
+    }
+    e.takeLevels(out);
+    expect(std::fabs(out[0] - 0.4f) < 1e-3f, "a level is the highest sample since it was last asked");
+    expect(out[1] == 0, "a sound that is not there has no level");
+  }
+  e.takeLevels(out);
+  expect(out[0] == 0, "asking takes the level away");
+}
+
 static void noAllocation(Engine& e) {
   e.reset();
   for (int i = 0; i < Engine::kMaxSources; ++i) {
@@ -292,6 +314,8 @@ static void noAllocation(Engine& e) {
   for (int b = 0; b < 200; ++b) {
     e.setSource(b % 32, 1 + (b % 32) % 2, at(float(b), 10, Mode(b % 4), 2));
     e.process(l, r);
+    float out[Engine::kMaxSources];
+    e.takeLevels(out);
   }
   near("allocations while processing", double(allocations - before), 0, 0);
   for (int i = 0; i < Engine::kMaxSources; ++i) e.removeSource(i);
@@ -477,6 +501,7 @@ static void behaviour(Engine& e) {
   paths(e);
   layouts(e);
   repeatable(e);
+  levels(e);
 }
 
 int main() {
