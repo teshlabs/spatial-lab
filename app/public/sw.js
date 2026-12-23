@@ -1,13 +1,38 @@
-// Adds the two headers that let the page share memory between threads, which static hosts
-// cannot send themselves. The engine check needs it for its fine clock.
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+// Keeps a copy of the whole app, so that it opens without a network, and adds the two headers
+// that let the page share memory between threads, which static hosts cannot send themselves.
+// The build fills in the list of files and a version made from their contents.
+const FILES = [];
+const VERSION = 'dev';
+const CACHE = `spatial-lab-${VERSION}`;
+
+// A new version waits until every page on the old one has closed, so that a page never asks
+// for files that have been thrown away.
+self.addEventListener('install', (event) =>
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))),
+  ),
+);
+
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(names.filter((n) => n.startsWith('spatial-lab-') && n !== CACHE).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()),
+  ),
+);
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(fetch(request).then(isolate));
+  event.respondWith(answer(request).then(isolate));
 });
+
+async function answer(request) {
+  const cache = await caches.open(CACHE);
+  const kept = await cache.match(request.mode === 'navigate' ? './' : request, { ignoreSearch: true });
+  return kept ?? fetch(request);
+}
 
 function isolate(response) {
   if (response.status === 0) return response;

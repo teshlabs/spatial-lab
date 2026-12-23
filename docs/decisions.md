@@ -152,5 +152,11 @@ song with it on.
 The demo song and its speech-like voice are computed from sines and seeded noise, so the repository
 holds no audio and nothing needs a licence.
 
+## Working offline
+The service worker keeps every file of the app, listed at build time with a version made from their
+contents. A new version takes over only when every open page has closed, so a session in progress is
+never left asking for files that are gone. There is no update prompt: closing the app and opening it
+again is enough.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

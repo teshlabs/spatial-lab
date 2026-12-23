@@ -38,6 +38,9 @@ are turned down, dipped around 2 kHz, moved aside, or dipped and moved. "Demo so
 screen is a short mix made in code, with this switched on, so there is something to try without
 importing anything.
 
+After one visit the app opens and works without a network, and Chrome can install it from its menu
+("Add to Home screen" on Android). Songs are kept by the browser on the device.
+
 ## Build and test
 
 You need a C++17 compiler, CMake, Node 22 and Emscripten 7.0.5. Once:

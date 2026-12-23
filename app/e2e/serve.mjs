@@ -30,5 +30,8 @@ export async function serve(port = 0) {
     }
   });
   await new Promise((done) => server.listen(port, '127.0.0.1', done));
-  return { url: `http://127.0.0.1:${server.address().port}/spatial-lab/`, close: () => server.close() };
+  return { url: `http://127.0.0.1:${server.address().port}/spatial-lab/`, close: () => {
+    server.close();
+    server.closeAllConnections();
+  } };
 }
