@@ -4,7 +4,8 @@ import { screen, transport } from './app.mjs';
 
 export default async function ({ page, shot }) {
   await page.getByRole('button', { name: 'Play the demo' }).click();
-  await page.getByTestId('space').waitFor();
+  await page.getByTestId('timeline').waitFor();
+  await screen(page, 'Stage');
   await shot('demo-stage');
   await screen(page, 'Master');
   const card = page.getByRole('region', { name: 'Make space' });

@@ -1,29 +1,19 @@
 <script lang="ts">
-  import { EFFECTS, FX, isSend, MAX_DELAYS, newEffect, ordered, swapSides, type Effect, type FxType } from '../effects.ts';
-  import { app, edit, freezeSound, unfreezeSound } from '../state.svelte.ts';
+  import { EFFECTS, isSend, MAX_DELAYS, ordered, swapSides, type Effect, type FxType } from '../effects.ts';
+  import { addable, addEffect, app, delaysFull, edit, freezeSound, unfreezeSound } from '../state.svelte.ts';
   import { inserts, isFrozen } from '../project.ts';
   import Knob from './Knob.svelte';
   import ObjectList from './ObjectList.svelte';
   import PluginFrame from './PluginFrame.svelte';
 
-  /** The effect whose face is up. */
-  let face = $state<FxType | null>(null);
   let dragging = $state<FxType | null>(null);
   let list = $state<HTMLElement>();
 
   const sounds = $derived(app.project?.sounds ?? []);
   const index = $derived(Math.min(app.selected, sounds.length - 1));
   const sound = $derived(sounds[index]);
-  const delaysFull = $derived(sounds.filter((s) => s.effects.some((e) => e.type === 'delay')).length >= MAX_DELAYS);
-  const missing = $derived(
-    FX.filter(
-      (t) =>
-        !sound?.effects.some((e) => e.type === t) &&
-        !(t === 'delay' && delaysFull) &&
-        // A new insert would undo the freeze, so it waits for Unfreeze.
-        !(sound && isFrozen(app.project!, sound) && !isSend(t)),
-    ),
-  );
+  const full = $derived(!!app.project && delaysFull(app.project));
+  const missing = $derived(sound ? addable(app.project!, sound) : []);
 
   function change(f: (effects: Effect[]) => Effect[] | void, key = '') {
     edit((p) => {
@@ -68,14 +58,14 @@
     move(type, sound!.effects.findIndex((e) => e.type === type) + step);
   }
 
-  const shown = $derived(sound?.effects.find((e) => e.type === face));
+  const shown = $derived(sound?.effects.find((e) => e.type === app.face));
   const frozen = $derived(!!sound && isFrozen(app.project!, sound));
   // A frozen sound's inserts are in its audio, so they cannot be changed until it is unfrozen.
   const fixed = (type: FxType) => frozen && !isSend(type);
 
   // An undo can take away the effect whose face is up.
   $effect(() => {
-    if (face && !shown) face = null;
+    if (app.face && !shown) app.face = null;
   });
 
   const toggle = (type: FxType) =>
@@ -127,7 +117,7 @@
             {:else}
               <span class="send">send</span>
             {/if}
-            <button class="open" aria-label="Open {name}" onclick={() => (face = effect.type)}>{name}</button>
+            <button class="open" aria-label="Open {name}" onclick={() => (app.face = effect.type)}>{name}</button>
             <button aria-label="{name} on" aria-pressed={effect.on} disabled={fixed(effect.type)} onclick={() => toggle(effect.type)}
               >{effect.on ? 'On' : 'Off'}</button
             >
@@ -148,14 +138,14 @@
           onchange={(e) => {
             const type = e.currentTarget.value as FxType;
             e.currentTarget.value = '';
-            if (type) change((effects) => ordered([...effects, newEffect(type)]));
+            if (type) addEffect(index, type);
           }}
         >
           <option value="">Add effect to {sound.name}</option>
           {#each missing as type}<option value={type}>{EFFECTS[type].name}</option>{/each}
         </select>
       {/if}
-      {#if delaysFull && !sound.effects.some((e) => e.type === 'delay')}
+      {#if full && !sound.effects.some((e) => e.type === 'delay')}
         <p>All {MAX_DELAYS} spatial delays are in use. Remove one from another sound to add it here.</p>
       {/if}
     </div>
@@ -172,7 +162,7 @@
       side={shown.side ?? 'A'}
       frozen={still}
       on={shown.on}
-      onback={() => (face = null)}
+      onback={() => (app.face = null)}
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isSend(shown.type) ? undefined : () => (frozen ? unfreezeSound(index) : freezeSound(index))}
       onon={() => toggle(shown.type)}

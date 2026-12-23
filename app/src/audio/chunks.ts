@@ -7,12 +7,30 @@ export const CHUNK = 96000;
 /** One piece of every sound: its channels one after the other, each CHUNK long. */
 export type Chunk = Float32Array[];
 
+/** The part of the song that plays round and round, in frames. */
+export interface Loop {
+  from: number;
+  to: number;
+  /** Set once playback has jumped back, so that the start of the loop is eased in. */
+  wrapped: boolean;
+}
+
+/** How long the sound takes to fall and rise again where a loop joins, 2 ms. */
+const SEAM = 96;
+
 /**
- * Copies the block at `position` into the engine's inputs, wrapping at `length` when looping
- * and padding with silence otherwise. A sound whose effects make it late is read that far ahead.
- * `fed` holds how far ahead each sound was last read; zero it when the next block does not
- * follow on from the last. `find` returns the chunk with that number. Returns false, copying
- * nothing, if a needed chunk has not arrived. Allocates nothing.
+ * Where playback jumps back from: the end of the loop, or the end of the song when the
+ * position is already past the loop or there is none.
+ */
+export const endOf = (position: number, length: number, loop: Loop | null): number =>
+  loop && position < loop.to ? loop.to : length;
+
+/**
+ * Copies the block at `position` into the engine's inputs, going round the loop if there is
+ * one and padding with silence past the end otherwise. A sound whose effects make it late is
+ * read that far ahead. `fed` holds how far ahead each sound was last read; zero it when the
+ * next block does not follow on from the last. `find` returns the chunk with that number.
+ * Returns false, copying nothing, if a needed chunk has not arrived. Allocates nothing.
  */
 export function fillInputs(
   engine: Engine,
@@ -20,33 +38,36 @@ export function fillInputs(
   find: (index: number) => Chunk | null,
   position: number,
   length: number,
-  loop: boolean,
+  loop: Loop | null,
   fed: Int32Array,
 ): boolean {
   let lead = 0;
   for (let s = 0; s < channels.length; s++) lead = Math.max(lead, engine.lead(s));
-  if (!arrived(find, position, position + lead + BLOCK, length, loop)) return false;
+  const end = endOf(position, length, loop);
+  if (!arrived(find, position, position + lead + BLOCK, end, loop)) return false;
 
   for (let s = 0; s < channels.length; s++) {
     const ahead = engine.lead(s);
     // A sound that has just started to be read ahead first runs its effects over what that skips.
     for (let done = fed[s]!; done < ahead; done += BLOCK) {
       const count = Math.min(BLOCK, ahead - done);
-      copy(engine.inputs[s]!, channels[s]!, s, find, position + done, count, length, loop);
+      copy(engine.inputs[s]!, channels[s]!, s, find, position + done, count, end, loop);
       engine.runInserts(s, count);
     }
     fed[s] = ahead;
-    copy(engine.inputs[s]!, channels[s]!, s, find, position + ahead, BLOCK, length, loop);
+    copy(engine.inputs[s]!, channels[s]!, s, find, position + ahead, BLOCK, end, loop);
   }
   return true;
 }
 
-function arrived(find: (index: number) => Chunk | null, from: number, to: number, length: number, loop: boolean) {
-  for (let index = Math.floor(from / CHUNK); index * CHUNK < Math.min(to, length); index++) {
+function arrived(find: (index: number) => Chunk | null, from: number, to: number, end: number, loop: Loop | null) {
+  for (let index = Math.floor(from / CHUNK); index * CHUNK < Math.min(to, end); index++) {
     if (!find(index)) return false;
   }
-  if (loop) {
-    for (let index = 0; index * CHUNK < to - length; index++) if (!find(index)) return false;
+  if (loop && to > end) {
+    for (let index = Math.floor(loop.from / CHUNK); index * CHUNK < loop.from + to - end; index++) {
+      if (index * CHUNK < loop.to && !find(index)) return false;
+    }
   }
   return true;
 }
@@ -58,8 +79,8 @@ function copy(
   find: (index: number) => Chunk | null,
   from: number,
   count: number,
-  length: number,
-  loop: boolean,
+  end: number,
+  loop: Loop | null,
 ) {
   for (let ch = 0; ch < channels; ch++) {
     const input = inputs[ch]!;
@@ -67,19 +88,27 @@ function copy(
     let data: Float32Array | null = null;
     for (let i = 0; i < count; i++) {
       let at = from + i;
-      if (at >= length) {
-        if (!loop) {
-          input[i] = 0;
-          continue;
+      let gain = 1;
+      if (loop) {
+        let again = loop.wrapped;
+        let stop = end;
+        if (at >= end) {
+          at = loop.from + ((at - end) % (loop.to - loop.from));
+          again = true;
+          stop = loop.to;
         }
-        at %= length;
+        if (again && at >= loop.from && at - loop.from < SEAM) gain = (at - loop.from + 0.5) / SEAM;
+        if (stop - at <= SEAM) gain *= (stop - at - 0.5) / SEAM;
+      } else if (at >= end) {
+        input[i] = 0;
+        continue;
       }
       const wanted = (at / CHUNK) | 0;
       if (wanted !== index) {
         index = wanted;
         data = find(index)![sound]!;
       }
-      input[i] = data![ch * CHUNK + at - index * CHUNK]!;
+      input[i] = gain * data![ch * CHUNK + at - index * CHUNK]!;
     }
   }
 }

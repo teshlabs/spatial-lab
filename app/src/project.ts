@@ -147,6 +147,8 @@ export interface Project {
   /** Such as "D major", or null. */
   key: string | null;
   sections: Section[];
+  /** What playing goes round: from `from` to `to`, or the whole song while `to` is 0. */
+  loop: { on: boolean; from: number; to: number };
   /** The producer's own stereo mix, if one was added. */
   reference: AudioRef | null;
   layout: Layout;
@@ -173,6 +175,8 @@ const MIXED = [
   'motion', 'effects',
 ] as const;
 
+export const WHOLE_SONG = { on: true, from: 0, to: 0 };
+
 export const roomReturn = (reverb: Reverb = REVERB): Return =>
   ({ id: 'room', name: 'Room reverb', gainDb: 0, mute: false, reverb: { ...reverb } });
 
@@ -190,6 +194,7 @@ export function emptyProject(name: string): Project {
     tempo: { bpm: null, beats: 4, unit: 4 },
     key: null,
     sections: [],
+    loop: { ...WHOLE_SONG },
     reference: null,
     layout: 'free',
     snapshots: [null, null, null, null],

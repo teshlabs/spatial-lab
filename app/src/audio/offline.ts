@@ -63,7 +63,7 @@ export async function renderBlocks(
     }
     engines.forEach((engine, e) => {
       automators[e]!.apply(engine, channels, position);
-      if (position < length) fillInputs(engine, channels, find, position, length, false, fed[e]!);
+      if (position < length) fillInputs(engine, channels, find, position, length, null, fed[e]!);
       else for (let i = 0; i < channels.length; i++) for (const input of engine.inputs[i]!) input.fill(0);
       engine.setTime(position);
       engine.process();

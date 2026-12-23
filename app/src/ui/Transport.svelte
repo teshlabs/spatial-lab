@@ -27,23 +27,23 @@
   data-stalls={app.transport.stalls}
   data-late={app.transport.lateMisses}
 >
-  <svg aria-hidden="true" width="178" height="62">
-    <path d="M8 0H170V34a26 26 0 0 1 -26 26H34A26 26 0 0 1 8 34Z" fill="#0e0e0c" stroke="#5a5044" />
+  <svg aria-hidden="true" width="178" height="58">
+    <path d="M8 0H170V32a26 26 0 0 1 -26 26H34A26 26 0 0 1 8 32Z" fill="#0e0e0c" stroke="#5a5044" />
     <g fill="none" stroke-width="8">
-      <circle cx="76.4" cy="30" r="22" stroke="#3a3630" />
-      <circle cx="101.6" cy="30" r="22" stroke="#3a3630" />
-      <circle cx="76.4" cy="30" r="22" stroke="#e8e6e1" stroke-dasharray="{left} {RING}" transform="rotate(90 76.4 30)" />
-      <circle cx="101.6" cy="30" r="22" stroke="#e8e6e1" stroke-dasharray="{right} {RING}" transform="rotate(90 101.6 30)" />
+      <circle cx="76.4" cy="29" r="22" stroke="#3a3630" />
+      <circle cx="101.6" cy="29" r="22" stroke="#3a3630" />
+      <circle cx="76.4" cy="29" r="22" stroke="#e8e6e1" stroke-dasharray="{left} {RING}" transform="rotate(90 76.4 29)" />
+      <circle cx="101.6" cy="29" r="22" stroke="#e8e6e1" stroke-dasharray="{right} {RING}" transform="rotate(90 101.6 29)" />
     </g>
-    <path d="M89 8.5A24 24 0 0 1 89 51.5A24 24 0 0 1 89 8.5Z" fill="#ffb000" />
+    <path d="M89 7.5A24 24 0 0 1 89 50.5A24 24 0 0 1 89 7.5Z" fill="#ffb000" />
     {#if app.transport.playing}
-      <path d="M84 23h3.5v14H84zM90.5 23H94v14h-3.5z" fill="#1a1208" />
+      <path d="M84 22h3.5v14H84zM90.5 22H94v14h-3.5z" fill="#1a1208" />
     {:else}
-      <path d="M85 22l11 8-11 8z" fill="#1a1208" />
+      <path d="M85 21l11 8-11 8z" fill="#1a1208" />
     {/if}
-    <path d="M37 24v12M47 24l-8 6 8 6z" fill="#e8e6e1" stroke="#e8e6e1" stroke-width="1.6" />
-    <circle cx="137" cy="30" r="7" fill={app.recording ? '#ff5a3c' : '#8a3a2c'} />
-    {#if app.recording}<circle cx="137" cy="30" r="11" fill="none" stroke="#ff5a3c" stroke-width="1.5" />{/if}
+    <path d="M37 23v12M47 23l-8 6 8 6z" fill="#e8e6e1" stroke="#e8e6e1" stroke-width="1.6" />
+    <circle cx="137" cy="29" r="7" fill={app.recording ? '#ff5a3c' : '#8a3a2c'} />
+    {#if app.recording}<circle cx="137" cy="29" r="11" fill="none" stroke="#ff5a3c" stroke-width="1.5" />{/if}
   </svg>
   <button class="back" aria-label="Back to start" onclick={back}></button>
   <button class="play" aria-label={app.transport.playing ? 'Pause' : 'Play'} onclick={toggle}></button>
@@ -54,7 +54,7 @@
   .notch {
     position: relative;
     width: 178px;
-    height: 62px;
+    height: 58px;
   }
   svg {
     display: block;
@@ -64,7 +64,7 @@
     position: absolute;
     top: 0;
     min-width: 0;
-    height: 60px;
+    height: 56px;
     background: none;
     border: 0;
     border-radius: 12px;

@@ -54,6 +54,9 @@ export class Player {
   private sentPaths: string[] = [];
   private sentEffects: string[] = [];
   private sentLanes = '[]';
+  private sentLoop = '';
+  /** The song and the channels of its sounds that the audio thread was last set up for. */
+  private loaded = '';
   private lastFrame = { frame: 0, at: 0, running: false };
 
   onTransport: (t: Transport) => void = () => {};
@@ -160,12 +163,17 @@ export class Player {
     });
   }
 
-  load(project: Project): Promise<void> {
-    this.loading = this.hand(project);
-    return this.loading;
+  /**
+   * Gives the player the song's audio. True when it is the song it already had with the same
+   * sounds, so that it is still where it was and still playing if it was.
+   */
+  load(project: Project): Promise<boolean> {
+    const handed = this.hand(project);
+    this.loading = handed.then(() => {});
+    return handed;
   }
 
-  private async hand(project: Project): Promise<void> {
+  private async hand(project: Project): Promise<boolean> {
     await this.start();
     const generation = ++this.generation;
     await new Promise<void>((resolve, reject) => {
@@ -184,13 +192,25 @@ export class Player {
         tracks: tracks(project),
       } satisfies ToReader);
     });
-    if (generation !== this.generation) return;
+    if (generation !== this.generation) return false;
+    const channels = tracks(project).map((s) => s.channels);
+    const loaded = `${project.id}:${channels.join()}`;
+    const length = songFrames(project);
+    if (loaded === this.loaded) {
+      this.send({ type: 'clips', generation, length });
+      // The loop's end may have been the song's.
+      this.sentLoop = '';
+      return true;
+    }
+    this.loaded = loaded;
     this.send({ type: 'short', on: loadSettings().shortFilters });
     this.sentPaths = [];
     this.sentEffects = [];
     this.sentLanes = '[]';
+    this.sentLoop = '';
     this.lastFrame = { frame: 0, at: 0, running: false };
-    this.send({ type: 'load', generation, channels: tracks(project).map((s) => s.channels), length: songFrames(project) });
+    this.send({ type: 'load', generation, channels, length });
+    return false;
   }
 
   /** Sends the current settings of every sound. Cheap enough to call on every touch. */
@@ -203,6 +223,10 @@ export class Player {
     this.send({ type: 'layout', layout });
     this.send({ type: 'master', reverb, master });
     this.send({ type: 'space', space });
+    const loop = JSON.stringify(project.loop);
+    // Only when it changes, since it makes sounds that are read ahead start that again.
+    if (loop !== this.sentLoop) this.send({ type: 'loop', ...project.loop });
+    this.sentLoop = loop;
     effects.forEach((list, index) => {
       const key = JSON.stringify(list);
       if ((this.sentEffects[index] ?? '[]') === key) return;
@@ -257,6 +281,8 @@ export class Player {
   }
 
   stop(): void {
+    // Whatever is loaded next starts afresh, with nothing left ringing.
+    this.loaded = '';
     this.pause();
     this.seek(0);
   }

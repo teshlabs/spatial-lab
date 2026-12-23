@@ -2,7 +2,7 @@
 // nothing and creates no objects, apart from the short messages it sends now and then and the
 // copies it makes when the song's settings change.
 import { Automator } from '../automation.ts';
-import { CHUNK, fillInputs, type Chunk } from './chunks.ts';
+import { CHUNK, endOf, fillInputs, type Chunk, type Loop } from './chunks.ts';
 import { BlockTimer } from './block-timer.ts';
 import { summarise } from '../check/stats.ts';
 import { BLOCK, Engine, MAX_SOURCES } from './engine.ts';
@@ -16,6 +16,8 @@ const FADE_STEP = BLOCK / 480;   // 10 ms in and out, so that play and pause nev
 interface Slot {
   index: number;
   data: Chunk | null;
+  /** Read before the clips last changed: played until its replacement arrives. */
+  stale: boolean;
 }
 
 class EngineProcessor extends AudioWorkletProcessor {
@@ -24,8 +26,10 @@ class EngineProcessor extends AudioWorkletProcessor {
   private late: LateReader | null = null;
   private timer = new BlockTimer(null);
   private readonly automator = new Automator();
-  private readonly slots: Slot[] = [0, 1, 2].map(() => ({ index: -1, data: null }));
+  private readonly slots: Slot[] = [0, 1, 2].map(() => ({ index: -1, data: null, stale: false }));
   private channels: number[] = [];
+  /** The numbers of the pieces needed next. */
+  private readonly wanted = [0, 0, 0];
   /** How far ahead of the position each sound has been read. */
   private readonly fed = new Int32Array(MAX_SOURCES);
   private sources = 0;
@@ -35,7 +39,9 @@ class EngineProcessor extends AudioWorkletProcessor {
   private seekTo = -1;
   private playing = false;
   private started = false;
-  private loop = true;
+  /** Kept and reused, so that turning the loop on creates nothing in `process`. */
+  private readonly region: Loop = { from: 0, to: 0, wrapped: false };
+  private loop: Loop | null = null;
   private fade = 0;
   private stalls = 0;
   private waiting = false;
@@ -85,6 +91,17 @@ class EngineProcessor extends AudioWorkletProcessor {
         this.position = this.stalls = this.fade = 0;
         this.seekTo = -1;
         this.playing = false;
+        this.loop = null;
+        break;
+      case 'clips':
+        this.generation = message.generation;
+        this.length = message.length;
+        this.position = Math.min(this.position, Math.max(0, this.length - BLOCK));
+        this.fed.fill(0);
+        for (const slot of this.slots) {
+          slot.stale = slot.index >= 0;
+          if (slot.stale) this.need(slot.index);
+        }
         break;
       case 'sources': {
         const n = Math.min(message.settings.length, this.channels.length);
@@ -124,9 +141,15 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'seek':
         this.seekTo = Math.max(0, Math.min(Math.floor(message.frame), this.length - 1));
         break;
-      case 'loop':
-        this.loop = message.on;
+      case 'loop': {
+        const to = Math.min(message.to || this.length, this.length);
+        this.region.from = Math.max(0, Math.min(message.from, to - BLOCK));
+        this.region.to = to;
+        this.region.wrapped = false;
+        this.loop = message.on && to > BLOCK ? this.region : null;
+        this.fed.fill(0);
         break;
+      }
       case 'short':
         this.engine.setShortFilters(message.on);
         break;
@@ -134,9 +157,15 @@ class EngineProcessor extends AudioWorkletProcessor {
   }
 
   private receiveChunk(message: ReaderToWorklet) {
-    const slot = this.slots.find((s) => s.index === message.index && !s.data);
-    if (slot && message.generation === this.generation) slot.data = message.data;
-    else this.give(message.data);
+    const slot = this.slots.find((s) => s.index === message.index && (!s.data || s.stale));
+    if (!slot || message.generation !== this.generation) return this.give(message.data);
+    if (slot.data) this.give(slot.data);
+    slot.data = message.data;
+    slot.stale = false;
+  }
+
+  private need(index: number) {
+    this.reader?.postMessage({ type: 'need', generation: this.generation, index } satisfies WorkletToReader);
   }
 
   private give(data: Chunk) {
@@ -148,28 +177,39 @@ class EngineProcessor extends AudioWorkletProcessor {
     if (slot.data) this.give(slot.data);
     slot.data = null;
     slot.index = -1;
+    slot.stale = false;
   }
 
-  /** Keeps the current piece and the next two on hand. */
+  /** Keeps the current piece and the next two that will be played on hand. */
   private request() {
-    const count = Math.ceil(this.length / CHUNK);
-    const current = Math.floor(this.position / CHUNK);
-    for (let ahead = 0; ahead < 3 && ahead < count; ahead++) {
-      let index = current + ahead;
-      if (index >= count) {
-        if (!this.loop) break;
-        index -= count;
-      }
-      if (this.slots.some((s) => s.index === index)) continue;
-      for (const slot of this.slots) {
-        const distance = (slot.index - current + count) % count;
-        if (slot.index >= 0 && distance < 3) continue;
+    let stop = endOf(this.position, this.length, this.loop);
+    let at = this.position;
+    const wanted = this.wanted;
+    for (let ahead = 0; ahead < wanted.length; ahead++) {
+      wanted[ahead] = at < this.length ? Math.floor(at / CHUNK) : -1;
+      if (at >= this.length) continue;
+      at = (wanted[ahead]! + 1) * CHUNK;
+      if (at < stop) continue;
+      at = this.loop ? this.loop.from : this.length;
+      if (this.loop) stop = this.loop.to;
+    }
+    for (let ahead = 0; ahead < wanted.length; ahead++) {
+      const index = wanted[ahead]!;
+      if (index < 0 || this.has(index)) continue;
+      for (let s = 0; s < this.slots.length; s++) {
+        const slot = this.slots[s]!;
+        if (slot.index >= 0 && wanted.indexOf(slot.index) >= 0) continue;
         this.release(slot);
         slot.index = index;
-        this.reader?.postMessage({ type: 'need', generation: this.generation, index } satisfies WorkletToReader);
+        this.need(index);
         break;
       }
     }
+  }
+
+  private has(index: number): boolean {
+    for (let s = 0; s < this.slots.length; s++) if (this.slots[s]!.index === index) return true;
+    return false;
   }
 
   private silenceInputs() {
@@ -187,6 +227,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       this.seekTo = -1;
       this.started = false;
       this.fed.fill(0);
+      this.region.wrapped = false;
     }
     if (this.length === 0 || this.sources === 0) return this.silenceInputs();
     this.request();
@@ -214,10 +255,13 @@ class EngineProcessor extends AudioWorkletProcessor {
         }
       }
     }
+    const end = endOf(this.position, this.length, this.loop);
     this.position += BLOCK;
-    if (this.position >= this.length) {
-      if (this.loop) this.position -= this.length;
-      else {
+    if (this.position >= end) {
+      if (this.loop) {
+        this.position = this.loop.from + ((this.position - end) % (this.loop.to - this.loop.from));
+        this.loop.wrapped = true;
+      } else {
         this.position = 0;
         this.playing = false;
         this.fade = 0;

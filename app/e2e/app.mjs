@@ -10,14 +10,15 @@ export const saved = (page) =>
     }
   });
 
-/** Starts a song from the files and goes through Load stems to the stage. */
+/** Starts a song from the files, goes through Load stems and on to the stage. */
 export async function newSong(page, files) {
   await page.getByTestId('new-song').setInputFiles(files);
   await page.getByRole('button', { name: 'Open session' }).click();
-  await page.getByTestId('space').waitFor();
+  await page.getByTestId('timeline').waitFor();
+  await screen(page, 'Stage');
 }
 
-/** Stage, Console, Rack, or Master by way of the console. */
+/** Session, Stage, Console, Rack, or Master by way of the console. */
 export async function screen(page, name) {
   const nav = page.getByRole('navigation', { name: 'Screens' });
   await nav.getByRole('button', { name: name === 'Master' ? 'Console' : name }).click();

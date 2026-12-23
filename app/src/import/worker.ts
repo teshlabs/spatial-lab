@@ -1,6 +1,7 @@
 // Imports files off the main thread so the screen stays responsive.
 import { instantiate, type Exports } from '../audio/engine.ts';
-import { audioHandle, deleteAudio } from '../storage/opfs.ts';
+import { PeakBuilder } from '../session/peaks.ts';
+import { audioHandle, deleteAudio, savePeaks } from '../storage/opfs.ts';
 import { convert } from './convert.ts';
 
 export interface ImportRequest {
@@ -24,8 +25,15 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
     try {
       const out = await (await audioHandle(projectId, id, true)).createWritable();
       try {
-        const result = await convert(wasm, file, (data) => out.write(data), (done) => reply({ type: 'progress', id, done }));
+        let peaks: PeakBuilder | null = null;
+        const write = (data: Float32Array<ArrayBuffer>, channels: number) => {
+          (peaks ??= new PeakBuilder(channels)).push(data);
+          return out.write(data);
+        };
+        const result = await convert(wasm, file, write, (done) => reply({ type: 'progress', id, done }));
         await out.close();
+        // Without them the song is still whole: they are worked out again when first drawn.
+        await savePeaks(projectId, id, peaks!.finish()).catch(() => {});
         reply({ type: 'done', id, ...result });
       } catch (error) {
         await out.abort();

@@ -26,7 +26,7 @@ const slice = (file: Blob, info: WavInfo, from: number) => {
 export async function convert(
   wasm: Exports,
   file: Blob,
-  write: (interleaved: Float32Array<ArrayBuffer>) => Promise<void>,
+  write: (interleaved: Float32Array<ArrayBuffer>, channels: number) => Promise<void>,
   progress: (done: number) => void,
 ): Promise<{ channels: 1 | 2; frames: number }> {
   const info = await readWavHeader(file);
@@ -46,7 +46,7 @@ export async function convert(
     const out = new Float32Array(n * channels);
     for (let c = 0; c < channels; c++) for (let i = 0; i < n; i++) out[i * channels + c] = parts[c]![i]!;
     frames += n;
-    await write(out);
+    await write(out, channels);
   };
   const collect = (handle: number, count: number) =>
     new Float32Array(wasm.memory.buffer, wasm.sl_resampler_output(handle), count).slice();

@@ -1,6 +1,7 @@
 // Songs live in the browser's private file space. Nothing is ever uploaded.
 //   projects/<id>/project.json
 //   projects/<id>/audio/<sound id>.f32    32-bit float, 48 kHz, channels interleaved
+//   projects/<id>/peaks/<sound id>.u8     what to draw of it (see session/peaks.ts)
 import type { Project } from '../project.ts';
 import { upgrade } from '../upgrade.ts';
 
@@ -14,6 +15,24 @@ export async function audioHandle(projectId: string, soundId: string, create = f
 
 export async function audioFile(projectId: string, soundId: string): Promise<File> {
   return (await audioHandle(projectId, soundId)).getFile();
+}
+
+const peaksDir = async (id: string) => (await projectDir(id)).getDirectoryHandle('peaks', { create: true });
+
+export async function savePeaks(projectId: string, soundId: string, blocks: Uint8Array<ArrayBuffer>): Promise<void> {
+  const handle = await (await peaksDir(projectId)).getFileHandle(`${soundId}.u8`, { create: true });
+  const out = await handle.createWritable();
+  await out.write(blocks);
+  await out.close();
+}
+
+export async function readPeaks(projectId: string, soundId: string): Promise<Uint8Array | null> {
+  try {
+    const handle = await (await peaksDir(projectId)).getFileHandle(`${soundId}.u8`);
+    return new Uint8Array(await (await handle.getFile()).arrayBuffer());
+  } catch {
+    return null;
+  }
 }
 
 /** Where a rendered WAV file is built before it is saved out of the browser. */
@@ -57,4 +76,6 @@ export async function listAudio(projectId: string): Promise<string[]> {
 
 export async function deleteAudio(projectId: string, soundId: string): Promise<void> {
   await (await audioDir(projectId)).removeEntry(`${soundId}.f32`);
+  // There may be none yet.
+  await (await peaksDir(projectId)).removeEntry(`${soundId}.u8`).catch(() => {});
 }

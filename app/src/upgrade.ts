@@ -1,7 +1,7 @@
 // Brings songs saved by earlier versions up to date, so that they open and sound as they did.
 import { MASTER, REVERB } from './effects.ts';
 import { NO_SPACE } from './make-space.ts';
-import { COLOURS, roomReturn, VERSION, wholeClip, type Project } from './project.ts';
+import { COLOURS, roomReturn, VERSION, WHOLE_SONG, wholeClip, type Project } from './project.ts';
 
 // Earlier shapes are loose on purpose: songs from several versions come through here.
 type Old = Record<string, any>;
@@ -69,6 +69,8 @@ function fromVersion1(p: Old): void {
 
 export function upgrade(p: Old): Project {
   if (p.version === 1) fromVersion1(p);
+  // Songs saved before the loop was kept went round whole.
+  p.loop ??= { ...WHOLE_SONG };
   // Sounds saved before they had a type, a colour and a file name.
   (p.sounds as Old[]).forEach((s, i) => {
     s.kind ??= null;

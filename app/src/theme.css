@@ -148,3 +148,17 @@ input[type='range'] {
     animation: none !important;
   }
 }
+
+/* Dialogs are in the top layer, so they are not scaled with the screen: sized for a finger as
+   they are. */
+dialog {
+  max-height: 96dvh;
+  padding: 10px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+dialog::backdrop {
+  background: #000a;
+}

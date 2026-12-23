@@ -15,6 +15,8 @@ export type ToWorklet =
   /** How far playback has had to step down (see governor.ts). */
   | { type: 'level'; level: number }
   | { type: 'load'; generation: number; channels: number[]; length: number }
+  /** The same sounds with their clips changed: playing carries on. */
+  | { type: 'clips'; generation: number; length: number }
   | { type: 'sources'; settings: SourceSettings[] }
   | { type: 'path'; index: number; packed: Float32Array }
   | { type: 'layout'; layout: Layout }
@@ -26,7 +28,8 @@ export type ToWorklet =
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }
-  | { type: 'loop'; on: boolean }
+  /** The part to play round and round, or nothing to stop at the end of the song. */
+  | { type: 'loop'; from: number; to: number; on: boolean }
   | { type: 'short'; on: boolean };
 
 export type FromWorklet =

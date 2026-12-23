@@ -56,18 +56,8 @@
 </dialog>
 
 <style>
-  /* In the top layer, so it is not scaled with the screen: sized for a finger as it is. */
   dialog {
     width: min(260px, 90vw);
-    max-height: 96dvh;
-    padding: 10px;
-    color: var(--text);
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-  }
-  dialog::backdrop {
-    background: #000a;
   }
   .head {
     display: flex;

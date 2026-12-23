@@ -27,7 +27,7 @@ function play(samples: Float32Array, effects: typeof inserts) {
   const fed = new Int32Array(1);
   const out: number[] = [];
   for (let at = 0; at + BLOCK <= FRAMES; at += BLOCK) {
-    assert.ok(fillInputs(engine, [1], () => [chunk], at, FRAMES, false, fed));
+    assert.ok(fillInputs(engine, [1], () => [chunk], at, FRAMES, null, fed));
     engine.process();
     out.push(...engine.left);
   }

@@ -22,13 +22,20 @@ a type before the song opens. Every sound starts in front at one metre.
 The mark at the top is the transport: the left ring goes back to the start, the lens plays, the right
 ring records a movement, and each ring fills with the level in its ear.
 
+Session is the song in time: its sounds down the side and their clips across, with named sections, a
+loop, and Move, Cut and Draw tools. Clips can be moved, trimmed, cut, copied and deleted without
+changing the recording. One sound at a time can open a lane, where Level, Angle, Height, Distance,
+Width, Room or an effect's control is drawn over the song. Set the tempo by typing it, tapping it or
+taking the one heard in the drums: it draws the bars and steps the snap, and never moves audio. Pinch
+to zoom each way.
+
 Stage is a view of your head from above. Drag a sound to place it, set its height, choose Dry, Near,
 Room or Far, set a width, and record its movement while the song plays. You can also listen through
 virtual 5.1, 7.1 or 7.1.4 speakers.
 
 Console has level, solo, mute, mode and role for each sound. The Stereo | Space switch compares the
 mix with your own stereo mix at matched loudness. Without one, Stereo plays the sounds with nothing
-placed. Snapshots A to D hold whole mixes: tap to keep or recall, hold to replace. Undo, or two
+placed. Undo, or two
 fingers tapped together, takes back the last change. Everything saves by itself.
 
 After a change, one tap records why: Clearer, Wider, Softer, Space for vox or Fun, with an optional
@@ -40,12 +47,13 @@ knobs: drag up or right to raise (or turn a mouse wheel), a second finger for fi
 taps to reset, a tap on the number to type one. A|B holds two settings to compare. Each effect has a short note beside its code
 in `engine/effects`.
 
-Master, reached from the Console, has the reverb's room, the limiter, loudness, true peak and a
+Master, reached from the Console or the loudness reading, has snapshots A to D, which hold whole
+mixes (tap to keep or recall, hold to replace), the reverb's room, the limiter, loudness, true peak and a
 spectrum. "Render WAV files" makes a binaural and a stereo file, 24-bit at 48 kHz, at matched
 loudness, with the full room even on a device that mixes with the short filters. "Save decision file"
 writes the changes and their reasons as JSON.
 
-On a keyboard, space plays, R records, Z undoes and 1 to 3 change screen.
+On a keyboard, space plays, R records, Z undoes, L loops and 1 to 4 change screen.
 
 Make space keeps speech clear over music: while the sound marked as speech is talking, the others
 are turned down, dipped around 2 kHz, moved aside, or dipped and moved. "Play the demo" on the first

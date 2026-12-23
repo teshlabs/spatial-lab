@@ -1,7 +1,7 @@
 // WAV decoding, and copying blocks across piece boundaries and the loop seam.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHUNK, fillInputs, type Chunk } from '../src/audio/chunks.ts';
+import { CHUNK, fillInputs, type Chunk, type Loop } from '../src/audio/chunks.ts';
 import type { Engine } from '../src/audio/engine.ts';
 import { decodeChannel, readWavHeader } from '../src/audio/wav.ts';
 // @ts-expect-error plain JavaScript helper shared with the browser tests
@@ -52,8 +52,9 @@ const engine = {
   runInserts: (_: number, count: number) => void primed.push(...engine.inputs[0]![0].subarray(0, count)),
 } as unknown as Engine;
 const fed = new Int32Array(1);
-const fill = (position: number, loop: boolean, have = [0, 1, 2]) =>
-  fillInputs(engine, [2], (i) => (have.includes(i) ? chunks[i]! : null), position, length, loop, fed);
+const whole = { from: 0, to: length, wrapped: false };
+const fill = (position: number, loop: boolean | Loop, have = [0, 1, 2]) =>
+  fillInputs(engine, [2], (i) => (have.includes(i) ? chunks[i]! : null), position, length, loop === true ? whole : loop || null, fed);
 
 test('a block that straddles two pieces is continuous', () => {
   assert.ok(fill(CHUNK - 50, false));
@@ -63,11 +64,40 @@ test('a block that straddles two pieces is continuous', () => {
   }
 });
 
+// The stored values are their own positions, so what was read can be told from what came out.
+const near = (got: number, want: number) => assert.ok(Math.abs(got - want) < 0.01 + want * 1e-6, `${got} is not ${want}`);
+
 test('the end of the song wraps when looping and is silent when not', () => {
+  assert.ok(fill(length - 100, true));
+  const out = engine.inputs[0]![0];
+  assert.equal(out[2], length - 98, 'as stored, away from the join');
+  near(out[99]!, (length - 1) * (0.5 / 96));
+  near(out[52]!, (length - 48) * (47.5 / 96));
   assert.ok(fill(length - 10, true));
-  assert.deepEqual([...engine.inputs[0]![0].slice(8, 13)], [length - 2, length - 1, 0, 1, 2]);
+  near(engine.inputs[0]![0][10 + 100]!, 100);
+  near(engine.inputs[0]![0][10 + 48]!, 48 * (48.5 / 96));
   assert.ok(fill(length - 10, false));
   assert.deepEqual([...engine.inputs[0]![0].slice(8, 12)], [length - 2, length - 1, 0, 0]);
+});
+
+test('a loop inside the song jumps back from its end to its start, eased on both sides', () => {
+  const loop = { from: 1000, to: CHUNK + 500, wrapped: false };
+  assert.ok(fill(loop.to - 30, loop));
+  const out = engine.inputs[0]![0];
+  near(out[29]!, (loop.to - 1) * (0.5 / 96));
+  near(out[30]!, loop.from * (0.5 / 96));
+  near(out[127]!, (loop.from + 97));
+  // The first time through, the start of the loop is just part of the song.
+  assert.ok(fill(1000, loop));
+  assert.equal(engine.inputs[0]![0][0], 1000);
+  loop.wrapped = true;
+  assert.ok(fill(1000, loop));
+  near(engine.inputs[0]![0][0]!, 1000 * (0.5 / 96));
+  // Past the loop the song plays on to its end.
+  assert.ok(fill(CHUNK + 600, loop));
+  assert.equal(engine.inputs[0]![0][0], CHUNK + 600);
+  // A join needs the piece the loop starts in.
+  assert.equal(fill(loop.to - 30, loop, [1, 2]), false);
 });
 
 test('nothing is copied until every needed piece has arrived', () => {
@@ -90,5 +120,9 @@ test('a sound read ahead is first primed with what that skips, once', () => {
   assert.equal(fill(CHUNK - 300, false, [0]), false);
   assert.ok(fill(length - 100, false));
   assert.equal(engine.inputs[0]![0][0], 0);
+  // Round a loop, reading ahead carries on from its start.
+  fed.fill(ahead);
+  assert.ok(fill(CHUNK - 100, { from: 0, to: CHUNK, wrapped: false }));
+  near(engine.inputs[0]![0][127]!, 227);
   ahead = 0;
 });

@@ -5,7 +5,7 @@ import { engineAssets } from './audio/assets.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { closeDecision, decisionFile, glance, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
-import { newEffect, type FxType } from './effects.ts';
+import { FX, isSend, MAX_DELAYS, newEffect, ordered, type FxType } from './effects.ts';
 import { History } from './history.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
@@ -17,12 +17,13 @@ import {
 import {
   audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject,
 } from './storage/opfs.ts';
+import type { Snap, TimeSnap } from './session/view.ts';
 import type { FreezeReply, FreezeRequest } from './freeze/worker.ts';
 
 export const player = new Player();
 
 /** The screens of an open song. */
-export const SCREENS = ['stage', 'console', 'rack'] as const;
+export const SCREENS = ['session', 'stage', 'console', 'rack'] as const;
 export type Screen = (typeof SCREENS)[number] | 'master';
 
 /** A file on its way in, as the Load stems screen lists it. */
@@ -35,9 +36,36 @@ export interface Import {
   refused?: string;
 }
 
+export type Tool = 'move' | 'cut' | 'draw';
+
+/** How the session screen is being looked at. None of it is saved with the song. */
+function newTimeline() {
+  return {
+    /** The frame at the left edge. */
+    left: 0,
+    /** Frames to a pixel, or 0 to fit the whole song. */
+    perPx: 0,
+    /** The height of a row, and how far they are scrolled. */
+    row: 42,
+    top: 0,
+    tool: 'move' as Tool,
+    snap: '1/16' as Snap,
+    timeSnap: '0.1 s' as TimeSnap,
+    /** The control whose lane is open under the selected sound. */
+    lane: null as string | null,
+    /** The groups that are open. */
+    open: [] as string[],
+    /** The id of the clip picked out. */
+    clip: null as string | null,
+  };
+}
+
 export const app = $state({
   project: null as Project | null,
-  screen: 'stage' as Screen,
+  screen: 'session' as Screen,
+  timeline: newTimeline(),
+  /** The effect whose face the rack has up. */
+  face: null as FxType | null,
   /** The sound the screens are about. */
   selected: 0,
   /** Armed to record a movement: the next drag on the stage is written as the song plays. */
@@ -108,7 +136,7 @@ function hear() {
 /** Loads the song's audio again and carries on from where it was. */
 async function reload() {
   const { frame, playing } = app.transport;
-  await loadAudio(app.project!);
+  if (await loadAudio(app.project!)) return;
   player.seek(frame);
   if (playing) void player.play();
 }
@@ -130,6 +158,31 @@ const matcher = new Matcher(
   },
   (reason) => app.problems.push(reason),
 );
+
+export const delaysFull = (p: Project) =>
+  p.sounds.filter((s) => s.effects.some((e) => e.type === 'delay')).length >= MAX_DELAYS;
+
+/** The effects that can be added to a sound. */
+export function addable(p: Project, s: Sound): FxType[] {
+  return FX.filter(
+    (t) =>
+      !s.effects.some((e) => e.type === t) &&
+      !(t === 'delay' && delaysFull(p)) &&
+      // A new insert would undo the freeze, so it waits for Unfreeze.
+      !(isFrozen(p, s) && !isSend(t)),
+  );
+}
+
+export function addEffect(index: number, type: FxType) {
+  edit((p) => (p.sounds[index]!.effects = ordered([...p.sounds[index]!.effects, newEffect(type)])));
+}
+
+/** Shows the face of one of a sound's effects. */
+export function openFace(index: number, type: FxType) {
+  app.selected = index;
+  app.face = type;
+  app.screen = 'rack';
+}
 
 export function toggle() {
   if (app.transport.playing) {
@@ -183,6 +236,8 @@ export function undo() {
   while (previous && JSON.stringify(previous) === now) previous = history.undo();
   app.undoable = history.size > 0;
   if (!previous) return;
+  // The loop is where the mixer is working, not part of the mix, so it stays.
+  previous.loop = current().loop;
   app.project = previous;
   changed();
 }
@@ -248,22 +303,27 @@ function forgetHistory() {
   app.undoable = false;
 }
 
-async function loadAudio(project: Project) {
+/** True when the player kept its place (see Player.load). */
+async function loadAudio(project: Project): Promise<boolean> {
   const song = $state.snapshot(project) as Project;
   loaded = audioOf(song);
+  let kept = false;
   try {
-    await player.load(song);
+    kept = await player.load(song);
     hear();
   } catch (error) {
     app.problems.push(`playback is not available: ${(error as Error).message}`);
   }
   matcher.update(current);
+  return kept;
 }
 
 async function show(project: Project) {
   forgetHistory();
   matcher.stop();
-  app.screen = 'stage';
+  app.screen = 'session';
+  app.timeline = newTimeline();
+  app.face = null;
   app.selected = 0;
   app.recording = false;
   app.side = 'space';

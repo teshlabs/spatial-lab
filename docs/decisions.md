@@ -301,5 +301,25 @@ round in turn and can be changed.
 An effect keeps the setting not in use beside the one that is. It takes no part in comparing kept
 mixes or in naming a frozen render, since it is not heard.
 
+## The timeline
+It is one canvas that draws only what is on screen, from peaks: the highest sample in each 256, kept
+beside each recording as one byte and made during import (or the first time they are needed, for
+songs saved before). A recording is never read to draw it. Editing clips while the song plays swaps
+the clip list under the audio thread without resetting the engine; the old pieces play until the new
+ones arrive.
+
+The transport hangs over the middle of the ruler, so the ruler is 34 px tall to leave room to touch
+it.
+
+## The loop
+The loop is a stretch of the song, or all of it, saved with the song but outside Undo and snapshots,
+since it is where the mixer is working and not part of the mix. The sound falls and rises over 2 ms
+where the loop joins, so that the jump does not click. Export ignores it.
+
+## Tempo from the drums
+The rises in level of the sounds marked as drums are compared with themselves at each lag from 60 to
+180 beats a minute, leaning towards 110 to settle half and double tempo, then refined over 4 and 16
+beats. It is offered, never applied by itself. Without a tempo the grid and snap are in seconds.
+
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.

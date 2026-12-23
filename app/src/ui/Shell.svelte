@@ -1,18 +1,27 @@
 <script lang="ts">
   // What every screen of an open song shares: the navigation, the bar across the top with the
   // transport, and what is said when playback or the song needs attention.
+  import { RATE } from '../audio/engine.ts';
+  import { barAt } from '../session/view.ts';
   import { app, close, dearest, edit, freezeSound, length, player, record, SCREENS, seconds, toggle, undo } from '../state.svelte.ts';
   import Console from './Console.svelte';
   import Mark from './Mark.svelte';
   import Master from './Master.svelte';
+  import Loudness from './Loudness.svelte';
   import Rack from './Rack.svelte';
-  import Snapshots from './Snapshots.svelte';
+  import Session from './Session.svelte';
   import Stage from './Stage.svelte';
+  import TempoDialog from './TempoDialog.svelte';
   import Switch from './Switch.svelte';
   import Transport from './Transport.svelte';
   import { undoTap } from './undo-tap.ts';
 
-  const names = { stage: 'Stage', console: 'Console', rack: 'Rack' };
+  const names = { session: 'Session', stage: 'Stage', console: 'Console', rack: 'Rack' };
+
+  let timing = $state(false);
+
+  const tempo = $derived(app.project?.tempo);
+  const count = $derived(app.project?.sounds.length === 1 ? '1 object' : `${app.project?.sounds.length} objects`);
 
   const costly = $derived(app.level >= 3 && app.project ? dearest(app.project).slice(0, 2) : []);
 
@@ -26,7 +35,12 @@
     if (e.detail) (e.target as HTMLElement).closest('button')?.blur();
   }
 
-  /** Space plays, R records, Z undoes and 1 to 3 change screen. */
+  const loop = () => edit((p) => (p.loop.on = !p.loop.on));
+
+  /** The time, to a tenth of a second. */
+  const clock = (frames: number) => `${seconds(frames)}.${Math.floor((frames % RATE) / (RATE / 10))}`;
+
+  /** Space plays, R records, Z undoes, L loops and 1 to 4 change screen. */
   function keys(e: KeyboardEvent) {
     const at = e.target as HTMLElement;
     if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=range]), select, textarea, dialog')) return;
@@ -35,6 +49,7 @@
     if (e.key === ' ' && !at.closest('button, a')) toggle();
     else if (e.key === 'r') record();
     else if (e.key === 'z') undo();
+    else if (e.key === 'l') loop();
     else if (screen) app.screen = screen;
     else return;
     e.preventDefault();
@@ -51,10 +66,15 @@
         {#each SCREENS as screen}
           <button
             aria-current={app.screen === screen || (screen === 'console' && app.screen === 'master')}
-            onclick={() => (app.screen = screen)}
+            onclick={() => {
+              app.screen = screen;
+              app.face = null;
+            }}
           >
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              {#if screen === 'stage'}
+              {#if screen === 'session'}
+                <path d="M3 6h11M8 12h13M3 18h8" />
+              {:else if screen === 'stage'}
                 <circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="9" ry="3.5" /><circle cx="17" cy="8" r="2" fill="currentColor" />
               {:else if screen === 'console'}
                 <path d="M5 3v18M12 3v18M19 3v18" /><path d="M2 15h6M9 8h6M16 13h6" stroke-width="4" />
@@ -76,36 +96,48 @@
           value={app.project.name}
           onchange={(e) => edit((p) => (p.name = e.currentTarget.value.trim() || p.name))}
         />
-        <small>{app.project.sounds.length === 1 ? '1 sound' : `${app.project.sounds.length} sounds`}</small>
+        <small>{count}{app.project.key ? `, ${app.project.key}` : ''}</small>
       </div>
       <div class="clock">
-        <span class="time">{seconds(app.transport.frame)}</span>
-        <span class="of">of {seconds(length())}</span>
-        <i style:width="{140 * Math.min(1, app.transport.frame / Math.max(1, length()))}px"></i>
-        <input
-          type="range"
-          aria-label="Position"
-          min="0"
-          max={length()}
-          value={app.transport.frame}
-          oninput={(e) => {
-            app.transport.frame = Number(e.currentTarget.value);
-            player.seek(app.transport.frame);
-          }}
-        />
+        <div class="seek">
+          <span class="time">{clock(app.transport.frame)}</span>
+          <i style:width="{92 * Math.min(1, app.transport.frame / Math.max(1, length()))}px"></i>
+          <input
+            type="range"
+            aria-label="Position"
+            min="0"
+            max={length()}
+            value={app.transport.frame}
+            oninput={(e) => {
+              app.transport.frame = Number(e.currentTarget.value);
+              player.seek(app.transport.frame);
+            }}
+          />
+        </div>
+        <button class="tempo" aria-label="Tempo and key" onclick={() => (timing = true)}>
+          {#if tempo?.bpm}
+            <span>bar {barAt({ ...tempo, bpm: tempo.bpm }, app.transport.frame)}</span><span>{tempo.bpm} BPM</span>
+          {:else}
+            <span>of {seconds(length())}</span><span>Set tempo</span>
+          {/if}
+        </button>
       </div>
       <div class="centre"><Transport /></div>
       <button class="undo" aria-label="Undo" disabled={!app.undoable} onclick={undo}>Undo</button>
-      <Snapshots />
+      <button class="loop" aria-pressed={app.project.loop.on} onclick={loop}>Loop</button>
+      <Loudness />
       <Switch />
     </header>
 
     <main>
-      {#if app.screen === 'stage'}<Stage />
+      {#if app.screen === 'session'}<Session />
+      {:else if app.screen === 'stage'}<Stage />
       {:else if app.screen === 'console'}<Console />
       {:else if app.screen === 'rack'}<Rack />
       {:else}<Master />{/if}
     </main>
+
+    {#if timing}<TempoDialog onclose={() => (timing = false)} />{/if}
 
     <div class="warnings" role="status">
       {#if app.level > 0}
@@ -217,31 +249,30 @@
     pointer-events: none;
   }
   .clock {
-    position: relative;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
     box-sizing: border-box;
-    width: 156px;
+    width: 166px;
     height: 42px;
-    padding: 0 8px 4px;
     color: #ffc46b;
     background: #0f0b07;
     border-radius: 6px;
     box-shadow: inset 0 2px 4px #000;
   }
-  .clock:focus-within {
+  .seek {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    padding: 0 8px 4px;
+  }
+  .seek:focus-within {
     outline: 2px solid var(--amber);
   }
   .time {
-    font-size: 24px;
+    font-size: 23px;
     font-weight: 700;
   }
-  .of {
-    font-size: 13px;
-    color: #c9a05c;
-  }
-  .clock i {
+  .seek i {
     position: absolute;
     left: 8px;
     bottom: 5px;
@@ -249,14 +280,30 @@
     background: var(--amber);
     border-radius: 2px;
   }
-  /* The whole clock is the way to seek. */
-  .clock input {
+  /* The whole of the time is the way to seek. */
+  .seek input {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     opacity: 0;
     cursor: pointer;
+  }
+  .tempo {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    width: 64px;
+    height: 42px;
+    min-height: 0;
+    padding: 0 8px 0 0;
+    font-size: 13px;
+    line-height: 14px;
+    color: #c9a05c;
+    background: none;
+    border: 0;
+    box-shadow: none;
   }
   /* The transport hangs from the top at the middle of the screen. */
   .centre {

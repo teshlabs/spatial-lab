@@ -129,7 +129,7 @@ export default async function ({ page, size, shot }) {
   if (size.mouse) {
     await page.keyboard.press(' ');
     await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
-    await page.keyboard.press('1');
+    await page.keyboard.press('2');
     await page.getByTestId('space').waitFor();
     await page.keyboard.press('r');
     assert.equal(await page.getByRole('button', { name: 'Record' }).getAttribute('aria-pressed'), 'true');

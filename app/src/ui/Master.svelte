@@ -6,6 +6,7 @@
   import { NO_SPACE, SPACE_MODES, SPACE_NAMES, type SpaceMode } from '../make-space.ts';
   import { app, downloadDecisions, edit, exportSong, player, saveExport } from '../state.svelte.ts';
   import Knob from './Knob.svelte';
+  import Snapshots from './Snapshots.svelte';
 
   const seconds = (v: number) => `${v.toFixed(1)} s`;
   const room: [keyof typeof REVERB, Control][] = [
@@ -72,6 +73,7 @@
       <button onclick={() => (app.screen = 'console')}>Console</button>
       <h1>Master</h1>
       <span class="muted">{app.project.name}</span>
+      <Snapshots />
     </header>
   <section class="card" aria-label="Make space">
     <h3>Make space for speech</h3>

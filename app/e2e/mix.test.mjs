@@ -51,23 +51,28 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('button', { name: 'Space', exact: true }).nth(0).click();
   assert.equal(await page.getByTestId('transport').getAttribute('data-stalls'), '0');
 
-  // Snapshot A, change things, snapshot B, and go back and forth.
-  await page.getByRole('button', { name: 'Snapshot A, empty' }).click();
+  // Snapshot A, change things, snapshot B, and go back and forth. They are kept on Master.
+  const snapshot = async (name, options) => {
+    await screen(page, 'Master');
+    await page.getByRole('button', { name, exact: true }).click(options);
+    await screen(page, 'Console');
+  };
+  await snapshot('Snapshot A, empty');
   await page.getByLabel('Level of Vox').fill('-9');
   await page.getByRole('button', { name: 'Mute Keys' }).click();
   await page.getByLabel('Mode of Vox').selectOption('room');
-  await page.getByRole('button', { name: 'Snapshot B, empty' }).click();
+  await snapshot('Snapshot B, empty');
   await shot('mix');
-  await page.getByRole('button', { name: 'Snapshot A', exact: true }).click();
+  await snapshot('Snapshot A');
   let vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.deepEqual([vox.gainDb, vox.mode], [0, 'near']);
-  await page.getByRole('button', { name: 'Snapshot B', exact: true }).click();
+  await snapshot('Snapshot B');
   vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.deepEqual([vox.gainDb, vox.mode], [-9, 'room']);
 
   // Holding a letter replaces what it keeps.
   await page.getByRole('button', { name: 'Solo Vox' }).click();
-  await page.getByRole('button', { name: 'Snapshot A', exact: true }).click({ delay: 800 });
+  await snapshot('Snapshot A', { delay: 800 });
   assert.equal((await saved(page)).snapshots[0].sounds[1].solo, true, 'held');
 
   // Undo steps back: the replacement, then the solo.
