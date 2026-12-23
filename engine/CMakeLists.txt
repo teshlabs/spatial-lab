@@ -17,6 +17,16 @@ foreach(src ${tests})
   add_executable(${name} ${src})
   target_link_libraries(${name} PRIVATE engine)
   target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-  target_compile_definitions(${name} PRIVATE FILTER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/obr")
+  target_compile_definitions(${name} PRIVATE
+    FILTER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/obr"
+    HEAD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/sadie")
   add_test(NAME ${name} COMMAND ${name})
 endforeach()
+
+# Measures cost; see bench/bench.cpp.
+add_executable(bench bench/bench.cpp)
+target_link_libraries(bench PRIVATE engine)
+target_include_directories(bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(bench PRIVATE
+  FILTER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/obr"
+  HEAD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/sadie")

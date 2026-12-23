@@ -3,4 +3,5 @@ node_modules/
 app/dist/
 app/public/engine.wasm
 app/public/filters/
+app/public/heads/
 app/e2e/shots/

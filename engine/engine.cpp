@@ -18,6 +18,34 @@ int reflectionGap(float distance) {
   return int(0.001f * (25.f - 20.f * t) * kRate + 0.5f);
 }
 
+// The gain that makes pink noise through `taps` as loud to the ear as half its power, which is
+// what each ear gets of a dry sound in the middle. Loudness weighting from ITU-R BS.1770.
+float levelFor(const int16_t* taps, float scale) {
+  auto power = [](double b0, double b1, double b2, double a1, double a2, double w) {
+    const double c = std::cos(w), s = std::sin(w), c2 = std::cos(2 * w), s2 = std::sin(2 * w);
+    const double nr = b0 + b1 * c + b2 * c2, ni = -b1 * s - b2 * s2;
+    const double dr = 1 + a1 * c + a2 * c2, di = -a1 * s - a2 * s2;
+    return (nr * nr + ni * ni) / (dr * dr + di * di);
+  };
+  double flat = 0, through = 0;
+  constexpr int kSteps = 400;
+  // Equal steps in pitch give every octave the same weight, as in pink noise.
+  for (int i = 0; i < kSteps; ++i) {
+    const double w = 2 * 3.141592653589793 * 20.0 * std::pow(1000.0, (i + 0.5) / kSteps) / kRate;
+    const double k = power(1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241,
+                           0.73248077421585, w) *
+                     power(1, -2, 1, -1.99004745483398, 0.99007225036621, w);
+    double re = 0, im = 0;
+    for (int n = 0; n < Head::kTaps; ++n) {
+      re += double(taps[n]) * scale * std::cos(w * n);
+      im -= double(taps[n]) * scale * std::sin(w * n);
+    }
+    flat += k;
+    through += k * (re * re + im * im);
+  }
+  return float(std::sqrt(0.5 * flat / through));
+}
+
 }  // namespace
 
 Engine::Engine() {
@@ -43,11 +71,45 @@ void Engine::setFilters(const float* directLeft, const float* directRight,
   for (int ear = 0; ear < 2; ++ear)
     for (int c = 0; c < kField; ++c) {
       const float* d = direct[ear] + c * kDirectTaps;
-      direct_.setFilter(fft_, c, ear, d, kDirectTaps);
+      direct_.setFilter(fft_, int(Renderer::Field), c, ear, d, kDirectTaps);
       std::copy(ambient[ear] + c * kAmbientTaps, ambient[ear] + (c + 1) * kAmbientTaps, tail.begin());
       for (int i = 0; i < kDirectTaps; ++i) tail[i] -= kAmbientDirectGain * d[i];
-      room_.setFilter(fft_, c, ear, tail.data(), kAmbientTaps);
+      room_.setFilter(fft_, int(Renderer::Field), c, ear, tail.data(), kAmbientTaps);
+      // For the head filters the tail starts earlier and is already at its level.
+      for (float& v : tail) v *= kBinauralGain;
+      room_.setFilter(fft_, int(Renderer::Heads), c, ear, tail.data() + kTailLead, kAmbientTaps - kTailLead);
     }
+}
+
+void Engine::setHead(const float* directions, int count, const int16_t* taps, float scale, const float* field) {
+  head_.load(fft_, directions, count, taps, scale);
+  // The level is set from the filter for straight ahead, which both ears share.
+  int source = 0;
+  float closest = -2;
+  for (int i = 0; i < count; ++i)
+    if (directions[3 * i] > closest) {
+      closest = directions[3 * i];
+      source = i;
+    }
+  const float gain = levelFor(taps + size_t(source) * 2 * Head::kTaps, scale);
+  head_.scale(gain);
+  for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) {
+    const float az = SpeakerPanner::speakerAzimuth(i), el = SpeakerPanner::speakerElevation(i);
+    speakerDirection_[i] = head_.nearest(std::cos(az) * std::cos(el), std::sin(az) * std::cos(el), std::sin(el));
+  }
+  std::vector<float> block(kFieldHeadTaps);
+  for (int ear = 0; ear < 2; ++ear)
+    for (int c = 0; c < kField; ++c) {
+      for (int i = 0; i < kFieldHeadTaps; ++i) block[i] = gain * field[(size_t(ear) * kField + c) * kFieldHeadTaps + i];
+      direct_.setFilter(fft_, int(Renderer::Heads), c, ear, block.data(), kFieldHeadTaps);
+    }
+  reset();
+}
+
+void Engine::setRenderer(Renderer renderer) {
+  if (renderer == renderer_) return;
+  renderer_ = renderer;
+  reset();
 }
 
 void Engine::setSource(int index, int channels, const SourceParams& params) {
@@ -64,7 +126,16 @@ void Engine::removeSource(int index) {
   Source& s = sources_[index];
   s.active = false;
   s.pathCount = 0;
+  release(s);
   setEffects(index, nullptr, 0);
+}
+
+// Hands back the sound's voices.
+void Engine::release(Source& s) {
+  for (Point& p : s.points) {
+    if (p.voice >= 0) voices_.give(p.voice);
+    p = {};
+  }
 }
 
 void Engine::setEffects(int index, const FxSlot* slots, int count) {
@@ -129,6 +200,7 @@ void Engine::setPath(int index, const PathPoint* points, int count) {
 }
 
 void Engine::clear(Source& s) {
+  release(s);
   s.fresh = true;
   s.air[0] = s.air[1] = 0;
   s.now = {};
@@ -149,6 +221,9 @@ void Engine::reset() {
   }
   direct_.reset();
   room_.reset();
+  voices_.reset();
+  overflow_ = 0;
+  for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) speakerQuiet_[i] = Head::kParts + 1;
   limiter_.reset();
   dryDelay_[0].clear();
   dryDelay_[1].clear();
@@ -212,7 +287,7 @@ void Engine::render(Source& s, int index) {
   const float tailShare = shortFilters_ ? 0.f : 1.f;
 
   // Air: only past 5 m, fading in over the next metre so there is no step.
-  float signal[kVoices][kBlock] = {};
+  float signal[kPoints][kBlock] = {};
   const float cutoff = 20000.f * (5.f / std::max(distance, 5.f)) * (5.f / std::max(distance, 5.f));
   const float a = 1.f - std::exp(-2.f * kPi * cutoff / kRate);
   const float wet = std::min(1.f, std::max(0.f, distance - 5.f));
@@ -243,7 +318,12 @@ void Engine::render(Source& s, int index) {
   struct Aim {
     Gains gains = {};
     float azimuth = 0, fader = 0;
+    float at[kPoints] = {};   // each point's azimuth
   };
+  // With a head, a freely placed point has a voice of its own, and a speaker layout is heard as
+  // fixed voices where its speakers stand.
+  const bool own = heads() && layout_ == Layout::Free;
+  const bool speakers = heads() && layout_ != Layout::Free;
   auto aimFor = [&](float amount) {
     Aim aim;
     Gains& to = aim.gains;
@@ -264,13 +344,20 @@ void Engine::render(Source& s, int index) {
     aim.azimuth = azimuth;
     aim.fader = gain;
 
-    auto place = [&](int voice, float offset, float directGain, float roomGain) {
+    auto place = [&](int point, float offset, float directGain, float roomGain) {
       float g[kField];
       panner_.encode(layout_, azimuth + offset, elevation, g);
+      const bool voiced = own && !s.points[point].field;
       for (int h = 0; h < kField; ++h) {
-        to.direct[voice][h] = g[h] * directGain;
-        to.room[voice][h] = g[h] * roomGain;
+        to.direct[point][h] = voiced || speakers ? 0.f : g[h] * directGain;
+        to.room[point][h] = g[h] * roomGain;
       }
+      to.head[point] = voiced ? directGain : 0.f;
+      if (speakers) {
+        panner_.speakers(layout_, azimuth + offset, elevation, to.speaker[point]);
+        for (float& share : to.speaker[point]) share *= directGain;
+      }
+      aim.at[point] = azimuth + offset;
     };
     const float side = std::sin(azimuth) * std::cos(elevation);   // +1 hard left, -1 hard right
     if (stereo) {
@@ -292,7 +379,25 @@ void Engine::render(Source& s, int index) {
     to.reflection = roomLevel * (roomMix + wideMix) * kReflectionLevel;
     return aim;
   };
-  const Aim now = aimFor(speaking);
+  Aim now = aimFor(speaking);
+  // A point that starts to sound takes a voice. When none is free it joins the field, and stays
+  // there until it has been silent.
+  bool refused = false;
+  for (int i = 0; i < kPoints; ++i) {
+    Point& point = s.points[i];
+    const bool sounding = now.gains.head[i] != 0;
+    if (own && sounding && point.voice < 0) {
+      point.voice = voices_.take();
+      if (point.voice < 0) point.field = refused = true;
+    }
+    if (point.field) {
+      const bool silent = now.gains.head[i] == 0 &&
+                          std::all_of(now.gains.direct[i], now.gains.direct[i] + kField, [](float v) { return v == 0; }) &&
+                          std::all_of(s.now.direct[i], s.now.direct[i] + kField, [](float v) { return v == 0; });
+      if (silent) point.field = false;
+    }
+  }
+  if (refused) now = aimFor(speaking);
   const Gains& to = now.gains;
   // A render starts as playback does, from silence, where nobody has spoken yet.
   const bool starting = jump && resetPending_;
@@ -311,10 +416,20 @@ void Engine::render(Source& s, int index) {
       }
   }
 
-  for (int v = 0; v < kVoices; ++v) {
-    // Voices that are silent now and were silent before have no signal written and are skipped.
+  for (int v = 0; v < kPoints; ++v) {
+    // Points that are silent now and were silent before have no signal written and are skipped.
     addField(signal[v], s.now.direct[v], to.direct[v], directBus_);
     addField(signal[v], s.now.room[v], to.room[v], roomBus_);
+    renderVoice(s.points[v], signal[v], s.now.head[v], to.head[v], now.at[v], elevation);
+    s.now.head[v] = to.head[v];
+    for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) {
+      float& level = s.now.speaker[v][k];
+      const float target = to.speaker[v][k];
+      if (level == 0 && target == 0) continue;
+      speakerFed_[k] = true;
+      addGlide(signal[v], level, target, speakerBus_[k]);
+    }
+    overflow_ += s.points[v].field;
   }
   for (int c = 0; c < s.channels; ++c)
     for (int ear = 0; ear < 2; ++ear) addGlide(signal[c], s.now.dry[c][ear], to.dry[c][ear], dryBus_[ear]);
@@ -349,6 +464,47 @@ void Engine::render(Source& s, int index) {
   s.now.reflection = to.reflection;
   sends(s, signal, now.azimuth, elevation, now.fader, starting ? before.fader : -1);
   s.fresh = false;
+}
+
+// Feeds a point's voice with its sound at a level gliding across the block. A voice that has
+// fallen silent is fed until its filters have emptied, and then handed back.
+void Engine::renderVoice(Point& point, const float* signal, float now, float target, float azimuth,
+                         float elevation) {
+  if (point.voice < 0) return;
+  if (now == 0 && target == 0) {
+    if (++point.quiet > Head::kParts) {
+      voices_.give(point.voice);
+      point.voice = -1;
+      return;
+    }
+  } else {
+    point.quiet = 0;
+  }
+  float in[kBlock];
+  const float step = (target - now) / kBlock;
+  for (int i = 0; i < kBlock; ++i) in[i] = signal[i] * (now + step * float(i + 1));
+  // A silent voice stays where it was: its last direction is still ringing.
+  if (target != 0 && (azimuth != point.azimuth || elevation != point.elevation)) {
+    point.azimuth = azimuth;
+    point.elevation = elevation;
+    point.direction = head_.nearest(std::cos(azimuth) * std::cos(elevation),
+                                    std::sin(azimuth) * std::cos(elevation), std::sin(elevation));
+  }
+  voices_.add(fft_, head_, point.voice, in, point.direction);
+}
+
+// Feeds the voices of the virtual speakers with what the sounds gave them.
+void Engine::renderSpeakers() {
+  for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) {
+    if (speakerFed_[k]) {
+      if (speakerQuiet_[k] > Head::kParts) voices_.silence(VoicePool::fixed(k));
+      speakerQuiet_[k] = 0;
+    } else if (speakerQuiet_[k] <= Head::kParts) {
+      ++speakerQuiet_[k];
+    }
+    if (speakerQuiet_[k] <= Head::kParts)
+      voices_.add(fft_, head_, VoicePool::fixed(k), speakerBus_[k], speakerDirection_[k]);
+  }
 }
 
 // The delay and reverb sends, taken after the inserts and the fader.
@@ -422,6 +578,10 @@ void Engine::process(float* left, float* right) {
   std::fill(reverbBus_, reverbBus_ + kBlock, 0.f);
 
   align_ = saturating();
+  voices_.begin();
+  overflow_ = 0;
+  std::fill(&speakerBus_[0][0], &speakerBus_[0][0] + SpeakerPanner::kSpeakers * kBlock, 0.f);
+  std::fill(speakerFed_, speakerFed_ + SpeakerPanner::kSpeakers, false);
   // The voice is listened to before anything is rendered, so the music answers in the same block.
   if (space_.mode != Space::Off && space_.voice >= 0 && space_.voice < kMaxSources && sources_[space_.voice].active) {
     const Source& voice = sources_[space_.voice];
@@ -433,19 +593,23 @@ void Engine::process(float* left, float* right) {
     if (sources_[i].active) render(sources_[i], i);
   resetPending_ = false;
   runReverb();
+  if (heads()) renderSpeakers();
 
+  const int bank = int(heads() ? Renderer::Heads : Renderer::Field);
   float spectrum[2][2 * kPadded] = {};
-  if (convolve(direct_, fft_, directBus_, quietDirect_)) direct_.accumulate(spectrum);
-  if (convolve(room_, fft_, roomBus_, quietRoom_)) room_.accumulate(spectrum);
+  if (convolve(direct_, fft_, directBus_, quietDirect_)) direct_.accumulate(bank, spectrum);
+  if (convolve(room_, fft_, roomBus_, quietRoom_)) room_.accumulate(bank, spectrum);
+  float filtered[2][kBlock];
+  voices_.finish(fft_, spectrum, filtered[0], filtered[1]);
+  // The head's filters are stored at their level; the field's are raised here.
+  const float level = heads() ? 1.f : kBinauralGain;
+  const int delay = heads() ? kDryDelay : kFieldDryDelay;
   float* out[2] = {left, right};
-  for (int ear = 0; ear < 2; ++ear) {
-    float time[kFftSize];
-    fft_.inverse(spectrum[ear], spectrum[ear] + kPadded, time);
+  for (int ear = 0; ear < 2; ++ear)
     for (int i = 0; i < kBlock; ++i) {
       dryDelay_[ear].push(dryBus_[ear][i]);
-      out[ear][i] = dryDelay_[ear].read(kDryDelay) + kBinauralGain * time[kBlock + i];
+      out[ear][i] = dryDelay_[ear].read(delay) + level * filtered[ear][i];
     }
-  }
   if (push_ != 1 || pushNow_ != 1) {
     const float step = (push_ - pushNow_) / kBlock;
     for (int i = 0; i < kBlock; ++i) {

@@ -12,10 +12,16 @@
 #include "effects/reverb/room_reverb.h"
 #include "space/convolver.h"
 #include "space/encode.h"
+#include "space/head.h"
 #include "space/layout.h"
 #include "space/path.h"
+#include "space/voices.h"
 
 enum class Mode { Dry, Near, Room, Wide };
+
+// Heads: every sound goes through the head's own filters for where it is. Field: the earlier
+// renderer, which mixes everything into the field first. It is kept to be compared with.
+enum class Renderer { Heads, Field };
 
 struct SourceParams {
   float azimuth = 0;     // radians, positive is left
@@ -27,31 +33,49 @@ struct SourceParams {
   bool lockLevel = false;
 };
 
-// The whole mix: every sound goes into one shared 16-channel field (or the dry stereo path),
-// and the field is filtered to two ears once. process() never allocates.
+// The whole mix. The direct sound of each object goes through its own pair of head filters, or
+// straight to the ears when dry; reflections, echoes and reverb go into one shared 16-channel
+// field that is filtered to two ears once. process() never allocates.
 //
 // The host fills input(i, ch) for each sound, then calls process().
 class Engine {
  public:
-  // 32 sounds and the stereo mix they are compared with.
-  static constexpr int kMaxSources = 33;
+  // 48 sounds and the stereo mix they are compared with.
+  static constexpr int kMaxSources = 49;
   static constexpr int kDirectTaps = 256;
   static constexpr int kMaxPathPoints = 256;
   static constexpr int kMaxDelays = 8;       // sounds that can have the spatial delay at once
   static constexpr int kAmbientTaps = 8192;
-  static constexpr int kDryDelay = 104;   // where the front filter peaks, so both paths line up
+  // Where the front filters peak, so that the dry path lines up with the filtered one.
+  static constexpr int kDryDelay = 8;
+  static constexpr int kFieldDryDelay = 104;
+  // The room tail holds no sound for this long, which is dropped to start it with the head filters.
+  static constexpr int kTailLead = kFieldDryDelay - kDryDelay;
+  static constexpr int kFieldHeadTaps = 256;
   // The ambient filters are the direct filters turned down by 0.2 dB plus a room tail.
   // Splitting them lets distance turn the direct sound down faster than the room.
   static constexpr float kAmbientDirectGain = 0.977243f;
-  // Brings a sound in front to the same loudness through the head filters as on the dry
+  // Brings a sound in front to the same loudness through the field's filters as on the dry
   // path (K-weighted pink noise).
   static constexpr float kBinauralGain = 1.059254f;   // +0.5 dB
 
   Engine();
 
-  // Each argument holds 16 channels one after another, in ACN order. Not for the audio thread.
+  // The field's direct and room filters. Each argument holds 16 channels one after another, in
+  // ACN order. Not for the audio thread.
   void setFilters(const float* directLeft, const float* directRight,
                   const float* ambientLeft, const float* ambientRight);
+
+  // The head the sounds are heard with, as third_party/sadie holds it: the measured directions,
+  // their filters, and the filters from the field made from them ([ear][16 channels][256]). The
+  // level is set here so that a sound ahead is as loud as on the dry path. Not for the audio thread.
+  void setHead(const float* directions, int count, const int16_t* taps, float scale, const float* field);
+
+  // Switching clears all tails.
+  void setRenderer(Renderer renderer);
+
+  // How many points are going through the field because every voice is taken.
+  int overflow() const { return overflow_; }
 
   void setSource(int index, int channels, const SourceParams& params);
   void removeSource(int index);
@@ -98,13 +122,24 @@ class Engine {
 
  private:
   // Channels of the sound itself, then two decorrelated copies used to widen a mono sound.
-  static constexpr int kVoices = 4;
+  static constexpr int kPoints = 4;
 
   struct Gains {
-    float direct[kVoices][kField];
-    float room[kVoices][kField];
-    float dry[2][2];          // [channel][ear]
+    float direct[kPoints][kField];   // into the field
+    float room[kPoints][kField];
+    float head[kPoints];             // into the point's own voice
+    float speaker[kPoints][SpeakerPanner::kSpeakers];   // into the virtual speakers' voices
+    float dry[2][2];                 // [channel][ear]
     float reflection;
+  };
+
+  // Where one of a sound's points is heard from.
+  struct Point {
+    int voice = -1;           // its voice in the pool, or -1
+    bool field = false;       // the pool was full, so it goes through the field
+    int quiet = 0;            // blocks of silence fed to the voice since it last sounded
+    int direction = 0;
+    float azimuth = 1e9f, elevation = 0;   // what `direction` was found for
   };
 
   struct Source {
@@ -116,6 +151,7 @@ class Engine {
     float mix[4] = {0, 1, 0, 0};
     float air[2] = {0, 0};
     Gains now = {};
+    Point points[kPoints];
     Allpass decor[2][3];
     DelayLine<2048> reflections;
     int reflectionDelay = 0;
@@ -131,6 +167,10 @@ class Engine {
   };
 
   void clear(Source& source);
+  void release(Source& source);
+  bool heads() const { return renderer_ == Renderer::Heads && head_.loaded(); }
+  void renderSpeakers();
+  void renderVoice(Point& point, const float* signal, float now, float target, float azimuth, float elevation);
   bool saturating() const;
   void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation, float fader,
              float startFader);
@@ -144,6 +184,15 @@ class Engine {
   RealFft fft_;
   FieldConvolver direct_{kDirectTaps};
   FieldConvolver room_{kAmbientTaps};
+  Head head_;
+  VoicePool voices_;
+  Renderer renderer_ = Renderer::Heads;
+  int overflow_ = 0;
+  // A speaker layout heard through the head: what each speaker plays this block.
+  float speakerBus_[SpeakerPanner::kSpeakers][kBlock] = {};
+  bool speakerFed_[SpeakerPanner::kSpeakers] = {};
+  int speakerQuiet_[SpeakerPanner::kSpeakers] = {};
+  int speakerDirection_[SpeakerPanner::kSpeakers] = {};
   Limiter limiter_;
   SpeakerPanner panner_;
   Layout layout_ = Layout::Free;

@@ -21,10 +21,31 @@ class SpeakerPanner {
     }
   }
 
+  // The virtual speakers of all the layouts together.
+  static constexpr int kSpeakers = 13;
+  static float speakerAzimuth(int i) { return point(i).azimuth * kPi / 180; }
+  static float speakerElevation(int i) { return point(i).elevation * kPi / 180; }
+
   // The 16 field gains for a sound at this direction (radians) in this layout.
   void encode(Layout layout, float azimuth, float elevation, float out[16]) const {
     if (layout == Layout::Free) return encode3(azimuth, elevation, out);
     float share[kPoints] = {};
+    shares(layout, azimuth, elevation, share);
+    for (int h = 0; h < 16; ++h) out[h] = 0;
+    for (int i = 0; i < kPoints; ++i)
+      if (share[i] != 0)
+        for (int h = 0; h < 16; ++h) out[h] += share[i] * field_[i][h];
+  }
+
+  // How much of a sound at this direction each speaker of the layout plays.
+  void speakers(Layout layout, float azimuth, float elevation, float out[kSpeakers]) const {
+    float share[kPoints] = {};
+    shares(layout, azimuth, elevation, share);
+    for (int i = 0; i < kSpeakers; ++i) out[i] = share[i];
+  }
+
+ private:
+  void shares(Layout layout, float azimuth, float elevation, float share[]) const {
     if (layout == Layout::Immersive714) {
       pan3d(azimuth, std::max(0.f, elevation), share);
     } else {
@@ -33,13 +54,8 @@ class SpeakerPanner {
       pan2d(layout == Layout::Surround51 ? round51 : round71, layout == Layout::Surround51 ? 5 : 7,
             azimuth, share);
     }
-    for (int h = 0; h < 16; ++h) out[h] = 0;
-    for (int i = 0; i < kPoints; ++i)
-      if (share[i] != 0)
-        for (int h = 0; h < 16; ++h) out[h] += share[i] * field_[i][h];
   }
 
- private:
   struct Point { float azimuth, elevation; };
   // 0-6: the 7.1 ring anticlockwise from the centre. 7, 8: the 5.1 surrounds.
   // 9-12: the height speakers. 13: a point overhead with no speaker.

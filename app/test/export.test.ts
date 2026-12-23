@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK, type Chunk } from '../src/audio/chunks.ts';
 import { BLOCK, Engine, RATE } from '../src/audio/engine.ts';
-import { filterFiles, parseFilter, type FilterSet } from '../src/audio/filters.ts';
+import { readFilters } from '../src/audio/filters.ts';
 import type { ReaderToWorklet, ToWorklet, WorkletToReader } from '../src/audio/messages.ts';
 import { decodeChannel, readWavHeader } from '../src/audio/wav.ts';
 import { newEffect } from '../src/effects.ts';
@@ -13,9 +13,7 @@ import { pack } from '../src/motion.ts';
 import { newSound, render, songFrames, tracks, upgrade, type Project } from '../src/project.ts';
 
 const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.meta.url));
-const filters = Object.fromEntries(
-  Object.entries(filterFiles).map(([key, f]) => [key, parseFilter(new Uint8Array(file(`filters/${f.name}`)).buffer, f.taps)]),
-) as unknown as FilterSet;
+const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
 const wasm = new Uint8Array(file('engine.wasm')).buffer;
 
 /** Loads worklet.ts with stand-ins for the audio thread's globals. */

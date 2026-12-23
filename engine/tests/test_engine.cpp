@@ -16,14 +16,21 @@ void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 static const Filters filters;
+static const HeadData head("D1");
 static constexpr int kLate = Limiter::kLatency;
+// Set for the runs with the head filters; the field renderer is what is left without a head.
+static bool withHead = false;
 
 static std::unique_ptr<Engine> makeEngine() {
   auto e = std::make_unique<Engine>();
   e->setFilters(filters.directL.data(), filters.directR.data(),
                 filters.ambientL.data(), filters.ambientR.data());
+  if (withHead)
+    e->setHead(head.directions.data(), head.count, head.taps.data(), head.scale, head.field.data());
   return e;
 }
+
+static int dryDelay() { return withHead ? Engine::kDryDelay : Engine::kFieldDryDelay; }
 
 struct Ears { std::vector<float> l, r; };
 
@@ -218,9 +225,9 @@ static void alignment(Engine& e) {
     return int(std::max_element(x.begin(), x.end(), [](float a, float b) { return std::fabs(a) < std::fabs(b); }) - x.begin());
   };
   const Ears dry = render(e, click(), at(0, 0, Mode::Dry), 1024);
-  const Ears head = render(e, click(), at(0, 0, Mode::Near), 1024);
-  near("dry click arrives at", peak(dry.l), Engine::kDryDelay + kLate, 0);
-  near("head-filtered click peaks at the same sample", peak(head.l), peak(dry.l), 0);
+  const Ears filtered = render(e, click(), at(0, 0, Mode::Near), 1024);
+  near("dry click arrives at", peak(dry.l), dryDelay() + kLate, 0);
+  near("head-filtered click peaks at the same sample", peak(filtered.l), peak(dry.l), withHead ? 2 : 0);
   near("dry centre level in each ear", dry.l[peak(dry.l)], 0.5 * std::sqrt(0.5), 1e-6);
 
   const auto x = pink(32768, 0.02f);
@@ -408,20 +415,29 @@ static void repeatable(Engine& e) {
          "the same settings give the same samples after a reset");
 }
 
+static void behaviour(Engine& e) {
+  alignment(e);
+  glide(e);
+  distance(e);
+  noAllocation(e);
+  shortFiltersHaveNoTail(e);
+  shortFiltersComeBackClean(e);
+  idleFiltersResume(e);
+  badSettings(e);
+  paths(e);
+  layouts(e);
+  repeatable(e);
+}
+
 int main() {
-  auto engine = makeEngine();
-  matchesReference(*engine);
-  directions(*engine);
-  alignment(*engine);
-  glide(*engine);
-  distance(*engine);
-  noAllocation(*engine);
-  shortFiltersHaveNoTail(*engine);
-  shortFiltersComeBackClean(*engine);
-  idleFiltersResume(*engine);
-  badSettings(*engine);
-  paths(*engine);
-  layouts(*engine);
-  repeatable(*engine);
+  std::printf("field renderer\n");
+  auto field = makeEngine();
+  matchesReference(*field);
+  directions(*field);
+  behaviour(*field);
+  std::printf("head filters\n");
+  withHead = true;
+  auto heads = makeEngine();
+  behaviour(*heads);
   return result();
 }

@@ -36,3 +36,37 @@ struct Filters {
   std::vector<float> ambientL = loadFilter("3oa_ambient_l.wav", 8192);
   std::vector<float> ambientR = loadFilter("3oa_ambient_r.wav", 8192);
 };
+
+// The files of third_party/sadie for one head.
+struct HeadData {
+  std::vector<float> directions = load<float>("directions.f32");
+  std::vector<int16_t> taps;
+  std::vector<float> field;
+  float scale = 0;
+  int count = int(directions.size() / 3);
+
+  explicit HeadData(const std::string& name)
+      : taps(load<int16_t>("head-" + name + ".s16")), field(load<float>("field-" + name + ".f32")) {
+    std::FILE* file = std::fopen((std::string(HEAD_DIR) + "/heads.json").c_str(), "rb");
+    std::string text;
+    for (int c; file && (c = std::fgetc(file)) != EOF;) text += char(c);
+    if (file) std::fclose(file);
+    const size_t head = text.find("\"" + name + "\"");
+    const size_t at = head == std::string::npos ? head : text.find("\"scale\":", head);
+    if (at == std::string::npos) { std::printf("no scale for %s\n", name.c_str()); std::exit(1); }
+    scale = std::strtof(text.c_str() + at + 8, nullptr);
+  }
+
+  template <typename T>
+  static std::vector<T> load(const std::string& name) {
+    std::FILE* file = std::fopen((std::string(HEAD_DIR) + "/" + name).c_str(), "rb");
+    if (!file) { std::printf("cannot open %s\n", name.c_str()); std::exit(1); }
+    std::vector<T> out;
+    T value;
+    while (std::fread(&value, sizeof value, 1, file) == 1) out.push_back(value);
+    std::fclose(file);
+    return out;
+  }
+};
+
+inline const char* const kHeadNames[4] = {"D1", "H5", "H6", "H8"};

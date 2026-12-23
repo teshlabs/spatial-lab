@@ -3,16 +3,14 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK, type Chunk } from '../src/audio/chunks.ts';
 import { Engine, RATE, type SourceSettings } from '../src/audio/engine.ts';
-import { filterFiles, parseFilter, type FilterSet } from '../src/audio/filters.ts';
+import { readFilters } from '../src/audio/filters.ts';
 import { MASTER, REVERB } from '../src/effects.ts';
 import { NO_SPACE, spaceSettings } from '../src/make-space.ts';
 import { measure, spread, trims } from '../src/match/loudness.ts';
 import type { Render } from '../src/project.ts';
 
 const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.meta.url));
-const filters = Object.fromEntries(
-  Object.entries(filterFiles).map(([key, f]) => [key, parseFilter(new Uint8Array(file(`filters/${f.name}`)).buffer, f.taps)]),
-) as unknown as FilterSet;
+const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
 const module = new WebAssembly.Module(file('engine.wasm'));
 
 test('pieces cover the song, far apart first', () => {

@@ -8,8 +8,8 @@ int main() {
   RealFft fft;
   auto convolver = std::make_unique<FieldConvolver>(8192);
   for (int c = 0; c < kField; ++c) {
-    convolver->setFilter(fft, c, 0, &f.ambientL[size_t(c) * 8192], 8192);
-    convolver->setFilter(fft, c, 1, &f.ambientR[size_t(c) * 8192], 8192);
+    convolver->setFilter(fft, 0, c, 0, &f.ambientL[size_t(c) * 8192], 8192);
+    convolver->setFilter(fft, 0, c, 1, &f.ambientR[size_t(c) * 8192], 8192);
   }
   // Noise in all 16 channels for longer than the filter, so every partition is used.
   const int blocks = 100, n = blocks * kBlock;
@@ -24,7 +24,7 @@ int main() {
       for (int i = 0; i < kBlock; ++i) field[c][i] = in[size_t(c) * n + b * kBlock + i];
     convolver->push(fft, field);
     float spectrum[2][2 * kPadded] = {};
-    convolver->accumulate(spectrum);
+    convolver->accumulate(0, spectrum);
     for (int ear = 0; ear < 2; ++ear) {
       float time[kFftSize];
       fft.inverse(spectrum[ear], spectrum[ear] + kPadded, time);

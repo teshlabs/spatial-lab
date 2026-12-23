@@ -2,21 +2,19 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BLOCK, Engine } from '../src/audio/engine.ts';
-import { filterFiles, parseFilter, type FilterSet } from '../src/audio/filters.ts';
+import { BLOCK, Engine, type Renderer } from '../src/audio/engine.ts';
+import { readFilters } from '../src/audio/filters.ts';
 
 const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.meta.url));
-const buffer = (path: string) => new Uint8Array(file(path)).buffer;
-const filters = Object.fromEntries(
-  Object.entries(filterFiles).map(([key, f]) => [key, parseFilter(buffer(`filters/${f.name}`), f.taps)]),
-) as unknown as FilterSet;
+const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
 const module = new WebAssembly.Module(file('engine.wasm'));
 
 const LIMITER_DELAY = 263;
-const BINAURAL_GAIN = 1.059254;
+const FIELD_GAIN = 1.059254;
 
-function render(azimuth: number, input: Float32Array) {
+function render(renderer: Renderer, azimuth: number, input: Float32Array) {
   const engine = new Engine(module, filters);
+  engine.setRenderer(renderer);
   engine.setSource(0, 1, {
     azimuth, elevation: 0, distance: 1, width: 0, gain: 1, mode: 'near', lockLevel: false,
   });
@@ -31,30 +29,63 @@ function render(azimuth: number, input: Float32Array) {
   return { left, right };
 }
 
-test('a source on the left matches plain convolution with the left-ear filters', () => {
-  const input = new Float32Array(64 * BLOCK);
+function noise(frames: number) {
+  const x = new Float32Array(frames);
   let state = 1;
-  for (let i = 0; i < input.length; i++) {
+  for (let i = 0; i < frames; i++) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    input[i] = 0.02 * ((state >>> 8) / 8388608 - 1);
+    x[i] = 0.02 * ((state >>> 8) / 8388608 - 1);
   }
-  const out = render(90, input);
+  return x;
+}
+
+/** How far `got` is from `input` through `taps`, in dB, with the one level that fits best. */
+function errorAgainst(got: Float32Array, input: Float32Array, taps: ArrayLike<number>) {
+  const want: number[] = [];
+  const at: number[] = [];
+  for (let i = 0; i + LIMITER_DELAY < input.length; i += 3) {
+    let sum = 0;
+    for (let k = 0; k < 256 && k <= i; k++) sum += taps[k]! * input[i - k]!;
+    want.push(sum);
+    at.push(got[i + LIMITER_DELAY]!);
+  }
+  const gain = at.reduce((s, v, i) => s + v * want[i]!, 0) / want.reduce((s, v) => s + v * v, 0);
+  const error = at.reduce((s, v, i) => s + (v - gain * want[i]!) ** 2, 0);
+  const signal = want.reduce((s, v) => s + (gain * v) ** 2, 0);
+  return { db: 10 * Math.log10(error / signal), gain };
+}
+
+const energy = (x: Float32Array) => x.reduce((sum, v) => sum + v * v, 0);
+
+test('the field renderer matches plain convolution with its filters', () => {
+  const input = noise(64 * BLOCK);
+  const out = render('field', 90, input);
   // At 90 degrees only these channels are not zero: W, Y, and the even terms in y.
   const gains = [1, 1, 0, 0, 0, 0, -0.5, 0, -Math.sqrt(3) / 2, -Math.sqrt(5 / 8), 0, -Math.sqrt(3 / 8), 0, 0, 0, 0];
   for (const [ear, taps] of [[out.left, filters.directLeft], [out.right, filters.directRight]] as const) {
-    let error = 0;
-    let signal = 0;
-    for (let i = 0; i + LIMITER_DELAY < input.length; i += 3) {
-      let want = 0;
-      for (let c = 0; c < 16; c++) {
-        for (let k = 0; k < 256 && k <= i; k++) want += gains[c]! * taps[c * 256 + k]! * input[i - k]!;
-      }
-      want *= BINAURAL_GAIN;
-      error += (ear[i + LIMITER_DELAY]! - want) ** 2;
-      signal += want ** 2;
-    }
-    assert.ok(10 * Math.log10(error / signal) < -100, `error ${10 * Math.log10(error / signal)} dB`);
+    const sum = Float64Array.from({ length: 256 }, (_, k) => gains.reduce((s, g, c) => s + g * taps[c * 256 + k]!, 0));
+    const { db, gain } = errorAgainst(ear, input, sum);
+    assert.ok(db < -100, `error ${db} dB`);
+    assert.ok(Math.abs(gain - FIELD_GAIN) < 1e-4, `level ${gain}`);
   }
-  const energy = (x: Float32Array) => x.reduce((sum, v) => sum + v * v, 0);
+  assert.ok(energy(out.left) > 10 * energy(out.right));
+});
+
+test('a source on the left is heard through the measured filters for the left', () => {
+  const { directions, taps, scale } = filters.head;
+  let left = 0;
+  for (let d = 1; d < directions.length / 3; d++) {
+    if (directions[d * 3 + 1]! > directions[left * 3 + 1]!) left = d;
+  }
+  const input = noise(64 * BLOCK);
+  const out = render('heads', 90, input);
+  const gains: number[] = [];
+  for (const [ear, got] of [out.left, out.right].entries()) {
+    const pair = Array.from(taps.subarray((left * 2 + ear) * 256, (left * 2 + ear + 1) * 256), (v) => v * scale);
+    const { db, gain } = errorAgainst(got, input, pair);
+    assert.ok(db < -100, `error ${db} dB`);
+    gains.push(gain);
+  }
+  assert.ok(Math.abs(gains[0]! / gains[1]! - 1) < 1e-4, 'both ears at one level');
   assert.ok(energy(out.left) > 10 * energy(out.right));
 });

@@ -31,6 +31,16 @@ void SL_EXPORT(sl_set_filters)(const float* directLeft, const float* directRight
   engine->setFilters(directLeft, directRight, ambientLeft, ambientRight);
 }
 
+void SL_EXPORT(sl_set_head)(const float* directions, int count, const int16_t* taps, float scale,
+                            const float* field) {
+  engine->setHead(directions, count, taps, scale, field);
+}
+// 0 is the head filters and 1 the earlier field renderer.
+void SL_EXPORT(sl_set_renderer)(int renderer) {
+  if (renderer == 0 || renderer == 1) engine->setRenderer(static_cast<Renderer>(renderer));
+}
+int SL_EXPORT(sl_overflow)() { return engine->overflow(); }
+
 float* SL_EXPORT(sl_input)(int index, int channel) { return engine->input(index, channel); }
 float* SL_EXPORT(sl_output)(int ear) { return output[ear]; }
 

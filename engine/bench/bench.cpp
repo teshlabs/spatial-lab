@@ -1,0 +1,90 @@
+// What the engine costs, as the share of the 2.667 ms a block lasts. Figures from a shared build
+// machine compare one change with another; they do not say what a phone will do.
+//
+// Usage: bench [blocks per scene]
+#include <algorithm>
+#include <chrono>
+#include <memory>
+#include <string>
+#include <vector>
+#include "../engine.h"
+#include "../tests/filters.h"
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+struct Scene {
+  const char* name;
+  int sounds, channels;
+  bool moving, inserts, reverb;
+  Renderer renderer;
+};
+
+FxSlot slot(Fx type, std::initializer_list<float> p) {
+  FxSlot s;
+  s.type = int(type);
+  std::copy(p.begin(), p.end(), s.p);
+  return s;
+}
+
+void run(const Scene& scene, const Filters& filters, const HeadData& head, int blocks) {
+  auto engine = std::make_unique<Engine>();
+  engine->setFilters(filters.directL.data(), filters.directR.data(), filters.ambientL.data(), filters.ambientR.data());
+  engine->setHead(head.directions.data(), head.count, head.taps.data(), head.scale, head.field.data());
+  engine->setRenderer(scene.renderer);
+  std::vector<FxSlot> slots;
+  if (scene.inserts)
+    slots = {slot(Fx::Eq, {3, -2, 2, 0, 200, 1, 1000, 0, 4000, 1}), slot(Fx::Compressor, {-30, 4, 0.5f, 1, 2, 3, 6}),
+             slot(Fx::Saturator, {12, 1, 0})};
+  if (scene.reverb) slots.push_back(slot(Fx::Reverb, {-18}));
+  for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
+
+  Noise noise;
+  std::vector<float> signal(48000);
+  for (float& v : signal) v = 0.01f * noise.next();
+  std::vector<double> times(static_cast<size_t>(blocks));
+  float left[kBlock], right[kBlock];
+  for (int b = -200; b < blocks; ++b) {
+    for (int i = 0; i < scene.sounds; ++i)
+      for (int c = 0; c < scene.channels; ++c)
+        std::copy_n(&signal[size_t((b + 200) * kBlock + i * 977 + c * 331) % (48000 - kBlock)], kBlock,
+                    engine->input(i, c));
+    const auto from = Clock::now();
+    for (int i = 0; i < scene.sounds; ++i) {
+      SourceParams p;
+      p.azimuth = std::remainder(float(i) * 0.7f + (scene.moving ? float(b) * 0.01f : 0.f), 2 * kPi);
+      p.elevation = 0.5f * std::sin(float(i));
+      p.distance = 1.5f;
+      p.width = 1.f;
+      p.mode = Mode::Room;
+      engine->setSource(i, scene.channels, p);
+    }
+    engine->process(left, right);
+    if (b >= 0) times[size_t(b)] = std::chrono::duration<double, std::micro>(Clock::now() - from).count();
+  }
+  double total = 0;
+  for (double t : times) total += t;
+  std::sort(times.begin(), times.end());
+  const double block = 1e6 * kBlock / 48000;
+  std::printf("%-40s average %5.1f%%   999 of 1000 under %5.1f%%\n", scene.name, 100 * total / blocks / block,
+              100 * times[size_t(double(blocks) * 0.999)] / block);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  const int blocks = argc > 1 ? std::stoi(argv[1]) : 4000;
+  const Filters filters;
+  const HeadData head("D1");
+  const Scene scenes[] = {
+      {"32 mono, room, field renderer", 32, 1, true, false, false, Renderer::Field},
+      {"32 mono, room", 32, 1, false, false, false, Renderer::Heads},
+      {"32 mono, room, all moving", 32, 1, true, false, false, Renderer::Heads},
+      {"48 mono, room, all moving", 48, 1, true, false, false, Renderer::Heads},
+      {"48 stereo, room, all moving", 48, 2, true, false, false, Renderer::Heads},
+      {"32 mono, inserts and reverb", 32, 1, true, true, true, Renderer::Heads},
+      {"32 stereo, inserts and reverb", 32, 2, true, true, true, Renderer::Heads},
+  };
+  for (const Scene& scene : scenes) run(scene, filters, head, blocks);
+}
