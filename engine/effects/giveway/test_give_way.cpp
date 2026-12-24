@@ -77,10 +77,10 @@ static double level(const std::vector<float>& x, int from, int n, double hz) {
   return 10 * std::log10(re * re + im * im);
 }
 
-// How far below the untouched music it is over one period of the sine from `at`, in dB. The
-// output is Engine::latency() and the dry path's delay behind the input.
+// How far the music is from untouched over four periods of the sine from `at`, in dB. The output
+// is Engine::latency() and the dry path's delay behind the input.
 static double under(const Ears& with, const Ears& without, int at, double hz = 1000) {
-  const int late = Engine::latency() + Engine::kDryDelay;
+  const int late = Engine::latency() + Engine::kFieldDryDelay;   // no head is set here
   const int n = int(48000 / hz) * 4;
   return level(with.l, at + late, n, hz) - level(without.l, at + late, n, hz);
 }
