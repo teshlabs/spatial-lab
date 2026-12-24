@@ -17,7 +17,7 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe'],
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke'],
     'one of each at most',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
@@ -173,6 +173,17 @@ export default async function ({ page, size, shot }) {
   await pick(page, /Vox/);
   assert.equal(await transport(page, 'stalls'), '0');
 
+  // Plays or stops by the space bar, whichever way the transport was left.
+  const running = async () => {
+    const was = await transport(page, 'frame');
+    await page.waitForTimeout(250);
+    return was !== (await transport(page, 'frame'));
+  };
+  const run = async (wanted) => {
+    await page.evaluate(() => document.activeElement.blur());
+    if ((await running()) !== wanted) await page.keyboard.press('Space');
+  };
+
   // Owambe spreads a sound by pitch. It places the sound and is not an insert, so Vox takes it
   // with all six of those. A preset, a knob, and the lamp reads while it plays.
   await add.selectOption('owambe');
@@ -180,19 +191,39 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('Whole hall');
   await page.getByRole('slider', { name: 'Air' }).press('ArrowUp');
   assert.equal((await effect('owambe')).p[4], 172);
-  // Looped, since the song may have been played to its end by now.
-  await page.evaluate(() => document.activeElement.blur());
-  await page.keyboard.press('l');
-  await page.keyboard.press('Space');
+  await run(true);
   await page.getByRole('status').filter({ hasText: /loses \d/ }).waitFor();
   await shot('owambe');
-  await page.keyboard.press('Space');
-  await page.keyboard.press('l');
+  await run(false);
+  await back.click();
+  assert.equal(await transport(page, 'stalls'), '0');
+
+  // Keke stands three moving voices round the sound. Rotary, pressed again, turns fast; its
+  // wheels go round while the song plays.
+  await add.selectOption('keke');
+  await open('Keke');
+  await shot('keke');
+  const kinds = page.getByRole('group', { name: 'Kind of movement' });
+  await kinds.getByRole('button', { name: 'Rotary' }).click();
+  assert.equal((await effect('keke')).p[9], 1);
+  const wheel = () => page.locator('.wheels g').first().getAttribute('transform');
+  const stood = await wheel();
+  await run(true);
+  await page.waitForFunction((was) => document.querySelector('.wheels g').getAttribute('transform') !== was, stood);
+  await kinds.getByRole('button', { name: 'Chorus' }).click();
+  await kinds.getByRole('button', { name: 'Phaser' }).click();
+  await kinds.getByRole('button', { name: 'Flanger' }).click();
+  await shot('keke-playing');
+  await run(false);
+  assert.equal((await effect('keke')).p[0], 2);
   await back.click();
   assert.equal(await transport(page, 'stalls'), '0');
 
   // On a desk: space plays and pauses, and the numbers change screen.
   if (size.mouse) {
+    await run(true);
+    // Starting takes a moment; a space before the button says so would only start it again.
+    await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
     await page.keyboard.press(' ');
     await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
     await page.keyboard.press('2');

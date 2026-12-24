@@ -55,6 +55,7 @@ const palmwine = (name: string, ...p: number[]): Preset => ({ name, p });
 
 /** Strike, ring, sense, speed, clip, blend. */
 const gangan = (name: string, ...p: number[]): Preset => ({ name, p });
+const keke = (name: string, ...p: number[]): Preset => ({ name, p });
 
 /** Sub, low, mid, high and air width, lift, centre below, blur. */
 const owambe = (name: string, ...p: number[]): Preset => ({ name, p });
@@ -68,6 +69,15 @@ export const PRESETS: Partial<Record<FxType, Preset[]>> = {
     owambe('Band on the stage', 0, 20, 45, 70, 90, 0, 150, 0.3),
     owambe('Aso ebi, all alike', 60, 60, 60, 60, 60, 0, 120, 0),
     owambe('Shakers all round', 0, 0, 30, 150, 180, 30, 250, 0.9),
+  ],
+  keke: [
+    keke('Three on the road', 3, 0.8, 0.5, 120, 60, 0.25, 0.5, 150, 0.5, 0, 0),
+    keke('Evening chorus', 0, 0.5, 0.5, 120, 60, 0, 0.5, 150, 0.5, 0, 0),
+    keke('Wide on the bridge', 0, 0.3, 0.7, 120, 150, 0.15, 0.6, 200, 0.6, 0, 0),
+    keke('Organ at vigil', 3, 0.7, 0.8, 120, 90, 0.1, 0.45, 100, 1, 0, 0),
+    keke('Express lane', 3, 0.8, 0.8, 120, 90, 0.1, 0.5, 100, 1, 1, 0),
+    keke('Phase by the bar', 1, 0.25, 0.8, 120, 90, 0.5, 0.5, 80, 0.7, 0, 5),
+    keke('Jet over Ikeja', 2, 0.15, 1, 60, 90, 0.7, 0.55, 100, 0.8, 0, 0),
   ],
   gangan: [
     gangan('Front of the band', 6.8, -2.8, 0.5, 12, 0.3, 1),

@@ -7,7 +7,7 @@ import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/
 import { finished, verdict, type Answer, type BlindTest } from './blind/test.ts';
 import { closeDecision, decisionFile, glance, setStanding, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
-import { FX, isInsert, MAX_DELAYS, MAX_FANS, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
+import { FX, isInsert, MAX_DELAYS, MAX_FANS, MAX_TRIOS, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
 import { readRoomFile } from './import/room.ts';
 import type { Point } from './automation.ts';
 import { keepClose, valueAt } from './curve.ts';
@@ -201,6 +201,9 @@ export const delaysFull = (p: Project) =>
 export const fansFull = (p: Project) =>
   p.sounds.filter((s) => s.effects.some((e) => e.type === 'owambe')).length >= MAX_FANS;
 
+export const triosFull = (p: Project) =>
+  p.sounds.filter((s) => s.effects.some((e) => e.type === 'keke')).length >= MAX_TRIOS;
+
 /** The effects that can be added to a sound. */
 export function addable(p: Project, s: Sound): FxType[] {
   return FX.filter(
@@ -210,6 +213,7 @@ export function addable(p: Project, s: Sound): FxType[] {
       !s.effects.some((e) => e.type === t) &&
       !(t === 'delay' && delaysFull(p)) &&
       !(t === 'owambe' && fansFull(p)) &&
+      !(t === 'keke' && triosFull(p)) &&
       !(isInsert(t) && inserts(s).length >= MAX_INSERTS) &&
       // A new insert would undo the freeze, so it waits for Unfreeze.
       !(isFrozen(p, s) && isInsert(t)),

@@ -1,6 +1,6 @@
 // The saved form of a song: old ones open and sound as they did, clips are put together
 // exactly, and lanes give the values they were drawn with.
-import { EKO, newEffect, swapSides } from '../src/effects.ts';
+import { KEKE, EKO, newEffect, swapSides } from '../src/effects.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rangeOf, valueAt, type Point } from '../src/automation.ts';
@@ -253,6 +253,18 @@ test('Owambe goes to the engine where the sound is placed, frozen or not, and no
   const types = (side: 'space' | 'stereo') => render(p, side).effects[0]!.map((e) => e.type);
   assert.deepEqual(types('space'), ['gangan', 'owambe']);
   assert.deepEqual(types('stereo'), ['gangan']);
+});
+
+test('Keke goes to the engine where the sound is placed, its note value turned to hertz by the tempo', () => {
+  const p = emptyProject('k');
+  p.sounds = [newSound({ id: 'a', channels: 1, frames: 48000 }, 'a')];
+  p.sounds[0]!.effects = [newEffect('keke')];
+  const speed = (side: 'space' | 'stereo') => render(p, side).effects[0]!.map((e) => e.p[KEKE.speed]);
+  assert.deepEqual(speed('stereo'), []);
+  p.sounds[0]!.effects[0]!.p[KEKE.note] = 3; // a quarter note to a turn
+  assert.deepEqual(speed('space'), [0.8], 'by hand until there is a tempo');
+  p.tempo.bpm = 96;
+  assert.deepEqual(speed('space'), [1.6]);
 });
 
 test('a group\'s Third Mainland goes to each of its sounds, on both sides', () => {

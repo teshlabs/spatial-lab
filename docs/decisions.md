@@ -525,3 +525,14 @@ includes what placing the parts to the sides does in mono, not only what the blu
 ## Centre below moves the splits above it
 So that Sub and Low keep something to spread however high Centre below is set.
 
+
+## Keke is not frozen
+
+Freeze renders what a sound's inserts make of it. Keke's work is standing three voices round a
+sound, which a rendered file of the sound cannot hold, and the voices are most of what it costs.
+It has no Freeze, as Owambe has none.
+
+## Rotary's two speeds are on one button
+
+Rotary pressed again changes the rotor between slow and fast, and says which it is. A rotary
+speaker has that one switch, and the face has no room for another.

@@ -22,6 +22,7 @@
 #include "space/late_room.h"
 #include "space/layout.h"
 #include "space/path.h"
+#include "effects/keke/keke.h"
 #include "effects/owambe/owambe.h"
 #include "space/voices.h"
 
@@ -62,6 +63,7 @@ class Engine {
   static constexpr int kMaxPathPoints = 256;
   static constexpr int kMaxDelays = 8;       // sounds that can have Eko at once
   static constexpr int kMaxFans = 8;         // sounds that can have Owambe at once
+  static constexpr int kMaxTrios = 8;        // and Keke
   static constexpr int kAmbientTaps = 8192;
   // The shorter room tail a device that cannot keep up is given.
   static constexpr int kShortTail = 4096;
@@ -274,6 +276,7 @@ class Engine {
     Chain effects;
     int delayUnit = -1;       // which of the delay lines it holds
     int fanUnit = -1;         // which of Owambe's units it holds
+    int trioUnit = -1;        // and of Keke's
     float delayIn = 0;
     float echo[eko::kEchoes][kField] = {};
     float send = 0;
@@ -291,14 +294,20 @@ class Engine {
     float turnedDown[2] = {};          // by the group's gain and by its own, since last asked
   };
 
-  // Where Owambe's points are heard from and how loud.
-  struct FanGains {
-    float direct[owambe::kPoints][kField];
-    float head[owambe::kPoints];
-    float speaker[owambe::kPoints][SpeakerPanner::kSpeakers];
-    float seen[owambe::kPoints];
-    float azimuth[owambe::kPoints], elevation[owambe::kPoints];
-    float whole;   // the level of the sound left in one place, to measure the fold against
+  // Points that a plugin places round a sound, as Owambe and Keke do: where each is heard from
+  // and how loud by the end of the block, and the voice that gives it.
+  template <int N>
+  struct PlaceGains {
+    float direct[N][kField];
+    float head[N];
+    float speaker[N][SpeakerPanner::kSpeakers];
+    float seen[N];
+    float azimuth[N], elevation[N];
+  };
+  template <int N>
+  struct Placed {
+    Point points[N];
+    PlaceGains<N> now = {};
   };
 
   // What Owambe keeps for one sound.
@@ -311,18 +320,41 @@ class Engine {
     float amountWas[owambe::kBands] = {};  // where the last block of it ended
     float lift = 0, centre = 120;
     bool fresh = true;
-    Point points[owambe::kPoints];
-    FanGains now = {};
-    float last[2][kBlock] = {};            // the unsplit sound one block ago, for the meter
+    Placed<owambe::kPoints> placed;
+    float whole = 0;                       // the level of the sound left in one place,
+    float last[2][kBlock] = {};            // and the sound itself one block ago, for the meter
     owambe::Fold fold;
 
     void clear() { *this = Fan(); }
   };
 
+  // And Keke.
+  struct Trio {
+    keke::Keke dsp;
+    float set[keke::kParams] = {};
+    Placed<keke::kVoices> placed;
+    float ears[keke::kVoices][2] = {};     // of a Dry sound
+
+    void clear() { *this = Trio(); }
+  };
+
+  template <int N>
+  void aimPoint(const Placed<N>& placed, PlaceGains<N>& to, int i, float azimuth, float elevation, float gain);
+  template <int N>
+  bool claim(Placed<N>& placed, const PlaceGains<N>& to);
+  template <int N>
+  void soundPoint(Placed<N>& placed, int i, const float* signal, const PlaceGains<N>& to);
+  template <int N>
+  void releasePoints(Placed<N>& placed);
+  // Whether every point has handed its voice back.
+  template <int N>
+  static bool quiet(const Placed<N>& placed);
   void clear(Source& source);
   void tune(Fan& fan, const FxSlot* slot);
-  void renderFan(Source& source, Fan& fan, const float direct[][kBlock], const FanGains& to, float azimuth);
+  void renderFan(Source& source, Fan& fan, const float direct[][kBlock], const PlaceGains<owambe::kPoints>& to,
+                 float whole, float azimuth);
   void releaseFan(Source& source);
+  void releaseTrio(Source& source);
   void release(Source& source);
   bool heads() const { return renderer_ == Renderer::Heads && head_.loaded(); }
   void renderSpeakers();
@@ -395,6 +427,7 @@ class Engine {
   eko::Memory echoMemory_;
   Pool<eko::Eko, kMaxDelays> delays_;
   Pool<Fan, kMaxFans> fans_;
+  Pool<Trio, kMaxTrios> trios_;
   // Where each echo is heard from, and the level going into its voice.
   struct EchoPoint {
     Point point;

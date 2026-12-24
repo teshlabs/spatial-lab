@@ -5,7 +5,7 @@ import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
 import type { BlindTest } from './blind/test.ts';
 import type { Decision } from './decisions.ts';
-import { EKO, HARMATTAN, isInsert, isSend, limitOf, MASTER, noteMs, newEffect, REVERB, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
+import { EKO, HARMATTAN, isInsert, isSend, KEKE, limitOf, MASTER, noteMs, newEffect, REVERB, turnHz, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
 import type { MotionPoint } from './motion.ts';
 import { movementOf, travelOf, type Movement } from './movement.ts';
 import { upgrade } from './upgrade.ts';
@@ -504,9 +504,14 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
           return note ? { ...e, p: e.p.map((v, k) => (k === EKO.time ? noteMs(note, p.tempo.bpm!) : v)) } : e;
         }),
     );
-    // Owambe spreads the sound where it is placed.
+    // Owambe spreads the sound where it is placed, and Keke stands its voices round it.
     const fan = space ? s.effects.find((e) => e.type === 'owambe') : undefined;
     if (fan) effects.at(-1)!.push(fan);
+    const trio = space ? s.effects.find((e) => e.type === 'keke') : undefined;
+    if (trio) {
+      const note = p.tempo.bpm ? (trio.p[KEKE.note] ?? 0) : 0;
+      effects.at(-1)!.push(note ? { ...trio, p: trio.p.map((v, k) => (k === KEKE.speed ? turnHz(note, p.tempo.bpm!) : v)) } : trio);
+    }
     // Give Way acts only where the sound is placed. The engine takes the lead by its place.
     const give = space ? giveWayOf(p, s) : null;
     if (give) effects.at(-1)!.push({ ...give, p: [...give.p, p.sounds.findIndex((x) => x.id === give.lead)] });

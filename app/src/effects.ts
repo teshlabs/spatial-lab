@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe', 'keke'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -49,6 +49,20 @@ export const EKO = {
   time: 0, feedback: 1, blend: 2, turn: 3, tone: 4, repeats: 5, bass: 6, drift: 7, dirt: 8, rise: 9, away: 10,
   duck: 11, blur: 12, jump: 13, note: 14,
 } as const;
+
+/** Keke's places in the list of its numbers. */
+export const KEKE = { mode: 0, speed: 1, depth: 2, apart: 3, orbit: 4, feedback: 5, lean: 6, bass: 7, blend: 8, fast: 9, note: 10 } as const;
+
+/** Keke's speeds as note values, in quarter notes to a turn; the first leaves Speed in hertz. */
+export const TURNS: { label: string; quarters: number }[] = [
+  { label: 'Hz', quarters: 0 },
+  ...([['1/16', 0.25], ['1/8', 0.5], ['1/4', 1], ['1/2', 2], ['1/1', 4], ['2/1', 8], ['4/1', 16], ['8/1', 32]] as const)
+    .map(([label, quarters]) => ({ label, quarters })),
+];
+
+/** How fast a note value turns Keke at a tempo, as far as Speed reaches. */
+export const turnHz = (note: number, bpm: number): number =>
+  Math.max(0.02, Math.min(10, bpm / 60 / TURNS[note]!.quarters));
 
 /** How long a note value lasts at a tempo, as far as Eko reaches. */
 export const noteMs = (note: number, bpm: number): number => Math.min(2000, (60000 * NOTES[note]!.quarters) / bpm);
@@ -345,6 +359,31 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       { label: 'Blur', min: 0, max: 1, step: 0.01, initial: 0.5, shown: 100, format: percent },
     ],
   },
+  keke: {
+    name: 'Keke',
+    controls: [
+      {
+        label: 'Mode', min: 0, max: 3, step: 1, initial: 3,
+        choices: ['Chorus', 'Phaser', 'Flanger', 'Rotary'].map((label, value) => ({ value, label })), format: String,
+      },
+      { label: 'Speed', min: 0.02, max: 10, step: 0.01, initial: 0.8, log: true, format: (v) => `${v < 1 ? v.toFixed(2) : v.toFixed(1)} Hz` },
+      { label: 'Depth', min: 0, max: 1, step: 0.01, initial: 0.5, shown: 100, format: percent },
+      { label: 'Apart', min: 0, max: 120, step: 1, initial: 120, format: degrees },
+      { label: 'Orbit', min: 0, max: 180, step: 1, initial: 60, format: degrees },
+      { label: 'Feedback', min: -0.95, max: 0.95, step: 0.01, initial: 0.25, shown: 100, format: percent },
+      { label: 'Lean', min: 0, max: 1, step: 0.01, initial: 0.5, shown: 100, format: percent },
+      { label: 'Bass skip', min: 20, max: 1000, step: 1, initial: 150, log: true, format: hz },
+      { label: 'Blend', min: 0, max: 1, step: 0.001, initial: 0.5, shown: 100, format: percent },
+      {
+        label: 'Rotor', min: 0, max: 1, step: 1, initial: 0,
+        choices: ['Slow', 'Fast'].map((label, value) => ({ value, label })), format: String,
+      },
+      {
+        label: 'Note', min: 0, max: TURNS.length - 1, step: 1, initial: 0,
+        choices: TURNS.map((n, value) => ({ value, label: n.label })), format: String,
+      },
+    ],
+  },
   gangan: {
     name: 'Gangan',
     controls: [
@@ -413,16 +452,17 @@ export const MAX_INSERTS = 6;
 /** The engine has this many delay lines (engine/engine.h). */
 export const MAX_DELAYS = 8;
 
-/** And this many of Owambe. */
+/** And this many of Owambe, and of Keke. */
 export const MAX_FANS = 8;
+export const MAX_TRIOS = 8;
 
 /** Inserts can be put in any order; delay and the reverbs always take what comes out of them. */
 export const isSend = (type: FxType) => type === 'delay' || type === 'reverb' || type === 'harmattan';
 
 export const newEffect = (type: FxType): Effect => ({ type, on: true, p: EFFECTS[type].controls.map((c) => c.initial) });
 
-/** Whether an effect changes the sound's own audio, in its turn. Give Way and Owambe act where the sound is placed. */
-export const isInsert = (type: FxType) => !isSend(type) && type !== 'giveway' && type !== 'mainland' && type !== 'owambe';
+/** Whether an effect changes the sound's own audio, in its turn. Give Way, Owambe and Keke act where the sound is placed. */
+export const isInsert = (type: FxType) => !isSend(type) && !['giveway', 'mainland', 'owambe', 'keke'].includes(type);
 
 const rank = (type: FxType) => (isInsert(type) ? 0 : isSend(type) ? 2 : 1);
 
