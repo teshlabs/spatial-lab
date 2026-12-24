@@ -29,6 +29,8 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class DemoTest {
     private static final int RATE = 48000;
+    /** Operations of the records, as engine/native/protocol.h numbers them. */
+    private static final int PLAY = 34, LANES = 39;
     private ActivityScenario<MainActivity> app;
 
     @Test
@@ -39,6 +41,12 @@ public class DemoTest {
         stage("opened");
         click("Play the demo", "button");
         until("!!document.querySelector('[data-testid=timeline]')", 240);
+        // The song goes to the engine once the phone has stored its recordings, its lanes just after.
+        long end = System.currentTimeMillis() + 240_000;
+        while (!sent(Bridge.log.toByteArray(), LANES)) {
+            assertTrue("the song was never sent to the engine", System.currentTimeMillis() < end);
+            Thread.sleep(500);
+        }
         Thread.sleep(3000);
         byte[] loaded = Bridge.log.toByteArray();
         stage("loaded the demo, " + loaded.length + " bytes of records");
@@ -57,7 +65,7 @@ public class DemoTest {
         stage("exported in the browser engine");
 
         // The records that loaded the song, then play.
-        ByteBuffer play = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(34).putInt(0);
+        ByteBuffer play = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(PLAY).putInt(0);
         ByteArrayOutputStream records = new ByteArrayOutputStream();
         records.write(loaded);
         records.write(play.array());
@@ -76,6 +84,14 @@ public class DemoTest {
         System.out.println("native differs from the web render by " + db + " dB");
         assertTrue("silent", signal / frames > 1e-4);
         assertTrue("native differs from the web render by " + db + " dB", db < -40);
+    }
+
+    private static boolean sent(byte[] records, int operation) {
+        ByteBuffer in = ByteBuffer.wrap(records).order(ByteOrder.LITTLE_ENDIAN);
+        for (int at = 0; at + 8 <= records.length; at += 8 + in.getInt(at + 4)) {
+            if (in.getInt(at) == operation) return true;
+        }
+        return false;
     }
 
     private static void stage(String reached) {
