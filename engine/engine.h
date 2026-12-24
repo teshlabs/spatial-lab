@@ -21,6 +21,7 @@
 #include "space/head.h"
 #include "space/late_room.h"
 #include "space/layout.h"
+#include "space/speakers.h"
 #include "space/path.h"
 #include "effects/keke/keke.h"
 #include "effects/owambe/owambe.h"
@@ -193,7 +194,21 @@ class Engine {
   void setHighQuality(bool on) { factor_ = on ? 4 : 2; }
 
   // Samples by which the output trails the song time.
+  // A feed for loudspeakers skips both limiters, and so is not late.
   static constexpr int latency() { return LastBusStop::kLatency + Limiter::kLatency; }
+
+  // What an export for loudspeakers takes in place of the two ears. Speakers gives a 4+7+0 mix
+  // from feed(). Objects leaves each placed sound out of it, to be taken by itself with where it
+  // is. The room made for headphones and the two ears' master stage are in neither.
+  enum class Feed { None, Speakers, Objects };
+  void setFeed(Feed feed) {
+    feed_ = feed;
+    for (auto& s : sources_) s.objectLevel[0] = s.objectLevel[1] = 0;
+  }
+  const float* feed(int channel) const { return feedOut_[channel]; }
+  const float* object(int index, int channel) const { return objectOut_[index][channel]; }
+  // Azimuth and elevation in degrees, as of the last block.
+  const float* objectPlace(int index, int channel) const { return objectAt_[index][channel]; }
 
   // Of the output: loudness over the last 400 ms, and the highest true peak since last asked.
   // Each sound's highest sample since last asked, after its inserts and level and before it is
@@ -263,6 +278,7 @@ class Engine {
   struct Source {
     bool active = false;
     bool fresh = true;        // no earlier block to glide from
+    float objectLevel[2] = {};
     int channels = 1;
     SourceParams params;
     float pos[3] = {1, 0, 0};
@@ -397,6 +413,15 @@ class Engine {
   int overflow_ = 0;
   // A speaker layout heard through the head: what each speaker plays this block.
   float speakerBus_[SpeakerPanner::kSpeakers][kBlock] = {};
+  // The layout sounds are placed in: an export for speakers has its own.
+  Layout placedIn() const { return feed_ == Feed::None ? layout_ : Layout::Immersive714; }
+  // Whether placed sounds are shared between speakers: a feed needs no head for that.
+  bool bySpeakers() const { return feed_ != Feed::None || (heads() && layout_ != Layout::Free); }
+  void mixFeed();
+  Feed feed_ = Feed::None;
+  float feedOut_[speakers::kChannels][kBlock] = {};
+  float objectOut_[kMaxSources][2][kBlock] = {};
+  float objectAt_[kMaxSources][2][2] = {};
   bool speakerFed_[SpeakerPanner::kSpeakers] = {};
   int speakerQuiet_[SpeakerPanner::kSpeakers] = {};
   int speakerDirection_[SpeakerPanner::kSpeakers] = {};
@@ -413,6 +438,7 @@ class Engine {
   int heardBlocks_ = 0;
   double ears_[3] = {};                                     // left x right, left, right
   SpeakerPanner panner_;
+  speakers::Decoder decoder_{panner_};
   contour::Tap tap_;
   int tapped_ = -1;
   Layout layout_ = Layout::Free;

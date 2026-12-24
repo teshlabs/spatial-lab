@@ -82,6 +82,10 @@ and asks where each one was, then says which head placed them best. It takes hea
 a church hall and other places at the same loudness. These are for playing only and are never in an
 export.
 
+Master prints the two-ear and stereo files, and three for elsewhere: every sound's stem with its
+plugins, a 7.1.4 WAV for loudspeakers, and an ADM file with one moving object to a sound, which the
+EBU ADM Renderer reads. No other company's tool has been tried with it.
+
 Contour's face is its curve over a live spectrum, before and after. Drag a band, pinch for its
 width, tap twice for a new one, hold a button to hear the band alone, and start from a preset.
 Danfo's is the yellow bus: drive into a fixed threshold, five ratios, and a needle that shows what

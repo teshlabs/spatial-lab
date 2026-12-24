@@ -240,16 +240,16 @@ void Engine::releasePoints(Placed<N>& placed) {
 template <int N>
 void Engine::aimPoint(const Placed<N>& placed, PlaceGains<N>& to, int i, float azimuth, float elevation,
                       float gain) {
-  const bool own = heads() && layout_ == Layout::Free;
-  const bool speakers = heads() && layout_ != Layout::Free;
+  const bool own = heads() && !bySpeakers();
+  const bool speakers = bySpeakers();
   float g[kField];
-  panner_.encode(layout_, azimuth, elevation, g);
+  panner_.encode(placedIn(), azimuth, elevation, g);
   const bool voiced = own && !placed.points[i].field;
   for (int h = 0; h < kField; ++h) to.direct[i][h] = voiced || speakers ? 0.f : g[h] * gain;
   to.head[i] = voiced ? gain : 0.f;
   to.seen[i] = gain;
   if (speakers) {
-    panner_.speakers(layout_, azimuth, elevation, to.speaker[i]);
+    panner_.speakers(placedIn(), azimuth, elevation, to.speaker[i]);
     for (float& share : to.speaker[i]) share *= gain;
   }
   to.azimuth[i] = azimuth;
@@ -260,7 +260,7 @@ void Engine::aimPoint(const Placed<N>& placed, PlaceGains<N>& to, int i, float a
 // there until it has been silent. True when one was refused, so that the block is aimed again.
 template <int N>
 bool Engine::claim(Placed<N>& placed, const PlaceGains<N>& to) {
-  const bool own = heads() && layout_ == Layout::Free;
+  const bool own = heads() && !bySpeakers();
   const auto none = [](float v) { return v == 0; };
   bool refused = false;
   for (int i = 0; i < N; ++i) {
@@ -832,8 +832,8 @@ void Engine::render(Source& s, int index) {
   };
   // With a head, a freely placed point has a voice of its own, and a speaker layout is heard as
   // fixed voices where its speakers stand.
-  const bool own = heads() && layout_ == Layout::Free;
-  const bool speakers = heads() && layout_ != Layout::Free;
+  const bool own = heads() && !bySpeakers();
+  const bool speakers = bySpeakers();
   Fan* fan = s.fanUnit >= 0 ? &fans_[s.fanUnit] : nullptr;
   const FxSlot* fanSlot = fan ? s.effects.find(Fx::Owambe) : nullptr;
   if (fan) tune(*fan, fanSlot);
@@ -873,7 +873,7 @@ void Engine::render(Source& s, int index) {
 
     auto place = [&](int point, float offset, float directGain, float roomGain) {
       float g[kField];
-      panner_.encode(layout_, azimuth + offset, elevation, g);
+      panner_.encode(placedIn(), azimuth + offset, elevation, g);
       const bool voiced = own && !s.points[point].field;
       for (int h = 0; h < kField; ++h) {
         to.direct[point][h] = voiced || speakers ? 0.f : g[h] * directGain;
@@ -882,7 +882,7 @@ void Engine::render(Source& s, int index) {
       to.head[point] = voiced ? directGain : 0.f;
       to.seen[point] = directGain;
       if (speakers) {
-        panner_.speakers(layout_, azimuth + offset, elevation, to.speaker[point]);
+        panner_.speakers(placedIn(), azimuth + offset, elevation, to.speaker[point]);
         for (float& share : to.speaker[point]) share *= directGain;
       }
       aim.at[point] = azimuth + offset;
@@ -1016,7 +1016,18 @@ void Engine::render(Source& s, int index) {
     addField(signal[v], s.now.room[v], to.room[v], roomBus_);
     renderVoice(s.points[v], direct[v], s.now.head[v], to.head[v], now.at[v], elevation);
     s.now.head[v] = to.head[v];
-    for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) {
+    // An object is taken by itself, so the bed does not have it too.
+    const bool object = feed_ == Feed::Objects && v < s.channels;
+    if (object) {
+      const float target = to.seen[v];
+      const float from = s.fresh ? target : s.objectLevel[v];
+      for (int i = 0; i < kBlock; ++i)
+        objectOut_[index][v][i] = direct[v][i] * (from + (target - from) * float(i + 1) / kBlock);
+      s.objectLevel[v] = target;
+      objectAt_[index][v][0] = std::remainder(now.at[v], 2 * kPi) * 180 / kPi;
+      objectAt_[index][v][1] = elevation * 180 / kPi;
+    }
+    for (int k = 0; !object && k < SpeakerPanner::kSpeakers; ++k) {
       float& level = s.now.speaker[v][k];
       const float target = to.speaker[v][k];
       if (level == 0 && target == 0) continue;
@@ -1178,7 +1189,7 @@ void Engine::echoes(Source& s, const FxSlot& delay, const float* mono, float azi
   const float rise = within(p[9], -45, 45) * kPi / 180;
   const float away = within(p[10], 1, 2);
   const float from = std::max(distance, 0.5f);
-  const bool own = heads() && layout_ == Layout::Free;
+  const bool own = heads() && !bySpeakers();
   float loudness = std::min(1.f, 2.f * within(p[2], 0, 1));
   float far = from;
   for (int k = 0; k < eko::kEchoes; ++k) {
@@ -1206,7 +1217,7 @@ void Engine::echoes(Source& s, const FxSlot& delay, const float* mono, float azi
     e.head = head;
     float to[kField] = {};
     if (!own || point.field) {
-      panner_.encode(layout_, az, el, to);
+      panner_.encode(placedIn(), az, el, to);
       for (float& g : to) g *= gain;
     }
     addField(out[k], s.echo[k], to, directBus_);
@@ -1318,6 +1329,25 @@ bool Engine::convolve(FieldConvolver& filter, RealFft& fft, const float bus[kFie
   return true;
 }
 
+// The virtual speakers, the field decoded to the same places, and dry sounds in the front pair.
+void Engine::mixFeed() {
+  for (int c = 0; c < speakers::kChannels; ++c) {
+    float* out = feedOut_[c];
+    const int point = speakers::kPoint[c];
+    if (point < 0) {
+      std::fill(out, out + kBlock, 0.f);
+      continue;
+    }
+    std::copy_n(speakerBus_[point], kBlock, out);
+    for (int h = 0; h < kField; ++h) {
+      const float g = decoder_.at(c, h);
+      for (int i = 0; i < kBlock; ++i) out[i] += g * directBus_[h][i];
+    }
+    if (c < 2)
+      for (int i = 0; i < kBlock; ++i) out[i] += dryBus_[c][i];
+  }
+}
+
 void Engine::process(float* left, float* right) {
   std::fill(&directBus_[0][0], &directBus_[0][0] + kField * kBlock, 0.f);
   std::fill(&roomBus_[0][0], &roomBus_[0][0] + kField * kBlock, 0.f);
@@ -1329,6 +1359,7 @@ void Engine::process(float* left, float* right) {
   voices_.begin();
   overflow_ = 0;
   std::fill(&speakerBus_[0][0], &speakerBus_[0][0] + SpeakerPanner::kSpeakers * kBlock, 0.f);
+  if (feed_ == Feed::Objects) std::fill(&objectOut_[0][0][0], &objectOut_[0][0][0] + kMaxSources * 2 * kBlock, 0.f);
   std::fill(speakerFed_, speakerFed_ + SpeakerPanner::kSpeakers, false);
   // The leads are listened to before anything is rendered, so the others answer in this block.
   for (int i = 0; i < kMaxSources; ++i)
@@ -1343,6 +1374,13 @@ void Engine::process(float* left, float* right) {
   resetPending_ = false;
   runReverb();
   runSpaces();
+  if (feed_ != Feed::None) {
+    mixFeed();
+    std::fill(left, left + kBlock, 0.f);
+    std::fill(right, right + kBlock, 0.f);
+    ++heardBlocks_;
+    return;
+  }
   if (heads()) renderSpeakers();
 
   const int bank = int(heads() ? Renderer::Heads : Renderer::Field);

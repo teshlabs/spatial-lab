@@ -5,7 +5,7 @@
   import { MASTER, type Control, type Master } from '../effects.ts';
   import { SPECTRUM } from '../audio/player.ts';
   import { RATE, SECTORS } from '../audio/engine.ts';
-  import { app, addTones, downloadDecisions, edit, exportSong, player, saveExport } from '../state.svelte.ts';
+  import { app, addTones, downloadDecisions, edit, exportMore, exportSong, player, saveExport, saveMore } from '../state.svelte.ts';
   import { addBands, BANDS, centre, shape, suggest, together } from '../tone.ts';
   import FileButton from './FileButton.svelte';
   import Knob from './Knob.svelte';
@@ -241,6 +241,16 @@
         {#each [['binaural', 'Binaural'], ['stereo', 'Stereo']] as const as [kind, name]}
           <button class="file" aria-label={file(kind) ? `Save ${kind}` : `${name}, 24-bit WAV`} disabled={busy && wanted !== null} onclick={() => save(kind)}
             ><b>{name}</b><span>{file(kind) ? 'Save' : wanted === kind ? 'Printing' : '24-bit WAV'}</span></button
+          >
+        {/each}
+        {#each [['stems', 'Stems', 'ZIP of WAVs', 'Stems with their plugins, as a ZIP'], ['speakers', '7.1.4', '12 channels', '7.1.4, 24-bit WAV'], ['adm', 'ADM', 'objects', 'ADM, objects with their movement']] as const as [kind, name, what, label]}
+          {const made = $derived(app.more?.kind === kind ? app.more : null)}
+          <button
+            class="file"
+            aria-label={made?.file ? `Save ${name}` : label}
+            disabled={!!app.more && app.more.done < 1}
+            onclick={() => (made?.file ? saveMore() : void exportMore(kind))}
+            ><b>{name}</b><span>{made?.file ? 'Save' : made ? `${Math.floor(made.done * 100)}%` : what}</span></button
           >
         {/each}
         <button class="file" aria-label="Save decision file" onclick={downloadDecisions}><b>Decisions</b><span>JSON</span></button>
@@ -517,7 +527,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 96px;
+    width: 78px;
     height: 46px;
     padding: 0;
     line-height: 16px;

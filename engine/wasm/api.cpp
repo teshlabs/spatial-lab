@@ -114,6 +114,20 @@ void SL_EXPORT(sl_set_layout)(int layout) {
   if (layout >= 0 && layout <= int(Layout::Immersive714)) engine->setLayout(static_cast<Layout>(layout));
 }
 
+// For exports for loudspeakers: see Engine::Feed. 0 is the two ears as usual.
+void SL_EXPORT(sl_set_feed)(int feed) {
+  if (feed >= 0 && feed <= int(Engine::Feed::Objects)) engine->setFeed(static_cast<Engine::Feed>(feed));
+}
+const float* SL_EXPORT(sl_feed)(int channel) {
+  return engine->feed(channel >= 0 && channel < speakers::kChannels ? channel : 0);
+}
+const float* SL_EXPORT(sl_object)(int index, int channel) {
+  return engine->object(index >= 0 && index < Engine::kMaxSources ? index : 0, channel == 1 ? 1 : 0);
+}
+const float* SL_EXPORT(sl_object_place)(int index, int channel) {
+  return engine->objectPlace(index >= 0 && index < Engine::kMaxSources ? index : 0, channel == 1 ? 1 : 0);
+}
+
 // Samples by which the output trails the song time.
 int SL_EXPORT(sl_latency)() { return engine->latency(); }
 

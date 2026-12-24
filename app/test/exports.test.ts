@@ -1,0 +1,158 @@
+// Stems, 7.1.4 and ADM: the files are well formed, the channels hold what their names say, and
+// the same song gives the same bytes.
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { Engine } from '../src/audio/engine.ts';
+import { readFilters } from '../src/audio/filters.ts';
+import { readWavHeader } from '../src/audio/wav.ts';
+import { newEffect } from '../src/effects.ts';
+import { exportStems, stemName } from '../src/export/stems.ts';
+import { exportSurround, MASK_714 } from '../src/export/surround.ts';
+import { waveParts } from '../src/export/wave.ts';
+import { crc32, Zip } from '../src/export/zip.ts';
+import { emptyProject, newSound, render } from '../src/project.ts';
+
+const RATE = 48000;
+const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.meta.url));
+const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
+const module = new WebAssembly.Module(file('engine.wasm'));
+
+function chunks(bytes: Uint8Array) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset);
+  const out = new Map<string, Uint8Array>();
+  for (let at = 12; at + 8 <= bytes.length; ) {
+    const id = String.fromCharCode(...bytes.subarray(at, at + 4));
+    const size = v.getUint32(at + 4, true);
+    out.set(id, bytes.subarray(at + 8, at + 8 + size));
+    at += 8 + size + (size & 1);
+  }
+  assert.equal(v.getUint32(4, true), bytes.length - 8, 'the RIFF size is the file');
+  return out;
+}
+
+/** The energy of each channel of 24-bit samples. */
+function energies(data: Uint8Array, channels: number): number[] {
+  const out = new Array<number>(channels).fill(0);
+  for (let at = 0, c = 0; at < data.length; at += 3, c = (c + 1) % channels) {
+    const v = ((data[at]! | (data[at + 1]! << 8) | (data[at + 2]! << 16)) << 8) >> 8;
+    out[c]! += (v / 8388608) ** 2;
+  }
+  return out;
+}
+
+const tone = (f: number, seconds: number) => Float32Array.from({ length: seconds * RATE }, (_, i) => 0.3 * Math.sin((2 * Math.PI * f * i) / RATE));
+
+/** A sound hard left, one above behind on the right, and a dry one. */
+function song() {
+  const p = emptyProject('Test & <song>');
+  p.sounds.push(
+    newSound({ id: 'a', channels: 1, frames: 2 * RATE }, 'left'),
+    newSound({ id: 'b', channels: 1, frames: 2 * RATE }, 'up'),
+    newSound({ id: 'c', channels: 1, frames: 2 * RATE }, 'dry'),
+  );
+  Object.assign(p.sounds[0]!, { azimuth: 90, room: 0 });
+  Object.assign(p.sounds[1]!, { azimuth: -135, elevation: 45, room: 0 });
+  Object.assign(p.sounds[2]!, { mode: 'dry' });
+  p.lanes.push({ target: 'a', control: 'azimuth', points: [{ t: 0, v: 90, join: 'line' }, { t: 2 * RATE, v: 30, join: 'line' }] });
+  return p;
+}
+const AUDIO = [tone(220, 2), tone(330, 2), tone(440, 2)];
+
+async function surround(kind: 'speakers' | 'adm') {
+  const parts: Uint8Array[] = [];
+  const gain = await exportSurround(
+    new Engine(module, filters),
+    { render: render(song(), 'space'), channels: [1, 1, 1], length: 2 * RATE, load: async () => AUDIO, names: ['left', 'up', 'dry'], song: song().name },
+    kind,
+    (bytes) => parts.push(bytes.slice()),
+    () => {},
+  );
+  return { bytes: new Uint8Array(Buffer.concat(parts)), gain };
+}
+
+test('the 7.1.4 file has twelve channels with their mask, each sound where it was put', async () => {
+  const { bytes, gain } = await surround('speakers');
+  const found = chunks(bytes);
+  const fmt = new DataView(found.get('fmt ')!.slice().buffer);
+  assert.equal(fmt.getUint16(0, true), 0xfffe);
+  assert.equal(fmt.getUint16(2, true), 12);
+  assert.equal(fmt.getUint32(20, true), MASK_714);
+  assert.ok(new TextDecoder().decode(found.get('LIST')!).includes('Spatial Lab by Tesh Labs'));
+  assert.equal((await readWavHeader(new Blob([bytes]))).frames, 2.5 * RATE);
+  assert.ok(gain > 0 && gain <= 1);
+  const [fl, fr, fc, lfe, bl, br, sl, sr, tfl, tfr, tbl, tbr] = energies(found.get('data')!, 12);
+  assert.equal(lfe, 0);
+  assert.ok(sl! + fl! > 10 * (sr! + tbl!), 'the left sound is at the left front and side');
+  assert.ok(tbr! > 10 * tbl!, 'the raised one is in the right back height speaker');
+  assert.ok(fl! > 1 && fr! > 1, 'the dry one is in the front pair');
+  assert.ok(fc! >= 0 && br! >= 0 && tfl! >= 0 && tfr! >= 0 && bl! >= 0);
+  assert.deepEqual((await surround('speakers')).bytes, bytes);
+});
+
+test('the ADM file has a bed and an object for each placed sound, moving as it did', async () => {
+  const { bytes } = await surround('adm');
+  if (process.env.ADM_OUT) writeFileSync(process.env.ADM_OUT, bytes);
+  const found = chunks(bytes);
+  const chna = found.get('chna')!;
+  const tracks = new DataView(chna.slice().buffer).getUint16(0, true);
+  assert.equal(tracks, 14, 'twelve of the bed and two objects');
+  assert.equal(chna.length, 4 + 40 * tracks);
+  assert.equal(new DataView(found.get('fmt ')!.slice().buffer).getUint16(2, true), 14);
+  const xml = new TextDecoder().decode(found.get('axml')!);
+  assert.ok(xml.includes('audioObjectName="left"') && xml.includes('audioObjectName="up"'));
+  assert.ok(!xml.includes('audioObjectName="dry"'), 'a dry sound stays in the bed');
+  assert.ok(xml.includes('Test &#38; &#60;song&#62;'));
+  const azimuths = [...xml.matchAll(/audioChannelFormatName="left"[^>]*>(.*?)<\/audioChannelFormat>/gs)][0]![1]!;
+  const moves = [...azimuths.matchAll(/coordinate="azimuth">([-\d.]+)</g)].map((m) => Number(m[1]));
+  assert.ok(moves.length > 10 && moves[0]! > 85 && moves.at(-1)! < 32, `${moves.length} blocks from ${moves[0]} to ${moves.at(-1)}`);
+  const e = energies(found.get('data')!, 14);
+  assert.ok(e[12]! > 100 && e[13]! > 100, 'the objects carry their sounds');
+  assert.ok(e[0]! > 1 && e[1]! > 1, 'the bed has the dry sound');
+});
+
+test('stems are each sound with its inserts, in a ZIP with right sums', async () => {
+  const out = new Uint8Array(3_000_000);
+  let end = 0;
+  const contour = newEffect('saturator');
+  await exportStems(
+    new Engine(module, filters),
+    [
+      { name: 'kick/1', channels: 1, inserts: [], lanes: [], wires: [] },
+      { name: 'kick/1', channels: 1, inserts: [contour], lanes: [], wires: [] },
+    ],
+    RATE,
+    async () => AUDIO[0]!.slice(0, RATE),
+    (bytes, at) => {
+      out.set(bytes, at);
+      end = Math.max(end, at + bytes.length);
+    },
+    () => {},
+  );
+  const zip = out.subarray(0, end);
+  if (process.env.ZIP_OUT) writeFileSync(process.env.ZIP_OUT, zip);
+  const v = new DataView(zip.buffer);
+  assert.equal(v.getUint32(end - 22, true), 0x06054b50);
+  assert.equal(v.getUint16(end - 12, true), 2);
+  const read = (at: number) => {
+    const size = v.getUint32(at + 18, true), name = v.getUint16(at + 26, true);
+    const body = zip.subarray(at + 30 + name, at + 30 + name + size);
+    assert.equal(crc32(body), v.getUint32(at + 14, true));
+    return { name: new TextDecoder().decode(zip.subarray(at + 30, at + 30 + name)), body, next: at + 30 + name + size };
+  };
+  const first = read(0), second = read(first.next);
+  assert.deepEqual([first.name, second.name], [stemName('kick/1', 0), stemName('kick/1', 1)]);
+  assert.equal(first.name, '01 kick 1.wav');
+  const plain = chunks(first.body.slice()).get('data')!;
+  assert.equal(plain.length, RATE * 3);
+  assert.ok(Math.abs(energies(plain, 1)[0]! / (0.045 * RATE) - 1) < 0.01, 'with no inserts it is the recording');
+  assert.notDeepEqual(chunks(second.body.slice()).get('data'), plain);
+});
+
+test('the sums and headers are the published ones', () => {
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+  const { head, tail } = waveParts({ channels: 2, frames: 1 });
+  assert.equal(head.length, 44);
+  assert.equal(new DataView(head.buffer).getUint32(4, true), head.length + 6 + tail.length - 8);
+  new Zip(() => {}).finish();
+});

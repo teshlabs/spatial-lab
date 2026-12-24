@@ -4,8 +4,9 @@ import type { Chunk } from '../audio/chunks.ts';
 import { BLOCK, RATE, type Engine } from '../audio/engine.ts';
 import type { Tail } from '../audio/late.ts';
 import { renderBlocks } from '../audio/offline.ts';
-import { putFrame, wavHeader } from '../audio/wav.ts';
+import { putFrame } from '../audio/wav.ts';
 import type { Render } from '../project.ts';
+import { waveParts } from './wave.ts';
 
 export const TAIL = RATE / 2;
 
@@ -28,7 +29,8 @@ export async function exportWav(
   const late = engines.map((e) => e.latency);
   const buffers = engines.map(() => new Uint8Array(RATE * 6));
   const filled = engines.map(() => 0);
-  engines.forEach((_, e) => write(e, wavHeader(frames)));
+  const { head, tail } = waveParts({ channels: 2, frames });
+  engines.forEach((_, e) => write(e, head));
 
   await renderBlocks(engines, renders, channels, length, load, 0, frames + Math.max(...late), (position) => {
     engines.forEach((engine, e) => {
@@ -45,6 +47,9 @@ export async function exportWav(
     });
     if (position % RATE < BLOCK) progress(Math.min(1, position / frames));
   }, tails);
-  engines.forEach((_, e) => write(e, buffers[e]!.subarray(0, filled[e]!)));
+  engines.forEach((_, e) => {
+    write(e, buffers[e]!.subarray(0, filled[e]!));
+    write(e, tail);
+  });
   progress(1);
 }

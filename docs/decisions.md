@@ -656,3 +656,30 @@ gain follows. It stops short where the loudest sample would clip.
 
 They are a few filters and a room made from decaying noise, with a little of each side crossing to
 the other where there would be two loudspeakers. None is a measurement of a real car or hall.
+
+## Loudspeaker files leave out what was made for headphones
+
+The 7.1.4 and ADM files carry each sound panned to speakers, with its reflections, echoes and the
+spaces, decoded from the sound field. The room of the Near, Room and Far settings is a pair of
+filters for two ears and has nothing to say to a speaker, and the listener has a room. The two ears'
+master stage and limiter are not in them either. They are at the loudness the two-ear mix is matched
+to, turned down as a whole if a peak would pass -1 dBFS.
+
+## 7.1.4 channels follow the WAV mask
+
+ITU-R BS.2051 counts the side speakers before the back ones, and a WAV file with a channel mask has
+to hold them the other way about. The plain 7.1.4 file follows the mask, so that players put every
+channel in the right place. The ADM file names its channels, and keeps the order of BS.2051. The
+low-frequency channel is silent.
+
+## Objects and the bed
+
+In the ADM file each placed sound is an object, with where it was written down ten times a second.
+Its second channel, if it has one, is a second place in the same object. Dry sounds, the widened
+copies of a mono sound, Owambe's and Keke's extra points and everything sent to a space stay in the
+4+7+0 bed.
+
+## Stems are taken before the fader
+
+A stem is a sound with its inserts, from the start of the song, neither turned nor placed. One that
+would pass full scale is turned down, and its name says by how much.

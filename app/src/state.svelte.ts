@@ -30,6 +30,7 @@ import { PLACES } from './ears/places.ts';
 import { loadEars, saveEars, type Ears } from './ears/store.ts';
 import type { Trial } from './ears/trials.ts';
 import { headAsset, useHead } from './audio/assets.ts';
+import { MORE, type More, type MoreReply, type MoreRequest } from './export/more.worker.ts';
 import type { HeadName } from './audio/filters.ts';
 import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
   isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound, type SpaceSlot,
@@ -94,6 +95,8 @@ export const app = $state({
   monitor: { db: 0, dim: false, mono: false },
   /** The head, the check's answers and the headphone correction, kept on this device. */
   ears: loadEars(),
+  /** Stems, 7.1.4 or ADM being made, or made last. */
+  more: null as { kind: More; done: number; file: File | null } | null,
   /** The place the mix is being heard in, by its id. */
   place: null as string | null,
   /** How the Stage shows the song. */
@@ -489,6 +492,7 @@ function follow() {
 
 function changed() {
   forgetExport();
+  forgetMore();
   hear();
   follow();
   save();
@@ -599,10 +603,11 @@ export async function exportSong() {
   app.problems = [];
   player.pause();
   app.transport.playing = false;
+  const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
+  // Said before anything is waited for: whoever asked takes no export to mean it was given up.
+  app.export = { done: 0, files: [] };
   await prepareFollow(current());
   const work = workFor(current());
-  const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
-  app.export = { done: 0, files: [] };
   const { wasm, filters } = await engineAssets();
   if (!app.export) return;
   const worker = new Worker(new URL('./export/worker.ts', import.meta.url), { type: 'module' });
@@ -634,6 +639,70 @@ export async function exportSong() {
 
 export const saveExport = (file: File, kind: string) => download(file, `${app.project!.name} ${kind}.wav`);
 
+let making: Worker | null = null;
+
+function forgetMore() {
+  making?.terminate();
+  making = null;
+  app.more = null;
+}
+
+const SAVED_AS: Record<More, string> = { stems: 'stems', speakers: '7.1.4', adm: 'ADM' };
+
+/** Makes stems, a 7.1.4 file or an ADM file, and saves it once it is whole. */
+export async function exportMore(kind: More): Promise<void> {
+  forgetMore();
+  app.problems = [];
+  player.pause();
+  app.transport.playing = false;
+  app.more = { kind, done: 0, file: null };
+  try {
+    await prepareFollow(current());
+    const project = current();
+    const work = workFor(project);
+    const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
+    const stems = project.sounds.map((sound) => ({
+      name: sound.name,
+      channels: sound.channels,
+      track: soundTrack(sound),
+      inserts: inserts(sound).map((e) => inSong(e, project)),
+      lanes: insertLanes(project, sound),
+      wires: wiresTo(project, sound.id, followed(project)).filter((w) => isInsertControl(w.control)),
+    }));
+    const { wasm, filters } = await engineAssets();
+    // Given up, or the song changed, while that was read.
+    if (app.more?.kind !== kind || making) return;
+    const worker = (making = new Worker(new URL('./export/more.worker.ts', import.meta.url), { type: 'module' }));
+    const failed = (reason: string) => {
+      forgetMore();
+      app.problems.push(`not exported: ${reason}`);
+    };
+    worker.onerror = (e) => failed(e.message);
+    worker.onmessage = async (event: MessageEvent<MoreReply>) => {
+      if (making !== worker) return;
+      const reply = event.data;
+      if (reply.type === 'failed') return failed(reply.reason);
+      if (reply.type === 'progress') return void (app.more = { kind, done: reply.done, file: null });
+      const file = await (await exportHandle(work.projectId, kind, MORE[kind])).getFile();
+      if (making !== worker) return;
+      worker.terminate();
+      making = null;
+      app.more = { kind, done: 1, file };
+      saveMore();
+    };
+    const length = work.length + (kind === 'stems' ? FROZEN_TAIL : 0);
+    worker.postMessage({ ...work, length, kind, wasm, filters, trim, song: project.name, stems } satisfies MoreRequest);
+  } catch (error) {
+    forgetMore();
+    app.problems.push(`not exported: ${(error as Error).message}`);
+  }
+}
+
+export function saveMore(): void {
+  const made = app.more;
+  if (made?.file) download(made.file, `${app.project!.name} ${SAVED_AS[made.kind]}.${MORE[made.kind]}`);
+}
+
 function forgetHistory() {
   history.clear();
   app.undoable = false;
@@ -657,6 +726,7 @@ async function loadAudio(project: Project): Promise<boolean> {
 
 async function show(project: Project) {
   forgetHistory();
+  forgetMore();
   matcher.stop();
   app.screen = 'session';
   app.editing = null;
@@ -959,6 +1029,7 @@ export async function createSong(files: File[]) {
   // Saved before the audio, so that an import cut short still shows up and can be deleted.
   await saveProject(project);
   forgetHistory();
+  forgetMore();
   matcher.stop();
   app.project = project;
   app.transport = { ...STOPPED };

@@ -70,27 +70,6 @@ export function decodeChannel(info: WavInfo, bytes: ArrayBuffer, channel: number
   return frames;
 }
 
-/** The header of a 24-bit stereo WAV file of `frames` frames at 48 kHz. */
-export function wavHeader(frames: number): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(44);
-  const v = new DataView(bytes.buffer);
-  const tag = (at: number, s: string) => bytes.set([...s].map((c) => c.charCodeAt(0)), at);
-  tag(0, 'RIFF');
-  v.setUint32(4, 36 + frames * 6, true);
-  tag(8, 'WAVE');
-  tag(12, 'fmt ');
-  v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true);         // PCM
-  v.setUint16(22, 2, true);         // channels
-  v.setUint32(24, 48000, true);
-  v.setUint32(28, 48000 * 6, true); // bytes per second
-  v.setUint16(32, 6, true);         // bytes per frame
-  v.setUint16(34, 24, true);
-  tag(36, 'data');
-  v.setUint32(40, frames * 6, true);
-  return bytes;
-}
-
 /** Writes one stereo frame as 24-bit samples at `at`, on the scale that import reads. */
 export function putFrame(out: Uint8Array, at: number, left: number, right: number): void {
   for (const x of [left, right]) {

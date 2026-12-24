@@ -27,6 +27,10 @@ export const READINGS = 2 + SECTORS;
 export const MODES = ['dry', 'near', 'room', 'far'] as const;
 export type Mode = (typeof MODES)[number];
 
+/** As the engine counts them. */
+export const FEEDS = ['ears', 'speakers', 'objects'] as const;
+export type Feed = (typeof FEEDS)[number];
+
 export const SIGNALS = ['sine', 'sweep', 'pink noise', 'clicks'] as const;
 export type Signal = (typeof SIGNALS)[number];
 
@@ -135,6 +139,10 @@ export interface Exports {
   sl_set_path(index: number, count: number, through: number): void;
   sl_set_time(seconds: number): void;
   sl_set_layout(layout: number): void;
+  sl_set_feed(feed: number): void;
+  sl_feed(channel: number): number;
+  sl_object(index: number, channel: number): number;
+  sl_object_place(index: number, channel: number): number;
   sl_meter_new(): number;
   sl_meter_delete(meter: number): void;
   sl_meter_add_output(meter: number): void;
@@ -309,6 +317,26 @@ export class Engine {
   /** Where in the song the next block starts. */
   setTime(frame: number): void {
     this.wasm.sl_set_time(frame / RATE);
+  }
+
+  /** What an export for loudspeakers takes in place of the two ears; see Engine::Feed. */
+  setFeed(feed: Feed): void {
+    this.wasm.sl_set_feed(FEEDS.indexOf(feed));
+  }
+
+  /** The last block of one of the twelve speaker channels, while the feed is not the ears. */
+  feed(channel: number): Float32Array {
+    return new Float32Array(this.wasm.memory.buffer, this.wasm.sl_feed(channel), BLOCK);
+  }
+
+  /** The last block of a placed sound by itself, while the feed is objects. */
+  object(index: number, channel: number): Float32Array {
+    return new Float32Array(this.wasm.memory.buffer, this.wasm.sl_object(index, channel), BLOCK);
+  }
+
+  /** Where that channel of an object is: azimuth, anticlockwise, and elevation, in degrees. */
+  objectPlace(index: number, channel: number): Float32Array {
+    return new Float32Array(this.wasm.memory.buffer, this.wasm.sl_object_place(index, channel), 2);
   }
 
   setLayout(layout: Layout): void {

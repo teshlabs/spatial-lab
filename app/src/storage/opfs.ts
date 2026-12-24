@@ -36,9 +36,9 @@ export async function readPeaks(projectId: string, soundId: string): Promise<Uin
 }
 
 /** Where a rendered WAV file is built before it is saved out of the browser. */
-export async function exportHandle(projectId: string, name: string): Promise<FileSystemFileHandle> {
+export async function exportHandle(projectId: string, name: string, type = 'wav'): Promise<FileSystemFileHandle> {
   const exports = await (await projectDir(projectId)).getDirectoryHandle('exports', { create: true });
-  return exports.getFileHandle(`${name}.wav`, { create: true });
+  return exports.getFileHandle(`${name}.${type}`, { create: true });
 }
 
 /** A writable replaces the file only when closed, so a crash leaves the last good copy. */
