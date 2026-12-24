@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -14,6 +14,11 @@ export const MAINLAND = { threshold: 0, ratio: 1, attack: 2, release: 3, makeUp:
 /** A knob that steps through named settings, held as their place in the list. */
 const stepped = (label: string, names: readonly string[], initial: number): Control =>
   ({ label, min: 0, max: names.length - 1, step: 1, initial, format: (v) => names[Math.round(v)]! });
+
+/** Suya's places in the list of its numbers. */
+export const SUYA = { high: 0, mid: 1, low: 2, splitLow: 3, splitHigh: 4, pepper: 5, curve: 6, blend: 7, output: 8 } as const;
+
+const heat = (label: string): Control => ({ label, min: 0, max: 36, step: 0.5, initial: 6, format: (v) => `${v.toFixed(0)} dB` });
 
 /** Give Way's places in the list of its numbers. */
 export const GIVE = { down: 0, dip: 1, pitch: 2, aside: 3, sense: 4, hold: 5, in: 6, back: 7 } as const;
@@ -281,6 +286,23 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       { label: 'Bass skip', min: 20, max: 500, step: 1, initial: 90, log: true, format: (v) => (v <= 20 ? 'off' : hz(v)) },
       { label: 'Mix', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
       { label: 'Each its own', min: 0, max: 1, step: 0.01, initial: 0, shown: 100, format: percent },
+    ],
+  },
+  suya: {
+    name: 'Suya',
+    controls: [
+      heat('High heat'),
+      heat('Mid heat'),
+      heat('Low heat'),
+      { label: 'Split low', min: 60, max: 800, step: 1, initial: 200, log: true, format: hz },
+      { label: 'Split high', min: 1000, max: 10000, step: 1, initial: 3000, log: true, format: hz },
+      { label: 'Pepper', min: 0, max: 1, step: 0.01, initial: 0, shown: 100, format: percent },
+      {
+        label: 'Curve', min: 0, max: 3, step: 1, initial: 0,
+        choices: ['Valve', 'Tape', 'Diode', 'Fold'].map((label, value) => ({ value, label })), format: String,
+      },
+      { label: 'Blend', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
+      { label: 'Output', min: -18, max: 18, step: 0.5, initial: 0, format: db },
     ],
   },
   harmattan: {

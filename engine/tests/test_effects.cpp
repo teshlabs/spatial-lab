@@ -278,6 +278,8 @@ int main() {
   e->setSource(1, 1, dry());
   float l[kBlock], r[kBlock];
   const long before = allocations;
+  const FxSlot hot = fx(Fx::Suya, {9, 16, 12, 220, 3200, 0.35f, 3, 0.7f, -3});
+  e->setEffects(1, &hot, 1);
   e->setEffects(0, all, 7);
   double total = 0;
   Engine::Master mixed;

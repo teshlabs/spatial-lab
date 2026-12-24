@@ -9,12 +9,13 @@
 #include "eq/eq.h"
 #include "saturator/oversample.h"
 #include "saturator/saturator.h"
+#include "suya/suya.h"
 
 // The effects a sound can have, at most one of each. Delay, reverb and Harmattan are sends taken
 // after the inserts, Third Mainland hears a group together and Give Way acts where the sound is
 // placed. The rest are inserts and run in the order they are listed.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland };
-constexpr int kFxTypes = 12;
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya };
+constexpr int kFxTypes = 13;
 // Contour, with sixteen bands, has the most numbers.
 constexpr int kFxParams = contour::kParams;
 inline bool isSend(int type) {
@@ -72,7 +73,9 @@ class Chain {
 
   // Samples by which the inserts make the sound late. It is the same whether they are on or off,
   // so that switching does not move the sound.
-  int latency(int factor) const { return saturates() ? Oversampled::latency(factor) : 0; }
+  int latency(int factor) const {
+    return (int(saturates()) + int(present_[int(Fx::Suya)])) * Oversampled::latency(factor);
+  }
 
   const contour::Contour& contour() const { return contour_; }
 
@@ -148,6 +151,10 @@ class Chain {
           break;
         case Fx::Lagoon:
           if (!idle) fade(x, channels, n, from, to, [&] { lagoon_.process(x, channels, n, tables.filters); });
+          break;
+        case Fx::Suya:
+          // It fades in and out itself, as late when off as when on.
+          suya_.process(x, channels, n, factor, tables.filters, tables.curve, s.on);
           break;
         default: break;
       }
@@ -248,6 +255,7 @@ class Chain {
       case Fx::Contour: contour_.set(p); break;
       case Fx::Danfo: danfo_.set(p); break;
       case Fx::Lagoon: lagoon_.set(p); break;
+      case Fx::Suya: suya_.set(p); break;
       case Fx::Saturator:
         drive_ = dbToGain(limit(p[0], 0, 36));
         satOut_ = dbToGain(limit(p[2], -24, 12)) / std::sqrt(drive_);
@@ -265,6 +273,7 @@ class Chain {
       case Fx::Contour: contour_.clear(); break;
       case Fx::Danfo: danfo_.clear(); break;
       case Fx::Lagoon: lagoon_.clear(); break;
+      case Fx::Suya: suya_.clear(); break;
       case Fx::Saturator:
         for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); last_[c] = 0; }
         mix_ = fade_ = 0;
@@ -285,6 +294,7 @@ class Chain {
   contour::Contour contour_;
   danfo::Danfo danfo_;
   lagoon::Lagoon lagoon_;
+  suya::Suya suya_;
   float makeup_ = 1;
   Saturator sat_[2];
   Oversampled over_[2];

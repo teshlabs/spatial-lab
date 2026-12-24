@@ -10,6 +10,7 @@
   import GiveWayFrame from './faces/GiveWayFrame.svelte';
   import Mainland from './faces/Mainland.svelte';
   import Danfo from './faces/Danfo.svelte';
+  import Suya from './faces/Suya.svelte';
   import Lagoon from './faces/Lagoon.svelte';
   import Space from './faces/Space.svelte';
   import Knob from './Knob.svelte';
@@ -187,7 +188,7 @@
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isInsert(shown.type) ? () => (frozen ? unfreezeSound(index) : freezeSound(index)) : undefined}
       onon={() => toggle(shown.type)}
-      bare={['danfo', 'lagoon', 'delay', 'giveway'].includes(shown.type)}
+      bare={['danfo', 'lagoon', 'delay', 'giveway', 'suya'].includes(shown.type)}
       presets={presets && {
         names: presets.map((each) => each.name),
         ...presetOf(shown),
@@ -201,6 +202,8 @@
     >
       {#if shown.type === 'contour'}
         <Contour settings={shown} {index} {still} />
+      {:else if shown.type === 'suya'}
+        <Suya settings={shown} {index} {still} />
       {:else if shown.type === 'danfo'}
         <Danfo settings={shown} {index} {still} />
       {:else if shown.type === 'lagoon'}

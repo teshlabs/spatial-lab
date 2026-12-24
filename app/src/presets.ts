@@ -47,7 +47,20 @@ const giveway = (name: string, ...p: number[]): Preset => ({ name, p });
 /** Threshold, ratio, attack, release, make-up, bass skip, mix, each its own. */
 const mainland = (name: string, ...p: number[]): Preset => ({ name, p });
 
+/** High, mid and low heat, split low and high, pepper, curve, blend, output. */
+const suya = (name: string, ...p: number[]): Preset => ({ name, p });
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
+  suya: [
+    suya('Medium, extra pepper', 9, 16, 12, 220, 3200, 0.35, 0, 0.7, -3),
+    suya('Light smoke', 3, 4, 4, 200, 3000, 0, 0, 1, 0),
+    suya('Slow over coals', 4, 6, 9, 180, 4000, 0.1, 1, 1, 0),
+    suya('Sharp suya', 6, 18, 6, 250, 2500, 0.2, 2, 0.8, -2),
+    suya('Shakers on the fire', 24, 6, 0, 300, 5000, 0, 3, 0.5, -4),
+    suya('Fat from the bottom', 0, 4, 15, 120, 3000, 0.15, 0, 1, -2),
+    suya('Air off the grill', 14, 2, 0, 200, 6000, 0.3, 0, 0.6, 0),
+    suya('Well done', 18, 22, 18, 200, 3000, 0.5, 0, 1, -6),
+  ],
   mainland: [
     mainland('Drum glue', -18, 2, 4, 4, 3, 90, 0.8, 0),
     mainland('Gentle band', -20, 0, 5, 2, 1.5, 60, 1, 0),

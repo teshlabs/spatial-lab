@@ -495,3 +495,8 @@ Rack has. It is applied after the inserts and before Give Way and placing, on bo
 Stereo | Space, and freezing a member leaves it live, since it depends on the others. The slider
 from "Move as one" to "Each its own" mixes the two gains in dB.
 
+## Suya mixes each band with itself
+Blend mixes each band's curve with that band unshaped, not the whole output with the input: the
+crossover turns the phase, and mixing across it would hollow out the sound round the splits. New
+ones start with 6 dB of heat in each band, so that adding it is heard.
+

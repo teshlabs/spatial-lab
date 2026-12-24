@@ -14,4 +14,5 @@ export const SLOT_COLOURS: Record<FxType, [string, string]> = {
   harmattan: ['#c99a5e', '#241708'],
   giveway: ['#e4ded0', '#a11f16'],
   mainland: ['#c4601f', '#fff3dd'],
+  suya: ['#2a211c', '#ff9a3c'],
 };

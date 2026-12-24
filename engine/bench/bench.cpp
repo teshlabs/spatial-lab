@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false, glued = false;
+  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false, glued = false, suya = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -55,6 +55,7 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
   if (scene.contour) slots = {contourSlot()};
   if (scene.danfo) slots = {slot(Fx::Danfo, {24, -10, 100, 200, 0, 1, 90, 0.5f})};
   if (scene.lagoon) slots = {slot(Fx::Lagoon, {70, 8, 0, 0, 1, 0.3f})};
+  if (scene.suya) slots = {slot(Fx::Suya, {9, 16, 12, 220, 3200, 0.35f, 0, 0.7f, -3})};
   for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
   // Eight sounds with sixteen echoes each: 128 echoes for what voices are left, the rest through
   // the field. Drift, dirt and blur on.
@@ -155,6 +156,8 @@ int main(int argc, char** argv) {
        false, false, false, false, false, false, true},
   {"32 mono, four groups in Third Mainland", 32, 1, false, false, false, Renderer::Heads,
        false, false, false, false, false, false, false, true},
+  {"32 mono, all in Suya", 32, 1, false, false, false, Renderer::Heads,
+       false, false, false, false, false, false, false, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

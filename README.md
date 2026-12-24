@@ -101,6 +101,8 @@ Third Mainland is one compressor over a group: a single detector hears its sound
 gain turns each down where it stands, so the group keeps its balance and its places. Both are added
 from the group's name on the Console.
 
+Suya is saturation in three bands, with a heat for each, four curves and a second harmonic to add.
+
 After one visit the app opens and works without a network, and Chrome can install it from its menu
 ("Add to Home screen" on Android). Songs are kept by the browser on the device.
 

@@ -17,7 +17,7 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway'],
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya'],
     'one of each at most',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
@@ -128,6 +128,21 @@ export default async function ({ page, size, shot }) {
   assert.ok(!(await order()).includes('eq'));
   await page.getByRole('button', { name: 'Undo' }).click();
   assert.ok((await order()).includes('eq'), 'undo brings it back');
+
+  // Suya: heat from its knobs, the curve from its buttons, and the sound still plays.
+  await add.selectOption('suya');
+  await open('Suya');
+  await page.getByRole('slider', { name: 'Mid heat' }).press('End');
+  await page.getByRole('button', { name: 'Fold' }).click();
+  await page.getByRole('slider', { name: 'Pepper' }).press('End');
+  const { p } = await effect('suya');
+  assert.deepEqual([p[1], p[5], p[6]], [36, 1, 3]);   // mid heat, pepper, curve
+  await shot('suya-fold');
+  await page.getByRole('button', { name: 'Valve' }).click();
+  await page.getByRole('slider', { name: 'Pepper' }).dblclick();
+  await shot('suya');
+  await back.click();
+  assert.equal(await transport(page, 'stalls'), '0');
 
   // On a desk: space plays and pauses, and the numbers change screen.
   if (size.mouse) {
