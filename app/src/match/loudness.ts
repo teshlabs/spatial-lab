@@ -37,6 +37,7 @@ export async function measure(
   length: number,
   load: (chunk: number) => Promise<Chunk>,
   report: (done: number, lufs: number[]) => void,
+  breathe?: () => Promise<void> | null,
 ): Promise<number[]> {
   const meters = engines.map((e) => e.meter());
   const plain = renders.map(unmastered);
@@ -48,7 +49,7 @@ export async function measure(
     for (const meter of meters) meter.restart();
     await renderBlocks(engines, plain, channels, length, load, Math.max(0, start - RUN_UP), Math.min(length, start + PIECE), (position) => {
       if (position >= start) for (const meter of meters) meter.add();
-    });
+    }, [], breathe);
     lufs = meters.map((m) => m.lufs());
     report((n + 1) / order.length, lufs);
   }

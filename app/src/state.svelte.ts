@@ -149,6 +149,7 @@ export const app = $state({
 export const transportWatchers: ((t: Transport) => void)[] = [];
 player.onTransport = (t) => {
   for (const watch of transportWatchers) watch(t);
+  matcher.pace(t.playing);
   app.transport = t;
 };
 player.onError = (reason) => app.problems.push(reason);
