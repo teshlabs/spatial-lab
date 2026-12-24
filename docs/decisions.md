@@ -668,15 +668,21 @@ to, turned down as a whole if a peak would pass -1 dBFS.
 
 ITU-R BS.2051 counts the side speakers before the back ones, and a WAV file with a channel mask has
 to hold them the other way about. The plain 7.1.4 file follows the mask, so that players put every
-channel in the right place. The ADM file names its channels, and keeps the order of BS.2051. The
+channel in the right place. The ADM file names its channels and has the sides first. The
 low-frequency channel is silent.
 
-## Objects and the bed
+## The ADM file follows the Dolby Atmos master profile
 
-In the ADM file each placed sound is an object, with where it was written down ten times a second.
-Its second channel, if it has one, is a second place in the same object. Dry sounds, the widened
-copies of a mono sound, Owambe's and Keke's extra points and everything sent to a space stay in the
-4+7+0 bed.
+Distributors' tools read ADM as Dolby shapes it: one 7.1.2 bed, at most 118 objects of one channel
+each, cartesian positions converted as BS.2127 section 10 converts them, 48 kHz and 24 bits. A
+stereo sound is two objects. A moving object's place is written twenty times a second. Dry sounds,
+the widened copies of a mono sound and everything sent to a space are in the bed.
+
+Dolby's profile document is not public without an account. The names and identifiers were taken from
+an open-source writer of the profile, tsln-lab/libear-max, and the file is read without complaint by
+the EBU's ADM Renderer (which only remarks that the bed's LFE is named the profile's way). The
+profile's own `dbmd` chunk is not published and is not written. No Dolby tool and no distributor has
+been given the file, so send one to the distributor before relying on it.
 
 ## Stems are taken before the fader
 
@@ -728,7 +734,7 @@ they are listed in `engine/space/layout.h`. A sound is panned between the two sp
 each layer and at constant power between layers, so it is exact on a speaker and mirrors left to
 right. A file for speakers is rendered straight to the song's setup, which is better than folding a
 larger mix down afterwards. Where a WAV channel mask cannot name the order (9.1.x, 22.2) the mask
-is left empty and the order is that of `app/src/setups.ts`. The ADM file's bed stays 7.1.4.
+is left empty and the order is that of `app/src/setups.ts`. The ADM file's bed is 7.1.2.
 Ambisonics is a way of saving the sound field, not a set of speakers, and belongs with the exports.
 
 ## Files that can be imported

@@ -1,6 +1,7 @@
 // Stems, 7.1.4 and ADM: the files are well formed, the channels hold what their names say, and
 // the same song gives the same bytes.
 import assert from 'node:assert/strict';
+import { cartesian } from '../src/export/adm.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Engine } from '../src/audio/engine.ts';
@@ -97,19 +98,36 @@ test('the ADM file has a bed and an object for each placed sound, moving as it d
   const found = chunks(bytes);
   const chna = found.get('chna')!;
   const tracks = new DataView(chna.slice().buffer).getUint16(0, true);
-  assert.equal(tracks, 14, 'twelve of the bed and two objects');
+  assert.equal(tracks, 12, 'ten of the bed and two objects');
   assert.equal(chna.length, 4 + 40 * tracks);
-  assert.equal(new DataView(found.get('fmt ')!.slice().buffer).getUint16(2, true), 14);
+  assert.equal(new DataView(found.get('fmt ')!.slice().buffer).getUint16(2, true), 12);
   const xml = new TextDecoder().decode(found.get('axml')!);
   assert.ok(xml.includes('audioObjectName="left"') && xml.includes('audioObjectName="up"'));
   assert.ok(!xml.includes('audioObjectName="dry"'), 'a dry sound stays in the bed');
   assert.ok(xml.includes('Test &#38; &#60;song&#62;'));
-  const azimuths = [...xml.matchAll(/audioChannelFormatName="left"[^>]*>(.*?)<\/audioChannelFormat>/gs)][0]![1]!;
-  const moves = [...azimuths.matchAll(/coordinate="azimuth">([-\d.]+)</g)].map((m) => Number(m[1]));
-  assert.ok(moves.length > 10 && moves[0]! > 85 && moves.at(-1)! < 32, `${moves.length} blocks from ${moves[0]} to ${moves.at(-1)}`);
-  const e = energies(found.get('data')!, 14);
-  assert.ok(e[12]! > 100 && e[13]! > 100, 'the objects carry their sounds');
+  assert.ok(xml.includes('<speakerLabel>RC_Lts</speakerLabel>') && xml.includes('audioPackFormatID="AP_00011001"'));
+  assert.ok(!xml.includes('coordinate="azimuth"'), 'the profile is cartesian');
+  const left = /audioChannelFormatName="left"[^>]*>(.*?)<\/audioChannelFormat>/s.exec(xml)![1]!;
+  const xs = [...left.matchAll(/coordinate="X">([-\d.]+)</g)].map((m) => Number(m[1]));
+  const ys = [...left.matchAll(/coordinate="Y">([-\d.]+)</g)].map((m) => Number(m[1]));
+  // It goes from hard left (90 degrees) to the left front corner (30).
+  assert.ok(xs.length > 20 && xs[0] === -1 && ys[0]! < 0.5 && Math.abs(xs.at(-1)! + 1) < 0.01 && ys.at(-1)! > 0.97, `${xs.length} blocks, y from ${ys[0]} to ${ys.at(-1)}`);
+  const e = energies(found.get('data')!, 12);
+  assert.ok(e[10]! > 100 && e[11]! > 100, 'the objects carry their sounds');
   assert.ok(e[0]! > 1 && e[1]! > 1, 'the bed has the dry sound');
+});
+
+test('a direction becomes the point of the cube that BS.2127 gives it', () => {
+  const near = (azimuth: number, elevation: number, want: number[]) =>
+    cartesian(azimuth, elevation).forEach((v, i) => assert.ok(Math.abs(v - want[i]!) < 1e-9, `${azimuth}, ${elevation}: ${cartesian(azimuth, elevation)}`));
+  near(0, 0, [0, 1, 0]);
+  near(30, 0, [-1, 1, 0]);
+  near(-30, 0, [1, 1, 0]);
+  near(110, 0, [-1, -1, 0]);
+  near(-110, 0, [1, -1, 0]);
+  near(180, 0, [0, -1, 0]);
+  near(30, 30, [-1, 1, 1]);
+  near(0, 90, [0, 0, 1]);
 });
 
 test('stems are each sound with its inserts, in a ZIP with right sums', async () => {

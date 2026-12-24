@@ -5,23 +5,23 @@ import { BLOCK, type Engine } from '../audio/engine.ts';
 import { renderBlocks } from '../audio/offline.ts';
 import type { Render } from '../project.ts';
 import type { Setup } from '../setups.ts';
-import { adm, type AdmObject, type Block } from './adm.ts';
+import { adm, BED_CHANNELS, type AdmObject, type Block } from './adm.ts';
 import { TAIL } from './render.ts';
 import { putSample, waveParts } from './wave.ts';
 
-/** For each channel of an ADM bed, which BS.2051 counts sides first, the engine's 7.1.4 channel. */
-const AS_BED = [0, 1, 2, 3, 6, 7, 4, 5, 8, 9, 10, 11];
+/** For each channel of an ADM bed, which has the sides before the backs, the engine's 7.1.2 one. */
+const AS_BED = [0, 1, 2, 3, 6, 7, 4, 5, 8, 9];
 /** A file is turned down as far as this needs, since no limiter stands before it. */
 const CEILING = 10 ** (-1 / 20);
 /** How often an object's place is written down. */
-const STEP = 4800;
+const STEP = 2400;
 
 export interface Surround {
   render: Render;
   channels: number[];
   length: number;
   load: (chunk: number) => Promise<Chunk>;
-  /** The speaker setup of the file: 7.1.4 for an ADM bed. */
+  /** The speaker setup of a file for speakers. */
   setup: Setup;
   /** The names of the sounds, for an ADM file. */
   names: string[];
@@ -44,13 +44,10 @@ async function pass(engine: Engine, job: Surround, objects: boolean, each: (at: 
   engine.setFeed('ears');
 }
 
-/** Adds where a channel is at `frame`, keeping one block for as long as it stays put. */
+/** Adds where a channel is from `frame` on, when that is somewhere new. */
 function note(blocks: Block[], frame: number, azimuth: number, elevation: number): void {
-  const same = (a: Block) => Math.abs(a.azimuth - azimuth) < 0.05 && Math.abs(a.elevation - elevation) < 0.05;
   const last = blocks.at(-1);
-  const before = blocks.at(-2);
-  // Each block is moved to over its own length, so only a hold can be made longer.
-  if (last && same(last) && (!before || same(before))) return;
+  if (last && Math.abs(last.azimuth - azimuth) < 0.05 && Math.abs(last.elevation - elevation) < 0.05) return;
   blocks.push({ frame, azimuth, elevation });
 }
 
@@ -61,14 +58,13 @@ async function look(engine: Engine, job: Surround, objects: boolean, progress: (
   const blocks = Array.from({ length: count }, (_, i) => Array.from({ length: job.channels[i]! }, () => [] as Block[]));
   const loudest = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   await pass(engine, job, objects, (position) => {
-    for (let c = 0; c < (objects ? 12 : job.setup.channels); c++) peak = Math.max(peak, loudest(engine.feed(c)));
+    for (let c = 0; c < (objects ? BED_CHANNELS : job.setup.channels); c++) peak = Math.max(peak, loudest(engine.feed(c)));
     for (let i = 0; objects && i < count; i++) {
       for (let c = 0; c < job.channels[i]!; c++) {
         const level = loudest(engine.object(i, c));
         peak = Math.max(peak, level);
         if (level > 1e-6) heard[i] = true;
-        // A block's place is the one reached at its end.
-        if ((position + BLOCK) % STEP < BLOCK) {
+        if (position % STEP < BLOCK) {
           const [azimuth, elevation] = engine.objectPlace(i, c);
           note(blocks[i]![c]!, Math.floor(position / STEP) * STEP, azimuth!, elevation!);
         }
@@ -96,7 +92,7 @@ export async function exportSurround(
     // A sound that ends before the first place was written down still has one.
     channels: blocks.map((b) => (b.length ? b : [{ frame: 0, azimuth: 0, elevation: 0 }])),
   }));
-  const channels = objects ? 12 + held.objects.reduce((n, o) => n + job.channels[o.source]!, 0) : job.setup.channels;
+  const channels = objects ? BED_CHANNELS + held.objects.reduce((n, o) => n + job.channels[o.source]!, 0) : job.setup.channels;
   const meta = objects ? adm(job.song, frames, placed) : null;
   const { head, tail } = waveParts({ channels, frames, ...(meta ?? { mask: job.setup.mask }) });
   write(head);

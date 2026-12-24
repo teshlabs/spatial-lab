@@ -82,8 +82,9 @@ a church hall and other places at the same loudness. These are for playing only 
 export.
 
 Master prints the two-ear and stereo files, and three for elsewhere: every sound's stem with its
-plugins, a 7.1.4 WAV for loudspeakers, and an ADM file with one moving object to a sound, which the
-EBU ADM Renderer reads. No other company's tool has been tried with it.
+plugins, a 7.1.4 WAV for loudspeakers, and an ADM file in the shape of the
+Dolby Atmos master profile (a 7.1.2 bed and moving objects), which the EBU ADM Renderer reads. No
+Dolby tool or distributor has been tried with it.
 
 Contour's face is its curve over a live spectrum, before and after. Drag a band, pinch for its
 width, tap twice for a new one, hold a button to hear the band alone, and start from a preset.

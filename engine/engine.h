@@ -433,7 +433,8 @@ class Engine {
   // file's bed is 7.1.4.
   Layout placedIn() const {
     if (feed_ == Feed::None) return layout_;
-    return feed_ == Feed::Objects || layout_ == Layout::Free ? Layout::Immersive714 : layout_;
+    if (feed_ == Feed::Objects) return Layout::Immersive712;  // an ADM bed
+    return layout_ == Layout::Free ? Layout::Immersive714 : layout_;
   }
   // Whether placed sounds are shared between speakers: a feed needs no head for that.
   bool bySpeakers() const { return feed_ != Feed::None || (heads() && layout_ != Layout::Free); }
