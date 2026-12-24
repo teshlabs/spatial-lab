@@ -201,8 +201,9 @@ export class Engine {
   private readonly contourValues: Float32Array;
 
   /** Synchronous, because the audio thread cannot wait. */
-  constructor(module: WebAssembly.Module, filters: FilterSet) {
-    this.wasm = instantiate(module);
+  constructor(module: WebAssembly.Module | Exports, filters: FilterSet) {
+    // Exports given as they are stand in for the engine, as the Android app's do.
+    this.wasm = module instanceof WebAssembly.Module ? instantiate(module) : module;
     this.wasm.sl_create();
 
     const pointers = [filters.directLeft, filters.directRight, filters.ambientLeft, filters.ambientRight].map(

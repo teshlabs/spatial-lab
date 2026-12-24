@@ -30,3 +30,8 @@ target_include_directories(bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(bench PRIVATE
   FILTER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/obr"
   HEAD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/sadie")
+
+# The Android app's host, built and tried here too; see native/render_tool.cpp.
+find_package(Threads REQUIRED)
+add_executable(render_native native/render_tool.cpp native/host.cpp)
+target_link_libraries(render_native PRIVATE engine Threads::Threads)

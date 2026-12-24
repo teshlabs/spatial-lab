@@ -135,6 +135,12 @@ the song's key and draws the phrase as sung and as heard.
 After one visit the app opens and works without a network, and Chrome can install it from its menu
 ("Add to Home screen" on Android). Songs are kept by the browser on the device.
 
+## Android
+
+The [Android app](https://teshlabs.github.io/spatial-lab/android.html) is the same screens over the
+same engine, run natively through [Oboe](https://github.com/google/oboe) (Apache 2.0). It needs a
+64-bit Arm phone with Android 10 or later, works with no network and asks for no permissions.
+
 ## Build and test
 
 You need a C++17 compiler, CMake, Node 22 and Emscripten 7.0.5. Once:
@@ -145,9 +151,15 @@ Then this runs everything CI runs:
 
     tools/check.sh
 
+The Android app is built from the web build, with the Android SDK (platform 36 and NDK
+29.0.14206865), JDK 21 and Gradle 8.14: `npm run build` in `app`, then `gradle -p android
+assembleDebug`. CI runs it in an emulator, where the demo is played and its native render compared
+with the app's export.
+
 ## Layout
 
     engine/       sound engine and its tests
     app/          the interface
+    android/      the Android app around the engine and the interface
     docs/         decisions taken and work left for later
     third_party/  head and room filters and their licences

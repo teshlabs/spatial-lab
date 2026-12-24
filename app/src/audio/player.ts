@@ -4,6 +4,8 @@ import { NO_CORRECTION, type Correction } from '../ears/filters.ts';
 import type { Place } from '../ears/places.ts';
 import type { HeadFilters } from './filters.ts';
 import { followed } from '../follow.ts';
+import { bridge, nativeAudio } from '../native/device.ts';
+import type { Encoder } from '../native/node.ts';
 import type { FxType, RoomRef } from '../effects.ts';
 import { pack } from '../motion.ts';
 import { render, songFrames, tracks, type Project, type Side } from '../project.ts';
@@ -57,7 +59,9 @@ export class Player {
   private analyser: AnalyserNode | null = null;
   private sides: AnalyserNode[] = [];
   private starting: Promise<void> | null = null;
-  private reader = new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' });
+  private reader = bridge() ? null : new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' });
+  /** The Android app's own engine, in place of the audio thread; see native/device.ts. */
+  private native: Encoder | null = null;
   private generation = 0;
   private samples = new Float32Array(2048);
   private monitor: GainNode | null = null;
@@ -90,6 +94,7 @@ export class Player {
 
   private start(): Promise<void> {
     this.starting ??= (async () => {
+      if (bridge()) return this.startNative();
       const context = new AudioContext({ sampleRate: RATE, latencyHint: 'balanced' });
       const [{ wasm, filters }] = await Promise.all([engineAssets(), context.audioWorklet.addModule(workletUrl)]);
       const node = new AudioWorkletNode(context, 'engine', {
@@ -107,7 +112,7 @@ export class Player {
         this.clock = new SharedArrayBuffer(8);
         node.port.postMessage({ type: 'clock', memory: this.clock } satisfies ToWorklet);
       }
-      this.reader.postMessage({ type: 'port', port: channel.port2 } satisfies ToReader, [channel.port2]);
+      this.reader!.postMessage({ type: 'port', port: channel.port2 } satisfies ToReader, [channel.port2]);
       const analyser = context.createAnalyser();
       analyser.fftSize = SPECTRUM * 2;
       // The headphones' own level and mono come last, so that meters and exports never see them.
@@ -134,6 +139,21 @@ export class Player {
     return this.starting;
   }
 
+  private async startNative(): Promise<void> {
+    const { filters } = await engineAssets();
+    const device = nativeAudio(bridge()!, filters);
+    device.node.port.onmessage = (event) => this.fromWorklet(event.data);
+    // Each stands in for the part of the browser's graph that the rest of this class uses.
+    this.node = device.node as unknown as AudioWorkletNode;
+    this.reader = device.reader as unknown as Worker;
+    this.analyser = device.analyser as unknown as AnalyserNode;
+    this.sides = device.sides as unknown as AnalyserNode[];
+    this.context = device.context as unknown as AudioContext;
+    this.native = device.encoder;
+    this.applyHearing();
+    this.applyMonitor();
+  }
+
   /** The headphone correction, and the place the mix is heard in, `db` bringing it to level. */
   setHearing(correction: Correction, place: Place | null, db: number): void {
     this.hearing = { correction, place, db };
@@ -141,6 +161,7 @@ export class Player {
   }
 
   private applyHearing(): void {
+    if (this.native) return this.native.hearing(this.hearing.correction, this.hearing.place, this.hearing.db);
     if (!this.monitor) return;
     this.unhear();
     const { correction, place, db } = this.hearing;
@@ -153,6 +174,12 @@ export class Player {
     const context = this.context!;
     clearTimeout(this.idle);
     await context.resume();
+    if (this.native) {
+      const corrected = await correct(ears, this.hearing.correction);
+      this.native.once(corrected[0], corrected[1]);
+      if (!this.wanted) this.rest();
+      return;
+    }
     const buffer = context.createBuffer(2, ears[0].length, RATE);
     ears.forEach((ear, i) => buffer.copyToChannel(ear, i));
     const source = context.createBufferSource();
@@ -177,6 +204,7 @@ export class Player {
   }
 
   private applyMonitor(): void {
+    this.native?.monitor(this.headphones.gain, this.headphones.mono);
     const node = this.monitor;
     if (!node) return;
     // One channel in explicit mode folds the two ears together, and both ears then hear it.
@@ -280,13 +308,13 @@ export class Player {
     await new Promise<void>((resolve, reject) => {
       this.superseded();
       this.superseded = resolve;
-      this.reader.onmessage = (event: MessageEvent<FromReader>) => {
+      this.reader!.onmessage = (event: MessageEvent<FromReader>) => {
         if (event.data.type === 'failed') {
           this.onError(event.data.reason);
           reject(new Error(event.data.reason));
         } else if (event.data.generation === generation) resolve();
       };
-      this.reader.postMessage({
+      this.reader!.postMessage({
         type: 'load',
         generation,
         projectId: project.id,
@@ -409,4 +437,17 @@ export class Player {
     this.pause();
     this.seek(0);
   }
+}
+
+/** Two ears' worth of sound through the headphone correction, worked out without playing it. */
+async function correct(ears: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>], correction: Correction) {
+  const context = new OfflineAudioContext(2, ears[0].length, RATE);
+  const buffer = context.createBuffer(2, ears[0].length, RATE);
+  ears.forEach((ear, i) => buffer.copyToChannel(ear, i));
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  chain(context, source, context.destination, correction, null, 0);
+  source.start();
+  const out = await context.startRendering();
+  return [out.getChannelData(0), out.getChannelData(1)] as const;
 }

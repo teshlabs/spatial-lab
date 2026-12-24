@@ -9,6 +9,7 @@ import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/
 import { finished, verdict, type Answer, type BlindTest } from './blind/test.ts';
 import { closeDecision, decisionFile, glance, setStanding, track } from './decisions.ts';
 import { DEMO_PARTS } from './demo.ts';
+import { bridge, saveNative } from './native/device.ts';
 import { setOut } from './demo/song.ts';
 import { FX, isInsert, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
 import { readRoomFile } from './import/room.ts';
@@ -1261,12 +1262,22 @@ export function downloadDecisions() {
 }
 
 function download(file: Blob, name: string) {
+  const native = bridge();
+  if (native) {
+    // A WebView cannot save a file by itself.
+    void saveNative(native, file, name).then((saved) => !saved && app.problems.push(`${name} could not be saved`));
+    return;
+  }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
+
+// From the Android app: a media key, and earphones pulled out.
+window.addEventListener('spatial-toggle', () => app.project && toggle());
+window.addEventListener('spatial-pause', () => app.transport.playing && toggle());
 
 // Nothing should be lost when the phone is locked or the app is put away.
 document.addEventListener('visibilitychange', () => {

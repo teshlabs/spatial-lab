@@ -1,0 +1,63 @@
+#pragma once
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+// Plays a song natively the way the browser's audio thread does (app/src/audio/worklet.ts):
+// the transport, the sounds put together from their stored recordings, the engine, the meters.
+// It knows nothing of Android, so it is built and tested with the engine.
+//
+// send() and the reading side are for one control thread; render() is for the audio thread,
+// which takes no lock, reads no file and allocates only when handed a new head, filters or
+// room, as the browser's does.
+namespace native {
+
+constexpr int kBlock = 128;
+constexpr int kChunk = 96000;   // two seconds, as in app/src/audio/chunks.ts
+constexpr int kSources = 49;
+constexpr int kLevels = kSources + 3;
+constexpr int kReadings = 38;
+constexpr int kSpectrum = 8192;
+
+struct Report {
+  double frame = 0;
+  bool playing = false, waiting = false;
+  int stalls = 0, overflow = 0;
+  float lufs = -200, truePeak = 0;
+  float ears[2] = {0, 0};   // the highest sample of each since the last report
+  float levels[kLevels] = {};
+  float readings[kReadings] = {};
+  float load = 0, slow = 0;   // the mean and the slowest block of the last ten seconds, in ms
+  int windows = 0;            // how many such windows have closed
+};
+
+class Host {
+ public:
+  // `audio` is the folder of the stored recordings, one file of interleaved floats each.
+  explicit Host(std::string audio);
+  ~Host();
+  Host(const Host&) = delete;
+
+  // Records as protocol.h lays them out, several at once.
+  void send(const uint8_t* data, size_t size);
+  // The latest meters and place in the song. Peaks start again after each call.
+  Report report();
+  // The last kSpectrum samples of the two ears' sum, oldest first.
+  void recent(float* out) const;
+  // Fills the buffer of a plugin's face asked for with kDraw; false until it has been read.
+  bool drawn(std::vector<float>& out, int& index, int& type);
+
+  void render(float* left, float* right, int frames);
+  // For renders without a device: waits until the pieces needed next have been read.
+  void waitForAudio();
+
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace native

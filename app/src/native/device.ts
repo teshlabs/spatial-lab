@@ -1,0 +1,155 @@
+// The Android app's side of playback. Its Java code puts `SpatialNative` into the page: the way
+// to the native engine and the few things a WebView cannot do by itself. What is here stands
+// where the browser's audio context, audio thread and reader stand, for audio/player.ts.
+import type { FilterSet } from '../audio/filters.ts';
+import type { FromReader, FromWorklet, ToReader, ToWorklet } from '../audio/messages.ts';
+import { RATE } from '../audio/engine.ts';
+import type { FxType } from '../effects.ts';
+import { spectrum, SIZE } from '../spectrum.ts';
+import { audioFile } from '../storage/opfs.ts';
+import { Encoder } from './node.ts';
+
+export interface Bridge {
+  /** Records for the engine, in base64. */
+  send(records: string): void;
+  /** The latest meters as JSON; see `Report` in engine/native/host.h. */
+  poll(): string;
+  /** The last SIZE samples of the two ears' sum, as floats in base64. */
+  recent(): string;
+  /** A plugin face's reading as JSON, or '' while there is none. */
+  drawn(): string;
+  /** The stream to the headphones runs only while something is to be heard. */
+  start(): void;
+  stop(): void;
+  latency(): number;
+  /** How many bytes of a recording the app's storage holds, -1 for none. */
+  has(id: string): number;
+  write(id: string, data: string, first: boolean): void;
+  /** Deletes every recording not named. */
+  keep(ids: string): void;
+  /** Saves a file to the phone's Downloads, in pieces. */
+  save(name: string, type: string, data: string, first: boolean, last: boolean): boolean;
+}
+
+export const bridge = (): Bridge | undefined => (globalThis as { SpatialNative?: Bridge }).SpatialNative;
+
+export function toBase64(bytes: Uint8Array): string {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(text);
+}
+
+const fromBase64 = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+/** A whole number of bytes of base64 at once. */
+const PIECE = 3 * (1 << 18);
+
+export async function saveNative(native: Bridge, file: Blob, name: string): Promise<boolean> {
+  for (let at = 0; at === 0 || at < file.size; at += PIECE) {
+    const piece = new Uint8Array(await file.slice(at, at + PIECE).arrayBuffer());
+    if (!native.save(name, file.type, toBase64(piece), at === 0, at + PIECE >= file.size)) return false;
+  }
+  return true;
+}
+
+export function nativeAudio(native: Bridge, filters: FilterSet) {
+  const encoder = new Encoder(filters, (bytes) => native.send(toBase64(bytes)));
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  const settle = () => {
+    clearTimeout(settling);
+    settling = undefined;
+    encoder.settle();
+  };
+
+  const port = {
+    onmessage: null as ((event: { data: FromWorklet }) => void) | null,
+    postMessage(message: ToWorklet) {
+      // Play must not overtake what has yet to be worked out.
+      if (message.type === 'play') settle();
+      encoder.post(message);
+      settling ??= setTimeout(settle, 60);
+    },
+  };
+
+  const reader = {
+    onmessage: null as ((event: { data: FromReader }) => void) | null,
+    async postMessage(message: ToReader) {
+      if (message.type !== 'load') return;
+      try {
+        const ids = [...new Set(message.tracks.flatMap((t) => t.clips.map((c) => c.audio)))];
+        native.keep(ids.join());
+        for (const id of ids) {
+          const file = await audioFile(message.projectId, id);
+          if (native.has(id) === file.size) continue;
+          for (let at = 0; at === 0 || at < file.size; at += PIECE) {
+            native.write(id, toBase64(new Uint8Array(await file.slice(at, at + PIECE).arrayBuffer())), at === 0);
+          }
+          if (native.has(id) !== file.size) throw new Error('the phone has no room left');
+        }
+        encoder.setTracks(message.tracks);
+        this.onmessage?.({ data: { type: 'loaded', generation: message.generation } });
+      } catch (error) {
+        this.onmessage?.({ data: { type: 'failed', reason: (error as Error).message } });
+      }
+    },
+  };
+
+  const peaks = [0, 0];
+  const sides = [0, 1].map((ear) => ({ getFloatTimeDomainData: (out: Float32Array) => void out.fill(peaks[ear]!) }));
+  const samples = new Float32Array(SIZE);
+  const half = new Float32Array(SIZE / 2);
+  const analyser = {
+    getFloatFrequencyData(out: Float32Array) {
+      new Uint8Array(samples.buffer).set(fromBase64(native.recent()));
+      spectrum(samples, half);
+      // Twice as many bins are asked for as are worked out; the browser's own read about 13 dB lower.
+      for (let i = 0; i < out.length; i++) out[i] = half[Math.floor((i * half.length) / out.length)]! - 13;
+    },
+  };
+
+  let running = false;
+  let windows = 0;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const poll = () => {
+    const report = JSON.parse(native.poll()) as Extract<FromWorklet, { type: 'position' }> & {
+      ears: [number, number]; load: number; slow: number; windows: number; levels: number[]; readings: number[];
+    };
+    [peaks[0], peaks[1]] = report.ears;
+    port.onmessage?.({
+      data: { ...report, type: 'position', lateMisses: -1, levels: Float32Array.from(report.levels), readings: Float32Array.from(report.readings) },
+    });
+    if (report.windows > windows) {
+      windows = report.windows;
+      port.onmessage?.({ data: { type: 'load', load: { average: report.load, slow: report.slow } } });
+    }
+    const face = native.drawn();
+    if (face) {
+      const { index, type, values } = JSON.parse(face) as { index: number; type: FxType; values: number[] };
+      port.onmessage?.({ data: { type: 'drawn', index, fx: type, buffer: Float32Array.from(values) } });
+    }
+  };
+
+  const context = {
+    sampleRate: RATE,
+    baseLatency: 0,
+    get outputLatency() {
+      return native.latency();
+    },
+    get state() {
+      return running ? 'running' : 'suspended';
+    },
+    async resume() {
+      running = true;
+      native.start();
+      timer ??= setInterval(poll, 33);
+    },
+    async suspend() {
+      running = false;
+      native.stop();
+      clearInterval(timer);
+      timer = undefined;
+    },
+  };
+
+  return { encoder, node: { port }, reader, analyser, sides, context };
+}
