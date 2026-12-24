@@ -246,6 +246,15 @@ test('a sound is under its own Give Way, else its group\'s, else the mix\'s', ()
   assert.deepEqual(render(p, 'stereo').effects, [[], [], [], []], 'and none of them on the stereo side');
 });
 
+test('Owambe goes to the engine where the sound is placed, frozen or not, and not on the stereo side', () => {
+  const p = emptyProject('o');
+  p.sounds = [newSound({ id: 'a', channels: 1, frames: 48000 }, 'a')];
+  p.sounds[0]!.effects = [newEffect('gangan'), newEffect('owambe')];
+  const types = (side: 'space' | 'stereo') => render(p, side).effects[0]!.map((e) => e.type);
+  assert.deepEqual(types('space'), ['gangan', 'owambe']);
+  assert.deepEqual(types('stereo'), ['gangan']);
+});
+
 test('a group\'s Third Mainland goes to each of its sounds, on both sides', () => {
   const p = emptyProject('m');
   p.sounds = ['a', 'b', 'c'].map((id) => newSound({ id, channels: 1, frames: 48000 }, id));

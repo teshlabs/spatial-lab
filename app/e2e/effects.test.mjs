@@ -17,7 +17,7 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan'],
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe'],
     'one of each at most',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
@@ -171,6 +171,24 @@ export default async function ({ page, size, shot }) {
   await shot('gangan');
   await back.click();
   await pick(page, /Vox/);
+  assert.equal(await transport(page, 'stalls'), '0');
+
+  // Owambe spreads a sound by pitch. It places the sound and is not an insert, so Vox takes it
+  // with all six of those. A preset, a knob, and the lamp reads while it plays.
+  await add.selectOption('owambe');
+  await open('Owambe');
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('Whole hall');
+  await page.getByRole('slider', { name: 'Air' }).press('ArrowUp');
+  assert.equal((await effect('owambe')).p[4], 172);
+  // Looped, since the song may have been played to its end by now.
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('l');
+  await page.keyboard.press('Space');
+  await page.getByRole('status').filter({ hasText: /loses \d/ }).waitFor();
+  await shot('owambe');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('l');
+  await back.click();
   assert.equal(await transport(page, 'stalls'), '0');
 
   // On a desk: space plays and pauses, and the numbers change screen.

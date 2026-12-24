@@ -81,6 +81,25 @@ class VoicePool {
     v.direction = direction;
   }
 
+  // Adds what a voice's latest block gives to the two ears together, through the first part of
+  // its filters, to `mono`: what a fold to mono would keep of it.
+  void fold(const Head& head, int index, int direction, float mono[Head::kStride]) const {
+    const Voice& v = voices_[size_t(index)];
+    foldOne(head, v.history[v.newest], direction, mono);
+  }
+
+  // The same for a block that has no voice: `x` is its spectrum.
+  static void foldOne(const Head& head, const float* x, int direction, float mono[Head::kStride]) {
+    const float* l = head.spectrum(direction, 0, 0);
+    const float* r = head.spectrum(direction, 0, 1);
+    for (int k = 0; k < kPadded; ++k) {
+      const float a = x[k], b = x[k + kPadded];
+      const float re = l[k] + r[k], im = l[k + kPadded] + r[k + kPadded];
+      mono[k] += a * re - b * im;
+      mono[k + kPadded] += a * im + b * re;
+    }
+  }
+
   // Adds the voices to `spectrum`, which may already hold the field, and writes both ears.
   void finish(const RealFft& fft, float spectrum[2][Head::kStride], float* left, float* right) {
     float* out[2] = {left, right};

@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false, glued = false, suya = false, palmwine = false, gangan = false;
+  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false, glued = false, suya = false, palmwine = false, gangan = false, owambe = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -59,6 +59,10 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
   if (scene.gangan) slots = {slot(Fx::Gangan, {6.8f, -2.8f, 0.5f, 12, 0.3f, 1})};
   if (scene.palmwine) slots = {slot(Fx::Palmwine, {5.5f, 3.5f, 2, 4, 4.5f, 6, 4, 2, 1, 4})};
   for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
+  if (scene.owambe) {
+    const FxSlot spread = slot(Fx::Owambe, {14, 45, 81, 126, 171, 20, 120, 0.5f});
+    for (int i = 0; i < std::min(8, scene.sounds); ++i) engine->setEffects(i, &spread, 1);
+  }
   // Eight sounds with sixteen echoes each: 128 echoes for what voices are left, the rest through
   // the field. Drift, dirt and blur on.
   // Four groups held by Third Mainland, halfway to each sound on its own, so both detectors run.
@@ -164,6 +168,8 @@ int main(int argc, char** argv) {
        false, false, false, false, false, false, false, false, false, true},
   {"32 mono, all in Gangan", 32, 1, false, false, false, Renderer::Heads,
        false, false, false, false, false, false, false, false, false, false, true},
+  {"32 mono, 8 of them in Owambe", 32, 1, false, false, false, Renderer::Heads,
+       false, false, false, false, false, false, false, false, false, false, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

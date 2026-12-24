@@ -1,6 +1,6 @@
 // Renders the textures and icons that would be too slow to draw on a phone, once, into files
 // the app loads. Run after changing a drawing here: npm run bake
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
@@ -94,6 +94,44 @@ const harmattan = `<svg xmlns="http://www.w3.org/2000/svg" width="915" height="4
   <rect width="915" height="412" fill="url(#g)"/><rect width="915" height="412" filter="url(#c)" opacity=".55"/>
   <circle cx="770" cy="52" r="180" fill="url(#sun)"/><rect width="915" height="412" filter="url(#s)" opacity=".45"/></svg>`;
 
+// A speckled or grained ground: one or two layers of noise over a colour or a gradient.
+const ground = (stops, layers, [x2, y2] = [0, 1]) => `<svg xmlns="http://www.w3.org/2000/svg" width="915" height="412">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="${x2}" y2="${y2}">
+    ${stops.map((colour, i) => `<stop offset="${stops.length < 2 ? 0 : i / (stops.length - 1)}" stop-color="${colour}"/>`).join('')}</linearGradient>
+  ${layers.map((l, i) => noise(`n${i}`, l.frequency, l.seed, l.matrix, l.octaves)).join('')}</defs>
+  <rect width="915" height="412" fill="url(#g)"/>
+  ${layers.map((l, i) => `<rect width="915" height="412" filter="url(#n${i})" opacity="${l.opacity}"/>`).join('')}</svg>`;
+const speck = (rgb, gain, lift) => `0 0 0 0 ${rgb[0]}  0 0 0 0 ${rgb[1]}  0 0 0 0 ${rgb[2]}  0 0 0 ${gain} ${lift}`;
+
+// Èkó's maroon, Third Mainland's concrete, Give Way's board, Suya's charcoal, Palmwine's cream,
+// Gangan's clay and Owambe's deep green cloth.
+const eko = ground(['#8c3040', '#6e2130', '#40111c'], [{ frequency: '.16', seed: 12, octaves: 3, matrix: speck([0.14, 0.02, 0.04], 2.4, -1.05), opacity: 0.75 }], [1, 1]);
+const concrete = ground(['#a8a195', '#8d867a'], [
+  { frequency: '.018', seed: 9, octaves: 3, matrix: speck([0.35, 0.32, 0.27], 1.6, -0.72), opacity: 0.5 },
+  { frequency: '.35', seed: 4, matrix: speck([0.22, 0.2, 0.17], 2.4, -1.1), opacity: 0.55 },
+]);
+const board = ground(['#f1ece0', '#d9d2c2'], [{ frequency: '.022 .09', seed: 7, octaves: 3, matrix: speck([0.55, 0.47, 0.38], 2.6, -1.35), opacity: 0.5 }]);
+const charcoal = ground(['#2e2925', '#1d1a17'], [{ frequency: '.45', seed: 11, matrix: speck([0.6, 0.54, 0.48], 2.4, -1.25), opacity: 0.3 }]);
+const paper = ground(['#f2e9d2', '#d9c9a4'], [{ frequency: '.05 .03', seed: 5, octaves: 4, matrix: speck([0.62, 0.47, 0.25], 3, -1.55), opacity: 0.45 }]);
+const clay = ground(['#b85d2e'], [{ frequency: '.012 .35', seed: 21, octaves: 3, matrix: speck([0.36, 0.13, 0.05], 2.6, -1.2), opacity: 0.55 }]);
+const cloth = ground(['#105a42', '#0c4533', '#08301f'], [{ frequency: '.3', seed: 17, matrix: speck([0.78, 0.82, 0.6], 9, -6.7), opacity: 0.65 }], [1, 1]);
+
+// The cream knob with its cap stained, for Give Way and Suya.
+const stained = (colour) => cream.replace('</svg>', `<circle cx="60" cy="58" r="36" fill="${colour}" style="mix-blend-mode: multiply"/></svg>`);
+// The black knob with a coloured cap, for Owambe's bands.
+const capped = (light, middle, dark) => knob.replace('#57514a', light).replace('#2b2825', middle).replace('#171513', dark);
+
+// Suya's name, peppered with holes. Scattered the same way every time.
+const barlow = await readFile(out('src/assets/fonts/barlow-condensed-latin-700-normal.woff2'));
+let seed = 7;
+const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const holes = Array.from({ length: 700 }, () => `<circle cx="${(random() * 160).toFixed(2)}" cy="${(random() * 90).toFixed(2)}" r="${(0.4 + 1.4 * random() ** 2).toFixed(2)}"/>`).join('');
+const suya = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90">
+  <style>@font-face { font-family: B; font-weight: 700; src: url(data:font/woff2;base64,${barlow.toString('base64')}) }</style>
+  <mask id="m"><rect width="160" height="90" fill="#fff"/>${holes}</mask>
+  <text x="8" y="46" dominant-baseline="middle" font-family="B" font-weight="700" font-size="82"
+    fill="#ff8a2a" stroke="#ff8a2a" stroke-width="3" stroke-linejoin="round" mask="url(#m)">Suya</text></svg>`;
+
 const jobs = [
   { file: 'src/assets/baked/wood.webp', svg: wood, scale: 2 },
   { file: 'src/assets/baked/brushed.webp', svg: brushed, scale: 2 },
@@ -103,6 +141,21 @@ const jobs = [
   { file: 'src/assets/baked/lagoon.webp', svg: lagoon, scale: 1 },
   { file: 'src/assets/baked/knob-brown.webp', svg: brown, scale: 2 },
   { file: 'src/assets/baked/harmattan.webp', svg: harmattan, scale: 1 },
+  { file: 'src/assets/baked/eko.webp', svg: eko, scale: 1 },
+  { file: 'src/assets/baked/concrete.webp', svg: concrete, scale: 1 },
+  { file: 'src/assets/baked/board.webp', svg: board, scale: 1 },
+  { file: 'src/assets/baked/knob-red.webp', svg: stained('#e0453a'), scale: 2 },
+  { file: 'src/assets/baked/charcoal.webp', svg: charcoal, scale: 1 },
+  { file: 'src/assets/baked/knob-orange.webp', svg: stained('#f4822c'), scale: 2 },
+  { file: 'src/assets/baked/suya-title.webp', svg: suya, scale: 1 },
+  { file: 'src/assets/baked/cream.webp', svg: paper, scale: 1 },
+  { file: 'src/assets/baked/clay.webp', svg: clay, scale: 1 },
+  { file: 'src/assets/baked/cloth.webp', svg: cloth, scale: 1 },
+  { file: 'src/assets/baked/knob-amber.webp', svg: capped('#ffc02a', '#b87c04', '#553800'), scale: 2 },
+  { file: 'src/assets/baked/knob-vermilion.webp', svg: capped('#f0683c', '#a83c1c', '#4c180a'), scale: 2 },
+  { file: 'src/assets/baked/knob-crimson.webp', svg: capped('#d8406c', '#8c2244', '#3c0c1c'), scale: 2 },
+  { file: 'src/assets/baked/knob-purple.webp', svg: capped('#9448a0', '#5e2a68', '#28102e'), scale: 2 },
+  { file: 'src/assets/baked/knob-green.webp', svg: capped('#44925c', '#286040', '#0e2a1a'), scale: 2 },
   { file: 'public/icons/192.png', svg: icon(192, 0.72, 0.18), scale: 1 },
   { file: 'public/icons/512.png', svg: icon(512, 0.72, 0.18), scale: 1 },
   { file: 'public/icons/maskable.png', svg: icon(512, 0.58, 0), scale: 1 },
@@ -113,6 +166,7 @@ for (const { file, svg, scale } of jobs) {
   const size = /width="(\d+)" height="(\d+)"/.exec(svg);
   const page = await browser.newPage({ viewport: { width: Number(size[1]), height: Number(size[2]) }, deviceScaleFactor: scale });
   await page.setContent(`<body style="margin:0;background:transparent">${svg}`);
+  await page.evaluate(() => document.fonts.ready);
   const png = await page.screenshot({ omitBackground: true });
   let bytes = png;
   if (file.endsWith('.webp')) {

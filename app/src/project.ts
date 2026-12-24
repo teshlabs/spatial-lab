@@ -504,6 +504,9 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
           return note ? { ...e, p: e.p.map((v, k) => (k === EKO.time ? noteMs(note, p.tempo.bpm!) : v)) } : e;
         }),
     );
+    // Owambe spreads the sound where it is placed.
+    const fan = space ? s.effects.find((e) => e.type === 'owambe') : undefined;
+    if (fan) effects.at(-1)!.push(fan);
     // Give Way acts only where the sound is placed. The engine takes the lead by its place.
     const give = space ? giveWayOf(p, s) : null;
     if (give) effects.at(-1)!.push({ ...give, p: [...give.p, p.sounds.findIndex((x) => x.id === give.lead)] });

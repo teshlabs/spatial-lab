@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -16,6 +16,8 @@ const stepped = (label: string, names: readonly string[], initial: number): Cont
   ({ label, min: 0, max: names.length - 1, step: 1, initial, format: (v) => names[Math.round(v)]! });
 
 const signed = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
+
+const degrees = (v: number) => `${v.toFixed(0)}°`;
 
 /** Palmwine's places in the list of its numbers. */
 export const PALMWINE = {
@@ -330,6 +332,19 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       marks('Valve'),
     ],
   },
+  owambe: {
+    name: 'Owambe',
+    controls: [
+      { label: 'Sub', min: 0, max: 180, step: 1, initial: 0, format: degrees },
+      { label: 'Low', min: 0, max: 180, step: 1, initial: 0, format: degrees },
+      { label: 'Mid', min: 0, max: 180, step: 1, initial: 0, format: degrees },
+      { label: 'High', min: 0, max: 180, step: 1, initial: 0, format: degrees },
+      { label: 'Air', min: 0, max: 180, step: 1, initial: 0, format: degrees },
+      { label: 'Lift', min: 0, max: 60, step: 1, initial: 0, format: degrees },
+      { label: 'Centre below', min: 40, max: 300, step: 1, initial: 120, log: true, format: (v) => `${v.toFixed(0)} Hz` },
+      { label: 'Blur', min: 0, max: 1, step: 0.01, initial: 0.5, shown: 100, format: percent },
+    ],
+  },
   gangan: {
     name: 'Gangan',
     controls: [
@@ -398,17 +413,20 @@ export const MAX_INSERTS = 6;
 /** The engine has this many delay lines (engine/engine.h). */
 export const MAX_DELAYS = 8;
 
+/** And this many of Owambe. */
+export const MAX_FANS = 8;
+
 /** Inserts can be put in any order; delay and the reverbs always take what comes out of them. */
 export const isSend = (type: FxType) => type === 'delay' || type === 'reverb' || type === 'harmattan';
 
 export const newEffect = (type: FxType): Effect => ({ type, on: true, p: EFFECTS[type].controls.map((c) => c.initial) });
 
-/** Whether an effect changes the sound's own audio, in its turn. Give Way acts where the sound is placed. */
-export const isInsert = (type: FxType) => !isSend(type) && type !== 'giveway' && type !== 'mainland';
+/** Whether an effect changes the sound's own audio, in its turn. Give Way and Owambe act where the sound is placed. */
+export const isInsert = (type: FxType) => !isSend(type) && type !== 'giveway' && type !== 'mainland' && type !== 'owambe';
 
 const rank = (type: FxType) => (isInsert(type) ? 0 : isSend(type) ? 2 : 1);
 
-/** Inserts first, in the order given, then Give Way and the sends in the order they are processed. */
+/** Inserts first, in the order given, then what acts on the placing, then the sends in the order they are processed. */
 export const ordered = (effects: Effect[]): Effect[] =>
   [...effects].sort((a, b) => rank(a.type) - rank(b.type) || (isSend(a.type) ? FX.indexOf(a.type) - FX.indexOf(b.type) : 0));
 

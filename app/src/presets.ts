@@ -56,7 +56,19 @@ const palmwine = (name: string, ...p: number[]): Preset => ({ name, p });
 /** Strike, ring, sense, speed, clip, blend. */
 const gangan = (name: string, ...p: number[]): Preset => ({ name, p });
 
+/** Sub, low, mid, high and air width, lift, centre below, blur. */
+const owambe = (name: string, ...p: number[]): Preset => ({ name, p });
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
+  owambe: [
+    owambe('Whole hall', 14, 45, 81, 126, 171, 20, 120, 0.5),
+    owambe('Low stays home', 0, 0, 60, 120, 150, 10, 200, 0.4),
+    owambe('Gele in the air', 0, 20, 40, 100, 180, 55, 120, 0.8),
+    owambe('Spraying money', 30, 80, 130, 160, 180, 40, 80, 1),
+    owambe('Band on the stage', 0, 20, 45, 70, 90, 0, 150, 0.3),
+    owambe('Aso ebi, all alike', 60, 60, 60, 60, 60, 0, 120, 0),
+    owambe('Shakers all round', 0, 0, 30, 150, 180, 30, 250, 0.9),
+  ],
   gangan: [
     gangan('Front of the band', 6.8, -2.8, 0.5, 12, 0.3, 1),
     gangan('Snap for the snare', 8, 0, 0.6, 8, 0.4, 1),

@@ -283,6 +283,9 @@ int main() {
   e->setEffects(1, two, 2);
   const FxSlot shaper = fx(Fx::Gangan, {6.8f, -2.8f, 0.5f, 12, 0.3f, 1});
   e->setEffects(2, &shaper, 1);
+  const FxSlot spread = fx(Fx::Owambe, {14, 45, 81, 126, 171, 20, 120, 0.5f});
+  e->setSource(3, 1, wide);
+  e->setEffects(3, &spread, 1);
   e->setEffects(0, all, 7);
   double total = 0;
   Engine::Master mixed;

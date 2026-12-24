@@ -14,10 +14,10 @@
 #include "suya/suya.h"
 
 // The effects a sound can have, at most one of each. Delay, reverb and Harmattan are sends taken
-// after the inserts, Third Mainland hears a group together and Give Way acts where the sound is
-// placed. The rest are inserts and run in the order they are listed.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan };
-constexpr int kFxTypes = 15;
+// after the inserts, Third Mainland hears a group together, and Give Way and Owambe act where the
+// sound is placed. The rest are inserts and run in the order they are listed.
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan, Owambe };
+constexpr int kFxTypes = 16;
 // Contour, with sixteen bands, has the most numbers.
 constexpr int kFxParams = contour::kParams;
 inline bool isSend(int type) {

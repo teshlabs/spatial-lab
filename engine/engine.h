@@ -22,6 +22,7 @@
 #include "space/late_room.h"
 #include "space/layout.h"
 #include "space/path.h"
+#include "effects/owambe/owambe.h"
 #include "space/voices.h"
 
 // Dry goes straight to the ears. The others go through the head, with a little of the room
@@ -60,6 +61,7 @@ class Engine {
   static constexpr int kDirectTaps = 256;
   static constexpr int kMaxPathPoints = 256;
   static constexpr int kMaxDelays = 8;       // sounds that can have Eko at once
+  static constexpr int kMaxFans = 8;         // sounds that can have Owambe at once
   static constexpr int kAmbientTaps = 8192;
   // The shorter room tail a device that cannot keep up is given.
   static constexpr int kShortTail = 4096;
@@ -271,6 +273,7 @@ class Engine {
     bool pathThrough = false;
     Chain effects;
     int delayUnit = -1;       // which of the delay lines it holds
+    int fanUnit = -1;         // which of Owambe's units it holds
     float delayIn = 0;
     float echo[eko::kEchoes][kField] = {};
     float send = 0;
@@ -288,7 +291,38 @@ class Engine {
     float turnedDown[2] = {};          // by the group's gain and by its own, since last asked
   };
 
+  // Where Owambe's points are heard from and how loud.
+  struct FanGains {
+    float direct[owambe::kPoints][kField];
+    float head[owambe::kPoints];
+    float speaker[owambe::kPoints][SpeakerPanner::kSpeakers];
+    float seen[owambe::kPoints];
+    float azimuth[owambe::kPoints], elevation[owambe::kPoints];
+    float whole;   // the level of the sound left in one place, to measure the fold against
+  };
+
+  // What Owambe keeps for one sound.
+  struct Fan {
+    owambe::Splitter split[2];
+    owambe::Blur blur[owambe::kBands];
+    float set[owambe::kParams] = {};       // as last set, to glide out by when it is taken off
+    float width[owambe::kBands] = {};      // radians
+    float amount[owambe::kBands] = {};     // of blur, less for a narrow band
+    float amountWas[owambe::kBands] = {};  // where the last block of it ended
+    float lift = 0, centre = 120;
+    bool fresh = true;
+    Point points[owambe::kPoints];
+    FanGains now = {};
+    float last[2][kBlock] = {};            // the unsplit sound one block ago, for the meter
+    owambe::Fold fold;
+
+    void clear() { *this = Fan(); }
+  };
+
   void clear(Source& source);
+  void tune(Fan& fan, const FxSlot* slot);
+  void renderFan(Source& source, Fan& fan, const float direct[][kBlock], const FanGains& to, float azimuth);
+  void releaseFan(Source& source);
   void release(Source& source);
   bool heads() const { return renderer_ == Renderer::Heads && head_.loaded(); }
   void renderSpeakers();
@@ -360,6 +394,7 @@ class Engine {
   int factor_ = 2;
   eko::Memory echoMemory_;
   Pool<eko::Eko, kMaxDelays> delays_;
+  Pool<Fan, kMaxFans> fans_;
   // Where each echo is heard from, and the level going into its voice.
   struct EchoPoint {
     Point point;

@@ -3,6 +3,7 @@
 #include <cmath>
 #include "../../core/delay.h"
 #include "../../core/math.h"
+#include "../../core/split.h"
 #include "../saturator/oversample.h"
 #include "../saturator/saturator.h"
 
@@ -34,29 +35,6 @@ inline double area(int curve, double v, const Saturator::Table& table) {
   }
 }
 
-// One second-order state-variable section (Butterworth), giving low-pass, band and high-pass.
-struct Section {
-  float ic1 = 0, ic2 = 0;
-  struct Out { float low, band, high; };
-  Out tick(float a1, float a2, float a3, float x) {
-    const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
-    ic1 = 2 * v1 - ic1;
-    ic2 = 2 * v2 - ic2;
-    return {v2, v1, x - kDamping * v1 - v2};
-  }
-  static constexpr float kDamping = 1.41421356f;
-};
-
-struct Split {
-  float a1 = 1, a2 = 0, a3 = 0;
-  void set(float hz) {
-    const float g = std::tan(kPi * hz / 48000.f);
-    a1 = 1 / (1 + g * (g + Section::kDamping));
-    a2 = g * a1;
-    a3 = g * a2;
-  }
-};
-
 // Splits into three bands that add back to an all-pass, flat in level: the low band is also put
 // through the all-pass the upper split makes, so that all three turn alike.
 class Crossover {
@@ -70,7 +48,7 @@ class Crossover {
     const Section::Out second = s_[3].tick(upper.a1, upper.a2, upper.a3, rest);
     out[1] = s_[4].tick(upper.a1, upper.a2, upper.a3, second.low).low;
     out[0] = s_[5].tick(upper.a1, upper.a2, upper.a3, second.high).high;
-    out[2] = low - 2 * Section::kDamping * s_[6].tick(upper.a1, upper.a2, upper.a3, low).band;
+    out[2] = upper.turn(s_[6], low);
   }
 
  private:

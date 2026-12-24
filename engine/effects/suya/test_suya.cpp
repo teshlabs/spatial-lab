@@ -54,7 +54,7 @@ int main() {
   double worst = 0;
   const float splits[][2] = {{60, 1000}, {200, 3000}, {800, 10000}, {800, 1000}, {60, 10000}};
   for (const auto& at : splits) {
-    suya::Split lower, upper;
+    Split lower, upper;
     lower.set(at[0]);
     upper.set(at[1]);
     suya::Crossover bands;

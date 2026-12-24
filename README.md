@@ -103,7 +103,7 @@ from the group's name on the Console.
 
 Suya is saturation in three bands, with a heat for each, four curves and a second harmonic to add.
 Palmwine is a passive valve equaliser, its circuit solved as a wave digital filter. Gangan shapes
-the strike and the ring of drums.
+the strike and the ring of drums. Owambe spreads a sound by pitch, each band either side of it.
 
 After one visit the app opens and works without a network, and Chrome can install it from its menu
 ("Add to Home screen" on Android). Songs are kept by the browser on the device.

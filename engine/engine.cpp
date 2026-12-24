@@ -152,6 +152,7 @@ void Engine::removeSource(int index) {
   s.active = false;
   s.pathCount = 0;
   release(s);
+  releaseFan(s);
   setEffects(index, nullptr, 0);
 }
 
@@ -177,6 +178,15 @@ void Engine::readMeter(int index, int type, float* out) {
     s.turnedDown[0] = s.turnedDown[1] = 0;
     return;
   }
+  if (Fx(type) == Fx::Owambe) {
+    out[0] = out[1] = out[2] = 0;
+    if (s.fanUnit < 0) return;
+    const Fan& fan = fans_[s.fanUnit];
+    out[0] = fan.fold.loss();
+    for (const Point& p : fan.points) out[1] += p.field;
+    out[2] = fan.fold.measured();
+    return;
+  }
   if (Fx(type) != Fx::Delay) return s.effects.readMeter(Fx(type), out);
   out[0] = out[1] = out[2] = 0;
   if (s.delayUnit < 0) return;
@@ -190,11 +200,129 @@ void Engine::release(Source& s) {
     if (p.voice >= 0) voices_.give(p.voice);
     p = {};
   }
+  if (s.fanUnit >= 0)
+    for (Point& p : fans_[s.fanUnit].points) {
+      if (p.voice >= 0) voices_.give(p.voice);
+      p = {};
+    }
+}
+
+void Engine::releaseFan(Source& s) {
+  if (s.fanUnit < 0) return;
+  for (Point& p : fans_[s.fanUnit].points) {
+    if (p.voice >= 0) voices_.give(p.voice);
+    p = {};
+  }
+  fans_.give(s.fanUnit);
+  s.fanUnit = -1;
+}
+
+// Glides Owambe's knobs towards where they are set.
+void Engine::tune(Fan& fan, const FxSlot* slot) {
+  if (slot)
+    for (int k = 0; k < owambe::kParams; ++k) fan.set[k] = owambe::kept(k, slot->p[k]);
+  const float step = fan.fresh ? 1.f : 0.25f;
+  fan.fresh = false;
+  const auto glide = [step](float& now, float to) {
+    now += step * (to - now);
+    if (std::fabs(to - now) < 1e-4f) now = to;
+  };
+  glide(fan.lift, fan.set[owambe::kLift] * kPi / 180);
+  glide(fan.centre, fan.set[owambe::kCentre]);
+  for (int c = 0; c < 2; ++c) fan.split[c].tune(fan.centre);
+  float edges[owambe::kBands];
+  owambe::edges(fan.centre, edges);
+  for (int b = 0; b < owambe::kBands; ++b) {
+    const float degrees = fan.set[owambe::kSub + b];
+    glide(fan.width[b], degrees * kPi / 180);
+    // A band that is barely spread is barely blurred, so that at no width the two sides add up.
+    glide(fan.amount[b], fan.set[owambe::kBlur] * std::min(1.f, degrees / 30));
+    fan.blur[b].tune(edges[b], b + 1 < owambe::kBands ? edges[b + 1] : 20000.f);
+  }
+}
+
+// Splits the sound and places each part.
+void Engine::renderFan(Source& s, Fan& fan, const float direct[][kBlock], const FanGains& to, float azimuth) {
+  const bool stereo = s.channels == 2;
+  float parts[2][owambe::kParts][kBlock];
+  for (int c = 0; c < s.channels; ++c)
+    for (int i = 0; i < kBlock; ++i) {
+      float out[owambe::kParts];
+      fan.split[c].tick(direct[c][i], out);
+      for (int k = 0; k < owambe::kParts; ++k) parts[c][k][i] = out[k];
+    }
+  float signals[owambe::kPoints][kBlock];
+  for (int i = 0; i < kBlock; ++i) signals[0][i] = parts[0][0][i] + (stereo ? parts[1][0][i] : 0.f);
+  for (int b = 0; b < owambe::kBands; ++b) {
+    const float from = fan.amountWas[b], step = (fan.amount[b] - from) / kBlock;
+    fan.amountWas[b] = fan.amount[b];
+    for (int i = 0; i < kBlock; ++i) {
+      const float k = from + step * float(i + 1), level = 1 / std::sqrt(1 + k * k);
+      const float left = parts[0][b + 1][i], turned = fan.blur[b].tick(0, left);
+      const float right = stereo ? parts[1][b + 1][i] : left;
+      const float other = stereo ? fan.blur[b].tick(1, right) : turned;
+      signals[1 + 2 * b][i] = level * (left + k * turned);
+      signals[2 + 2 * b][i] = level * (right - k * other);
+    }
+  }
+  bool heardAny = false;
+  for (int p = 0; p < owambe::kPoints; ++p) {
+    const float* signal = signals[p];
+    addField(signal, fan.now.direct[p], to.direct[p], directBus_);
+    renderVoice(fan.points[p], signal, fan.now.head[p], to.head[p], to.azimuth[p], to.elevation[p]);
+    fan.now.head[p] = to.head[p];
+    for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) {
+      float& level = fan.now.speaker[p][k];
+      const float target = to.speaker[p][k];
+      if (level == 0 && target == 0) continue;
+      speakerFed_[k] = true;
+      addGlide(signal, level, target, speakerBus_[k]);
+    }
+    overflow_ += fan.points[p].field;
+    heardAny = heardAny || to.head[p] != 0;
+    if (to.seen[p] != 0) {
+      float energy = 0;
+      for (int i = 0; i < kBlock; ++i) energy += signal[i] * signal[i];
+      heard(to.azimuth[p], energy * to.seen[p] * to.seen[p]);
+    }
+  }
+
+  // The fold to mono, with the sound spread and with it left where it is.
+  float whole[Head::kStride] = {}, spread[Head::kStride] = {};
+  const float step = (to.whole - fan.now.whole) / kBlock;
+  for (int c = 0; c < s.channels; ++c) {
+    float block[kFftSize], x[Head::kStride];
+    std::copy(fan.last[c], fan.last[c] + kBlock, block);
+    for (int i = 0; i < kBlock; ++i) block[kBlock + i] = fan.last[c][i] = direct[c][i] * (fan.now.whole + step * float(i + 1));
+    if (!heardAny) continue;
+    fft_.forward(block, x, x + kPadded);
+    const float half = stereo ? (c ? -0.5f : 0.5f) * s.params.width : 0.f;
+    const float height = std::atan2(s.pos[2], std::hypot(s.pos[0], s.pos[1]));
+    const int direction = head_.nearest(std::cos(azimuth + half) * std::cos(height),
+                                        std::sin(azimuth + half) * std::cos(height), std::sin(height));
+    VoicePool::foldOne(head_, x, direction, whole);
+  }
+  fan.now.whole = to.whole;
+  if (!heardAny) {
+    fan.fold = {};   // not heard through a head, so there is nothing to measure
+    return;
+  }
+  for (int p = 0; p < owambe::kPoints; ++p)
+    if (fan.points[p].voice >= 0 && to.head[p] != 0) voices_.fold(head_, fan.points[p].voice, fan.points[p].direction, spread);
+  float energy[2] = {0, 0};
+  float time[kFftSize];
+  for (int n = 0; n < 2; ++n) {
+    float* m = n ? spread : whole;
+    fft_.inverse(m, m + kPadded, time);
+    for (int i = kBlock; i < kFftSize; ++i) energy[n] += time[i] * time[i];
+  }
+  fan.fold.take(energy[0], energy[1]);
 }
 
 void Engine::setEffects(int index, const FxSlot* slots, int count) {
   Source& s = sources_[index];
   s.effects.set(slots, count);
+  if (s.effects.find(Fx::Owambe) && s.fanUnit < 0) s.fanUnit = fans_.take();
   const bool wants = s.effects.find(Fx::Delay) != nullptr;
   if (wants && s.delayUnit < 0) {
     s.delayUnit = delays_.take();
@@ -450,6 +578,7 @@ void Engine::clear(Source& s) {
   for (auto& side : s.decor)
     for (auto& ap : side) ap.line.clear();
   s.effects.clear();
+  if (s.fanUnit >= 0) fans_[s.fanUnit].clear();
   if (s.delayUnit >= 0) {
     releaseEchoes(s.delayUnit);
     delays_[s.delayUnit].clear();
@@ -602,11 +731,18 @@ void Engine::render(Source& s, int index) {
     Gains gains = {};
     float azimuth = 0, fader = 0;
     float at[kPoints] = {};   // each point's azimuth
+    FanGains fan = {};
   };
   // With a head, a freely placed point has a voice of its own, and a speaker layout is heard as
   // fixed voices where its speakers stand.
   const bool own = heads() && layout_ == Layout::Free;
   const bool speakers = heads() && layout_ != Layout::Free;
+  Fan* fan = s.fanUnit >= 0 ? &fans_[s.fanUnit] : nullptr;
+  const FxSlot* fanSlot = fan ? s.effects.find(Fx::Owambe) : nullptr;
+  if (fan) tune(*fan, fanSlot);
+  // With every width and Lift at nothing it is at rest, and the sound goes as it would without it.
+  const bool fanned = fanSlot && fanSlot->on &&
+                      (fan->lift > 0 || std::any_of(fan->width, fan->width + owambe::kBands, [](float w) { return w > 0; }));
   auto aimFor = [&](float amount) {
     Aim aim;
     Gains& to = aim.gains;
@@ -647,21 +783,49 @@ void Engine::render(Source& s, int index) {
     const float side = std::sin(azimuth) * std::cos(elevation);   // +1 hard left, -1 hard right
     const float directGain = level * (nearMix + (roomMix + farMix) * directShare);
     const float tail = roomLevel * roomShare * tailShare;
+    // With Owambe on, the direct sound is heard from its points instead. The room still hears
+    // the sound from where it is.
+    const float plain = fanned ? 0.f : directGain;
     if (stereo) {
-      place(0, 0.5f * spread, directGain, tail);
-      place(1, -0.5f * spread, directGain, tail);
+      place(0, 0.5f * spread, plain, tail);
+      place(1, -0.5f * spread, plain, tail);
       to.dry[0][0] = level * dryMix * std::min(1.f, 1.f + side);
       to.dry[1][1] = level * dryMix * std::min(1.f, 1.f - side);
     } else {
-      place(0, 0, directGain * (1 - wide), tail * (1 - wide));
+      place(0, 0, plain * (1 - wide), tail * (1 - wide));
       const float half = std::sqrt(0.5f) * wide;   // two copies, same total power as one
-      place(2, 0.5f * spread, directGain * half, tail * half);
-      place(3, -0.5f * spread, directGain * half, tail * half);
+      place(2, 0.5f * spread, plain * half, tail * half);
+      place(3, -0.5f * spread, plain * half, tail * half);
       const float theta = (1.f - side) * kPi / 4;
       to.dry[0][0] = level * dryMix * std::cos(theta);
       to.dry[0][1] = level * dryMix * std::sin(theta);
     }
     to.reflection = roomLevel * roomShare * kReflectionLevel;
+    for (int p = 0; fan && p < owambe::kPoints; ++p) {
+      FanGains& f = aim.fan;
+      const int band = p ? (p - 1) / 2 : 0;
+      const float side = p == 0 ? 0.f : (p - 1) % 2 ? -1.f : 1.f;
+      const float around = azimuth + side * 0.5f * (fan->width[band] + spread);
+      const float up = p == 0 ? elevation
+                              : std::min(kPi / 2, std::max(-kPi / 2, elevation + fan->lift * float(band) / float(owambe::kBands - 1)));
+      // The two sides of a mono band add up to it where they are alike, and to its power where
+      // the blur has made them unlike.
+      const float level = p == 0 || stereo ? 1.f : 0.5f * (1 + 0.414f * fan->amount[band]);
+      const float gain = fanned ? directGain * level : 0.f;
+      float g[kField];
+      panner_.encode(layout_, around, up, g);
+      const bool voiced = own && !fan->points[p].field;
+      for (int h = 0; h < kField; ++h) f.direct[p][h] = voiced || speakers ? 0.f : g[h] * gain;
+      f.head[p] = voiced ? gain : 0.f;
+      f.seen[p] = gain;
+      if (speakers) {
+        panner_.speakers(layout_, around, up, f.speaker[p]);
+        for (float& share : f.speaker[p]) share *= gain;
+      }
+      f.azimuth[p] = around;
+      f.elevation[p] = up;
+    }
+    if (fan) aim.fan.whole = fanned ? directGain : 0.f;
     return aim;
   };
   Aim now = aimFor(yield);
@@ -682,6 +846,19 @@ void Engine::render(Source& s, int index) {
       if (silent) point.field = false;
     }
   }
+  for (int i = 0; fan && i < owambe::kPoints; ++i) {
+    Point& point = fan->points[i];
+    if (own && now.fan.head[i] != 0 && point.voice < 0) {
+      point.voice = voices_.take();
+      if (point.voice < 0) point.field = refused = true;
+    }
+    if (point.field) {
+      const auto none = [](float v) { return v == 0; };
+      if (now.fan.head[i] == 0 && std::all_of(now.fan.direct[i], now.fan.direct[i] + kField, none) &&
+          std::all_of(fan->now.direct[i], fan->now.direct[i] + kField, none))
+        point.field = false;
+    }
+  }
   if (refused) now = aimFor(yield);
   const Gains& to = now.gains;
   // A render starts as playback does, from silence, where nobody has spoken yet.
@@ -689,6 +866,7 @@ void Engine::render(Source& s, int index) {
   const Aim before = starting && yield > 0 ? aimFor(0) : now;
   if (starting) {
     s.now = before.gains;
+    if (fan) fan->now = before.fan;
   }
 
 
@@ -739,6 +917,13 @@ void Engine::render(Source& s, int index) {
       for (int i = 0; i < kBlock; ++i) energy += direct[v][i] * direct[v][i];
       heard(now.at[v], energy * to.seen[v] * to.seen[v]);
     }
+  }
+  if (fan) {
+    renderFan(s, *fan, direct, now.fan, now.azimuth);
+    // Taken off, it keeps its unit until what it was sounding has died away.
+    if (!fanSlot && std::all_of(fan->points, fan->points + owambe::kPoints, [](const Point& p) { return p.voice < 0 && !p.field; }) &&
+        fan->now.whole == 0)
+      releaseFan(s);
   }
   for (int c = 0; c < s.channels; ++c)
     for (int ear = 0; ear < 2; ++ear) {

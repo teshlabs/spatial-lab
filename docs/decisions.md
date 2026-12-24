@@ -513,3 +513,15 @@ The picture shows it in dB and the specification gives 0 to 100%. It is a percen
 it stands for comes down from far above full scale, so a figure in dB would read oddly at the low
 end.
 
+## Owambe's blur keeps the mono fold whole
+Making the two sides of a band unlike with separate all-passes broke the phase match of the splits,
+and at no width the parts no longer added back flat, by up to 3 dB. Instead one all-passed copy is
+added to one side and taken from the other: the two sum to the band untouched, at any blur.
+
+## Owambe's "safe" is measured through the head
+The lamp compares what the two ears add to with the sound spread and left in one place, so it
+includes what placing the parts to the sides does in mono, not only what the blur does.
+
+## Centre below moves the splits above it
+So that Sub and Low keep something to spread however high Centre below is set.
+
