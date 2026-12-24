@@ -11,7 +11,7 @@
 class VoicePool {
  public:
   // Voices that sounds take and give back, then those set aside for fixed points.
-  static constexpr int kVoices = 96;
+  static constexpr int kVoices = 256;
   static constexpr int kFixed = 16;
 
   VoicePool() : voices_(kVoices + kFixed) { reset(); }

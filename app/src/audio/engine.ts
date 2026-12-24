@@ -7,7 +7,7 @@ import type { FilterSet, HeadFilters } from './filters.ts';
 
 export const BLOCK = 128;
 export const RATE = 48000;
-export const MAX_SOUNDS = 48;
+export const MAX_SOUNDS = 128;
 /** The sounds, and the stereo mix they are compared with. */
 export const MAX_SOURCES = MAX_SOUNDS + 1;
 /**

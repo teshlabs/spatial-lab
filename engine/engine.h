@@ -53,8 +53,8 @@ struct SourceParams {
 // The host fills input(i, ch) for each sound, then calls process().
 class Engine {
  public:
-  // 48 sounds and the stereo mix they are compared with.
-  static constexpr int kMaxSources = 49;
+  // 128 sounds and the stereo mix they are compared with.
+  static constexpr int kMaxSources = 129;
   // Harmattan can run three times: as two returns, and as one sound's own.
   static constexpr int kSpaces = 3;
   static constexpr int kOwnSpace = 2;
@@ -390,6 +390,7 @@ class Engine {
   void echoes(Source& source, const FxSlot& delay, const float* mono, float azimuth, float elevation,
               float distance, float fader, float startFader);
   void releaseEchoes(int unit);
+  void placeWalls();
   void runReverb();
   void findLeads();
   void runInsertChain(Source& source, int index);
@@ -453,6 +454,8 @@ class Engine {
   float dryBus_[2][kBlock] = {};
   DelayLine<256> dryDelay_[2];
   float reflectionGains_[2][kField] = {};
+  float wallBus_[2][kBlock] = {};   // what each wall reflects this block
+  bool walls_ = false;
   bool shortFilters_ = false;
   bool resetPending_ = true;
   int quietDirect_ = 0, quietRoom_ = 0;

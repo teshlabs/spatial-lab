@@ -160,6 +160,9 @@ int main(int argc, char** argv) {
   const Filters filters;
   const HeadData head("D1");
   const Scene scenes[] = {
+      {"64 stereo, room, all moving", 64, 2, true, false, false, Renderer::Heads},
+      {"100 stereo, room, all moving", 100, 2, true, false, false, Renderer::Heads},
+      {"100 stereo, room, still", 100, 2, false, false, false, Renderer::Heads},
       {"32 mono, room, field renderer", 32, 1, true, false, false, Renderer::Field},
       {"32 mono, room", 32, 1, false, false, false, Renderer::Heads},
       {"32 mono, room, all moving", 32, 1, true, false, false, Renderer::Heads},

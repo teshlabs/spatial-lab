@@ -314,12 +314,15 @@ static void pool(Engine& e) {
       e.process(l, r);
     }
   };
-  run(48, 4);
-  near("48 stereo sounds fit the pool", e.overflow(), 0, 0);
-  run(49, 1);
-  near("a 49th sends both its sides to the field", e.overflow(), 2, 0);
+  // Every voice holds one side of a stereo sound; one sound more has nowhere to go.
+  constexpr int kFit = VoicePool::kVoices / 2;
+  static_assert(kFit < Engine::kMaxSources);
+  run(kFit, 4);
+  near("128 stereo sounds fit the pool", e.overflow(), 0, 0);
+  run(kFit + 1, 1);
+  near("one more sends both its sides to the field", e.overflow(), 2, 0);
   const long before = allocations;
-  run(49, 50);
+  run(kFit + 1, 50);
   near("it stays there", e.overflow(), 2, 0);
   e.removeSource(0);
   near("allocations while voices come and go", double(allocations - before), 0, 0);
@@ -328,8 +331,8 @@ static void pool(Engine& e) {
   off.gain = 0;
   e.setSource(1, 2, off);
   for (int b = 0; b < 8; ++b) e.process(l, r);
-  e.removeSource(48);
-  e.setSource(48, 2, at(30, 0));
+  e.removeSource(kFit);
+  e.setSource(kFit, 2, at(30, 0));
   e.process(l, r);
   near("freed voices are used again", e.overflow(), 0, 0);
   for (int i = 0; i < Engine::kMaxSources; ++i) e.removeSource(i);

@@ -15,7 +15,7 @@ export worker can load the same bytes and call the same C functions.
 Each point in space (one for a mono sound, two for a stereo or wide one) has its own pair of 256-tap
 head filters, the nearest of 2998 measured directions, with no blending while running. All voices
 add into shared output spectra, so the mix needs four inverse FFTs however many there are, and a
-change of direction cross-fades over one block. There are 96 voices. A point past that goes through
+change of direction cross-fades over one block. There are 256 voices, two for each of 128 stereo sounds. A point past that goes through
 the sound field and stays there until it falls silent; the app says how many do.
 
 In a speaker layout each virtual speaker is a fixed voice using the measured filter for its angle.

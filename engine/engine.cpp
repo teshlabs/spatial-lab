@@ -1082,15 +1082,14 @@ void Engine::render(Source& s, int index) {
     }
   }
   s.reflectionDelay = gap;
+  // Every sound's reflections come from the same two walls, so each wall's are added up and
+  // placed in the field once for all of them.
   if (s.now.reflection != 0 || to.reflection != 0) {
     for (int r = 0; r < 2; ++r) {
-      float from[kField], until[kField];
-      for (int h = 0; h < kField; ++h) {
-        from[h] = reflectionGains_[r][h] * s.now.reflection;
-        until[h] = reflectionGains_[r][h] * to.reflection;
-      }
-      addField(reflected[r], from, until, directBus_);
+      float level = s.now.reflection;
+      addGlide(reflected[r], level, to.reflection, wallBus_[r]);
     }
+    walls_ = true;
   }
   s.now.reflection = to.reflection;
   sends(s, signal, now.azimuth, elevation, distance, now.fader, starting ? before.fader : -1);
@@ -1348,11 +1347,22 @@ void Engine::mixFeed() {
   }
 }
 
+void Engine::placeWalls() {
+  for (int r = 0; r < 2; ++r)
+    for (int h = 0; h < kField; ++h) {
+      const float gain = reflectionGains_[r][h];
+      float* __restrict to = directBus_[h];
+      for (int i = 0; i < kBlock; ++i) to[i] += gain * wallBus_[r][i];
+    }
+}
+
 void Engine::process(float* left, float* right) {
   std::fill(&directBus_[0][0], &directBus_[0][0] + kField * kBlock, 0.f);
   std::fill(&roomBus_[0][0], &roomBus_[0][0] + kField * kBlock, 0.f);
   std::fill(&dryBus_[0][0], &dryBus_[0][0] + 2 * kBlock, 0.f);
   std::fill(reverbBus_, reverbBus_ + kBlock, 0.f);
+  std::fill(&wallBus_[0][0], &wallBus_[0][0] + 2 * kBlock, 0.f);
+  walls_ = false;
   std::fill(&spaceBus_[0][0], &spaceBus_[0][0] + kSpaces * kBlock, 0.f);
   std::fill(&echoBus_[0][0][0], &echoBus_[0][0][0] + kSpaces * harmattan::kDirections * kBlock, 0.f);
 
@@ -1372,6 +1382,7 @@ void Engine::process(float* left, float* right) {
     if (sources_[i].active) render(sources_[i], i);
   const bool starting = resetPending_;
   resetPending_ = false;
+  if (walls_) placeWalls();
   runReverb();
   runSpaces();
   if (feed_ != Feed::None) {
