@@ -118,9 +118,10 @@
         <li class="none">None yet. Start one from your own WAV files, or hear the demo.</li>
       {/each}
     </ul>
+    {#if app.busy}<p class="small" role="status">{app.busy}</p>{/if}
     <div class="start">
       <FileButton label="New song" multiple primary testid="new-song" onfiles={createSong} />
-      <button onclick={() => enter(() => void openDemo())}>Play the demo</button>
+      <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
     </div>
     <p class="small">
       <button class="plain" onclick={oncheck}>Engine check</button>

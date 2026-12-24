@@ -112,13 +112,13 @@ answered, then it shows counts with exact intervals and saves them as JSON or CS
 Last Bus Stop, the final limiter, sits on the whole mix: push, a slow and a quick stage, a ceiling held
 between samples, and Clear, Warm or Loud. It is opened from Master or the Console.
 
-On a keyboard, space plays, R records, Z undoes, L loops and 1 to 5 change screen.
+On a keyboard, space plays, R records, Z undoes, L loops and 1 to 6 change screen.
 
 Give Way makes room for one sound, the lead: while the lead is heard, other sounds are turned down,
 dipped where speech is understood and moved aside, each by its own knob, starting just before the
 lead does. It goes on one sound, on a group, or on the whole mix. "Play the demo" on the first
-screen is a short mix made in code, with this switched on, so there is something to try without
-importing anything.
+screen opens a song of thirty-two sounds made in code, placed and moving, with this switched on, so
+there is something to try without importing anything.
 
 Third Mainland is one compressor over a group: a single detector hears its sounds together and one
 gain turns each down where it stands, so the group keeps its balance and its places. Both are added

@@ -683,3 +683,13 @@ copies of a mono sound, Owambe's and Keke's extra points and everything sent to 
 
 A stem is a sound with its inserts, from the start of the song, neither turned nor placed. One that
 would pass full scale is turned down, and its name says by how much.
+
+## The demo song is made in code and kept once
+
+"Sunrise on Third Mainland": thirty-two mono loops of four bars at 100 BPM in A minor, synthesised
+when the demo is first opened and stored like any loaded audio. No sample is shipped, so it works
+offline and costs nothing to download. Opening the demo again opens the one already there, with
+whatever has been done to it; deleting it makes a fresh one. Owambe is left off: measured on the
+build machine it cost more than any other plugin in the song. With it gone, and one Èkó and one
+Palmwine, a block of the song takes about 1.14 ms of its 2.67 ms in the engine there. The phone has
+not been measured.

@@ -8,7 +8,8 @@ import type { ShapeReply, ShapeRequest } from './clip/worker.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { finished, verdict, type Answer, type BlindTest } from './blind/test.ts';
 import { closeDecision, decisionFile, glance, setStanding, track } from './decisions.ts';
-import { demoTracks } from './demo.ts';
+import { DEMO_PARTS } from './demo.ts';
+import { setOut } from './demo/song.ts';
 import { FX, isInsert, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
 import { readRoomFile } from './import/room.ts';
 import type { Point } from './automation.ts';
@@ -1106,7 +1107,7 @@ async function writeAudio(projectId: string, channels: Float32Array<ArrayBuffer>
   return id;
 }
 
-/** A song made in code: a voice with music around it, already placed, with making space on. */
+/** A song made in code: thirty-two sounds, placed, moving and played through the plugins. */
 export async function openDemo() {
   if (openingDemo) return;
   openingDemo = true;
@@ -1114,6 +1115,7 @@ export async function openDemo() {
     await makeDemo();
   } finally {
     openingDemo = false;
+    app.busy = '';
   }
 }
 
@@ -1121,22 +1123,19 @@ let openingDemo = false;
 
 async function makeDemo() {
   app.problems = [];
+  // The one made before, with whatever has been done to it since; deleting it makes a fresh one.
+  const kept = (await listProjects()).find((p) => p.name === 'Demo' && p.sounds.length === DEMO_PARTS.length);
+  if (kept) return open(kept.id);
   const project = emptyProject('Demo');
   await saveProject(project);
-  const places: Record<string, Partial<Sound>> = {
-    voice: { kind: 'voice', effects: [{ ...newEffect('reverb'), p: [-24] }] },
-    pad: { kind: 'keys', mode: 'room', distance: 2, width: 110, gainDb: -4, effects: [newEffect('reverb')] },
-    bass: { kind: 'bass', mode: 'dry', azimuth: 25, distance: 1.4, gainDb: -2 },
-    pluck: { kind: 'string', azimuth: 55, elevation: 15, distance: 1.5, effects: [{ ...newEffect('delay'), p: [375, 0.35, 0.1, 110, 5000, 5, 20, 0, 0, 0, 1, 0, 0, 1, 0] }] },
-    shaker: { kind: 'drum', azimuth: -70, distance: 1.2 },
-  };
-  for (const track of demoTracks()) {
-    const name = track.name[0]!.toUpperCase() + track.name.slice(1);
-    const sound = newSound(await storeAudio(project.id, track.channels), name, project.sounds.length);
-    const place = places[track.name]!;
-    project.sounds.push({ ...sound, ...place, role: KIND_ROLE[place.kind!] });
+  const ids: string[] = [];
+  for (const [i, part] of DEMO_PARTS.entries()) {
+    app.busy = `Making the demo: ${part.name}, ${i + 1} of ${DEMO_PARTS.length}`;
+    // A breath between parts, so that the line above is seen.
+    await new Promise((done) => setTimeout(done));
+    ids.push((await storeAudio(project.id, [part.render()])).id);
   }
-  project.giveWay = { type: 'giveway', on: true, lead: project.sounds[0]!.id, p: [0, -6, 2000, 34, -45, 300, 70, 600] };
+  setOut(project, ids);
   await saveProject(project);
   await show(project);
 }
