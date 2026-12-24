@@ -112,7 +112,7 @@
     min-height: 0;
     overflow: hidden;
     color: #3a1a0b;
-    background: #e3d5b5 url('../../assets/baked/cream.webp') center / cover;
+    background: #e3d5b5;
     border-block: 8px solid #5a2414;
   }
   .stage {

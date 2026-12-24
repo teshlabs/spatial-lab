@@ -82,7 +82,7 @@
     min-height: 0;
     overflow: hidden;
     color: #fff0d6;
-    background: #b0582c url('../../assets/baked/clay.webp') center / cover;
+    background: #b0582c;
   }
   .stage {
     position: relative;

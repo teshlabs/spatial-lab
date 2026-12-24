@@ -1,15 +1,15 @@
 :root {
-  --bg: #15120f;
-  --panel: #211d18;
-  --raised: #322d26;
-  --line: #4a4238;
-  --text: #f3eadb;
-  --muted: #cbbda6;
-  --amber: #ffb000;
-  --brand-ground: #0e0e0c;
-  --brand-line: #e8e6e1;
-  --bad: #ff7a5c;
-  --good: #9cc46a;
+  --bg: #121417;
+  --panel: #1a1d21;
+  --raised: #262a30;
+  --line: #353a42;
+  --text: #e8eaed;
+  --muted: #9aa2ad;
+  --amber: #f5a524;
+  --brand-ground: #0e1012;
+  --brand-line: #e8eaed;
+  --bad: #ff7a66;
+  --good: #7fc98f;
   color-scheme: dark;
   font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   font-size: 16px;
@@ -49,7 +49,7 @@ h3 {
 }
 
 a {
-  color: #ffc46b;
+  color: var(--amber);
 }
 
 button,
@@ -62,21 +62,19 @@ input:not([type='range']):not([type='file']) {
   font: inherit;
   font-weight: 600;
   color: var(--text);
-  border: 1px solid #0b0907;
-  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
   padding: 0 12px;
 }
 
 button,
 .button,
 select {
-  background: linear-gradient(#51483d, #2f2922);
-  box-shadow: inset 0 1px 0 #7a6e5f, 0 1px 3px #000a;
+  background: var(--raised);
 }
 
 input:not([type='range']):not([type='file']) {
-  background: #0f0c09;
-  box-shadow: inset 0 2px 4px #000;
+  background: var(--bg);
   user-select: text;
 }
 
@@ -91,9 +89,14 @@ button,
 
 button.primary,
 button[aria-pressed='true'] {
-  color: #1a1208;
-  background: linear-gradient(#ffcf6e, #e8950f);
-  box-shadow: inset 0 1px 0 #ffe3a8, 0 1px 3px #000a;
+  color: #14100a;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+button:active:not(:disabled),
+.button:active {
+  filter: brightness(1.2);
 }
 
 button.plain {
@@ -157,7 +160,7 @@ dialog {
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 6px;
 }
 dialog::backdrop {
   background: #000a;

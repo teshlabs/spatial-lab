@@ -444,7 +444,7 @@
       {:else if app.side === 'stereo'}
         <p class="hint">Playing Stereo. Placements are heard in Space.</p>
       {:else if !app.transport.playing}
-        <p class="hint">Tap the lens to hear it</p>
+        <p class="hint">Press play to hear it</p>
       {/if}
     </div>
 
@@ -517,7 +517,7 @@
     position: relative;
     min-width: 0;
     min-height: 0;
-    background: radial-gradient(circle at 50% 55%, #38230f, #0c0906 72%);
+    background: #08090a;
   }
   canvas {
     display: block;
@@ -549,7 +549,7 @@
     gap: 3px;
     padding: 3px;
     border-radius: 8px;
-    background: #0f0d0bcc;
+    background: #0c0d0ecc;
   }
   .pair button {
     min-width: 50px;
@@ -593,7 +593,7 @@
     min-height: 0;
     padding: 6px 10px 6px 14px;
     overflow-y: auto;
-    background: linear-gradient(90deg, #0b0907, #2a251e 8px, #211d18);
+    background: #16181b;
   }
   header {
     display: flex;
@@ -626,9 +626,8 @@
     align-items: baseline;
     justify-content: space-between;
     padding: 2px 8px;
-    background: #0f0c09;
+    background: #0b0c0d;
     border-radius: 5px;
-    box-shadow: inset 0 2px 4px #000;
   }
   .readings span {
     font-size: 12px;
@@ -659,7 +658,7 @@
     flex: none;
     gap: 2px;
     padding: 2px;
-    background: #0f0c09;
+    background: #0b0c0d;
     border-radius: 8px;
   }
   .modes button {

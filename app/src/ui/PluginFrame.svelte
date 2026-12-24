@@ -80,7 +80,7 @@
     z-index: 6;
     display: flex;
     flex-direction: column;
-    background: var(--panel) url('../assets/baked/brushed.webp') center / cover;
+    background: var(--panel);
   }
   header {
     display: flex;
@@ -89,8 +89,8 @@
     gap: 8px;
     height: 48px;
     padding: 0 12px;
-    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
-    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
+    background: #212327;
+    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
   }
   .back {
     width: 52px;
@@ -103,7 +103,7 @@
     width: 24px;
     height: 24px;
     font-weight: 700;
-    color: #17100a;
+    color: #0f1012;
     border-radius: 4px;
   }
   .name {
@@ -148,7 +148,7 @@
     text-align: center;
     text-align-last: center;
     color: #ffc46b;
-    background: #14100c;
+    background: #0f1011;
     border: 1px solid #000;
     border-radius: 7px;
     appearance: none;

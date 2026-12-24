@@ -109,8 +109,8 @@
     align-items: center;
     gap: 12px;
     padding: 0 14px;
-    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
-    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
+    background: #212327;
+    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
   }
   .home {
     padding: 0;
@@ -152,9 +152,9 @@
     padding: 0;
     overflow: hidden;
     text-align: left;
-    background: linear-gradient(#2f2922, #241f1a);
+    background: #212327;
     border-radius: 5px;
-    box-shadow: inset 0 1px 0 #4a4238, 0 1px 2px #000;
+    box-shadow: inset 0 1px 0 #3b4047, 0 1px 2px #000;
     border: 0;
   }
   .file.chosen {
@@ -162,7 +162,7 @@
     box-shadow: 0 0 0 2px #ffc46b;
   }
   .file[aria-pressed='true'] {
-    background: linear-gradient(#3b342b, #2c261f);
+    background: #282c31;
   }
   .number {
     align-self: stretch;
@@ -172,7 +172,7 @@
     justify-content: center;
     width: 26px;
     font-weight: 700;
-    color: #17100a;
+    color: #0f1012;
   }
   .names {
     display: flex;
@@ -216,7 +216,7 @@
     gap: 10px;
     padding: 9px 14px;
     overflow-y: auto;
-    background: linear-gradient(90deg, #0b0907, #2a251e 8px, #211d18);
+    background: #16181b;
   }
   .name,
   .group {
@@ -253,7 +253,7 @@
     padding: 0;
   }
   .swatch[aria-pressed='true'] {
-    box-shadow: 0 0 0 2px #fff3dd;
+    box-shadow: 0 0 0 2px #eceef0;
   }
   .note {
     margin: 0;

@@ -270,7 +270,7 @@
     align-items: center;
     height: 100%;
     overflow: auto;
-    background: #15120f url('../assets/baked/brushed.webp') center / cover;
+    background: #101214;
   }
   .stage {
     position: relative;
@@ -284,8 +284,8 @@
     gap: 6px;
     height: 48px;
     padding: 0 10px 0 16px;
-    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
-    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
+    background: #212327;
+    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
   }
   h1 {
     margin: 0;
@@ -315,9 +315,9 @@
   .panel {
     position: absolute;
     box-sizing: border-box;
-    background: #0d0a07;
+    background: #090a0b;
     border-radius: 9px;
-    box-shadow: inset 0 0 0 1px #2e2820, 0 2px 5px #000;
+    box-shadow: inset 0 0 0 1px #23262b, 0 2px 5px #000;
   }
   .panel h2 {
     position: absolute;
@@ -369,10 +369,10 @@
     stroke-width: 16;
   }
   .track {
-    stroke: #3a3630;
+    stroke: #30343a;
   }
   .level {
-    stroke: #e8e6e1;
+    stroke: #e1e4e8;
   }
   .lens {
     fill: #ffb000;
@@ -418,7 +418,7 @@
   }
   .ring {
     fill: none;
-    stroke: #3a3226;
+    stroke: #2c2f34;
   }
   .widest {
     fill: #ffb00033;
@@ -429,7 +429,7 @@
     stroke-width: 2;
   }
   .head {
-    fill: #fbf1dc;
+    fill: #e9ebee;
   }
   .map text,
   .tone text {
@@ -438,7 +438,7 @@
     text-anchor: middle;
   }
   .corridor {
-    fill: #f3eadb22;
+    fill: #e4e7ea22;
   }
   .mine {
     fill: none;
@@ -486,7 +486,7 @@
     text-align: center;
     font-size: 13px;
     color: #ffc46b;
-    text-shadow: 0 0 3px #0d0a07, 0 0 3px #0d0a07, 0 0 3px #0d0a07;
+    text-shadow: 0 0 3px #090a0b, 0 0 3px #090a0b, 0 0 3px #090a0b;
     pointer-events: none;
   }
   .knobs {
@@ -533,7 +533,7 @@
     height: 46px;
     padding: 0;
     line-height: 16px;
-    color: #17110a;
+    color: #0f1012;
     background: #ffb000;
   }
   .file span {

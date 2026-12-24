@@ -51,17 +51,16 @@
 
 <div class={['power', { lit }]}>
   <div class="lamp"></div>
-  {#each ['tl', 'tr', 'bl', 'br'] as corner}<i class="screw {corner}"></i>{/each}
 
   <div class="logo">
     <svg aria-hidden="true" width="330" height="250" viewBox="117 63 330 250">
       <defs>
         <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fffdf6" /><stop offset=".45" stop-color="#b9b3a6" />
-          <stop offset=".55" stop-color="#8b8577" /><stop offset="1" stop-color="#d8d2c4" />
+          <stop offset="0" stop-color="#fafafb" /><stop offset=".45" stop-color="#b9b3a6" />
+          <stop offset=".55" stop-color="#767f8c" /><stop offset="1" stop-color="#d8d2c4" />
         </linearGradient>
         <radialGradient id="lens" cx=".5" cy=".42" r=".7">
-          <stop offset="0" stop-color="#fff0bd" /><stop offset=".35" stop-color="#ffc23a" /><stop offset="1" stop-color="#d97a00" />
+          <stop offset="0" stop-color="#dadde2" /><stop offset=".35" stop-color="#ffc23a" /><stop offset="1" stop-color="#d97a00" />
         </radialGradient>
       </defs>
       <g fill="none">
@@ -93,9 +92,9 @@
         <li>
           <button class="song" onclick={() => enter(() => void open(project.id))}>
             <svg aria-hidden="true" width="58" height="46">
-              <rect width="58" height="46" rx="5" fill="#0c0906" />
-              <circle cx="29" cy="23" r="17" fill="none" stroke="#6b5a40" />
-              <circle cx="29" cy="23" r="3" fill="#fff3dd" />
+              <rect width="58" height="46" rx="5" fill="#08090a" />
+              <circle cx="29" cy="23" r="17" fill="none" stroke="#4e545d" />
+              <circle cx="29" cy="23" r="3" fill="#eceef0" />
               {#each project.sounds.slice(0, 16) as sound (sound.id)}
                 <circle cx={dot(sound).x} cy={dot(sound).y} r="3.5" fill={sound.colour} />
               {/each}
@@ -150,34 +149,7 @@
     align-items: center;
     width: 100%;
     height: 100%;
-    background: url('../assets/baked/brushed.webp') center / cover;
-  }
-  .screw {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    background: linear-gradient(115deg, transparent 43%, #1a1612 43% 57%, transparent 57%), #8b8175;
-    border-radius: 50%;
-    box-shadow: inset 0 1px 0 #fff9, 0 1px 1px 1px #0007;
-  }
-  .tl {
-    top: 13px;
-    left: 13px;
-  }
-  .tr {
-    top: 13px;
-    right: 13px;
-    rotate: 100deg;
-  }
-  .bl {
-    bottom: 13px;
-    left: 13px;
-    rotate: 50deg;
-  }
-  .br {
-    bottom: 13px;
-    right: 13px;
-    rotate: -20deg;
+    background: var(--panel);
   }
   .logo {
     flex: 1;
@@ -197,10 +169,7 @@
     opacity: 1;
   }
   .lamp {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse 60% 60% at 33% 45%, #ff7a145c, #ff7a1400 100%);
-    pointer-events: none;
+    display: none;
   }
   .logo h1 {
     margin: 0;
@@ -262,9 +231,9 @@
     height: 60px;
     padding: 0 84px 0 8px;
     text-align: left;
-    background: linear-gradient(#2f2922, #211c17);
+    background: #1f2125;
     border-radius: 9px;
-    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
+    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
   }
   .song svg {
     flex: none;

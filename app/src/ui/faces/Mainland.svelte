@@ -174,7 +174,7 @@
     min-height: 0;
     overflow: hidden;
     color: #1f1a14;
-    background: #9d968a url('../../assets/baked/concrete.webp') center / cover;
+    background: #9d968a;
   }
   .stage {
     position: relative;

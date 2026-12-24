@@ -149,7 +149,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: #1f1b16;
+    background: #181a1d;
     box-shadow: 3px 0 6px #0009;
   }
   .heading {
@@ -161,7 +161,7 @@
     padding: 0 8px;
     font-size: 13px;
     color: var(--muted);
-    background: #17130f;
+    background: #111315;
   }
   .list {
     flex: 1;
@@ -177,11 +177,11 @@
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    border-bottom: 1px solid #0d0b09;
-    box-shadow: inset 0 1px 0 #39322a;
+    border-bottom: 1px solid #0a0b0c;
+    box-shadow: inset 0 1px 0 #2d3136;
   }
   li:has(.name[aria-pressed='true']) {
-    background: linear-gradient(#4b3d2c, #382e22);
+    background: #303439;
   }
   .number {
     align-self: stretch;
@@ -191,7 +191,7 @@
     justify-content: center;
     width: 24px;
     font-weight: 700;
-    color: #17100a;
+    color: #0f1012;
   }
   .number.lane {
     background: var(--amber);
@@ -271,16 +271,16 @@
     font-size: 13px;
     font-weight: 700;
     color: var(--text);
-    background: linear-gradient(#463e34, #2c2620);
+    background: #2d3136;
     border-radius: 4px;
     box-shadow: inset 0 1px 0 #ffffff22, 0 1px 2px #000;
   }
   .mute[aria-pressed='true'] span {
-    color: #1a0d06;
+    color: #0f1011;
     background: #ff7a4f;
   }
   .solo[aria-pressed='true'] span {
-    color: #1a0d06;
+    color: #0f1011;
     background: var(--amber);
   }
   .mute[aria-pressed='true'],
@@ -299,8 +299,8 @@
     align-items: center;
     gap: 5px;
     padding: 0 8px;
-    background: linear-gradient(#2c2620, #1a1612);
-    box-shadow: inset 0 1px 0 #4a4238;
+    background: #1b1e21;
+    box-shadow: inset 0 1px 0 #3b4047;
   }
   .tools button {
     flex: none;

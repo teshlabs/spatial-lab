@@ -115,7 +115,7 @@
     min-height: 0;
     overflow: hidden;
     color: #f3eadb;
-    background: #2b2a28 url('../../assets/baked/asphalt.webp') center / cover;
+    background: #2b2a28;
   }
   .stage {
     position: relative;

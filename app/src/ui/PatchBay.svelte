@@ -196,7 +196,7 @@
       <ul class="targets" aria-label="Targets">
         {#each targets as key (key)}
           {const wired = $derived(patch.cables.find((c) => keyOf(c.target, c.control) === key))}
-          <li data-target={key} style:--colour={wired ? COLOURS[wired.from] : '#0a0806'}>
+          <li data-target={key} style:--colour={wired ? COLOURS[wired.from] : '#070809'}>
             <button class="jack" aria-label="Plug into {named(key).name} {named(key).detail}" onclick={() => picked && (connect(picked, key), (picked = null))}></button>
             <b title={named(key).of}>{named(key).name}</b><span>{named(key).detail}</span>
           </li>
@@ -329,15 +329,14 @@
     z-index: 2;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
-    background: #221d18;
+    background: #1a1d20;
   }
   header {
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 4px 12px;
-    background: linear-gradient(#3a332a, #241f19);
-    box-shadow: 0 3px 6px #0009;
+    background: #25282c;
   }
   h1 {
     margin: 0;
@@ -395,7 +394,7 @@
     height: 38px;
     padding: 0 8px;
     text-align: left;
-    background: #2c261f;
+    background: #222529;
     border-left: 5px solid var(--colour);
     box-shadow: none;
     line-height: 17px;
@@ -421,16 +420,15 @@
     min-height: 0;
     padding: 0;
     border-radius: 50%;
-    background: radial-gradient(circle, var(--colour) 0 30%, #15110d 32% 45%, #b9b2a5 47%);
-    box-shadow: 0 2px 4px #000a;
+    background: radial-gradient(circle, var(--colour) 0 30%, #0f1113 32% 45%, #b9b2a5 47%);
     touch-action: none;
   }
   .jack[aria-pressed='true'] {
-    box-shadow: 0 0 0 3px #fff3dd;
+    box-shadow: 0 0 0 3px #eceef0;
   }
   .targets li {
     padding: 0 8px 0 10px;
-    background: #2c261f;
+    background: #222529;
     background-clip: content-box;
   }
   .targets li b {
@@ -483,7 +481,7 @@
     margin: 4px 12px 6px;
     padding: 2px 12px;
     overflow-x: auto;
-    background: #15110d;
+    background: #0f1113;
     border-radius: 6px;
   }
   .amounts h2 {

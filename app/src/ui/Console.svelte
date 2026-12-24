@@ -211,7 +211,7 @@
             <div class="ms">
               <button aria-label="Mute {r.name}" aria-pressed={r.mute} onclick={() => changeReturn(strip.index, (x) => (x.mute = !x.mute))}>M</button>
             </div>
-            {@render plate(r.name, '#c89b5e', r.gainDb, null)}
+            {@render plate(r.name, '#89919d', r.gainDb, null)}
           </li>
         {/if}
       {/each}
@@ -296,7 +296,7 @@
     overflow: auto hidden;
     list-style: none;
     scroll-snap-type: x proximity;
-    background: #1a1612;
+    background: #141618;
   }
   .strip {
     display: flex;
@@ -305,13 +305,13 @@
     box-sizing: border-box;
     min-width: 0;
     min-height: 0;
-    background: linear-gradient(90deg, #332d26, #26211b 40%, #211c17);
-    border-right: 1px solid #0a0807;
-    box-shadow: inset 1px 0 0 #4a4238;
+    background: #202226;
+    border-right: 1px solid #080809;
+    box-shadow: inset 1px 0 0 #3b4047;
     scroll-snap-align: start;
   }
   .group {
-    background: linear-gradient(90deg, #3b3126, #2c241b 40%, #261f18);
+    background: #23262a;
   }
   .strip button,
   .strip select {
@@ -350,8 +350,7 @@
   }
   .slot.empty,
   .slot.more {
-    background: #14110d;
-    box-shadow: inset 0 1px 3px #000;
+    background: #0f1012;
   }
   .place {
     position: relative;
@@ -369,7 +368,7 @@
     height: 40px;
     padding: 0 0 14px 14px;
     color: var(--amber);
-    background: radial-gradient(circle at 68% 32%, #14110d 11px, #ffb000 12px, transparent 13px);
+    background: radial-gradient(circle at 68% 32%, #0f1012 11px, #ffb000 12px, transparent 13px);
     border: 0;
     box-shadow: none;
   }
@@ -385,13 +384,12 @@
     font-size: 20px;
     font-weight: 700;
     color: #ffc46b;
-    background: #17130f;
-    border: 1px solid #4a4238;
+    background: #111315;
+    border: 1px solid #3b4047;
     border-radius: 50%;
-    box-shadow: inset 0 2px 5px #000;
   }
   .count[aria-expanded='true'] {
-    color: #1a1208;
+    color: #0f1113;
     background: var(--amber);
   }
   .in {
@@ -417,7 +415,7 @@
     appearance: none;
   }
   .mode option {
-    background: #2a251e;
+    background: #212327;
   }
   .label {
     line-height: 40px;
@@ -433,7 +431,7 @@
   .meter {
     width: 9px;
     margin: 4px 0;
-    background: repeating-linear-gradient(#14110d 0 3px, transparent 3px 6px), #2b261f;
+    background: repeating-linear-gradient(#0f1012 0 3px, transparent 3px 6px), #222428;
   }
   .meter i {
     display: block;
@@ -464,7 +462,7 @@
     justify-content: center;
     height: 40px;
     padding: 0 2px;
-    color: #17100a;
+    color: #0f1012;
     text-align: center;
     border: 0;
     border-radius: 0;
@@ -500,7 +498,7 @@
     color: var(--muted);
   }
   .phones {
-    border-left: 3px solid #0a0807;
+    border-left: 3px solid #080809;
   }
   .top {
     display: flex;
@@ -524,7 +522,7 @@
     font-size: 14px;
     font-weight: 700;
     color: var(--amber);
-    background: #14100c;
+    background: #0f1011;
   }
   .side {
     display: flex;

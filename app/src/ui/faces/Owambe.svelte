@@ -111,7 +111,7 @@
     min-height: 0;
     overflow: hidden;
     color: #f4efe0;
-    background: #0c4533 url('../../assets/baked/cloth.webp') center / cover;
+    background: #0c4533;
   }
   .stage {
     position: relative;

@@ -105,7 +105,7 @@
     min-height: 0;
     overflow: hidden;
     color: #231a14;
-    background: #e4ded0 url('../../assets/baked/board.webp') center / cover;
+    background: #e4ded0;
   }
   .stage {
     position: relative;

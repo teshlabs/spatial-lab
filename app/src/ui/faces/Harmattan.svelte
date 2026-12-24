@@ -276,7 +276,7 @@
     min-height: 0;
     overflow: hidden;
     color: #2a1a0a;
-    background: #cfa468 url('../../assets/baked/harmattan.webp') center / cover;
+    background: #cfa468;
   }
   .stage {
     position: relative;

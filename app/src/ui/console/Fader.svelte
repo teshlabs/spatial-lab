@@ -47,8 +47,8 @@
     height: 100%;
     margin: 0;
     /* The groove. */
-    background: linear-gradient(#050403, #050403) center / 6px calc(100% - 8px) no-repeat,
-      linear-gradient(#4a4238, #4a4238) center / 8px calc(100% - 6px) no-repeat;
+    background: linear-gradient(#040404, #040404) center / 6px calc(100% - 8px) no-repeat,
+      linear-gradient(#3b4047, #3b4047) center / 8px calc(100% - 6px) no-repeat;
     appearance: none;
     writing-mode: vertical-lr;
     direction: rtl;
@@ -65,10 +65,9 @@
     width: 34px;
     height: 40px;
     margin-left: 5px;
-    background: linear-gradient(#6e655a, #4a4238 44%, #f3eadb 45%, #f3eadb 53%, #4a4238 54%, #332d26);
-    border: 1px solid #14110d;
+    background: linear-gradient(var(--raised) 46%, var(--text) 46% 54%, var(--raised) 54%);
+    border: 1px solid #0f1012;
     border-radius: 5px;
-    box-shadow: 0 3px 5px #000a, inset 0 1px 0 #8a8072;
   }
   .driven::-webkit-slider-thumb {
     box-shadow: 0 0 0 2px var(--amber);

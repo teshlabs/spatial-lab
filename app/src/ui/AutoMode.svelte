@@ -12,7 +12,7 @@
 
 <style>
   .writes {
-    color: #fff3dd;
+    color: #eceef0;
     background: #8b2f22;
   }
 </style>

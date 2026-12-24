@@ -217,7 +217,7 @@
     align-items: center;
     height: 100%;
     overflow: auto;
-    background: #15120f url('../assets/baked/brushed.webp') center / cover;
+    background: #101214;
   }
   .page {
     position: relative;
@@ -231,8 +231,8 @@
     gap: 8px;
     height: 48px;
     padding: 0 12px 0 14px;
-    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
-    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
+    background: #212327;
+    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
   }
   h1 {
     margin: 0;
@@ -256,9 +256,8 @@
     display: flex;
     flex-direction: column;
     border-radius: 6px;
-    background: #efe6d2;
-    color: #2a1c10;
-    box-shadow: 0 3px 8px #000;
+    background: #dde0e4;
+    color: #1a1d20;
     overflow: hidden;
   }
   /* The margin of a ruled page. */
@@ -269,7 +268,7 @@
     top: 0;
     bottom: 0;
     width: 1px;
-    background: #c2563a99;
+    background: #737c8999;
     pointer-events: none;
   }
   .heads,
@@ -285,7 +284,7 @@
     height: 34px;
     font-size: 14px;
     font-weight: 600;
-    color: #6b563c;
+    color: #4c525b;
   }
   .heads span:nth-child(2) {
     padding-left: 10px;
@@ -373,7 +372,7 @@
   }
   .standing small {
     font-size: 11px;
-    color: #6b563c;
+    color: #4c525b;
   }
   .chip {
     border-radius: 4px;
@@ -382,20 +381,20 @@
     font-weight: 700;
   }
   .hunch {
-    background: #3a332b;
-    color: #f3eadb;
+    background: #2e3237;
+    color: #e4e7ea;
   }
   .repeated {
     background: #8a5a10;
-    color: #fff3dd;
+    color: #eceef0;
   }
   .supported {
     background: #ffb000;
-    color: #17110a;
+    color: #0f1012;
   }
   .rejected {
     background: #7a2a1c;
-    color: #ffe6dc;
+    color: #ebedf0;
   }
   .card {
     position: absolute;
@@ -404,8 +403,8 @@
     box-sizing: border-box;
     border-radius: 9px;
     padding: 10px 14px;
-    background: linear-gradient(#2f2922, #211c17);
-    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
+    background: #1f2125;
+    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
   }
   .earned {
     top: 58px;
@@ -434,7 +433,7 @@
     margin: 6px 0 0;
     font-size: 14px;
     line-height: 17px;
-    color: #e2d6c2;
+    color: #cdd1d7;
   }
   .pair {
     display: flex;
@@ -455,8 +454,8 @@
     line-height: 34px;
   }
   .hear.on {
-    background: linear-gradient(#ffcf6e, #e8950f);
-    color: #1a1208;
+    background: #f3b23f;
+    color: #0f1113;
   }
   .choose {
     display: flex;

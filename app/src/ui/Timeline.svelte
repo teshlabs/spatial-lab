@@ -377,7 +377,7 @@
     g.globalAlpha = 0.2;
     g.fill();
     g.globalAlpha = picked ? 1 : 0.75;
-    g.strokeStyle = picked ? '#fff3dd' : colour;
+    g.strokeStyle = picked ? '#eceef0' : colour;
     g.lineWidth = picked ? 2 : 1;
     g.stroke();
     g.globalAlpha = 1;
@@ -423,7 +423,7 @@
     g.setLineDash([1, 4]);
     g.lineCap = 'round';
     g.lineWidth = 2;
-    g.strokeStyle = '#fff3dd';
+    g.strokeStyle = '#eceef0';
     g.stroke();
     g.setLineDash([]);
   }
@@ -450,7 +450,7 @@
     g.fillRect(0, y, width, view.row);
     // Where the control stands without the lane.
     g.setLineDash([3, 5]);
-    g.strokeStyle = '#5a4a30';
+    g.strokeStyle = '#3f444b';
     g.lineWidth = 1;
     g.beginPath();
     g.moveTo(0, laneY(row, set, control));
@@ -478,7 +478,7 @@
       g.arc(px, laneY(row, p.v, control), 5.5, 0, 2 * Math.PI);
       g.fillStyle = '#ffb000';
       g.fill();
-      g.strokeStyle = '#fff3dd';
+      g.strokeStyle = '#eceef0';
       g.lineWidth = 1.5;
       g.stroke();
     }
@@ -488,7 +488,7 @@
       g.font = '600 13px "Barlow Condensed"';
       const w = g.measureText(text).width + 10;
       const lx = Math.min(width - w, Math.max(0, px - w / 2));
-      g.fillStyle = '#0f0b07';
+      g.fillStyle = '#0a0b0c';
       g.fillRect(lx, Math.max(RULER, y - 16), w, 16);
       g.fillStyle = '#ffc46b';
       g.fillText(text, lx + 5, Math.max(RULER, y - 16) + 12);
@@ -507,7 +507,7 @@
     for (let k = Math.ceil(view.left / gap); k * gap < frameAt(width); k++) {
       const px = Math.round(x(k * gap)) + 0.5;
       const strong = bar && Math.abs((k * gap) / bar - Math.round((k * gap) / bar)) < 1e-6;
-      g.strokeStyle = strong ? '#3a3228' : '#241f19';
+      g.strokeStyle = strong ? '#2d3035' : '#1c1e21';
       g.beginPath();
       g.moveTo(px, RULER);
       g.lineTo(px, height);
@@ -516,7 +516,7 @@
   }
 
   function ruler(g: CanvasRenderingContext2D) {
-    g.fillStyle = '#17130f';
+    g.fillStyle = '#111315';
     g.fillRect(0, 0, width, RULER);
     g.font = '600 12px "Barlow Condensed"';
     const { sections, tempo } = project;
@@ -526,7 +526,7 @@
       const gap = bar
         ? [1, 2, 4, 8, 16, 32].map((n) => n * bar).find((f) => f / perPx >= 30)
         : [1, 5, 10, 30, 60, 300].map((s) => s * RATE).find((f) => f / perPx >= 36);
-      g.fillStyle = '#8d8272';
+      g.fillStyle = '#747e8b';
       for (let k = Math.ceil(view.left / gap!); gap && k * gap < frameAt(width); k++) {
         const s = (k * gap) / RATE;
         const text = bar ? String(barAt({ ...tempo, bpm: tempo.bpm! }, k * gap)) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -543,14 +543,14 @@
       g.globalAlpha = 0.34;
       g.fill();
       g.globalAlpha = 1;
-      g.fillStyle = '#f3eadb';
+      g.fillStyle = '#e4e7ea';
       g.save();
       g.clip();
       g.fillText(s.name, Math.max(from, 0) + 7, RULER - 9);
       g.restore();
     });
     const { loop } = project;
-    g.fillStyle = loop.on ? '#ffb000' : '#5a5044';
+    g.fillStyle = loop.on ? '#ffb000' : '#484e56';
     const to = loop.to || length;
     g.fillRect(x(loop.to ? loop.from : 0), RULER - 3, x(to) - x(loop.to ? loop.from : 0), 3);
   }
@@ -566,14 +566,14 @@
     }
     const g = canvas.getContext('2d')!;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    g.fillStyle = '#100e0b';
+    g.fillStyle = '#0c0d0f';
     g.fillRect(0, 0, width, height);
     grid(g);
     const first = Math.max(0, Math.floor(view.top / view.row));
     for (let i = first; i < rows.length && rowTop(i) < height; i++) {
       const row = rows[i]!;
       const y = rowTop(i);
-      g.fillStyle = '#0d0b09';
+      g.fillStyle = '#0a0b0c';
       g.fillRect(0, y + view.row - 1, width, 1);
       if (row.kind === 'sound') drawSound(g, row.index, y);
       else if (row.kind === 'group') drawGroup(g, row.members, y);

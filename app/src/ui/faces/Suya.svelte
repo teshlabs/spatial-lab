@@ -101,7 +101,7 @@
     min-height: 0;
     overflow: hidden;
     color: #f3eadb;
-    background: #24201d url('../../assets/baked/charcoal.webp') center / cover;
+    background: #24201d;
   }
   .stage {
     position: relative;

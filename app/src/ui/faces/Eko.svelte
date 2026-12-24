@@ -200,7 +200,7 @@
     min-height: 0;
     overflow: hidden;
     color: #fbe6cf;
-    background: #6e2130 url('../../assets/baked/eko.webp') center / cover;
+    background: #6e2130;
   }
   .stage {
     position: relative;

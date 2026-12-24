@@ -17,7 +17,7 @@
   const CEILING = 1.9;
   const modeName = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
   const COLOURS: Record<FxType, string> = {
-    eq: '#35675a', cut: '#4a4137', compressor: '#6b1a2a', saturator: '#8a4b1f', delay: '#c99a5e', reverb: '#4a5a3a', contour: '#35675a', danfo: '#b3261a', lagoon: '#3c6655', harmattan: '#c99a5e', giveway: '#c0261b', mainland: '#a5481a', suya: '#b4541d', palmwine: '#7a3a1c', gangan: '#a9532a', owambe: '#0f5a42', keke: '#2f7a2a', festac: '#8c3b1c', goslow: '#2b2a28', oriki: '#6b1a2a',
+    eq: '#35675a', cut: '#3b4046', compressor: '#6b1a2a', saturator: '#8a4b1f', delay: '#8a929d', reverb: '#4a5a3a', contour: '#35675a', danfo: '#b3261a', lagoon: '#3c6655', harmattan: '#8a929d', giveway: '#c0261b', mainland: '#a5481a', suya: '#b4541d', palmwine: '#7a3a1c', gangan: '#606873', owambe: '#0f5a42', keke: '#2f7a2a', festac: '#8c3b1c', goslow: '#26292d', oriki: '#6b1a2a',
   };
 
   let canvas = $state<HTMLCanvasElement>();
@@ -90,7 +90,7 @@
     // The farthest first, so that the nearest are on top, with the listener among them.
     for (const d of [...dots, null].sort((a, b) => (b?.z ?? 0) - (a?.z ?? 0))) {
       if (!d) {
-        g.fillStyle = '#fff3dd';
+        g.fillStyle = '#eceef0';
         g.beginPath();
         g.arc(head[0], head[1], 6, 0, 2 * Math.PI);
         g.fill();
@@ -116,12 +116,12 @@
       g.arc(x, y, r, 0, 2 * Math.PI);
       g.fill();
       if (d.chosen) {
-        g.strokeStyle = '#fff3dd';
+        g.strokeStyle = '#eceef0';
         g.lineWidth = 1.5;
         g.stroke();
         g.lineWidth = 1;
       }
-      g.fillStyle = '#17100a';
+      g.fillStyle = '#0f1012';
       g.fillText(String(d.number), x, y + 0.5);
     }
   }
@@ -185,7 +185,7 @@
     min-height: 0;
     padding: 8px 8px 8px 14px;
     overflow-y: auto;
-    background: linear-gradient(90deg, #0b0907, #2a251e 8px, #211d18);
+    background: #16181b;
   }
   .room {
     flex: none;
@@ -193,7 +193,7 @@
     justify-content: center;
     height: auto;
     padding: 0;
-    background: radial-gradient(circle at 50% 60%, #2c1c0d, #0c0906 75%);
+    background: #08090a;
     border-radius: 8px;
     box-shadow: inset 0 0 0 1px #000, inset 0 4px 14px #000;
     overflow: hidden;
@@ -227,7 +227,7 @@
     padding: 3px 7px;
     font-size: 13px;
     font-weight: 600;
-    color: #1a1208;
+    color: #0f1113;
     border-radius: 4px;
   }
   .effects {

@@ -28,7 +28,7 @@
     padding: 0;
     overflow-y: auto;
     list-style: none;
-    background: #1f1b16;
+    background: #181a1d;
     box-shadow: 3px 0 6px #0009;
   }
   .heading {
@@ -38,7 +38,7 @@
     font-size: 14px;
     line-height: 30px;
     color: var(--muted);
-    background: #17130f;
+    background: #111315;
   }
   button {
     justify-content: flex-start;
@@ -49,13 +49,13 @@
     text-align: left;
     background: none;
     border: 0;
-    border-bottom: 1px solid #0d0b09;
+    border-bottom: 1px solid #0a0b0c;
     border-radius: 0;
     box-shadow: none;
   }
   button[aria-pressed='true'] {
     color: var(--text);
-    background: linear-gradient(#4f3d2a, #3f3022);
+    background: #32363b;
     box-shadow: none;
   }
   .number {
@@ -66,7 +66,7 @@
     justify-content: center;
     width: 26px;
     font-weight: 700;
-    color: #17100a;
+    color: #0f1012;
   }
   .name {
     flex: 1;

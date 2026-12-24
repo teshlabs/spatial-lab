@@ -215,8 +215,7 @@
   .wood {
     grid-row: 1 / 3;
     z-index: 3;
-    background: url('../assets/baked/wood.webp') 0 0 / 56px 100%;
-    box-shadow: 2px 0 6px #000;
+    background: var(--panel);
   }
   .home {
     display: flex;
@@ -224,10 +223,10 @@
     height: 40px;
     margin: 7px 5px 5px;
     padding: 0;
-    background: linear-gradient(#1f1b17, var(--brand-ground));
+    background: linear-gradient(#191b1d, var(--brand-ground));
     border: 0;
     border-radius: 7px;
-    box-shadow: inset 0 1px 0 #6b5a48, 0 1px 3px #000;
+    box-shadow: inset 0 1px 0 #515862, 0 1px 3px #000;
   }
   nav {
     display: flex;
@@ -240,7 +239,7 @@
     gap: 2px;
     height: 55px;
     padding: 0;
-    color: #f3dfc4;
+    color: #d7dbe0;
     font-size: 12px;
     background: none;
     border: 0;
@@ -249,8 +248,7 @@
   }
   nav button[aria-current='true'] {
     color: #ffc46b;
-    background: #120e0b;
-    box-shadow: inset 0 2px 5px #000;
+    background: #0d0e10;
   }
   .bar {
     position: relative;
@@ -259,8 +257,8 @@
     align-items: center;
     gap: 8px;
     padding: 0 10px;
-    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
-    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
+    background: #212327;
+    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
   }
   .title {
     position: relative;
@@ -293,9 +291,8 @@
     width: 166px;
     height: 42px;
     color: #ffc46b;
-    background: #0f0b07;
+    background: #0a0b0c;
     border-radius: 6px;
-    box-shadow: inset 0 2px 4px #000;
   }
   .seek {
     position: relative;
@@ -339,7 +336,7 @@
     padding: 0 8px 0 0;
     font-size: 13px;
     line-height: 14px;
-    color: #c9a05c;
+    color: #89919c;
     background: none;
     border: 0;
     box-shadow: none;

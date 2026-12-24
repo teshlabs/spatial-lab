@@ -31,9 +31,9 @@
 
 <style>
   .primary {
-    color: #1a1208;
-    background: linear-gradient(#ffcf6e, #e8950f);
-    box-shadow: inset 0 1px 0 #ffe3a8, 0 1px 3px #000a;
+    color: #0f1113;
+    background: #f3b23f;
+    box-shadow: inset 0 1px 0 #ced3d9, 0 1px 3px #000a;
   }
   .off {
     opacity: 0.5;

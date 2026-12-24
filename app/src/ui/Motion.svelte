@@ -57,7 +57,7 @@
     !movement ? ''
     : movement.driver === 'finger' ? 'Drag a sound round the path while the song plays'
     : movement.shape === 'drawn' ? 'Drag to draw the path'
-    : app.transport.playing ? '' : 'Tap the lens to run it',
+    : app.transport.playing ? '' : 'Press play to run it',
   );
 
   const spot = new Float64Array(3);
@@ -350,7 +350,7 @@
     grid-template-columns: 152px minmax(0, 1fr) 266px;
     grid-template-rows: 46px minmax(0, 1fr);
     height: 100%;
-    background: #15110d;
+    background: #0f1113;
   }
   header {
     grid-column: 1 / 4;
@@ -358,8 +358,8 @@
     align-items: center;
     gap: 8px;
     padding: 0 8px 0 12px;
-    background: linear-gradient(#332d26, #221d18);
-    box-shadow: inset 0 1px 0 #4a4238, 0 2px 4px #0008;
+    background: #222428;
+    box-shadow: inset 0 1px 0 #3b4047, 0 2px 4px #0008;
   }
   h1 {
     margin: 0;
@@ -407,7 +407,7 @@
     min-height: 0;
     margin: 8px 0;
     overflow: hidden;
-    background: radial-gradient(ellipse at 50% 60%, #38230f, #0c0906 75%);
+    background: #08090a;
     border-radius: 10px;
   }
   canvas {
@@ -455,7 +455,7 @@
     flex-direction: column;
     gap: 3px;
     padding: 5px 10px;
-    background: #14100c;
+    background: #0f1011;
     border-radius: 9px;
   }
   .laps p {

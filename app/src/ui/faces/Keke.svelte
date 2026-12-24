@@ -107,7 +107,7 @@
     min-height: 0;
     overflow: hidden;
     color: #f6f3df;
-    background: #35742f url('../../assets/baked/paint.webp') center / cover;
+    background: #35742f;
   }
   /* The yellow band runs the width of the screen. */
   .paint::before {

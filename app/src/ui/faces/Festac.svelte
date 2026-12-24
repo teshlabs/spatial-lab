@@ -123,7 +123,7 @@
     min-height: 0;
     overflow: hidden;
     color: #241a10;
-    background: #b3ab9d url('../../assets/baked/metal.webp') center / cover;
+    background: #b3ab9d;
   }
   /* Three stripes across the head of the machine. */
   .paint::before {

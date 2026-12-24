@@ -351,8 +351,8 @@
     align-items: center;
     gap: 8px;
     padding: 4px 12px;
-    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
-    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
+    background: #212327;
+    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
   }
   header h2 {
     flex: 1;
@@ -457,8 +457,8 @@
     line-height: 80px;
   }
   .hear.on {
-    background: linear-gradient(#ffcf6e, #e8950f);
-    color: #1a1208;
+    background: #f3b23f;
+    color: #0f1113;
   }
   .questions {
     flex: 1;

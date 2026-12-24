@@ -124,7 +124,7 @@
     min-height: 0;
     overflow: hidden;
     color: #17100a;
-    background: #f4b50c url('../../assets/baked/danfo.webp') center / cover;
+    background: #f4b50c;
   }
   .stage {
     position: relative;

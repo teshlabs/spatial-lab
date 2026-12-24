@@ -311,8 +311,7 @@
     align-items: center;
     gap: 10px;
     padding: 5px 12px;
-    background: linear-gradient(#3a332a, #241f19);
-    box-shadow: 0 3px 6px #0009;
+    background: #25282c;
   }
   header h1 {
     margin: 0;
@@ -369,7 +368,7 @@
     height: 8px;
     border-radius: 50%;
     background: #ffb000;
-    box-shadow: 0 0 0 2px #1a120a, 0 0 6px #ffb000;
+    box-shadow: 0 0 0 2px #101214, 0 0 6px #ffb000;
   }
   .title,
   .kind {
@@ -415,26 +414,26 @@
     padding: 10px 14px;
     pointer-events: none;
     border-radius: 6px;
-    background: #14110e;
-    box-shadow: 0 0 0 1px #5a5044, 0 4px 12px #000;
+    background: #0f1113;
+    box-shadow: 0 0 0 1px #484e56, 0 4px 12px #000;
     font-size: 15px;
   }
-  .danfo { --face: #f4b50c; --ink: #b3261a; --kind: #17130e; }
-  .lagoon { --face: #33604f; --ink: #f6ecd2; }
-  .mainland { --face: #b9581b; --ink: #fff6e2; }
-  .contour { --face: #1c1610; --ink: #ffd48a; }
+  .danfo { --face: #f4b50c; --ink: #b3261a; --kind: #111214; }
+  .lagoon { --face: #33604f; --ink: #e1e3e7; }
+  .mainland { --face: #b9581b; --ink: #eff0f2; }
+  .contour { --face: #141618; --ink: #ffd48a; }
   .palmwine { --face: #e4d6b6; --ink: #5b2413; }
-  .suya { --face: #1b1816; --ink: #ff8a2b; }
-  .festac { --face: #b3ab9d; --ink: #2b1d0e; }
-  .gangan { --face: #9c4a24; --ink: #fff0d6; }
-  .oriki { --face: #6b1a2a; --ink: #f3e3bd; }
+  .suya { --face: #16181b; --ink: #ff8a2b; }
+  .festac { --face: #b3ab9d; --ink: #1a1c1f; }
+  .gangan { --face: #9c4a24; --ink: #e8eaed; }
+  .oriki { --face: #6b1a2a; --ink: #d3d7dd; }
   .keke { --face: #2c6a29; --ink: #ffd23a; }
-  .harmattan { --face: #c99a5e; --ink: #2b1d0e; }
-  .delay { --face: #6b2433; --ink: #fbe3c8; }
-  .goslow { --face: #33312e; --ink: #f3eadb; }
+  .harmattan { --face: #8a929d; --ink: #1a1c1f; }
+  .delay { --face: #6b2433; --ink: #dee1e5; }
+  .goslow { --face: #2c3035; --ink: #e4e7ea; }
   .owambe { --face: #0f5a45; --ink: #ffdc8a; }
-  .giveway { --face: #e6e1d6; --ink: #b01f16; }
-  .limiter { --face: #0c0a08; --ink: #ffb000; }
+  .giveway { --face: #dadde2; --ink: #b01f16; }
+  .limiter { --face: #090a0b; --ink: #ffb000; }
   .knobs {
     display: flex;
     flex-wrap: wrap;

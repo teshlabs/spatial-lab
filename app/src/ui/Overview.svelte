@@ -30,7 +30,7 @@
     canvas.height = Math.round(HEIGHT * ratio);
     const g = canvas.getContext('2d')!;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    g.fillStyle = '#0c0a08';
+    g.fillStyle = '#090a0b';
     g.fillRect(0, 0, width, HEIGHT);
     const each = (HEIGHT - 4) / Math.max(1, sounds.length);
     sounds.forEach((s, i) => {

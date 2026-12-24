@@ -46,7 +46,7 @@
     display: block;
     height: 5px;
     overflow: hidden;
-    background: #0c0a08;
+    background: #090a0b;
     border-radius: 1px;
   }
   i i {

@@ -114,7 +114,7 @@
     min-height: 0;
     overflow: hidden;
     color: #f6ecd2;
-    background: #44705e url('../../assets/baked/lagoon.webp') center / cover;
+    background: #44705e;
   }
   .stage {
     position: relative;

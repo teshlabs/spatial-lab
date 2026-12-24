@@ -294,8 +294,7 @@
     align-items: center;
     gap: 8px;
     padding: 4px 12px;
-    background: linear-gradient(#3a332a, #241f19);
-    box-shadow: 0 3px 6px #0009;
+    background: #25282c;
   }
   h1 {
     margin: 0;
@@ -320,9 +319,8 @@
     position: relative;
     min-height: 0;
     margin: 8px 12px;
-    background: repeating-linear-gradient(90deg, #0b0906 0 59px, #2a241d 59px 60px);
+    background: repeating-linear-gradient(90deg, #080809 0 59px, #202327 59px 60px);
     border-radius: 4px;
-    box-shadow: inset 0 2px 8px #000;
   }
   canvas,
   svg {
@@ -340,11 +338,11 @@
     stroke-width: 2.5;
   }
   .mark {
-    stroke: #8a8072;
+    stroke: #737c89;
     stroke-dasharray: 2 4;
   }
   .point {
-    fill: #fff3dd;
+    fill: #eceef0;
   }
   .handle {
     position: absolute;
@@ -362,7 +360,7 @@
     height: 26px;
     border-radius: 50%;
     background: #ffb000;
-    box-shadow: inset 0 0 0 3px #fff3dd;
+    box-shadow: inset 0 0 0 3px #eceef0;
   }
   .start,
   .end {
@@ -370,7 +368,7 @@
     width: 16px;
     height: 44px;
     border-radius: 4px;
-    background: linear-gradient(#fff3dd, #c9b99a);
+    background: #e4d6bc;
   }
   .length {
     position: absolute;
@@ -394,7 +392,7 @@
     flex: 1;
     min-width: 0;
     padding: 4px 10px;
-    background: #17130f;
+    background: #111315;
     border-radius: 6px;
   }
   .heading {
@@ -428,7 +426,7 @@
     min-height: 0;
     height: 19px;
     padding: 0;
-    background: #3b352d;
+    background: #2f3339;
     box-shadow: none;
     border-radius: 3px;
   }
@@ -442,7 +440,7 @@
     top: 52px;
     margin: 0;
     padding: 8px 12px;
-    background: #14110e;
+    background: #0f1113;
     border-radius: 6px;
   }
 </style>

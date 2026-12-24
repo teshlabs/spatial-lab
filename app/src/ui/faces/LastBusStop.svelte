@@ -196,7 +196,7 @@
     align-items: center;
     min-height: 0;
     overflow: hidden;
-    background: #15120f url('../../assets/baked/brushed.webp') center / cover;
+    background: #15120f;
   }
   .stage {
     position: relative;
