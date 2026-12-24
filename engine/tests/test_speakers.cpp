@@ -92,10 +92,9 @@ int main() {
         const float azimuth = float(a) * kPi / 180, elevation = float(e) * kPi / 180;
         panner.speakers(layout, azimuth, elevation, share);
         panner.speakers(layout, -azimuth, elevation, mirror);
-        double power = 0, other = 0;
+        double power = 0;
         for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) {
           power += double(share[i]) * share[i];
-          other += double(mirror[i]) * mirror[i];
         }
         held = held && std::abs(power - 1) < 1e-3;
         // Straight behind is its own mirror only in layouts with a matching pair there.
