@@ -29,6 +29,8 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class DemoTest {
     private static final int RATE = 48000;
+    /** The limiters' look-ahead, which an exported file has taken out and playback has not. */
+    private static final int LATENCY = 702;
     /** Operations of the records, as engine/native/protocol.h numbers them. */
     private static final int PLAY = 34, LANES = 39;
     private ActivityScenario<MainActivity> app;
@@ -71,13 +73,14 @@ public class DemoTest {
         records.write(play.array());
         int frames = Math.min(web.length / 2, 57 * RATE);
         File audio = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(), "audio");
-        float[] here = Native.offline(audio.getAbsolutePath(), records.toByteArray(), frames);
+        float[] here = Native.offline(audio.getAbsolutePath(), records.toByteArray(), frames + LATENCY);
 
         stage("rendered in the native engine");
         double signal = 0, difference = 0;
         for (int i = 0; i < 2 * frames; i++) {
+            float live = here[i + 2 * LATENCY];
             signal += (double) web[i] * web[i];
-            difference += (double) (web[i] - here[i]) * (web[i] - here[i]);
+            difference += (double) (web[i] - live) * (web[i] - live);
         }
         double db = 10 * Math.log10(difference / signal);
         Log.i("DemoTest", "native differs from the web render by " + db + " dB");
