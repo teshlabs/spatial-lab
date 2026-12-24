@@ -44,6 +44,8 @@ export async function renderBlocks(
   to: number,
   each: (position: number) => void,
   tails: Tail[] = [],
+  /** Asked before each block; a render that must leave room for others returns a wait. */
+  breathe?: () => Promise<void> | null,
 ): Promise<void> {
   const automators = configure(engines, renders, channels);
   for (const tail of tails) tail.restart();
@@ -53,6 +55,8 @@ export async function renderBlocks(
   const fed = engines.map(() => new Int32Array(2 * channels.length));
 
   for (let position = from; position < to; position += BLOCK) {
+    const wait = breathe?.();
+    if (wait) await wait;
     if (position < length) {
       let lead = 0;
       for (const engine of engines) {
