@@ -47,4 +47,14 @@ export default async function ({ page, shot }) {
   assert.deepEqual(master.bytes, adm.bytes);
   const phones = await make('Render Binaural');
   assert.deepEqual(phones.bytes, stereo.bytes);
+
+  // The whole song to one file, and back from it beside the first.
+  const session = await make('Save session file');
+  assert.match(session.name, /\.spatiallab$/);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Back to songs' }).click();
+  await page.getByTestId('open-file').setInputFiles({ name: session.name, mimeType: 'application/zip', buffer: session.bytes });
+  await page.getByTestId('timeline').waitFor();
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  assert.deepEqual((await make('Render ADM BWF')).bytes, adm.bytes, 'the reopened song renders the same');
 }

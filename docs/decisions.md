@@ -751,3 +751,9 @@ installer and replaces itself when put away and silent. The whole APK is replace
 engine updates with the screens. This takes the internet permission, which the first design left
 out; the app still works without a connection, and the page inside it is never given the network.
 The signing key belongs in the repository secret `ANDROID_KEYSTORE_BASE64`.
+
+## Session files
+A song is saved to one `.spatiallab` file: a ZIP, entries stored as they are, of `project.json` and
+every recording, each with its checksum. Opening one adds it beside the songs already there, never
+over one. It is the way to back a song up and to move it between the browser and the Android app,
+which keep separate storage. Other DAWs cannot read it; they take the stems and the ADM file.

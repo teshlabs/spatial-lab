@@ -1,5 +1,6 @@
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
+import { addSession, SESSION_TYPE, sessionFile } from './session/file.ts';
 import { asWav } from './import/decode.ts';
 import { fileSetup } from './setups.ts';
 import { copy } from './copy.ts';
@@ -963,6 +964,30 @@ async function openStored(id: string) {
   project.session += 1;
   await saveProject(project);
   await show(project);
+}
+
+/** Saves the open song, recordings and all, as one file that `openFile` reads anywhere. */
+export async function saveSession(): Promise<void> {
+  try {
+    await flush();
+    const project = current();
+    download(await sessionFile(project), `${project.name}.${SESSION_TYPE}`);
+  } catch (error) {
+    app.problems.push(`no session file was made: ${(error as Error).message}`);
+  }
+}
+
+export async function openFile([file]: File[]): Promise<void> {
+  app.problems = [];
+  app.busy = 'Opening';
+  try {
+    await openStored(await addSession(file!));
+  } catch (error) {
+    app.problems.push(`not opened: ${(error as Error).message}`);
+    await refresh();
+  } finally {
+    app.busy = '';
+  }
 }
 
 export async function close() {

@@ -7,7 +7,7 @@
   // The first screen: the songs kept on this phone, a new one and the demo. The first touch
   // lights the lens and, since browsers allow it only from a touch, starts the audio.
   import { bridge } from '../native/device.ts';
-  import { app, createSong, open, openDemo, player, remove, seconds } from '../state.svelte.ts';
+  import { app, createSong, open, openDemo, openFile, player, remove, seconds } from '../state.svelte.ts';
   import { songFrames, type Project } from '../project.ts';
   import FileButton from './FileButton.svelte';
   import { goSideways } from './screen.svelte.ts';
@@ -129,6 +129,7 @@
     <div class="start">
       <FileButton label="Import stems" multiple primary testid="new-song" onfiles={createSong} />
       <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
+      <FileButton label="Open session file" accept=".spatiallab" testid="open-file" onfiles={(files) => void openFile(files)} />
     </div>
     <p class="small">
       {#if !bridge()}

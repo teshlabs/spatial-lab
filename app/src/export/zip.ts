@@ -58,7 +58,7 @@ export class Zip {
   }
 }
 
-function header(signature: number, entry: { name: Uint8Array; crc: number; size: number; offset: number }): Uint8Array<ArrayBuffer> {
+export function header(signature: number, entry: { name: Uint8Array; crc: number; size: number; offset: number }): Uint8Array<ArrayBuffer> {
   const central = signature === 0x02014b50;
   const out = new Uint8Array((central ? 46 : 30) + entry.name.length);
   const v = new DataView(out.buffer);

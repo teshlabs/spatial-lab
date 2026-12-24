@@ -1,7 +1,7 @@
 <script lang="ts">
   // Every file the song can be turned into, said plainly, each made and saved with one press.
   import { fileSetup } from '../setups.ts';
-  import { app, downloadDecisions, exportMore, exportSong, saveExport, saveMore } from '../state.svelte.ts';
+  import { app, downloadDecisions, exportMore, exportSong, saveExport, saveMore, saveSession } from '../state.svelte.ts';
   import type { More } from '../export/more.worker.ts';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -65,6 +65,10 @@
       </li>
     {/each}
     <li>
+      <div><b>Session file</b><span>The whole song with its recordings, to back up or open on another device.</span></div>
+      <button aria-label="Save session file" onclick={saveSession}>Save</button>
+    </li>
+    <li>
       <div><b>Decision file</b><span>The song's settings and movements, as JSON.</span></div>
       <button onclick={downloadDecisions}>Save</button>
     </li>
@@ -75,7 +79,7 @@
 <style>
   dialog {
     width: 620px;
-    max-height: 380px;
+    max-height: 396px;
   }
   header {
     display: flex;
