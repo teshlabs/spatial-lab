@@ -3,12 +3,17 @@
   import { onDestroy } from 'svelte';
   import { runCheck, type Progress, type Result } from '../check/run.ts';
   import { BUDGET_MS } from '../check/stats.ts';
+  import { COUNTS } from '../check/scene.ts';
   import { loadSettings, saveSettings } from '../settings.ts';
 
   let { onclose }: { onclose: () => void } = $props();
 
   const MINUTES = 10;
-  const wanted = Number(new URLSearchParams(location.search).get('checkSeconds')) || MINUTES * 60;
+  const asked = Number(new URLSearchParams(location.search).get('checkSeconds'));
+  let sounds = $state<number>(COUNTS[0]);
+  // The stem counts are a shorter look; the full ten minutes is what settles the filters.
+  const minutes = $derived(sounds === COUNTS[0] ? MINUTES : 2);
+  const wanted = $derived(asked || minutes * 60);
 
   let settings = $state(loadSettings());
   let progress = $state<Progress | null>(null);
@@ -24,13 +29,13 @@
     result = progress = null;
     failure = '';
     try {
-      const run = await runCheck(short, wanted, (p) => (progress = p));
+      const run = await runCheck(short, sounds, wanted, (p) => (progress = p));
       stop = run.stop;
       const finished = await run.done;
       if (finished) {
         result = finished;
         // A failed full run turns on the short filters. A passed one turns them off.
-        if (!short) setShort(finished.verdict === 'fail');
+        if (!short && finished.sounds === COUNTS[0]) setShort(finished.verdict === 'fail');
       }
     } catch (error) {
       failure = (error as Error).message;
@@ -50,7 +55,7 @@
   const clockTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const report = $derived(
     result &&
-      `Engine check ${result.verdict.toUpperCase()}, ${result.short ? 'short filters' : 'full room'}, ` +
+      `Engine check ${result.verdict.toUpperCase()}, ${result.sounds} sounds, ${result.short ? 'short filters' : 'full room'}, ` +
         `${clockTime(result.seconds)}\naverage ${ms(result.averageMs)}, 99.9% ${result.precise ? ms(result.slowMs) : 'n/a'}, ` +
         `worst ${result.precise ? ms(result.worstMs) : 'n/a'}\nblocks over budget ${result.over} of ${result.blocks}, ` +
         `dropouts ${result.dropouts}, late tail pieces ${result.lateMisses < 0 ? 'no second thread' : result.lateMisses}\n` +
@@ -65,7 +70,7 @@
   </header>
 
   <p class="muted">
-    Thirty-two moving sounds for {MINUTES} minutes. Each block of sound has {BUDGET_MS.toFixed(2)} ms to be made, and
+    {sounds} moving {sounds === COUNTS[0] ? 'sounds' : 'stereo stems'} for {minutes} minutes. Each block of sound has {BUDGET_MS.toFixed(2)} ms to be made, and
     the check passes if the engine needs less than half of that and no sound is lost. Plug in your earphones, close
     other apps and leave this screen open. You will hear a faint hiss.
   </p>
@@ -76,6 +81,12 @@
       {#if canIsolate}<button onclick={() => location.reload()}>Reload to turn it on</button>{/if}
     </p>
   {/if}
+
+  <div class="row" role="group" aria-label="How many sounds">
+    {#each COUNTS as count}
+      <button aria-pressed={sounds === count} disabled={running} onclick={() => (sounds = count)}>{count}</button>
+    {/each}
+  </div>
 
   <div class="row">
     {#if running}

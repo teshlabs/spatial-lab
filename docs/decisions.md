@@ -193,6 +193,11 @@ The two were run one after the other on an otherwise idle machine. Other runs wi
 66% and 141%, so single runs there scatter widely. These are not phone figures. A phone that fails
 gets the short filters while mixing, which took about 40% less time when measured natively.
 
+The check can also run 64 or 100 stereo stems with the same mix of effects, to see what a phone does
+with a large song. In headless Chromium on the development machine 100 stems averaged about 70% of a
+block, over the half the check asks for, so playing that many well needs the work spread over more
+than one core. Only the 32-sound run changes which filters are used.
+
 ## After a failed check
 The device switches to the short filters for mixing. The choice is stored on the device, can be
 changed by hand, and never affects an export.

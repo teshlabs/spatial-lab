@@ -23,4 +23,10 @@ export default async function ({ page, url, shot }) {
   const blocks = Number(fine.match(/over budget\s+\d+ of (\d+)/)[1]);
   assert.ok(blocks > 300, `only ${blocks} blocks were timed`);
   await shot('check');
+
+  // A hundred stereo stems run and give numbers, and do not change the filters chosen.
+  await page.getByRole('group', { name: 'How many sounds' }).getByRole('button', { name: '100' }).click();
+  await page.getByRole('button', { name: 'Start check' }).click();
+  await page.getByTestId('verdict').waitFor({ timeout: 30000 });
+  console.log(`      100 stems: ${(await page.getByTestId('numbers').innerText()).replace(/\s+/g, ' ')}`);
 }

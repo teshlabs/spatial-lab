@@ -9,6 +9,7 @@ export interface CheckOptions {
   wasm: ArrayBuffer;
   filters: FilterSet;
   short: boolean;
+  sounds: number;
   clock: SharedArrayBuffer | null;
   /** Shared memory to a late-tail worker, as playback has. */
   late: SharedArrayBuffer | null;
@@ -23,10 +24,10 @@ class CheckProcessor extends AudioWorkletProcessor {
 
   constructor(options: { processorOptions: CheckOptions }) {
     super();
-    const { wasm, filters, short, clock, late } = options.processorOptions;
+    const { wasm, filters, short, sounds, clock, late } = options.processorOptions;
     this.engine = new Engine(new WebAssembly.Module(wasm), filters);
     this.engine.setShortFilters(short);
-    this.step = createScene(this.engine);
+    this.step = createScene(this.engine, sounds);
     if (late) {
       this.late = new LateReader(late, this.engine.roomBus, this.engine.late);
       this.engine.setLate(true);

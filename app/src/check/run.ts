@@ -18,6 +18,7 @@ export interface Progress extends Summary {
 export interface Result extends Progress {
   verdict: Verdict;
   short: boolean;
+  sounds: number;
   date: string;
   device: string;
 }
@@ -28,6 +29,7 @@ interface PlaybackStats {
 
 export async function runCheck(
   short: boolean,
+  sounds: number,
   seconds: number,
   onProgress: (p: Progress) => void,
 ): Promise<{ done: Promise<Result | null>; stop: () => void }> {
@@ -46,7 +48,7 @@ export async function runCheck(
   const node = new AudioWorkletNode(context, 'engine-check', {
     numberOfInputs: 0,
     outputChannelCount: [2],
-    processorOptions: { wasm, filters, short, clock, late: late?.memory ?? null },
+    processorOptions: { wasm, filters, short, sounds, clock, late: late?.memory ?? null },
   });
   let timing = new Timing();
   let lateMisses = late ? 0 : -1;
@@ -93,6 +95,7 @@ export async function runCheck(
         ...progress,
         verdict: judge(progress, progress.dropouts, precise),
         short,
+        sounds,
         date: new Date().toISOString(),
         device: navigator.userAgent,
       });
