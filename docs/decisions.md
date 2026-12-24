@@ -536,3 +536,15 @@ It has no Freeze, as Owambe has none.
 
 Rotary pressed again changes the rotor between slow and fast, and says which it is. A rotary
 speaker has that one switch, and the face has no room for another.
+
+## Festac solves its tape at four times the rate
+
+The paper it follows runs sixteen times the rate, which a phone cannot afford for more than a
+sound or two. At four times, with the bias at a quarter of that rate, two Runge-Kutta steps stay
+stable over every setting and the distortion rises with level as it should. The treble the
+solution loses is undone by an equaliser, as a machine's recording amplifier does.
+
+## A tap on a named setting steps through them
+
+A knob whose values are names, such as Bias, has no number to type. A tap on its value moves to
+the next name instead of opening the number pad.

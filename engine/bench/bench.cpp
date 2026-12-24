@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false, glued = false, suya = false, palmwine = false, gangan = false, owambe = false, keke = false;
+  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false, glued = false, suya = false, palmwine = false, gangan = false, owambe = false, keke = false, festac = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -66,6 +66,10 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
   if (scene.keke) {
     const FxSlot trio = slot(Fx::Keke, {3, 0.8f, 0.5f, 120, 60, 0.25f, 0.5f, 150, 0.5f});
     for (int i = 0; i < std::min(8, scene.sounds); ++i) engine->setEffects(i, &trio, 1);
+  }
+  if (scene.festac) {
+    const FxSlot tape = slot(Fx::Festac, {4, 1, 1.5f, 0.3f, -65, -4, 1, 1});
+    for (int i = 0; i < std::min(8, scene.sounds); ++i) engine->setEffects(i, &tape, 1);
   }
   // Eight sounds with sixteen echoes each: 128 echoes for what voices are left, the rest through
   // the field. Drift, dirt and blur on.
@@ -176,6 +180,8 @@ int main(int argc, char** argv) {
        false, false, false, false, false, false, false, false, false, false, false, true},
   {"32 mono, 8 of them in Keke", 32, 1, false, false, false, Renderer::Heads,
        false, false, false, false, false, false, false, false, false, false, false, false, true},
+  {"32 mono, 8 of them on Festac", 32, 1, false, false, false, Renderer::Heads,
+       false, false, false, false, false, false, false, false, false, false, false, false, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

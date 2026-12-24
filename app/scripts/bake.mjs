@@ -104,7 +104,7 @@ const ground = (stops, layers, [x2, y2] = [0, 1]) => `<svg xmlns="http://www.w3.
 const speck = (rgb, gain, lift) => `0 0 0 0 ${rgb[0]}  0 0 0 0 ${rgb[1]}  0 0 0 0 ${rgb[2]}  0 0 0 ${gain} ${lift}`;
 
 // Èkó's maroon, Third Mainland's concrete, Give Way's board, Suya's charcoal, Palmwine's cream,
-// Gangan's clay, Owambe's deep green cloth and Keke's green paint.
+// Gangan's clay, Owambe's deep green cloth, Keke's green paint and Festac's brushed steel.
 const eko = ground(['#8c3040', '#6e2130', '#40111c'], [{ frequency: '.16', seed: 12, octaves: 3, matrix: speck([0.14, 0.02, 0.04], 2.4, -1.05), opacity: 0.75 }], [1, 1]);
 const concrete = ground(['#a8a195', '#8d867a'], [
   { frequency: '.018', seed: 9, octaves: 3, matrix: speck([0.35, 0.32, 0.27], 1.6, -0.72), opacity: 0.5 },
@@ -117,6 +117,8 @@ const clay = ground(['#b85d2e'], [{ frequency: '.012 .35', seed: 21, octaves: 3,
 const cloth = ground(['#105a42', '#0c4533', '#08301f'], [{ frequency: '.3', seed: 17, matrix: speck([0.78, 0.82, 0.6], 9, -6.7), opacity: 0.65 }], [1, 1]);
 
 const green = ground(['#4f9a3f', '#1f5a24'], [{ frequency: '.012 .35', seed: 21, octaves: 4, matrix: speck([0.1, 0.12, 0.03], 5, -3.05), opacity: 0.35 }]);
+
+const metal = ground(['#cfc8bb', '#b3ab9d', '#8f8778'], [{ frequency: '.003 .9', seed: 12, octaves: 2, matrix: speck([0, 0, 0], 1, -0.42), opacity: 0.5 }]);
 
 // The cream knob with its cap stained, for Give Way and Suya.
 const stained = (colour) => cream.replace('</svg>', `<circle cx="60" cy="58" r="36" fill="${colour}" style="mix-blend-mode: multiply"/></svg>`);
@@ -154,6 +156,7 @@ const jobs = [
   { file: 'src/assets/baked/clay.webp', svg: clay, scale: 1 },
   { file: 'src/assets/baked/cloth.webp', svg: cloth, scale: 1 },
   { file: 'src/assets/baked/paint.webp', svg: green, scale: 1 },
+  { file: 'src/assets/baked/metal.webp', svg: metal, scale: 1 },
   { file: 'src/assets/baked/knob-amber.webp', svg: capped('#ffc02a', '#b87c04', '#553800'), scale: 2 },
   { file: 'src/assets/baked/knob-vermilion.webp', svg: capped('#f0683c', '#a83c1c', '#4c180a'), scale: 2 },
   { file: 'src/assets/baked/knob-crimson.webp', svg: capped('#d8406c', '#8c2244', '#3c0c1c'), scale: 2 },

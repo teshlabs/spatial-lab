@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe', 'keke'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -357,6 +357,29 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       { label: 'Lift', min: 0, max: 60, step: 1, initial: 0, format: degrees },
       { label: 'Centre below', min: 40, max: 300, step: 1, initial: 120, log: true, format: (v) => `${v.toFixed(0)} Hz` },
       { label: 'Blur', min: 0, max: 1, step: 0.01, initial: 0.5, shown: 100, format: percent },
+    ],
+  },
+  festac: {
+    name: 'Festac',
+    controls: [
+      { label: 'Level in', min: -12, max: 18, step: 0.5, initial: 4, format: db },
+      {
+        label: 'Bias', min: 0, max: 2, step: 1, initial: 1,
+        choices: ['Under', 'Middle', 'Over'].map((label, value) => ({ value, label })),
+        format: (v) => ['Under', 'Middle', 'Over'][Math.round(v)]!,
+      },
+      { label: 'Low bump', min: 0, max: 6, step: 0.5, initial: 1.5, format: db },
+      { label: 'Wobble', min: 0, max: 1, step: 0.01, initial: 0.16, shown: 100, format: percent },
+      { label: 'Hiss', min: -81, max: -50, step: 1, initial: -81, format: (v) => (v <= -81 ? 'Off' : `${v.toFixed(0)} dB`) },
+      { label: 'Output', min: -18, max: 12, step: 0.5, initial: -4, format: db },
+      {
+        label: 'Speed', min: 0, max: 2, step: 1, initial: 1,
+        choices: ['7.5 ips', '15 ips', '30 ips'].map((label, value) => ({ value, label })), format: String,
+      },
+      {
+        label: 'Tape', min: 0, max: 2, step: 1, initial: 1,
+        choices: ['Clean', 'Warm', 'Worn'].map((label, value) => ({ value, label })), format: String,
+      },
     ],
   },
   keke: {

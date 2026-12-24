@@ -17,7 +17,7 @@
   const CEILING = 1.9;
   const modeName = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
   const COLOURS: Record<FxType, string> = {
-    eq: '#35675a', cut: '#4a4137', compressor: '#6b1a2a', saturator: '#8a4b1f', delay: '#c99a5e', reverb: '#4a5a3a', contour: '#35675a', danfo: '#b3261a', lagoon: '#3c6655', harmattan: '#c99a5e', giveway: '#c0261b', mainland: '#a5481a', suya: '#b4541d', palmwine: '#7a3a1c', gangan: '#a9532a', owambe: '#0f5a42', keke: '#2f7a2a',
+    eq: '#35675a', cut: '#4a4137', compressor: '#6b1a2a', saturator: '#8a4b1f', delay: '#c99a5e', reverb: '#4a5a3a', contour: '#35675a', danfo: '#b3261a', lagoon: '#3c6655', harmattan: '#c99a5e', giveway: '#c0261b', mainland: '#a5481a', suya: '#b4541d', palmwine: '#7a3a1c', gangan: '#a9532a', owambe: '#0f5a42', keke: '#2f7a2a', festac: '#8c3b1c',
   };
 
   let canvas = $state<HTMLCanvasElement>();

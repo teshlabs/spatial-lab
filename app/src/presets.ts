@@ -56,6 +56,7 @@ const palmwine = (name: string, ...p: number[]): Preset => ({ name, p });
 /** Strike, ring, sense, speed, clip, blend. */
 const gangan = (name: string, ...p: number[]): Preset => ({ name, p });
 const keke = (name: string, ...p: number[]): Preset => ({ name, p });
+const festac = (name: string, ...p: number[]): Preset => ({ name, p });
 
 /** Sub, low, mid, high and air width, lift, centre below, blur. */
 const owambe = (name: string, ...p: number[]): Preset => ({ name, p });
@@ -69,6 +70,15 @@ export const PRESETS: Partial<Record<FxType, Preset[]>> = {
     owambe('Band on the stage', 0, 20, 45, 70, 90, 0, 150, 0.3),
     owambe('Aso ebi, all alike', 60, 60, 60, 60, 60, 0, 120, 0),
     owambe('Shakers all round', 0, 0, 30, 150, 180, 30, 250, 0.9),
+  ],
+  festac: [
+    festac('Slow and wide', 4, 1, 1.5, 0.16, -81, -4, 1, 1),
+    festac('Thirty for the mix', 2, 1, 1, 0.08, -81, -2, 2, 0),
+    festac('Cassette from Alaba', 8, 0, 3, 0.6, -60, -7, 0, 2),
+    festac('Drums in the red', 11, 1, 2, 0.05, -81, -9, 1, 1),
+    festac('Bass on the reel', 6, 2, 4, 0.05, -81, -5, 1, 1),
+    festac('Old church reel', 3, 1, 1, 0.45, -62, -3, 0, 2),
+    festac('Clean and quiet', 0, 2, 0, 0, -81, 0, 2, 0),
   ],
   keke: [
     keke('Three on the road', 3, 0.8, 0.5, 120, 60, 0.25, 0.5, 150, 0.5, 0, 0),

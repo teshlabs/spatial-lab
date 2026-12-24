@@ -17,7 +17,7 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke'],
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac'],
     'one of each at most',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
@@ -217,6 +217,27 @@ export default async function ({ page, size, shot }) {
   await run(false);
   assert.equal((await effect('keke')).p[0], 2);
   await back.click();
+  assert.equal(await transport(page, 'stalls'), '0');
+
+  // Festac, on the noise, since Vox has all the inserts it can take. A preset, the bias stepped
+  // by a tap on its value, a speed, and the needle moves while it plays.
+  await screen(page, 'Console');
+  await page.getByRole('button', { name: 'Mute pink noise' }).click();
+  await screen(page, 'Rack');
+  await pick(page, /pink noise/);
+  await add.selectOption('festac');
+  await open('Festac');
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('Cassette from Alaba');
+  await page.getByRole('button', { name: 'Type Bias' }).click();
+  await page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: '30 ips' }).click();
+  const noise = async () => (await saved(page)).sounds.find((s) => s.name === 'pink noise').effects.at(-1).p;
+  assert.deepEqual([(await noise())[1], (await noise())[6], (await noise())[7]], [1, 2, 2]);
+  await run(true);
+  await page.waitForFunction(() => !document.querySelector('.meter .needle').getAttribute('transform').startsWith('rotate(-56'));
+  await shot('festac');
+  await run(false);
+  await back.click();
+  await pick(page, /Vox/);
   assert.equal(await transport(page, 'stalls'), '0');
 
   // On a desk: space plays and pauses, and the numbers change screen.

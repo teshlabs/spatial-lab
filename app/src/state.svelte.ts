@@ -630,7 +630,7 @@ export function unfreezeSound(index: number) {
 /** The sounds whose inserts cost the most to run live, dearest first. */
 export function dearest(project: Project): number[] {
   // Relative cost per channel, from the engine's benchmark.
-  const cost: Partial<Record<FxType, number>> = { palmwine: 9, suya: 8, gangan: 3, saturator: 4, compressor: 1, eq: 1, cut: 1 };
+  const cost: Partial<Record<FxType, number>> = { festac: 20, palmwine: 9, suya: 8, gangan: 3, saturator: 4, compressor: 1, eq: 1, cut: 1 };
   return project.sounds
     .map((s, i) => ({
       i,

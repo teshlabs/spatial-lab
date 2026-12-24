@@ -15,6 +15,7 @@
   import Gangan from './faces/Gangan.svelte';
   import Owambe from './faces/Owambe.svelte';
   import Keke from './faces/Keke.svelte';
+  import Festac from './faces/Festac.svelte';
   import Lagoon from './faces/Lagoon.svelte';
   import Space from './faces/Space.svelte';
   import Knob from './Knob.svelte';
@@ -200,7 +201,7 @@
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isInsert(shown.type) ? () => (frozen ? unfreezeSound(index) : freezeSound(index)) : undefined}
       onon={() => toggle(shown.type)}
-      bare={['danfo', 'lagoon', 'delay', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke'].includes(shown.type)}
+      bare={['danfo', 'lagoon', 'delay', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac'].includes(shown.type)}
       presets={presets && {
         names: presets.map((each) => each.name),
         ...presetOf(shown),
@@ -214,6 +215,8 @@
     >
       {#if shown.type === 'contour'}
         <Contour settings={shown} {index} {still} />
+      {:else if shown.type === 'festac'}
+        <Festac settings={shown} {index} {still} />
       {:else if shown.type === 'keke'}
         <Keke settings={shown} {index} {still} />
       {:else if shown.type === 'owambe'}

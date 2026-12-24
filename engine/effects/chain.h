@@ -8,6 +8,7 @@
 #include "palmwine/palmwine.h"
 #include "cut/cut.h"
 #include "eq/eq.h"
+#include "festac/festac.h"
 #include "gangan/gangan.h"
 #include "saturator/oversample.h"
 #include "saturator/saturator.h"
@@ -16,8 +17,8 @@
 // The effects a sound can have, at most one of each. Delay, reverb and Harmattan are sends taken
 // after the inserts, Third Mainland hears a group together, and Give Way, Owambe and Keke act
 // where the sound is placed. The rest are inserts and run in the order they are listed.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan, Owambe, Keke };
-constexpr int kFxTypes = 17;
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan, Owambe, Keke, Festac };
+constexpr int kFxTypes = 18;
 // Contour, with sixteen bands, has the most numbers.
 constexpr int kFxParams = contour::kParams;
 inline bool isSend(int type) {
@@ -78,13 +79,16 @@ class Chain {
   int latency(int factor) const {
     // Palmwine always runs at four times the rate, as its circuit needs.
     return (int(saturates()) + int(present_[int(Fx::Suya)]) + int(present_[int(Fx::Gangan)])) * Oversampled::latency(factor) +
-           int(present_[int(Fx::Palmwine)]) * Oversampled::latency(palmwine::kFactor);
+           int(present_[int(Fx::Palmwine)]) * Oversampled::latency(palmwine::kFactor) +
+           // A tape machine plays back some milliseconds after it records.
+           int(present_[int(Fx::Festac)]) * festac::latency();
   }
 
   const contour::Contour& contour() const { return contour_; }
 
   // What a face's meter reads: the most Danfo or Lagoon has turned the sound down, in dB,
-  // since last asked, and for Lagoon how lit its cell has been and its slow release in seconds.
+  // since last asked, for Lagoon how lit its cell has been and its slow release in seconds, and
+  // for Festac the level going out of each channel in VU.
   void readMeter(Fx type, float* out) {
     out[0] = out[1] = out[2] = 0;
     if (type == Fx::Danfo) out[0] = danfo_.takeReduction();
@@ -94,6 +98,8 @@ class Chain {
       out[2] = lagoon_.releaseSeconds();
     }
     if (type == Fx::Gangan) out[0] = gangan_.gain();
+    if (type == Fx::Festac)
+      for (int c = 0; c < 2; ++c) out[c] = festac_.level(c);
   }
 
   // Plays only what a band of Contour hears, while it is held. -1 for none.
@@ -166,6 +172,9 @@ class Chain {
           break;
         case Fx::Gangan:
           gangan_.process(x, channels, n, factor, tables.filters, s.on);
+          break;
+        case Fx::Festac:
+          festac_.process(x, channels, n, tables.filters, s.on);
           break;
         default: break;
       }
@@ -269,6 +278,7 @@ class Chain {
       case Fx::Suya: suya_.set(p); break;
       case Fx::Palmwine: palmwine_.set(p); break;
       case Fx::Gangan: gangan_.set(p); break;
+      case Fx::Festac: festac_.set(p); break;
       case Fx::Saturator:
         drive_ = dbToGain(limit(p[0], 0, 36));
         satOut_ = dbToGain(limit(p[2], -24, 12)) / std::sqrt(drive_);
@@ -289,6 +299,7 @@ class Chain {
       case Fx::Suya: suya_.clear(); break;
       case Fx::Palmwine: palmwine_.clear(); break;
       case Fx::Gangan: gangan_.clear(); break;
+      case Fx::Festac: festac_.clear(); break;
       case Fx::Saturator:
         for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); last_[c] = 0; }
         mix_ = fade_ = 0;
@@ -312,6 +323,7 @@ class Chain {
   suya::Suya suya_;
   palmwine::Palmwine palmwine_;
   gangan::Gangan gangan_;
+  festac::Tape festac_;
   float makeup_ = 1;
   Saturator sat_[2];
   Oversampled over_[2];

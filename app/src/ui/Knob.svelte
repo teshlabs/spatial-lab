@@ -74,6 +74,13 @@
     onrelease?.();
   }
 
+  /** A tap on the value types a number, or steps through a control's named settings. */
+  function entered() {
+    const choices = control.choices;
+    if (!choices) typing = true;
+    else onchange(choices[(choices.findIndex((c) => c.value === value) + 1) % choices.length]!.value);
+  }
+
   function wheel(e: WheelEvent) {
     if (disabled) return;
     e.preventDefault();
@@ -131,7 +138,7 @@
     </svg>
   </div>
   <span class="label">{control.label}</span>
-  <button class="value" {disabled} aria-label="Type {control.label}" onclick={() => (typing = true)}>{control.format(value)}</button>
+  <button class="value" {disabled} aria-label="Type {control.label}" onclick={entered}>{control.format(value)}</button>
 </div>
 
 {#if typing}
