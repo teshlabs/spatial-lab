@@ -103,12 +103,31 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('button', { name: 'Remove path' }).click();
   assert.equal((await saved(page)).sounds.find((s) => s.name === 'Vox').motion, null);
 
-  // Double-tap puts the sound back in front.
+  // A double tap, a long press and a right click open what can be done with the sound.
   vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   await look();
   const at = spot(vox.azimuth, vox.distance);
+  const menu = page.getByRole('dialog', { name: 'Vox options' });
   await page.mouse.click(at.x, at.y);
   await page.mouse.click(at.x, at.y);
+  await menu.getByRole('button', { name: 'Solo' }).click();
+  assert.equal((await saved(page)).sounds.find((s) => s.name === 'Vox').solo, true);
+  await shot('menu');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Solo: Vox/ }).click();
+  assert.equal((await saved(page)).sounds.find((s) => s.name === 'Vox').solo, false);
+
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await menu.waitFor();
+  await page.mouse.up();
+  await menu.getByRole('button', { name: 'Mute' }).click();
+  assert.equal((await saved(page)).sounds.find((s) => s.name === 'Vox').mute, true);
+  await menu.getByRole('button', { name: 'Mute' }).click();
+  await page.keyboard.press('Escape');
+
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await menu.getByRole('button', { name: 'Put in front' }).click();
   vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.deepEqual([vox.azimuth, vox.elevation, vox.distance], [0, 0, 1]);
 

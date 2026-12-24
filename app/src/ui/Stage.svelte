@@ -8,12 +8,14 @@
   import { MODES, RATE, type Layout, type Mode } from '../audio/engine.ts';
   import { describe, FARTHEST, fromXyz, NEAREST, pathAt, shift, simplify, smooth, stretch, toXyz, type MotionPoint, type Spot } from '../motion.ts';
   import type { Sound } from '../project.ts';
-  import { drawBall, drawHead, drawHeat, drawLabel, drawPath, drawPlan, drawRoom, planReach, type Ball } from '../stage/draw.ts';
+  import { place as placeNames } from '../stage/labels.ts';
+  import { drawBall, drawHead, drawHeat, drawLabel, drawNames, nameWidth, drawPath, drawPlan, drawRoom, planReach, type Ball } from '../stage/draw.ts';
   import { energy, Meters, SECTORS } from '../stage/meters.ts';
   import { ballRadius, hold, inRoom, lensFor, project, ROOM, slide, type Vec } from '../stage/room.ts';
   import { app, edit, player, toggle } from '../state.svelte.ts';
   import ObjectList from './ObjectList.svelte';
   import Reasons from './Reasons.svelte';
+  import SoundMenu from './SoundMenu.svelte';
   import { screen as device } from './screen.svelte.ts';
 
   const HIT = 22;   // the radius a finger gets, however small the ball is drawn
@@ -80,7 +82,7 @@
       .sort((a, b) => (a.index === index ? 1 : b.index === index ? -1 : b.depth - a.depth));
 
   /** A finger's place on the canvas, in its own units whatever the screen is scaled by. */
-  function local(event: PointerEvent): [number, number] {
+  function local(event: MouseEvent): [number, number] {
     const box = canvas!.getBoundingClientRect();
     const scale = width / box.width;
     return [(event.clientX - box.left) * scale, (event.clientY - box.top) * scale];
@@ -105,6 +107,24 @@
   /** One key for everything a finger does between touching and lifting. */
   const dragKey = () => `drag:${gesture}`;
   let lastTap = { index: -1, at: 0 };
+  /** The sound whose options are open, and where. */
+  let menu = $state<{ index: number; x: number; y: number } | null>(null);
+  let held: ReturnType<typeof setTimeout> | undefined;
+
+  function open(i: number, x: number, y: number) {
+    clearTimeout(held);
+    drag = null;
+    app.selected = i;
+    lastTap.index = -1;
+    menu = { index: i, x, y };
+  }
+
+  function rightClick(event: MouseEvent) {
+    event.preventDefault();
+    const [x, y] = local(event);
+    const i = hit(x, y);
+    if (i >= 0) open(i, x, y);
+  }
 
   function place(i: number, xyz: Vec, from: Drag, key = dragKey(), within = Infinity) {
     // A sound that stays put takes its new place control by control, so that it can be written.
@@ -154,10 +174,16 @@
 
   function down(event: PointerEvent) {
     if (drag) return;
+    // The other buttons open the options.
+    if (event.button > 0) return;
     const [x, y] = local(event);
     const i = hit(x, y);
     if (i < 0) return;
     app.selected = i;
+    clearTimeout(held);
+    held = setTimeout(() => {
+      if (!drag?.moved && !app.recording) open(i, x, y);
+    }, 550);
     if (inMovement(sounds[i]!)) return hint(`${sounds[i]!.name} travels in Motion. Change its path there.`);
     gesture++;
     canvas!.setPointerCapture(event.pointerId);
@@ -181,6 +207,7 @@
     const [x, y] = local(event);
     if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 4) return;
     drag.moved = true;
+    clearTimeout(held);
     drag.x = x;
     drag.y = y;
     const from = drag.path && !drag.trail ? drag.start : toXyz(sounds[drag.index]!);
@@ -200,6 +227,7 @@
   }
 
   function up(event: PointerEvent) {
+    clearTimeout(held);
     if (!drag || event.pointerId !== drag.pointer) return;
     sample();
     const done = drag;
@@ -220,10 +248,7 @@
     }
     if (done.moved || event.type !== 'pointerup') return;
     if (lastTap.index === done.index && event.timeStamp - lastTap.at < 350) {
-      edit((p) => Object.assign(p.sounds[done.index]!, { azimuth: 0, elevation: 0, distance: 1, motion: null }));
-      const { id } = sounds[done.index]!;
-      if (['azimuth', 'elevation', 'distance'].some((c) => hasLane(app.project!, id, c))) hint('It still follows its lanes.');
-      lastTap.index = -1;
+      open(done.index, done.x, done.y);
     } else lastTap = { index: done.index, at: event.timeStamp };
   }
 
@@ -278,6 +303,21 @@
   }
 
   let drawn = '';
+  const short = (i: number) => {
+    const { name } = sounds[i]!;
+    return name.length > 11 ? `${name.slice(0, 10)}…` : name;
+  };
+
+  /** The controls lying over the plan, which names keep clear of. */
+  function covered() {
+    const plan = canvas!.parentElement!;
+    return [...plan.querySelectorAll<HTMLElement>('.corner > *, .paths, .hint, .dry')].map((e) => ({
+      x: e.offsetLeft + (e.parentElement === plan ? 0 : e.parentElement!.offsetLeft),
+      y: e.offsetTop + (e.parentElement === plan ? 0 : e.parentElement!.offsetTop),
+      width: e.offsetWidth,
+      height: e.offsetHeight,
+    }));
+  }
   let drawnOn: HTMLCanvasElement | undefined;
   let fonts = 0;
 
@@ -307,7 +347,7 @@
       path ? path.reduce((sum, p) => sum + p.x * 3 + p.y * 5 + p.z * 7 + p.t, path.length) : '',
       ...all.map((b) => {
         const s = sounds[b.index]!;
-        return `${b.index},${b.x.toFixed(1)},${b.y.toFixed(1)},${b.radius.toFixed(1)},${(meters.fill(b.index) * 90).toFixed(0)},${s.mode},${s.mute},${s.colour}`;
+        return `${b.index},${b.x.toFixed(1)},${b.y.toFixed(1)},${b.radius.toFixed(1)},${(meters.fill(b.index) * 90).toFixed(0)},${s.mode},${s.mute},${s.solo},${s.colour},${s.name}`;
       }),
       ...Array.from(heard, (e) => (e * 100).toFixed(0)),
     ].join('|');
@@ -339,14 +379,16 @@
         colour: sounding.colour,
         chosen: b.index === index,
         dry: sounding.mode === 'dry',
-        mute: sounding.mute,
+        // With a solo on, the rest are faded as they are silent.
+        mute: sounding.mute || (sounds.some((s) => s.solo) && !sounding.solo),
         level: meters.fill(b.index),
       });
     }
     if (!headDrawn) drawHead(g, lens);
-    const chosen = all.find((b) => b.index === index);
+    // The one in hand is named first, then the nearest.
+    const named = [...all].reverse().map((b) => ({ index: b.index, x: b.x, y: b.y, radius: b.radius, across: nameWidth(g, short(b.index)) }));
+    drawNames(g, placeNames(named, covered(), width, height), short, index);
     if (dragged) drawLabel(g, dragged, text, width, true);
-    else if (chosen && !above) drawLabel(g, chosen, sound!.name, width, false);
   }
 
   onMount(() => {
@@ -396,7 +438,9 @@
         onpointermove={move}
         onpointerup={up}
         onpointercancel={up}
+        oncontextmenu={rightClick}
       ></canvas>
+      {#if menu && sounds[menu.index]}<SoundMenu {...menu} onclose={() => (menu = null)} />{/if}
       <div class="corner left">
         <div class="pair" role="group" aria-label="View">
           <button aria-pressed={!above} onclick={() => (app.stage.mode = 'room')}>Room</button>
@@ -428,6 +472,11 @@
         </select>
         <button aria-pressed={app.stage.heat} onclick={() => (app.stage.heat = !app.stage.heat)}>Heat</button>
       </div>
+      {#if sounds.some((s) => s.solo)}
+        <button class="soloed" onclick={() => edit((p) => p.sounds.forEach((s) => (s.solo = false)))}>
+          Solo: {sounds.filter((s) => s.solo).map((s) => s.name).join(', ')} ✕
+        </button>
+      {/if}
       {#if dry.length}<p class="dry">Dry: {dry.join(', ')}</p>{/if}
       {#if app.recording}
         <p class="hint">Drag {sound.name} while the song plays.</p>
@@ -554,6 +603,18 @@
   .pair button {
     min-width: 50px;
     padding: 0 6px;
+  }
+  .soloed {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    translate: -50% 0;
+    max-width: 40%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--amber);
+    border-color: var(--amber);
   }
   .paths {
     position: absolute;

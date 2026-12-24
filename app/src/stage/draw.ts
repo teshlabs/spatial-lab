@@ -1,4 +1,5 @@
 // The Stage's picture: the room or the plan, the sounds in it and the energy round the head.
+import type { Placed } from './labels.ts';
 import { ballRadius, project, ROOM, roomUnit, type Lens, type Vec } from './room.ts';
 
 const FONT = "'Barlow Condensed', sans-serif";
@@ -242,4 +243,30 @@ export function drawLabel(g: CanvasRenderingContext2D, b: Ball, text: string, wi
   }
   g.fillStyle = '#eceef0';
   g.fillText(text, left + across / 2, top + 18);
+}
+
+/** Each sound's name by its ball, on a dark plate so that it reads over anything. */
+export function drawNames(g: CanvasRenderingContext2D, names: readonly Placed[], text: (index: number) => string, chosen: number): void {
+  g.font = `600 13px ${FONT}`;
+  g.textAlign = 'center';
+  for (const n of names) {
+    if (n.line) {
+      g.strokeStyle = '#eceef066';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(...n.line);
+      g.lineTo(Math.max(n.x, Math.min(n.line[0], n.x + n.width)), Math.max(n.y, Math.min(n.line[1], n.y + n.height)));
+      g.stroke();
+    }
+    g.fillStyle = n.index === chosen ? '#eceef0' : '#0b0c0ed9';
+    g.fillRect(n.x, n.y, n.width, n.height);
+    g.fillStyle = n.index === chosen ? '#0f1012' : '#eceef0';
+    g.fillText(text(n.index), n.x + n.width / 2, n.y + 12);
+  }
+}
+
+/** The width of a name as `drawNames` writes it. */
+export function nameWidth(g: CanvasRenderingContext2D, text: string): number {
+  g.font = `600 13px ${FONT}`;
+  return g.measureText(text).width;
 }
