@@ -61,10 +61,15 @@ test('the native host plays the demo as the browser does', { skip: !existsSync(t
     encoder.post({ type: 'sources', settings: mix.settings });
     mix.effects.forEach((effects, index) => encoder.post({ type: 'effects', index, effects }));
     encoder.post({ type: 'automation', moves: mix.moves });
+    // A long drag while nothing plays: far more changes than the host's queue holds, the last
+    // of which leaves things as they were.
+    for (let i = 0; i < 600; i++) {
+      encoder.post({ type: 'sources', settings: mix.settings.map((v) => ({ ...v, gain: i < 599 ? 0 : v.gain })) });
+    }
     encoder.settle();
     encoder.post({ type: 'play' });
     writeFileSync(join(dir, 'records'), Buffer.concat(records));
-    const said = execFileSync(tool, [dir, join(dir, 'records'), String(frames), join(dir, 'out')], { encoding: 'utf8' });
+    const said = execFileSync(tool, [dir, join(dir, 'records'), String(frames), join(dir, 'out')], { encoding: 'utf8', timeout: 120000 });
     assert.match(said, /stalls 0/);
     const out = readFileSync(join(dir, 'out'));
     const native = new Float32Array(out.buffer, out.byteOffset, out.length / 4);

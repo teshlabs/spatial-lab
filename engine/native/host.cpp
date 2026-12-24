@@ -73,6 +73,7 @@ class Ring {
     return true;
   }
   bool full() const { return (head_.load() + 1) % N == tail_.load(); }
+  bool half() const { return (head_.load() + N - tail_.load()) % N >= N / 2; }
   T pop() {
     const int at = tail_.load(std::memory_order_relaxed);
     if (at == head_.load(std::memory_order_acquire)) return T{};
@@ -126,6 +127,9 @@ struct Host::Impl {
   Ring<std::vector<Lane>*, 64> oldLanes;
   Ring<monitor::Hearing*, 64> oldHearings;
   std::mutex readerLock;
+  // Held by whichever thread is at the engine: the audio thread for each block, and the control
+  // thread when it has to empty the queue because no audio thread is doing so.
+  std::atomic_flag atWork = ATOMIC_FLAG_INIT;
   std::atomic<Song*> published{nullptr};
   std::atomic<bool> quit{false};
   std::thread reader;
@@ -299,10 +303,19 @@ struct Host::Impl {
       } else {
         c->payload.assign(bytes, bytes + n);
       }
-      // The audio thread empties the queue every block. If it is not running, nothing more fits.
+      // The audio thread empties the queue every block. While the stream is stopped nothing does,
+      // and a finger on a slider soon fills it.
+      if (incoming.half()) drain();
       for (int tries = 0; incoming.full() && tries < 200; ++tries) std::this_thread::sleep_for(std::chrono::milliseconds(2));
       if (incoming.push(c.get())) c.release();
     }
+  }
+
+  void drain() {
+    while (atWork.test_and_set(std::memory_order_acquire)) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    take();
+    atWork.clear(std::memory_order_release);
+    collect();
   }
 
   // ---- the audio thread ----
@@ -869,7 +882,14 @@ void Host::render(float* left, float* right, int frames) {
   Impl& s = *impl_;
   for (int i = 0; i < frames; ++i) {
     if (s.fifoAt == kBlock) {
-      s.block();
+      // Never waits: should the control thread be emptying the queue, this block is silent.
+      if (s.atWork.test_and_set(std::memory_order_acquire)) {
+        std::fill(s.fifo[0], s.fifo[0] + kBlock, 0.f);
+        std::fill(s.fifo[1], s.fifo[1] + kBlock, 0.f);
+      } else {
+        s.block();
+        s.atWork.clear(std::memory_order_release);
+      }
       s.fifoAt = 0;
     }
     left[i] = s.fifo[0][s.fifoAt];
