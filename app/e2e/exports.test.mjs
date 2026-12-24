@@ -37,4 +37,14 @@ export default async function ({ page, shot }) {
   const stereo = await make('Binaural, 24-bit WAV');
   assert.equal(stereo.bytes.readUInt16LE(22), 2);
   assert.ok(stereo.bytes.includes('Spatial Lab by Tesh Labs'));
+
+  // The same files, and what each is for, from the Render button.
+  await screen(page, 'Session');
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  await shot('render');
+  const master = await make('Render ADM BWF');
+  assert.match(master.name, /ADM\.wav$/);
+  assert.deepEqual(master.bytes, adm.bytes);
+  const phones = await make('Render Binaural');
+  assert.deepEqual(phones.bytes, stereo.bytes);
 }

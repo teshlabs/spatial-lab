@@ -11,6 +11,7 @@
   import Master from './Master.svelte';
   import Loudness from './Loudness.svelte';
   import Rack from './Rack.svelte';
+  import RenderDialog from './RenderDialog.svelte';
   import ClipEditor from './ClipEditor.svelte';
   import Session from './Session.svelte';
   import Motion from './Motion.svelte';
@@ -24,6 +25,7 @@
   const names = { session: 'Session', stage: 'Stage', console: 'Console', rack: 'Rack', ears: 'Ears', notes: 'Notes' };
 
   let timing = $state(false);
+  let rendering = $state(false);
 
   const tempo = $derived(app.project?.tempo);
   const count = $derived(app.project?.sounds.length === 1 ? '1 object' : `${app.project?.sounds.length} objects`);
@@ -150,6 +152,7 @@
         <button class="loop" aria-pressed={app.project.loop.on} onclick={loop}>Loop</button>
         <Loudness />
         <Switch />
+        <button class="render" onclick={() => (rendering = true)}>Render</button>
       </header>
     {/if}
 
@@ -167,6 +170,7 @@
 
     {#if app.limiter}<LastBusStop />{/if}
     {#if timing}<TempoDialog onclose={() => (timing = false)} />{/if}
+    {#if rendering}<RenderDialog onclose={() => (rendering = false)} />{/if}
 
     {#snippet closer(put: () => void)}
       <button class="close" aria-label="Close this notice" onclick={put}>✕</button>
@@ -211,6 +215,14 @@
     grid-template-rows: 48px minmax(0, 1fr);
     width: 100%;
     height: 100%;
+  }
+  .render {
+    flex: none;
+    padding: 0 10px;
+    font-weight: 600;
+    color: #14100a;
+    background: var(--amber);
+    border-color: var(--amber);
   }
   .wood {
     grid-row: 1 / 3;
