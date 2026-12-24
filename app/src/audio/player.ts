@@ -1,4 +1,8 @@
 // The page's side of playback: owns the audio context, the audio thread and the reader.
+import { chain } from '../ears/monitor.ts';
+import { NO_CORRECTION, type Correction } from '../ears/filters.ts';
+import type { Place } from '../ears/places.ts';
+import type { HeadFilters } from './filters.ts';
 import { followed } from '../follow.ts';
 import type { FxType, RoomRef } from '../effects.ts';
 import { pack } from '../motion.ts';
@@ -58,6 +62,8 @@ export class Player {
   private samples = new Float32Array(2048);
   private monitor: GainNode | null = null;
   private headphones = { gain: 1, mono: false };
+  private hearing: { correction: Correction; place: Place | null; db: number } = { correction: NO_CORRECTION, place: null, db: 0 };
+  private unhear: () => void = () => {};
   private idle: ReturnType<typeof setTimeout> | undefined;
   private loading: Promise<void> = Promise.resolve();
   private wanted = false;
@@ -107,8 +113,12 @@ export class Player {
       // The headphones' own level and mono come last, so that meters and exports never see them.
       const monitor = context.createGain();
       monitor.channelCountMode = 'explicit';
-      node.connect(analyser).connect(monitor).connect(context.destination);
+      node.connect(analyser);
+      monitor.connect(context.destination);
       this.monitor = monitor;
+      this.analyser = analyser;
+      this.context = context;
+      this.applyHearing();
       this.applyMonitor();
       const split = context.createChannelSplitter(2);
       node.connect(split);
@@ -118,12 +128,47 @@ export class Player {
         split.connect(meter, ear);
         return meter;
       });
-      this.context = context;
       this.node = node;
-      this.analyser = analyser;
     })();
     this.starting.catch(() => (this.starting = null));
     return this.starting;
+  }
+
+  /** The headphone correction, and the place the mix is heard in, `db` bringing it to level. */
+  setHearing(correction: Correction, place: Place | null, db: number): void {
+    this.hearing = { correction, place, db };
+    this.applyHearing();
+  }
+
+  private applyHearing(): void {
+    if (!this.monitor) return;
+    this.unhear();
+    const { correction, place, db } = this.hearing;
+    this.unhear = chain(this.context!, this.analyser!, this.monitor, correction, place, db);
+  }
+
+  /** A stretch of sound of its own, corrected like the rest but heard in no place and never in mono. */
+  async playOnce(ears: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]): Promise<void> {
+    await this.start();
+    const context = this.context!;
+    clearTimeout(this.idle);
+    await context.resume();
+    const buffer = context.createBuffer(2, ears[0].length, RATE);
+    ears.forEach((ear, i) => buffer.copyToChannel(ear, i));
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const undo = chain(context, source, context.destination, this.hearing.correction, null, 0);
+    source.onended = () => {
+      undo();
+      if (!this.wanted) this.rest();
+    };
+    source.start();
+  }
+
+  /** Changes the head playback hears with. It stops first, since taking a head takes time. */
+  setHead(head: HeadFilters): void {
+    this.pause();
+    this.send({ type: 'head', head });
   }
 
   setMonitor(gain: number, mono: boolean): void {

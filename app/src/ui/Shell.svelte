@@ -6,6 +6,7 @@
   import { app, close, dearest, edit, freezeSound, length, player, record, SCREENS, seconds, toggle, undo } from '../state.svelte.ts';
   import Console from './Console.svelte';
   import LastBusStop from './faces/LastBusStop.svelte';
+  import Ears from './Ears.svelte';
   import Mark from './Mark.svelte';
   import Master from './Master.svelte';
   import Loudness from './Loudness.svelte';
@@ -20,7 +21,7 @@
   import Transport from './Transport.svelte';
   import { undoTap } from './undo-tap.ts';
 
-  const names = { session: 'Session', stage: 'Stage', console: 'Console', rack: 'Rack', notes: 'Notes' };
+  const names = { session: 'Session', stage: 'Stage', console: 'Console', rack: 'Rack', ears: 'Ears', notes: 'Notes' };
 
   let timing = $state(false);
 
@@ -44,7 +45,7 @@
   /** The time, to a tenth of a second. */
   const clock = (frames: number) => `${seconds(frames)}.${Math.floor((frames % RATE) / (RATE / 10))}`;
 
-  /** Space plays, R records, Z undoes, L loops and 1 to 5 change screen. */
+  /** Space plays, R records, Z undoes, L loops and 1 to 6 change screen. */
   function keys(e: KeyboardEvent) {
     const at = e.target as HTMLElement;
     if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=range]), select, textarea, dialog, [role=dialog]')) return;
@@ -63,7 +64,7 @@
 <svelte:window onkeydown={keys} onclick={letGo} />
 
 {#if app.project}
-  {const desk = $derived(['console', 'motion', 'master', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
+  {const desk = $derived(['console', 'motion', 'master', 'ears', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
   <div class={['shell', { desk }]} {@attach undoTap(undo)}>
     <div class="wood">
       <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
@@ -88,6 +89,8 @@
                 <circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="9" ry="3.5" /><circle cx="17" cy="8" r="2" fill="currentColor" />
               {:else if screen === 'console'}
                 <path d="M5 3v18M12 3v18M19 3v18" /><path d="M2 15h6M9 8h6M16 13h6" stroke-width="4" />
+              {:else if screen === 'ears'}
+                <path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4" height="7" rx="1" /><rect x="17" y="14" width="4" height="7" rx="1" />
               {:else if screen === 'notes'}
                 <path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3" />
               {:else}
@@ -101,7 +104,7 @@
       </nav>
     </div>
 
-    <!-- The console, Motion, Master, the notebook and the patch bay have their own bars, and the whole height. -->
+    <!-- The console, Motion, Master, Ears, the notebook and the patch bay have their own bars, and the whole height. -->
     {#if !desk}
       <header class="bar">
         <div class="title">
@@ -151,6 +154,7 @@
       {:else if app.screen === 'console'}<Console />
       {:else if app.screen === 'motion'}<Motion />
       {:else if app.screen === 'rack'}<Rack />
+      {:else if app.screen === 'ears'}<Ears />
       {:else if app.screen === 'notes'}<Notebook />
       {:else}<Master />{/if}
     </main>

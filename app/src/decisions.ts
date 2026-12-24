@@ -1,5 +1,6 @@
 // The research record: what was changed, from what, and why. One entry covers a run of changes
 // to one sound. The exported file has the fields of the study plan's decision format.
+import type { HeadName } from './audio/filters.ts';
 import type { Mode } from './audio/engine.ts';
 import type { MotionPoint } from './motion.ts';
 import { movementOf, type Driver, type Movement, type Shape } from './movement.ts';
@@ -148,9 +149,10 @@ const untouched = (s: Sound): Choice => ({
 const unlike = (a: Choice, b: Choice) =>
   !same({ ...a, motion: null }, { ...b, motion: null }) || JSON.stringify(a.motion) !== JSON.stringify(b.motion);
 
-export function decisionFile(p: Project): DecisionRecord[] {
-  // Direct sound through the D1 head's filters; the room is obr's, third order.
-  const renderer = p.layout === 'free' ? 'heads-d1' : `heads-d1-vbap-${p.layout}`;
+export function decisionFile(p: Project, head: HeadName = 'D1'): DecisionRecord[] {
+  // Direct sound through that head's filters; the room is obr's, third order.
+  const heard = `heads-${head.toLowerCase()}`;
+  const renderer = p.layout === 'free' ? heard : `${heard}-vbap-${p.layout}`;
   const record = (s: Sound, d: Omit<Decision, 'id' | 'soundId' | 'after'>, after: Choice): DecisionRecord => ({
     song: p.name,
     renderer,

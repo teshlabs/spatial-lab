@@ -1,4 +1,5 @@
 // What the page, the audio thread and the reader worker say to each other.
+import type { HeadFilters } from './filters.ts';
 import type { FxType } from '../effects.ts';
 import type { Moves } from '../automation.ts';
 import type { Chunk } from './chunks.ts';
@@ -27,6 +28,7 @@ export type ToWorklet =
   /** The controls that have lanes, applied block by block over what the other messages set. */
   | { type: 'automation'; moves: Moves[] }
   | { type: 'tilt'; value: number }
+  | { type: 'head'; head: HeadFilters }
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }
