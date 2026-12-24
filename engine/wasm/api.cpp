@@ -16,6 +16,7 @@ namespace {
 Engine* engine;
 float output[2][kBlock];
 PathPoint pathScratch[Engine::kMaxPathPoints];
+float environmentScratch[Engine::kEnvironment];
 float effectScratch[kFxTypes * (2 + kFxParams)];
 float tapScratch[Engine::kTapValues];
 
@@ -47,6 +48,8 @@ void SL_EXPORT(sl_set_head)(const float* directions, int count, const int16_t* t
                             const float* field) {
   engine->setHead(directions, count, taps, scale, field);
 }
+float* SL_EXPORT(sl_environment_params)() { return environmentScratch; }
+void SL_EXPORT(sl_set_environment)(int on) { engine->setEnvironment(on ? environmentScratch : nullptr); }
 // 0 is the head filters and 1 the earlier field renderer.
 void SL_EXPORT(sl_set_renderer)(int renderer) {
   if (renderer == 0 || renderer == 1) engine->setRenderer(static_cast<Renderer>(renderer));

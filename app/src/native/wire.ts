@@ -2,11 +2,11 @@
 // the WebAssembly engine's exports do, so that audio/engine.ts turns settings into engine calls
 // the same way for the browser and for the Android app; here each call is written down.
 import { FX, HARMATTAN, PARAMS } from '../effects.ts';
-import type { Exports } from '../audio/engine.ts';
+import { ENVIRONMENT, type Exports } from '../audio/engine.ts';
 
 export const OP = {
   filters: 1, head: 2, source: 3, removeSource: 4, effects: 5, path: 6, layout: 7, reverb: 8, space: 9,
-  removeSpace: 10, master: 11, room: 12, shortFilters: 13, contourListen: 14,
+  removeSpace: 10, master: 11, room: 12, shortFilters: 13, contourListen: 14, environment: 15,
   load: 32, clips: 33, play: 34, pause: 35, seek: 36, loop: 37, level: 38, timeline: 39,
   monitor: 64, hearing: 65, once: 66, draw: 67,
 } as const;
@@ -84,7 +84,7 @@ const BLOCK = 128;
 
 export class Calls {
   readonly memory = { buffer: new ArrayBuffer(16 << 20) } as WebAssembly.Memory;
-  private readonly regions: Record<'spare' | 'effects' | 'path' | 'space', number>;
+  private readonly regions: Record<'spare' | 'effects' | 'path' | 'space' | 'environment', number>;
   private next = 0;
   private bottom = 0;
   private readonly sizes = new Map<number, number>();
@@ -100,7 +100,7 @@ export class Calls {
       this.bottom += 4 * floats;
       return at;
     };
-    this.regions = { spare: region(16 * BLOCK + 8192 + 64), effects: region(FX.length * (2 + PARAMS)), path: region(1024), space: region(HARMATTAN.engine) };
+    this.regions = { spare: region(16 * BLOCK + 8192 + 64), effects: region(FX.length * (2 + PARAMS)), path: region(1024), space: region(HARMATTAN.engine), environment: region(ENVIRONMENT) };
     this.next = this.bottom;
   }
 
@@ -166,6 +166,9 @@ export class Calls {
         this.call(OP.path, () => this.out.int(index).int(through).int(count).raw(this.floats(this.regions.path, 4 * count))),
       sl_set_layout: (layout) => this.call(OP.layout, () => this.out.int(layout)),
       sl_set_reverb: (seconds, damping, predelay) => this.call(OP.reverb, () => this.out.float(seconds).float(damping).float(predelay)),
+      sl_environment_params: () => this.regions.environment,
+      sl_set_environment: (on) =>
+        this.call(OP.environment, () => this.out.int(on).raw(this.floats(this.regions.environment, ENVIRONMENT))),
       sl_space_params: () => this.regions.space,
       sl_set_space: (slot, gain) =>
         this.call(OP.space, () => this.out.int(slot).float(gain).int(HARMATTAN.engine).raw(this.floats(this.regions.space, HARMATTAN.engine))),

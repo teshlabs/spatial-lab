@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ENVIRONMENTS, type EnvironmentId } from '../environments.ts';
   import { copy } from '../copy.ts';
   import { hasLane, hint, letGo, shown, steer, steerAll, whereAt } from '../steer.svelte.ts';
   import { movementOf } from '../movement.ts';
@@ -411,6 +412,13 @@
         >
       </div>
       <div class="corner right">
+        <select
+          aria-label="Environment"
+          value={app.project.environment}
+          onchange={(e) => edit((p) => (p.environment = e.currentTarget.value as EnvironmentId))}
+        >
+          {#each ENVIRONMENTS as place}<option value={place.id}>{place.name}</option>{/each}
+        </select>
         <select
           aria-label="Speaker layout"
           value={app.project.layout}

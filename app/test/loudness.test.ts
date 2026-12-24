@@ -40,6 +40,7 @@ test('trimming by the measurement matches the two sides within 0.5 LU', async ()
   };
   const side = (s: Partial<SourceSettings>, gain: number): Render => ({
     layout: 'free',
+    environment: null,
     paths: [null],
     through: [false],
     effects: [[]],

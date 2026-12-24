@@ -23,6 +23,9 @@ function modes(s: Old, channels: number): void {
 
 function fromVersion1(p: Old): void {
   p.layout ??= 'free';
+  // Songs saved before environments keep the room they were mixed in.
+  p.environment ??= 'measured';
+  for (const mix of p.snapshots ?? []) if (mix) mix.environment ??= 'measured';
   p.snapshots ??= [null, null, null, null];
   p.decisions ??= [];
   p.master ??= { ...MASTER };

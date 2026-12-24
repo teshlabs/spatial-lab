@@ -1,5 +1,6 @@
 // A song as it is saved: the sounds, where their recordings sit in time and every mixing
 // decision applied to them.
+import { spaceOfEnvironment, type EnvironmentId } from './environments.ts';
 import { copy } from './copy.ts';
 import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
@@ -224,6 +225,8 @@ export interface Project {
   /** Songs to compare the tone with, each kept only as its average spectrum. */
   tones?: { name: string; bands: number[] }[];
   layout: Layout;
+  /** The space the Space side is heard in. */
+  environment: EnvironmentId;
   /** Whole mixes kept under A, B, C and D. */
   snapshots: (Mix | null)[];
   decisions: Decision[];
@@ -237,6 +240,7 @@ export interface Project {
 /** Everything about how a song is mixed, apart from what its sounds are and when they play. */
 export interface Mix {
   layout: Layout;
+  environment: EnvironmentId;
   returns: Return[];
   groups: Group[];
   lanes: Lane[];
@@ -276,6 +280,7 @@ export function emptyProject(name: string): Project {
     loop: { ...WHOLE_SONG },
     reference: null,
     layout: 'free',
+    environment: 'studio',
     snapshots: [null, null, null, null],
     decisions: [],
     tests: [],
@@ -287,6 +292,7 @@ export function emptyProject(name: string): Project {
 export function captureMix(p: Project): Mix {
   return copy({
     layout: p.layout,
+    environment: p.environment,
     returns: p.returns,
     groups: p.groups,
     lanes: p.lanes,
@@ -302,6 +308,7 @@ export function captureMix(p: Project): Mix {
 export function applyMix(p: Project, mix: Mix): void {
   const kept = copy(mix);
   p.layout = kept.layout;
+  p.environment = kept.environment ?? p.environment;
   p.master = kept.master;
   p.giveWay = kept.giveWay;
   p.patch = kept.patch;
@@ -490,6 +497,8 @@ export function giveWayOf(p: Pick<Project, 'groups' | 'giveWay'>, s: Sound): Eff
 /** The engine settings for one side of the Stereo | Space switch. */
 export interface Render {
   layout: Layout;
+  /** The numbers of the environment (environments.ts), or null for the measured room. */
+  environment: readonly number[] | null;
   settings: SourceSettings[];
   paths: (MotionPoint[] | null)[];
   /** For each path, whether it may pass through the head. */
@@ -614,6 +623,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
   }
   return {
     layout: space ? p.layout : 'free',
+    environment: space ? spaceOfEnvironment(p.environment) : null,
     settings,
     paths,
     through: p.sounds.map((s) => s.through),

@@ -58,6 +58,7 @@ test('the native host plays the demo as the browser does', { skip: !existsSync(t
     encoder.post({ type: 'load', generation: 1, channels: song.map((t) => t.channels), length });
     encoder.post({ type: 'master', reverb: mix.reverb, master: mix.master, spaces: mix.spaces });
     encoder.post({ type: 'layout', layout: mix.layout });
+    encoder.post({ type: 'environment', space: mix.environment });
     encoder.post({ type: 'sources', settings: mix.settings });
     mix.effects.forEach((effects, index) => encoder.post({ type: 'effects', index, effects }));
     encoder.post({ type: 'automation', moves: mix.moves });

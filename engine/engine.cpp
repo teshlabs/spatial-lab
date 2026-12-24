@@ -51,6 +51,7 @@ float levelFor(const int16_t* taps, float scale) {
 
 Engine::Engine() {
   std::fill_n(keyBlocks_, kMaxSources, -1);
+  early_.resize(kMaxSources);
   for (int i = 0; i < kMaxDelays; ++i) delays_[i].attach(&echoMemory_);
   encode3(100.f * kPi / 180.f, 0, reflectionGains_[0]);
   encode3(-100.f * kPi / 180.f, 0, reflectionGains_[1]);
@@ -126,7 +127,75 @@ void Engine::setHead(const float* directions, int count, const int16_t* taps, fl
       for (int i = 0; i < kFieldHeadTaps; ++i) block[i] = gain * field[(size_t(ear) * kField + c) * kFieldHeadTaps + i];
       direct_.setFilter(fft_, int(Renderer::Heads), c, ear, block.data(), kFieldHeadTaps);
     }
+  aimEnvironment();
   reset();
+}
+
+void Engine::setEnvironment(const float* p) {
+  const bool had = environment_;
+  environment_ = p != nullptr;
+  if (!p) return;
+  // Sent with every change to the song; only a different space is worked out again.
+  if (had && std::equal(p, p + kEnvironment, given_)) return;
+  std::copy(p, p + kEnvironment, given_);
+  space_ = {p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8]};
+  for (auto& e : early_) e.retune();
+  // 0.707 of a source is what each ear has of it dry, a metre away in front.
+  tail_.set(space_, 0.7071f * std::sqrt(space_.reverberant()));
+  if (!had) {
+    tail_.clear();
+    for (auto& e : early_) e.clear();
+  }
+  aimEnvironment();
+}
+
+void Engine::aimEnvironment() {
+  if (!head_.loaded()) return;
+  for (int k = 0; k < environment::kDirections; ++k) {
+    const float* d = environment::direction(k);
+    earlyDirection_[k] = head_.nearest(d[0], d[1], d[2]);
+  }
+}
+
+// Gives the reflections gathered this block to the head, or to the speakers standing round it.
+void Engine::placeEnvironment() {
+  constexpr int kDirections = environment::kDirections;
+  const float kept = std::sqrt(1 - space_.absorption(space_.mid));
+  const float high = std::sqrt(1 - space_.absorption(space_.high)) / std::max(kept, 1e-3f);
+  const float step = 1 - std::exp(-2 * kPi * 2500 / kRate);
+  for (int k = 0; k < kDirections; ++k) {
+    float sum[kBlock] = {};
+    bool used = false;
+    // A second reflection has met two surfaces, and loses the treble twice.
+    for (int order = 0; order < 2; ++order) {
+      const int bus = order * kDirections + k;
+      if (!earlyUsed_[bus] && std::fabs(dull_[bus]) < 1e-9f) continue;
+      used = true;
+      const float share = std::min(1.f, order ? high * high : high);
+      float low = dull_[bus];
+      for (int i = 0; i < kBlock; ++i) {
+        const float x = earlyBus_[bus][i];
+        low += step * (x - low) + 1e-20f;
+        sum[i] += share * x + (1 - share) * low;
+      }
+      dull_[bus] = low;
+    }
+    if (used) earlyQuiet_[k] = 0;
+    else if (earlyQuiet_[k] <= Head::kParts) ++earlyQuiet_[k];
+    if (earlyQuiet_[k] > Head::kParts) continue;
+    if (!bySpeakers()) {
+      voices_.add(fft_, head_, VoicePool::fixed(SpeakerPanner::kSpeakers + k), sum, earlyDirection_[k]);
+      continue;
+    }
+    const float* d = environment::direction(k);
+    float share[SpeakerPanner::kSpeakers];
+    panner_.speakers(placedIn(), std::atan2(d[1], d[0]), std::asin(d[2]), share);
+    for (int n = 0; n < SpeakerPanner::kSpeakers; ++n) {
+      if (share[n] == 0) continue;
+      speakerFed_[n] = true;
+      for (int i = 0; i < kBlock; ++i) speakerBus_[n][i] += share[n] * sum[i];
+    }
+  }
 }
 
 void Engine::setRenderer(Renderer renderer) {
@@ -527,6 +596,7 @@ void Engine::takeReadings(float* out) {
 
 void Engine::findLeads() {
   std::fill_n(keyBlocks_, kMaxSources, -1);
+  early_.resize(kMaxSources);
   for (int i = 0; i < kMaxSources; ++i) {
     const FxSlot* give = sources_[i].active ? sources_[i].effects.find(Fx::GiveWay) : nullptr;
     if (!give) continue;
@@ -662,6 +732,8 @@ void Engine::setPath(int index, const PathPoint* points, int count, bool through
 
 void Engine::clear(Source& s) {
   release(s);
+  early_[size_t(&s - sources_.data())].clear();
+  s.tailSend = 0;
   s.fresh = true;
   s.air[0] = s.air[1] = 0;
   std::fill(s.farAir, s.farAir + kPoints, 0.f);
@@ -720,6 +792,10 @@ void Engine::reset() {
   dryDelay_[1].clear();
   reverb_.clear();
   predelay_.clear();
+  tail_.clear();
+  for (auto& e : early_) e.clear();
+  std::fill(dull_, dull_ + 2 * environment::kDirections, 0.f);
+  std::fill(earlyQuiet_, earlyQuiet_ + environment::kDirections, Head::kParts + 1);
   quietReverb_ = 1 << 30;
   for (auto& room : spaces_) room.clear();
   std::fill(&echoTone_[0][0], &echoTone_[0][0] + kSpaces * harmattan::kDirections, 0.f);
@@ -792,7 +868,9 @@ void Engine::render(Source& s, int index) {
   const float wide = dryMix < 1 ? s.wide : 0.f;
   const bool stereo = s.channels == 2;
   const float directShare = shortFilters_ ? 1.f : kAmbientDirectGain;
-  const float tailShare = shortFilters_ ? 0.f : 1.f;
+  const bool placed = inEnvironment();
+  // In an environment the reflections and the tail are its own, not the measured room's.
+  const float tailShare = shortFilters_ || placed ? 0.f : 1.f;
 
   // Air: only past 5 m, fading in over the next metre so there is no step.
   float signal[kPoints][kBlock] = {};
@@ -907,7 +985,7 @@ void Engine::render(Source& s, int index) {
       to.dry[0][0] = level * dryMix * std::cos(theta);
       to.dry[0][1] = level * dryMix * std::sin(theta);
     }
-    to.reflection = roomLevel * roomShare * kReflectionLevel;
+    to.reflection = placed ? 0.f : roomLevel * roomShare * kReflectionLevel;
     for (int p = 0; fan && p < owambe::kPoints; ++p) {
       const int band = p ? (p - 1) / 2 : 0;
       const float side = p == 0 ? 0.f : (p - 1) % 2 ? -1.f : 1.f;
@@ -1092,6 +1170,24 @@ void Engine::render(Source& s, int index) {
     walls_ = true;
   }
   s.now.reflection = to.reflection;
+  if (placed) {
+    // A reflection's level falls with its own path and the tail is the same everywhere, so
+    // neither takes the direct sound's distance, unless the level is locked to it.
+    const float level = now.fader * blended * roomShare * (p.lockLevel ? near : 1.f);
+    float mono[kBlock];
+    for (int i = 0; i < kBlock; ++i) mono[i] = stereo ? 0.5f * (signal[0][i] + signal[1][i]) : signal[0][i];
+    environment::Early& early = early_[size_t(index)];
+    // As playback does, a render starts where nobody has given way yet and fades into it.
+    float send = s.tailSend;
+    if (jump) {
+      send = starting ? before.fader * blended * roomShare * (p.lockLevel ? near : 1.f) : level;
+      early.begin(space_, s.pos, send);
+    }
+    early.aim(space_, s.pos, level);
+    early.process(mono, earlyBus_, earlyUsed_);
+    addGlide(mono, send, level, tailIn_);
+    s.tailSend = level;
+  }
   sends(s, signal, now.azimuth, elevation, distance, now.fader, starting ? before.fader : -1);
   space(s, index, signal, now.fader, p.lockLevel ? 1.f : 1.f / near, starting ? before.fader : -1);
   s.fresh = false;
@@ -1363,6 +1459,11 @@ void Engine::process(float* left, float* right) {
   std::fill(reverbBus_, reverbBus_ + kBlock, 0.f);
   std::fill(&wallBus_[0][0], &wallBus_[0][0] + 2 * kBlock, 0.f);
   walls_ = false;
+  if (inEnvironment()) {
+    std::fill(&earlyBus_[0][0], &earlyBus_[0][0] + 2 * environment::kDirections * kBlock, 0.f);
+    std::fill(earlyUsed_, earlyUsed_ + 2 * environment::kDirections, false);
+    std::fill(tailIn_, tailIn_ + kBlock, 0.f);
+  }
   std::fill(&spaceBus_[0][0], &spaceBus_[0][0] + kSpaces * kBlock, 0.f);
   std::fill(&echoBus_[0][0][0], &echoBus_[0][0][0] + kSpaces * harmattan::kDirections * kBlock, 0.f);
 
@@ -1383,10 +1484,15 @@ void Engine::process(float* left, float* right) {
   const bool starting = resetPending_;
   resetPending_ = false;
   if (walls_) placeWalls();
+  if (inEnvironment()) {
+    placeEnvironment();
+    if (feed_ == Feed::None) tail_.process(tailIn_, dryBus_[0], dryBus_[1]);
+  }
   runReverb();
   runSpaces();
   if (feed_ != Feed::None) {
     mixFeed();
+    if (inEnvironment()) tail_.process(tailIn_, feedOut_[0], feedOut_[1]);
     std::fill(left, left + kBlock, 0.f);
     std::fill(right, right + kBlock, 0.f);
     ++heardBlocks_;

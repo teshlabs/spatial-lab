@@ -435,6 +435,14 @@ struct Host::Impl {
         sl_set_master(v[0], v[1], v[2], v[3], v[4], v[5], style, on, width, lows, r.f());
         break;
       }
+      case wire::kEnvironment: {
+        const int on = r.i();
+        const float* p = r.span<float>(Engine::kEnvironment);
+        if (!p) return;
+        std::copy(p, p + Engine::kEnvironment, sl_environment_params());
+        sl_set_environment(on);
+        break;
+      }
       case wire::kShortFilters:
         sl_set_short_filters(r.i());
         break;

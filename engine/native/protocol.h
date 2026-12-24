@@ -10,7 +10,7 @@ namespace wire {
 enum Op : uint32_t {
   // Calls into the engine, as the browser's build of it takes them.
   kFilters = 1, kHead, kSource, kRemoveSource, kEffects, kPath, kLayout, kReverb, kSpace, kRemoveSpace,
-  kMaster, kRoom, kShortFilters, kContourListen,
+  kMaster, kRoom, kShortFilters, kContourListen, kEnvironment,
   // The transport.
   kLoad = 32, kClips, kPlay, kPause, kSeek, kLoop, kLevel, kTimeline,
   // What happens after the engine.

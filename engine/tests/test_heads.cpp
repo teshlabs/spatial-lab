@@ -392,6 +392,49 @@ static void repeatable(Engine& e) {
          "the same movement gives the same samples after a reset");
 }
 
+// A sound in an environment: direct as before, then its space.
+static void environments(Engine& e) {
+  const float studio[Engine::kEnvironment] = {3.5f, 4.5f, 3.5f, 3.5f, 2.8f, 1.2f, 0.55f, 0.45f, 0.35f};
+  const std::vector<float> click = [] {
+    std::vector<float> x(48000, 0.f);
+    x[0] = 1;
+    return x;
+  }();
+  const auto energy = [](const std::vector<float>& x, int from, int to) {
+    double sum = 0;
+    for (int i = from; i < to; ++i) sum += double(x[size_t(i)]) * x[size_t(i)];
+    return sum;
+  };
+  const Ears bare = render(e, click, at(60, 0), 48000);
+  e.setEnvironment(studio);
+  const Ears in = render(e, click, at(60, 0, Mode::Room), 48000);
+  // Nothing arrives from a wall in the first 2 ms, so the direct sound stands as it did.
+  double changed = 0;
+  for (int i = 0; i < 96; ++i) changed = std::max(changed, double(std::fabs(in.l[size_t(i)] - bare.l[size_t(i)])));
+  near("the direct sound is untouched", changed, 0, 0.02);
+  expect(energy(in.l, 250, 2400) > 1e-4, "reflections follow it");
+  expect(energy(in.l, 9600, 19200) > 1e-6, "and a tail");
+  expect(energy(in.l, 24000, 48000) < energy(in.l, 2400, 24000) / 30, "which dies away");
+  // From the other side of the room the reflections are others.
+  const Ears right = render(e, click, at(-60, 0, Mode::Room), 48000);
+  // The tail differs between the ears by design, so the two are compared by their energy.
+  near("a mirrored place in a room with even sides sounds mirrored, dB",
+       10 * std::log10(energy(in.l, 0, 4800) / energy(right.r, 0, 4800)), 0, 1);
+  const long before = allocations;
+  float l[kBlock], r[kBlock];
+  for (int b = 0; b < 200; ++b) {
+    for (int i = 0; i < 100; ++i) {
+      e.setSource(i, 2, at(float(i * 11 + b), 10, Mode::Room, 2));
+      for (int c = 0; c < 2; ++c)
+        for (int k = 0; k < kBlock; ++k) e.input(i, c)[k] = 0.001f;
+    }
+    e.process(l, r);
+  }
+  near("a hundred moving sounds in a room allocate nothing", double(allocations - before), 0, 0);
+  e.setEnvironment(nullptr);
+  for (int i = 0; i < Engine::kMaxSources; ++i) e.removeSource(i);
+}
+
 int main() {
   for (const char* name : kHeadNames) {
     const HeadData head(name);
@@ -412,6 +455,7 @@ int main() {
       pool(*e);
       overflowSoundsRight(*e);
       repeatable(*e);
+      environments(*e);
     }
   }
   return result();

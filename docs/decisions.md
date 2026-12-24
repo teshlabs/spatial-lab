@@ -711,3 +711,13 @@ the web engine and compares them.
 The workflow has no right to create repository secrets, so CI signs with a debug key that it
 makes once and keeps in the Actions cache. If that cache is dropped, the next build has a new key
 and will not install over the old app. It is published on the live site, not as a GitHub release.
+
+## Environments are geometry and decay times
+A space is a rectangular room round the listener: six distances and the decay time in three bands.
+First and second reflections come from the image-source method, so they move as a sound does, and
+are heard from fourteen fixed directions through the head, which costs the same however many sounds
+there are. The tail is a sixteen-line feedback delay network set to the decay times, at the level a
+diffuse field has against the direct sound. It costs less than the measured room it replaces and
+differs from space to space. The decay times are typical of each kind of space, from the books
+cited in `app/src/environments.ts`, not measurements of one hall. Songs saved earlier keep the
+measured room, which is still on the list.

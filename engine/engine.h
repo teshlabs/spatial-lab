@@ -18,6 +18,7 @@
 #include "effects/reverb/room_reverb.h"
 #include "space/convolver.h"
 #include "space/encode.h"
+#include "space/environment.h"
 #include "space/head.h"
 #include "space/late_room.h"
 #include "space/layout.h"
@@ -126,6 +127,14 @@ class Engine {
   void removeSpace(int slot);
   /** The room loaded into a space: 0 and 1 are the returns, 2 the sound's own. */
   LoadedRoom& room(int space) { return spaces_[size_t(std::max(0, std::min(space, kSpaces - 1)))].room(); }
+
+  // The environment the sounds are in: the distances from the listener to the front, back,
+  // left, right, ceiling and floor in metres, then the decay times of the low, middle and high
+  // bands in seconds; kEnvironment numbers. With one, the head renderer finds each sound's
+  // reflections from where it is and adds the space's own tail, in place of the measured room.
+  // Null takes it away.
+  static constexpr int kEnvironment = 9;
+  void setEnvironment(const float* p);
 
   // The reverb all sends feed.
   void setReverb(float seconds, float damping, float predelayMs);
@@ -284,6 +293,7 @@ class Engine {
     float pos[3] = {1, 0, 0};
     float mix[4] = {0, 1, 0, 0};   // how much of each mode is in force
     float wide = 0;                // how far a mono sound is widened
+    float tailSend = 0;            // the level its environment's tail last heard it at
     float air[2] = {0, 0};
     float farAir[kPoints] = {};
     Gains now = {};
@@ -391,6 +401,9 @@ class Engine {
               float distance, float fader, float startFader);
   void releaseEchoes(int unit);
   void placeWalls();
+  bool inEnvironment() const { return environment_ && heads(); }
+  void aimEnvironment();
+  void placeEnvironment();
   void runReverb();
   void findLeads();
   void runInsertChain(Source& source, int index);
@@ -455,6 +468,17 @@ class Engine {
   DelayLine<256> dryDelay_[2];
   float reflectionGains_[2][kField] = {};
   float wallBus_[2][kBlock] = {};   // what each wall reflects this block
+  bool environment_ = false;
+  environment::Space space_;
+  float given_[kEnvironment] = {};
+  environment::Late tail_;
+  std::vector<environment::Early> early_;   // one for each sound
+  float earlyBus_[2 * environment::kDirections][kBlock] = {};
+  bool earlyUsed_[2 * environment::kDirections] = {};
+  float dull_[2 * environment::kDirections] = {};   // what a surface keeps of the treble, filtering
+  int earlyQuiet_[environment::kDirections] = {};
+  int earlyDirection_[environment::kDirections] = {};
+  float tailIn_[kBlock] = {};
   bool walls_ = false;
   bool shortFilters_ = false;
   bool resetPending_ = true;

@@ -96,6 +96,9 @@ export class Encoder {
       case 'layout':
         engine.setLayout(message.layout);
         break;
+      case 'environment':
+        engine.setEnvironment(message.space);
+        break;
       case 'head':
         engine.setHead(message.head);
         break;

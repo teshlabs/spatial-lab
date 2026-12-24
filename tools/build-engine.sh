@@ -15,7 +15,7 @@ cp "$root"/third_party/sadie/*.s16 "$root"/third_party/sadie/*.f32 "$root"/third
 em++ "$root/engine/wasm/api.cpp" "$root/engine/engine.cpp" -o "$out/engine.wasm" \
   -std=c++17 -O3 -msimd128 -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
   --no-entry -sSTANDALONE_WASM -sFILESYSTEM=0 \
-  -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=262144
+  -sINITIAL_MEMORY=201326592 -sSTACK_SIZE=262144
 # Stretch and pitch for the clip editor, apart from the engine so that its memory can grow.
 em++ "$root/engine/offline/api.cpp" -o "$out/stretch.wasm" \
   -std=c++17 -O3 -msimd128 -fno-exceptions -fno-rtti -Wall -Wextra -Werror \

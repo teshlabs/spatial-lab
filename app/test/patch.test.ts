@@ -124,6 +124,9 @@ test('through the engine, a cable to the angle moves the sound and renders the s
     const p = song({ from: 'macro1', control: 'azimuth', amount });
     p.sounds[0]!.effects = [];
     const r = render(p, 'space');
+    // One steady tone through a room is louder at one ear than the other by where its waves meet;
+    // the cable is judged without one.
+    r.environment = null;
     const length = 96000;
     const tone = Float32Array.from({ length }, (_, i) => 0.2 * Math.sin((2 * Math.PI * 1000 * i) / RATE));
     const out = [new Float32Array(48000), new Float32Array(48000)] as const;

@@ -8,6 +8,8 @@ import type { FilterSet, HeadFilters } from './filters.ts';
 export const BLOCK = 128;
 export const RATE = 48000;
 export const MAX_SOUNDS = 128;
+/** The numbers that describe an environment, as `Engine::kEnvironment`. */
+export const ENVIRONMENT = 9;
 /** The sounds, and the stereo mix they are compared with. */
 export const MAX_SOURCES = MAX_SOUNDS + 1;
 /**
@@ -114,6 +116,8 @@ export interface Exports {
   sl_effects_buffer(): number;
   sl_set_effects(index: number, count: number): void;
   sl_set_reverb(seconds: number, damping: number, predelayMs: number): void;
+  sl_environment_params(): number;
+  sl_set_environment(on: number): void;
   sl_space_params(): number;
   sl_room_begin(space: number, frames: number, channels: number): number;
   sl_room_part_start(space: number, part: number): number;
@@ -196,6 +200,7 @@ export class Engine {
   private readonly readings: Float32Array;
   private readonly effectBuffer: Float32Array;
   private readonly meterView: Float32Array;
+  private readonly environmentView: Float32Array;
   private readonly spaceView: Float32Array;
   private readonly roomViews: Float32Array[];
   private readonly contourValues: Float32Array;
@@ -229,6 +234,7 @@ export class Engine {
     this.late = [view(this.wasm.sl_late_in(0)), view(this.wasm.sl_late_in(1))];
     this.pathBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_path_buffer(), 1024);
     this.meterView = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_read_meter(-1, 0), 3);
+    this.environmentView = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_environment_params(), ENVIRONMENT);
     this.spaceView = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_space_params(), HARMATTAN.engine);
     this.roomViews = [0, 1, 2].map(
       (space) => new Float32Array(this.wasm.memory.buffer, this.wasm.sl_room_staging(space), 4 * ROOM_CHUNK),
@@ -365,6 +371,13 @@ export class Engine {
       for (let k = 0; k < PARAMS; k++) this.effectBuffer[at + 2 + k] = effect.p[k] ?? 0;
     }
     this.wasm.sl_set_effects(index, effects.length);
+  }
+
+  /** The space the sounds are in (environments.ts), or null for the measured room. */
+  setEnvironment(space: readonly number[] | null): void {
+    // A plain loop, because this is called on the audio thread.
+    for (let k = 0; space && k < ENVIRONMENT; k++) this.environmentView[k] = space[k] ?? 0;
+    this.wasm.sl_set_environment(space ? 1 : 0);
   }
 
   setReverb(r: Reverb): void {

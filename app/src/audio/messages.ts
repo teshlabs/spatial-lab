@@ -21,6 +21,7 @@ export type ToWorklet =
   | { type: 'sources'; settings: SourceSettings[] }
   | { type: 'path'; index: number; packed: Float32Array; through: boolean }
   | { type: 'layout'; layout: Layout }
+  | { type: 'environment'; space: readonly number[] | null }
   | { type: 'effects'; index: number; effects: Effect[] }
   /** A space's loaded room, channel by channel, or null to drop it. */
   | { type: 'room'; space: number; channels: Float32Array[] | null }

@@ -144,10 +144,11 @@ test('the export is what playback plays', async () => {
   const tail = new LateServer(instantiate(new WebAssembly.Module(wasm)), [directLeft, directRight, ambientLeft, ambientRight], memory);
   send({ type: 'late', memory });
   send({ type: 'load', generation: 1, channels: [1, 2], length: frames });
-  const { settings, paths, through, layout, effects, reverb, spaces, rooms: wanted, master, moves } = render(p, 'space');
+  const { environment, settings, paths, through, layout, effects, reverb, spaces, rooms: wanted, master, moves } = render(p, 'space');
   wanted.forEach((ref, k) => send({ type: 'room', space: k, channels: ref ? rooms[ref.id]! : null }));
   send({ type: 'sources', settings });
   send({ type: 'layout', layout });
+  send({ type: 'environment', space: environment });
   send({ type: 'master', reverb, master, spaces });
   effects.forEach((list, index) => send({ type: 'effects', index, effects: list }));
   paths.forEach((path, index) => send({ type: 'path', index, packed: pack(path ?? []), through: through[index] ?? false }));

@@ -154,6 +154,9 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'layout':
         this.engine.setLayout(message.layout);
         break;
+      case 'environment':
+        this.engine.setEnvironment(message.space);
+        break;
       case 'play':
         this.playing = true;
         this.started = false;
