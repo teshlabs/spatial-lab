@@ -19,8 +19,7 @@ The app is made for a phone held sideways and also works in a desktop browser. I
 file for each sound, all starting together, and Load stems lists them to be named, coloured and given
 a type before the song opens. Every sound starts in front at one metre.
 
-The mark at the top is the transport: the left ring goes back to the start, the lens plays, the right
-ring records a movement, and each ring fills with the level in its ear.
+The transport at the top goes back to the start, plays and records a movement.
 
 Session is the song in time: its sounds down the side and their clips across, with named sections, a
 loop, and Move, Cut and Draw tools. Clips can be moved, trimmed, cut, copied and deleted without
