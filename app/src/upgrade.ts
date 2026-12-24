@@ -74,6 +74,14 @@ export function upgrade(p: Old): Project {
   const master = (m: Old) => ({ ...MASTER, ...m, ceilingDb: Math.min(-1, Math.max(-6, m.ceilingDb ?? MASTER.ceilingDb)) });
   p.master = master(p.master ?? {});
   for (const mix of (p.snapshots ?? []) as (Old | null)[]) if (mix) mix.master = master(mix.master ?? {});
+  // Entries logged before the notebook had standings. Paths round the head were not logged then.
+  for (const d of (p.decisions ?? []) as Old[]) {
+    d.id ??= crypto.randomUUID();
+    d.standing ??= 'hunch';
+    d.by ??= null;
+    for (const choice of [d.before, d.after]) if (choice) choice.movement ??= null;
+  }
+  p.tests ??= [];
   // Songs saved before the loop was kept went round whole.
   p.loop ??= { ...WHOLE_SONG };
   // Songs and kept mixes from before sounds could travel together.

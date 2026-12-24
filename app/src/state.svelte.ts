@@ -4,7 +4,8 @@ import { copy } from './copy.ts';
 import { Player, STOPPED, type Transport } from './audio/player.ts';
 import { engineAssets } from './audio/assets.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
-import { closeDecision, decisionFile, glance, track } from './decisions.ts';
+import { finished, verdict, type Answer, type BlindTest } from './blind/test.ts';
+import { closeDecision, decisionFile, glance, setStanding, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
 import { FX, isSend, MAX_DELAYS, MAX_INSERTS, newEffect, ordered, type FxType, type RoomRef } from './effects.ts';
 import { readRoomFile } from './import/room.ts';
@@ -32,7 +33,7 @@ import type { FreezeReply, FreezeRequest } from './freeze/worker.ts';
 export const player = new Player();
 
 /** The screens of an open song. */
-export const SCREENS = ['session', 'stage', 'console', 'rack'] as const;
+export const SCREENS = ['session', 'stage', 'console', 'rack', 'notes'] as const;
 export type Screen = (typeof SCREENS)[number] | 'master' | 'motion';
 
 /** A file on its way in, as the Load stems screen lists it. */
@@ -401,8 +402,13 @@ export function undo() {
   while (previous && JSON.stringify(previous) === now) previous = history.undo();
   app.undoable = history.size > 0;
   if (!previous) return;
-  // The loop is where the mixer is working, not part of the mix, so it stays.
+  // The loop is where the mixer is working and a listener's answers cannot be taken back, so
+  // neither is part of what is undone.
   previous.loop = current().loop;
+  previous.tests = current().tests;
+  for (const entry of current().decisions) {
+    if (entry.by === 'test') setStanding(previous, entry.id, entry.standing, 'test');
+  }
   app.project = previous;
   changed();
 }
@@ -815,6 +821,35 @@ export const seconds = (frames: number) => {
   const s = Math.floor(frames / RATE);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+// Tests and their answers are kept without a step to undo: an answer given stays given.
+
+export function addTest(test: BlindTest) {
+  (app.project!.tests ??= []).push(test);
+  save();
+}
+
+export function removeTest(id: string) {
+  app.project!.tests = app.project!.tests.filter((t) => t.id !== id);
+  save();
+}
+
+/** Keeps a sitting's answers, and lets a test that is now finished say how its entry stands. */
+export function addAnswers(id: string, answers: Answer[]) {
+  const project = app.project!;
+  const test = project.tests.find((t) => t.id === id);
+  if (!test || finished(test)) return;
+  test.answers.push(...answers);
+  const entry = project.decisions.find((d) => d.id === test.entry);
+  const said = entry && verdict(copy(test) as BlindTest, entry.standing);
+  if (said) setStanding(project, entry.id, said, 'test');
+  save();
+}
+
+/** A file of one's own to keep. */
+export function saveText(text: string, type: string, name: string) {
+  download(new Blob([text], { type }), name);
+}
 
 export function downloadDecisions() {
   const project = current();

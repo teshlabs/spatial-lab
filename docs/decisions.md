@@ -463,3 +463,19 @@ screen only suggests what Lows and Air would need to move; nothing changes until
 ## "Streaming" is a preset, not a loudness promise
 How loud a push comes out depends on the song, so no preset names a figure. The screen shows the
 loudness as it is.
+
+## What moves a standing
+A change starts as a hunch. The mixer may set any standing by hand. A check by ear is four rounds of
+the change against what was there before: choosing the change every time makes it Repeated, never
+choosing it makes it Rejected, and anything else leaves it (one time in sixteen, guessing alone would
+do either). Listeners make it Supported or Rejected only when the exact 95% interval of their
+preference lies wholly on one side of one half; with twelve listeners that takes ten who agree. Each
+entry records whether a hand or a test set it.
+
+## How a blind test is run
+A listener hears one pair of the two versions and one pair of a version against itself. Every four
+listeners in a row meet each version as X and each pair first, equally often, in an order drawn for
+the test. The interval is for the share who picked the second version among those who picked one; "no
+difference" is counted beside it. The two versions are ten seconds rendered off line, with the louder
+turned down to the quieter, so neither is clipped. Answers are not undone by Undo.
+

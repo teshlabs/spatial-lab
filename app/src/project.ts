@@ -3,6 +3,7 @@
 import { copy } from './copy.ts';
 import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
+import type { BlindTest } from './blind/test.ts';
 import type { Decision } from './decisions.ts';
 import { HARMATTAN, isSend, limitOf, MASTER, newEffect, REVERB, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
 import { NO_SPACE, spaceSettings, type MakeSpace, type SpaceSettings } from './make-space.ts';
@@ -206,6 +207,8 @@ export interface Project {
   /** Whole mixes kept under A, B, C and D. */
   snapshots: (Mix | null)[];
   decisions: Decision[];
+  /** Blind tests, with their answers. */
+  tests: BlindTest[];
   master: Master;
   makeSpace: MakeSpace;
 }
@@ -252,6 +255,7 @@ export function emptyProject(name: string): Project {
     layout: 'free',
     snapshots: [null, null, null, null],
     decisions: [],
+    tests: [],
     master: { ...MASTER },
     makeSpace: { ...NO_SPACE },
   };

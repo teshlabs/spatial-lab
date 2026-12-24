@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK, type Chunk } from '../src/audio/chunks.ts';
-import { Engine, RATE, type SourceSettings } from '../src/audio/engine.ts';
+import { BLOCK, Engine, RATE, type SourceSettings } from '../src/audio/engine.ts';
 import { readFilters } from '../src/audio/filters.ts';
+import { match, renderPassage } from '../src/blind/render.ts';
 import { MASTER, REVERB } from '../src/effects.ts';
 import { NO_SPACE, spaceSettings } from '../src/make-space.ts';
 import { measure, spread, trims } from '../src/match/loudness.ts';
@@ -66,6 +67,25 @@ test('trimming by the measurement matches the two sides within 0.5 LU', async ()
   const db = (v: number) => 10 ** (v / 20);
   const [s2, t2] = (await run(space(db(trim.space)), stereo(db(trim.stereo)))) as [number, number];
   assert.ok(Math.abs(s2 - t2) < 0.1, `after trimming they differ by ${(s2 - t2).toFixed(3)} LU`);
+
+  // A blind test's two versions are matched as they are heard, so what comes out is measured.
+  const versions = await Promise.all(
+    [space(1), stereo(0.5)].map((r, i) =>
+      renderPassage(new Engine(module, filters), r, i ? 'heads' : 'field', [1], length, load, RATE, 6 * RATE),
+    ),
+  );
+  match(versions as [(typeof versions)[0], (typeof versions)[0]]);
+  const heard = versions.map((v) => {
+    const engine = new Engine(module, filters);
+    const meter = engine.meter();
+    for (let at = 0; at + BLOCK <= v.audio[0].length; at += BLOCK) {
+      engine.left.set(v.audio[0].subarray(at, at + BLOCK));
+      engine.right.set(v.audio[1].subarray(at, at + BLOCK));
+      meter.add();
+    }
+    return meter.lufs();
+  });
+  assert.ok(Math.abs(heard[0]! - heard[1]!) <= 0.1, `matched versions differ by ${heard[0]! - heard[1]!} LU`);
 
   // Loudness on the master is no part of the match, or the match would take it away again.
   const loud = { ...space(1), master: { ...MASTER, pushDb: 18 } };

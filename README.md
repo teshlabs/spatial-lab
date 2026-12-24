@@ -80,10 +80,15 @@ add as references. Loudness, Width, Lows and Air act on the whole mix, snapshots
 binaural and a stereo file, 24-bit at 48 kHz, at matched loudness, with the full room even on a device
 that mixes with the short filters. Decisions writes the changes and their reasons as JSON.
 
+Notes is the notebook: every change with what was done, why, and how far it is to be trusted. "Check by
+ear" plays a change both ways without saying which is which. A blind test does the same for other
+listeners, at matched loudness, with identical pairs mixed in; the names stay hidden until all have
+answered, then it shows counts with exact intervals and saves them as JSON or CSV.
+
 Last Bus Stop, the final limiter, sits on the whole mix: push, a slow and a quick stage, a ceiling held
 between samples, and Clear, Warm or Loud. It is opened from Master or the Console.
 
-On a keyboard, space plays, R records, Z undoes, L loops and 1 to 4 change screen.
+On a keyboard, space plays, R records, Z undoes, L loops and 1 to 5 change screen.
 
 Make space keeps speech clear over music: while the sound marked as speech is talking, the others
 are turned down, dipped around 2 kHz, moved aside, or dipped and moved. "Play the demo" on the first
