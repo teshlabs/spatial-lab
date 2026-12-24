@@ -28,10 +28,12 @@ export const set = (soundId: string, index: number, fx: FxType, k: number, v: nu
 export function meter(index: () => number, fx: FxType, onread: (values: Float32Array, ms: number) => void): void {
   onMount(() => {
     let frame = 0;
+    let closed = false;
     let buffer: Float32Array<ArrayBuffer> | null = new Float32Array(3);
     let last = performance.now();
     const got = (from: number, values: Float32Array, of: FxType) => {
-      if (of !== fx) return;
+      // An answer can arrive after the face has gone, and its settings with it.
+      if (closed || of !== fx) return;
       buffer = values as Float32Array<ArrayBuffer>;
       if (from !== index()) return;
       const now = performance.now();
@@ -43,7 +45,10 @@ export function meter(index: () => number, fx: FxType, onread: (values: Float32A
       if (buffer && player.draw(index(), fx, buffer, got)) buffer = null;
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      closed = true;
+      cancelAnimationFrame(frame);
+    };
   });
 }
 
