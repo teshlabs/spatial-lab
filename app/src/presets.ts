@@ -50,7 +50,19 @@ const mainland = (name: string, ...p: number[]): Preset => ({ name, p });
 /** High, mid and low heat, split low and high, pepper, curve, blend, output. */
 const suya = (name: string, ...p: number[]): Preset => ({ name, p });
 
+/** Low boost, cut and pitch, output, high boost, width, pitch, cut and where, valve. */
+const palmwine = (name: string, ...p: number[]): Preset => ({ name, p });
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
+  palmwine: [
+    palmwine('Sunday evening', 5.5, 3.5, 2, 4, 4.5, 6, 4, 2, 1, 4),
+    palmwine('Old trick at the bottom', 6, 5, 2, 0, 0, 5, 4, 0, 1, 2),
+    palmwine('Sweet voice', 0, 0, 2, 0, 4, 8, 5, 0, 1, 2),
+    palmwine('Talking drum body', 4, 0, 3, 0, 3, 4, 1, 0, 1, 3),
+    palmwine('Kick from the gourd', 7, 4, 1, 0, 2, 3, 0, 2, 2, 3),
+    palmwine('Mellow cup', 2, 0, 2, 0, 0, 5, 4, 4, 0, 6),
+    palmwine('Radio in the shop', 0, 8, 3, 3, 6, 3, 2, 6, 0, 7),
+  ],
   suya: [
     suya('Medium, extra pepper', 9, 16, 12, 220, 3200, 0.35, 0, 0.7, -3),
     suya('Light smoke', 3, 4, 4, 200, 3000, 0, 0, 1, 0),

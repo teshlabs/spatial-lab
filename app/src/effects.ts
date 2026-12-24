@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -14,6 +14,14 @@ export const MAINLAND = { threshold: 0, ratio: 1, attack: 2, release: 3, makeUp:
 /** A knob that steps through named settings, held as their place in the list. */
 const stepped = (label: string, names: readonly string[], initial: number): Control =>
   ({ label, min: 0, max: names.length - 1, step: 1, initial, format: (v) => names[Math.round(v)]! });
+
+/** Palmwine's places in the list of its numbers. */
+export const PALMWINE = {
+  lowBoost: 0, lowCut: 1, lowPitch: 2, output: 3, highBoost: 4, width: 5, highPitch: 6, highCut: 7, cutAt: 8, valve: 9,
+} as const;
+
+const marks = (label: string, initial = 0): Control =>
+  ({ label, min: 0, max: 10, step: 0.1, initial, format: (v) => v.toFixed(1) });
 
 /** Suya's places in the list of its numbers. */
 export const SUYA = { high: 0, mid: 1, low: 2, splitLow: 3, splitHigh: 4, pepper: 5, curve: 6, blend: 7, output: 8 } as const;
@@ -303,6 +311,21 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       },
       { label: 'Blend', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
       { label: 'Output', min: -18, max: 18, step: 0.5, initial: 0, format: db },
+    ],
+  },
+  palmwine: {
+    name: 'Palmwine',
+    controls: [
+      marks('Low boost'),
+      marks('Low cut'),
+      stepped('Low pitch', ['20 Hz', '30 Hz', '60 Hz', '100 Hz'], 2),
+      { label: 'Output', min: -12, max: 12, step: 0.5, initial: 0, format: db },
+      marks('High boost'),
+      marks('Width', 5),
+      stepped('High pitch', ['3 kHz', '4 kHz', '5 kHz', '8 kHz', '10 kHz', '12 kHz', '16 kHz'], 4),
+      marks('High cut'),
+      stepped('High cut at', ['5 kHz', '10 kHz', '20 kHz'], 1),
+      marks('Valve'),
     ],
   },
   harmattan: {

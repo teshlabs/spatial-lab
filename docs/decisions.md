@@ -500,3 +500,11 @@ Blend mixes each band's curve with that band unshaped, not the whole output with
 crossover turns the phase, and mixing across it would hollow out the sound round the splits. New
 ones start with 6 dB of heat in each band, so that adding it is heard.
 
+## Palmwine's circuit runs as a matrix
+The wave digital filter tree is linear, so when its parts change it is reduced to the matrix that
+takes its five stores and one input to the next five and one output. The result is the same as
+walking the tree and the cost about a quarter.
+
+The published work gives the circuit but not its switched capacitors. Where a schematic's values
+did not reproduce the measured hardware curves, they were fitted to those curves.
+

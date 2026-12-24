@@ -17,7 +17,7 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya'],
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine'],
     'one of each at most',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
@@ -141,6 +141,23 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('button', { name: 'Valve' }).click();
   await page.getByRole('slider', { name: 'Pepper' }).dblclick();
   await shot('suya');
+  await back.click();
+  assert.equal(await transport(page, 'stalls'), '0');
+
+  // Palmwine: a low boost, the high cut's pitch by holding its knob, and it still plays.
+  await add.selectOption('palmwine');
+  await open('Palmwine');
+  await page.getByRole('slider', { name: 'Low boost' }).press('End');
+  const box = await page.getByRole('slider', { name: 'High cut' }).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.getByRole('group', { name: 'High cut pitch' }).waitFor();
+  await page.mouse.up();
+  await page.getByRole('button', { name: '20 kHz', exact: true }).click();
+  const palm = await effect('palmwine');
+  assert.deepEqual([palm.p[0], palm.p[8]], [10, 2]);   // low boost, high cut at
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('Sunday evening');
+  await shot('palmwine');
   await back.click();
   assert.equal(await transport(page, 'stalls'), '0');
 
