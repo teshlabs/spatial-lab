@@ -9,13 +9,13 @@ room from Google's Open Binaural Renderer (`third_party/obr`, with its licences)
 What works today: the engine places up to 128 sounds in one of ten environments, from a car to a cathedral, each through the measured filters for the
 direction it is in. Reflections and reverb share a third-order sound field filtered to two
 ears by partitioned convolution. A dry stereo path is kept in time with both, and the mix ends in a
-true-peak limiter. In the browser you can import WAV stems and play the song. Stems stay in
+true-peak limiter. In the browser you can import WAV, FLAC, MP3 and M4A (AAC or Apple Lossless) stems and play the song. Stems stay in
 the browser's private storage on the device and are read two seconds at a time.
 
 "Engine check" runs thirty-two moving sounds for ten minutes and reports the time per block and any gaps
 in the sound, to show whether a device can mix with the full room.
 
-The app is made for a phone held sideways and also works in a desktop browser. Import stems takes a WAV
+The app is made for a phone held sideways and also works in a desktop browser. Import stems takes a WAV, FLAC, MP3 or M4A
 file for each sound, all starting together, and Load stems lists them to be named, coloured and given
 a type before the song opens. Every sound starts in front at one metre.
 

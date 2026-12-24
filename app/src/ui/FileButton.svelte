@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { SOUND_FILES } from '../import/decode.ts';
   import { app } from '../state.svelte.ts';
 
-  let { label, multiple = false, primary = false, accept = '.wav,audio/wav,audio/x-wav', testid, onfiles }: {
+  let { label, multiple = false, primary = false, accept = SOUND_FILES, testid, onfiles }: {
     label: string;
     multiple?: boolean;
     primary?: boolean;

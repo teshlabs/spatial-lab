@@ -7,7 +7,7 @@ import { convert } from './convert.ts';
 export interface ImportRequest {
   projectId: string;
   wasm: ArrayBuffer;
-  files: { id: string; file: File }[];
+  files: { id: string; file: Blob }[];
 }
 
 export type ImportReply =

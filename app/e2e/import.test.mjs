@@ -30,7 +30,7 @@ export default async function ({ page, shot }) {
     file('broken.wav', Buffer.from('this is not audio')),
   ]);
   // Load stems: each file listed under a cleaned name, and only the bad one refused.
-  await page.getByText('Not loaded: not a WAV file').waitFor();
+  await page.getByText('Not loaded: not a sound file the app can read').waitFor();
   await page.getByText('4 files, all start together, 0:07').waitFor();
   await page.getByRole('button', { name: /Vox float/ }).click();
   const about = page.getByRole('region', { name: 'Selected object' });

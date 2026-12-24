@@ -1,5 +1,6 @@
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
+import { asWav } from './import/decode.ts';
 import { fileSetup } from './setups.ts';
 import { copy } from './copy.ts';
 import { Player, STOPPED, type Transport } from './audio/player.ts';
@@ -991,8 +992,21 @@ async function importFiles(projectId: string, files: File[], on: (reply: ImportR
   // Ask the browser not to clear the songs when the phone runs low on space.
   void navigator.storage.persist?.();
   const { wasm } = await engineAssets();
-  const request: ImportRequest = { projectId, wasm, files: files.map((file) => ({ id: crypto.randomUUID(), file })) };
-  const byId = new Map(request.files.map((f) => [f.id, f.file]));
+  const request: ImportRequest = { projectId, wasm, files: [] };
+  const byId = new Map<string, File>();
+  for (const file of files) {
+    const id = crypto.randomUUID();
+    byId.set(id, file);
+    on({ type: 'progress', id, done: 0 }, id, file);
+  }
+  // One at a time: a decoded file is large.
+  for (const [id, file] of byId) {
+    try {
+      request.files.push({ id, file: await asWav(file) });
+    } catch (error) {
+      on({ type: 'failed', id, reason: (error as Error).message }, id, file);
+    }
+  }
   const worker = new Worker(new URL('./import/worker.ts', import.meta.url), { type: 'module' });
   try {
     await new Promise<void>((resolve, reject) => {
@@ -1002,7 +1016,6 @@ async function importFiles(projectId: string, files: File[], on: (reply: ImportR
         if (reply.type === 'finished') return resolve();
         on(reply, reply.id, byId.get(reply.id)!);
       };
-      for (const { id, file } of request.files) on({ type: 'progress', id, done: 0 }, id, file);
       worker.postMessage(request);
     });
   } finally {

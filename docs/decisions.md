@@ -731,3 +731,9 @@ right. A file for speakers is rendered straight to the song's setup, which is be
 larger mix down afterwards. Where a WAV channel mask cannot name the order (9.1.x, 22.2) the mask
 is left empty and the order is that of `app/src/setups.ts`. The ADM file's bed stays 7.1.4.
 Ambisonics is a way of saving the sound field, not a set of speakers, and belongs with the exports.
+
+## Files that can be imported
+WAV is read a slice at a time. FLAC, MP3 and AAC are decoded by the browser, at 48 kHz. Browsers
+do not decode Apple Lossless, so `app/src/import/alac.ts` does, after Apple's reference decoder
+(Apache 2.0), and is tested sample for sample against files ffmpeg encodes. The file picked is
+only read.
