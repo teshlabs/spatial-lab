@@ -106,7 +106,8 @@ Palmwine is a passive valve equaliser, its circuit solved as a wave digital filt
 the strike and the ring of drums. Owambe spreads a sound by pitch, each band either side of it. Keke adds three moving copies of
 a sound, each from its own place beside it. Festac is a tape machine, its magnetisation
 solved sample by sample. Go Slow is sixteen steps that play the song on, at half speed, winding
-down, backwards or ahead of itself, in time with its tempo.
+down, backwards or ahead of itself, in time with its tempo. Oriki corrects pitch towards the notes of
+the song's key and draws the phrase as sung and as heard.
 
 After one visit the app opens and works without a network, and Chrome can install it from its menu
 ("Add to Home screen" on Android). Songs are kept by the browser on the device.

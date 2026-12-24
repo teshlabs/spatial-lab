@@ -564,3 +564,22 @@ At 100% every step sounds whole. Lower, each one is cut off early, which gives t
 
 Each keeps eleven seconds of itself, 4 MB, so that a pattern which lags still has what it reads.
 The engine's memory went from 96 to 128 MB to hold that.
+
+## Oriki finds the pitch in the engine, reading ahead
+
+The sound is fed 53 ms early, as for other effects that make it late, so playback, export and
+freeze need nothing worked out beforehand. The roll runs the same code over the whole phrase. It
+draws the knobs as they are set and does not follow their automation.
+
+## Oriki's key is the song's
+
+Choosing a key on its face changes it for the song. A note switched off belongs to that sound.
+
+## Breath sets the level of what has no pitch
+
+At 100% breaths and consonants go through untouched; at nothing they are 24 dB down. The design's
+30% is kept for its first preset, which lowers them by about 17 dB.
+
+## Eight sounds can have Oriki
+
+Each unit takes its turn at finding the pitch, so that they do not all do it in the same block.

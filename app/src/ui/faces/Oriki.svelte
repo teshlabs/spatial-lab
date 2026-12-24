@@ -1,3 +1,8 @@
+<script module lang="ts">
+  // The last curve worked out, so that opening the face again shows it at once.
+  let last: { asked: string; curve: Float32Array } | null = null;
+</script>
+
 <script lang="ts">
   // Oriki's face: the phrase on a roll of the key's notes, as sung and as heard, a switch for
   // each note, the song's key, and the knobs.
@@ -32,10 +37,15 @@
       p: inSong(settings, app.project!).p,
     }),
   );
-  let curve = $state.raw<Float32Array | null>(null);
+  let curve = $state.raw<Float32Array | null>(last?.curve ?? null);
   let failed = $state('');
   $effect(() => {
-    const wanted = JSON.parse(asked) as Pick<TuneRequest, 'track' | 'frames' | 'p'>;
+    const request = asked;
+    if (last?.asked === request) {
+      curve = last.curve;
+      return;
+    }
+    const wanted = JSON.parse(request) as Pick<TuneRequest, 'track' | 'frames' | 'p'>;
     const projectId = app.project!.id;
     let worker: Worker | null = null;
     let dropped = false;
@@ -46,8 +56,11 @@
       worker = new Worker(new URL('../../tune/worker.ts', import.meta.url), { type: 'module' });
       worker.onerror = (e) => (failed = e.message);
       worker.onmessage = (event: MessageEvent<TuneReply>) => {
-        if (event.data.type === 'done') curve = event.data.curve;
-        else failed = event.data.reason;
+        if (event.data.type === 'done') {
+          curve = event.data.curve;
+          last = { asked: request, curve };
+          failed = '';
+        } else failed = event.data.reason;
         worker?.terminate();
       };
       worker.postMessage({ projectId, wasm, ...wanted } satisfies TuneRequest);
@@ -61,7 +74,7 @@
 
   // The roll shows eight seconds, those the song is in.
   const SPAN = 8 * 48000;
-  const LEFT = 76, WIDE = 806, TOP = 22, TALL = 200;
+  const LEFT = 76, WIDE = 806, TOP = 22, TALL = 186;
   const from = $derived(Math.floor(app.transport.frame / SPAN) * SPAN);
   const across = (frame: number) => LEFT + (WIDE * (frame - from)) / SPAN;
   const notes = $derived(keyNotes(app.project!.key));

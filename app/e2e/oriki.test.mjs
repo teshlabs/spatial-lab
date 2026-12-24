@@ -25,11 +25,13 @@ export default async function ({ page, shot }) {
   await screen(page, 'Rack');
   await pick(page, /Vocal/);
   await page.getByLabel('Add effect').selectOption('oriki');
-  await page.getByRole('button', { name: /^Oriki/ }).click();
+  await page.getByRole('button', { name: 'Open Oriki', exact: true }).click();
   const oriki = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'oriki').p;
   const line = page.locator('.roll path.line');
   const drawn = () => page.waitForFunction(() => (document.querySelector('.roll path.line')?.getAttribute('d') ?? '').length > 500);
   await drawn();
+  const redrawn = (was) =>
+    page.waitForFunction((was) => document.querySelector('.roll path.line')?.getAttribute('d') !== was, was);
 
   // With no key every note is a row; in D major only the key's are.
   await page.getByRole('combobox', { name: 'Key of the song' }).selectOption('D major');
@@ -40,20 +42,31 @@ export default async function ({ page, shot }) {
 
   // A note switched off is one the line no longer goes to.
   const before = await line.getAttribute('d');
-  await page.getByRole('button', { name: 'F#, on' }).click();
-  await page.getByRole('button', { name: 'F#, off' }).waitFor();
-  assert.equal((await oriki())[6 + 6], 1);
-  await page.waitForFunction((was) => document.querySelector('.roll path.line')?.getAttribute('d') !== was, before);
-  await page.getByRole('button', { name: 'F#, off' }).click();
+  await page.getByRole('button', { name: 'E, on' }).click();
+  await page.getByRole('button', { name: 'E, off' }).waitFor();
+  assert.equal((await oriki())[6 + 4], 1);
+  await redrawn(before);
+  const without = await line.getAttribute('d');
+  await page.getByRole('button', { name: 'E, off' }).click();
+  await redrawn(without);
 
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('Straight to the note');
   assert.deepEqual((await oriki()).slice(0, 3), [0, 0, 0]);
+  // Straight to the note draws level lines; the singer's own movement comes back with the other.
+  await redrawn(before);
+  const level = await line.getAttribute('d');
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('Honest singer');
-  await drawn();
+  await redrawn(level);
 
+  // A face covers the transport, so playing starts from the rack.
+  const back = page.getByRole('button', { name: 'Back to the rack' });
+  const face = page.getByRole('button', { name: 'Open Oriki', exact: true });
+  await back.click();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await face.click();
   await page.locator('.roll circle.now').waitFor();
   await shot('oriki');
+  await back.click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   assert.equal(await transport(page, 'stalls'), '0');
 }
