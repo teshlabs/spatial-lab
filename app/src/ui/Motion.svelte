@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { accent } from '../settings.svelte.ts';
   // The shapes sounds travel round: choose one, shape it, say what drives it and who goes along.
   // A finger can lead a sound round the path, or draw the path itself.
   import { onMount } from 'svelte';
@@ -58,7 +57,7 @@
     !movement ? ''
     : movement.driver === 'finger' ? 'Drag a sound round the path while the song plays'
     : movement.shape === 'drawn' ? 'Drag to draw the path'
-    : app.transport.playing ? '' : 'Press play to run it',
+    : app.transport.playing ? '' : 'Tap the lens to run it',
   );
 
   const spot = new Float64Array(3);
@@ -111,7 +110,7 @@
     for (const w of who) stroke(outline(movement, w, true), '#0009', 5);
     for (const w of who) {
       const points = outline(movement, w, false);
-      stroke(points, accent(), 3.5);
+      stroke(points, '#ffb000', 3.5);
       drawPath(g, points);
     }
   }
@@ -351,7 +350,7 @@
     grid-template-columns: 152px minmax(0, 1fr) 266px;
     grid-template-rows: 46px minmax(0, 1fr);
     height: 100%;
-    background: var(--bg);
+    background: #15110d;
   }
   header {
     grid-column: 1 / 4;
@@ -359,7 +358,8 @@
     align-items: center;
     gap: 8px;
     padding: 0 8px 0 12px;
-    background: #222428;
+    background: linear-gradient(#332d26, #221d18);
+    box-shadow: inset 0 1px 0 #4a4238, 0 2px 4px #0008;
   }
   h1 {
     margin: 0;
@@ -407,8 +407,8 @@
     min-height: 0;
     margin: 8px 0;
     overflow: hidden;
-    background: #08090a;
-    border-radius: 3px;
+    background: radial-gradient(ellipse at 50% 60%, #38230f, #0c0906 75%);
+    border-radius: 10px;
   }
   canvas {
     position: absolute;
@@ -455,8 +455,8 @@
     flex-direction: column;
     gap: 3px;
     padding: 5px 10px;
-    background: #0f1011;
-    border-radius: 3px;
+    background: #14100c;
+    border-radius: 9px;
   }
   .laps p {
     margin: 0;

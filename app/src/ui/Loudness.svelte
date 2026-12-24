@@ -26,7 +26,7 @@
     gap: 2px;
     width: 92px;
     padding: 0;
-    color: var(--muted);
+    color: #cfc2ad;
     background: none;
     border: 0;
     box-shadow: none;
@@ -46,7 +46,7 @@
     display: block;
     height: 5px;
     overflow: hidden;
-    background: #090a0b;
+    background: #0c0a08;
     border-radius: 1px;
   }
   i i {

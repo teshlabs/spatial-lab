@@ -294,7 +294,8 @@
     align-items: center;
     gap: 8px;
     padding: 4px 12px;
-    background: #25282c;
+    background: linear-gradient(#3a332a, #241f19);
+    box-shadow: 0 3px 6px #0009;
   }
   h1 {
     margin: 0;
@@ -319,8 +320,9 @@
     position: relative;
     min-height: 0;
     margin: 8px 12px;
-    background: repeating-linear-gradient(90deg, var(--line) 0 59px, #202327 59px 60px);
+    background: repeating-linear-gradient(90deg, #0b0906 0 59px, #2a241d 59px 60px);
     border-radius: 4px;
+    box-shadow: inset 0 2px 8px #000;
   }
   canvas,
   svg {
@@ -334,15 +336,15 @@
   }
   .fade {
     fill: none;
-    stroke: var(--amber);
+    stroke: #ffb000;
     stroke-width: 2.5;
   }
   .mark {
-    stroke: #737c89;
+    stroke: #8a8072;
     stroke-dasharray: 2 4;
   }
   .point {
-    fill: #eceef0;
+    fill: #fff3dd;
   }
   .handle {
     position: absolute;
@@ -359,8 +361,8 @@
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    background: var(--amber);
-    box-shadow: inset 0 0 0 3px #eceef0;
+    background: #ffb000;
+    box-shadow: inset 0 0 0 3px #fff3dd;
   }
   .start,
   .end {
@@ -368,7 +370,7 @@
     width: 16px;
     height: 44px;
     border-radius: 4px;
-    background: #e4d6bc;
+    background: linear-gradient(#fff3dd, #c9b99a);
   }
   .length {
     position: absolute;
@@ -392,8 +394,8 @@
     flex: 1;
     min-width: 0;
     padding: 4px 10px;
-    background: var(--bg);
-    border-radius: 3px;
+    background: #17130f;
+    border-radius: 6px;
   }
   .heading {
     display: flex;
@@ -426,12 +428,12 @@
     min-height: 0;
     height: 19px;
     padding: 0;
-    background: #2f3339;
+    background: #3b352d;
     box-shadow: none;
     border-radius: 3px;
   }
   .row button[aria-pressed='true'] {
-    background: var(--amber);
+    background: #ffb000;
   }
   .problem {
     position: absolute;
@@ -440,7 +442,7 @@
     top: 52px;
     margin: 0;
     padding: 8px 12px;
-    background: var(--bg);
-    border-radius: 3px;
+    background: #14110e;
+    border-radius: 6px;
   }
 </style>

@@ -83,7 +83,7 @@
     title="Directional reverb"
     number={sound ? index + 1 : 'R'}
     name={sound ? sound.name : `Space return ${to! + 1}`}
-    colour={sound ? sound.colour : '#8b929c'}
+    colour={sound ? sound.colour : '#c99a5e'}
     side={shown.side ?? 'A'}
     frozen={false}
     on={sound ? effect!.on : shown.on}
@@ -163,14 +163,14 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #181a1c;
+    color: #2a1a0a;
     font-weight: 700;
   }
   .where div {
     display: flex;
     gap: 2px;
     padding: 1px;
-    background: var(--panel);
+    background: #2c1a0b;
     border-radius: 7px;
   }
   .where button {
@@ -179,14 +179,14 @@
     min-width: 54px;
     padding: 0 3px;
     font-size: 13px;
-    color: #cfd2d6;
+    color: #ffe1a6;
     background: none;
     border: 0;
     box-shadow: none;
   }
   .where button[aria-pressed='true'] {
-    color: #181a1c;
-    background: #b6bac0;
+    color: #2a1a0a;
+    background: #e8c88e;
   }
   .where label {
     display: flex;
@@ -197,7 +197,7 @@
   .where input {
     width: 72px;
     height: 40px;
-    accent-color: #191b1e;
+    accent-color: #2c1a0b;
   }
   .where b {
     width: 46px;

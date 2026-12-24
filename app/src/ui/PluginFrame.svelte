@@ -42,7 +42,7 @@
 <section class="face" aria-label="{title} on {name}">
   <header>
     <button class="back" aria-label={way} onclick={onback}><Mark width={28} /></button>
-    <span class="number" style:--mark={colour}>{number}</span>
+    <span class="number" style:background={colour}>{number}</span>
     <span class="name">{name}</span>
     {#if presets}
       <h1 class="unseen">{title}</h1>
@@ -80,7 +80,7 @@
     z-index: 6;
     display: flex;
     flex-direction: column;
-    background: var(--panel);
+    background: var(--panel) url('../assets/baked/brushed.webp') center / cover;
   }
   header {
     display: flex;
@@ -89,7 +89,8 @@
     gap: 8px;
     height: 48px;
     padding: 0 12px;
-    background: var(--panel);
+    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
+    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
   }
   .back {
     width: 52px;
@@ -102,7 +103,7 @@
     width: 24px;
     height: 24px;
     font-weight: 700;
-    color: #0f1012;
+    color: #17100a;
     border-radius: 4px;
   }
   .name {
@@ -116,7 +117,7 @@
     flex: 1;
     font-size: 20px;
     text-align: center;
-    color: var(--amber);
+    color: #ffc46b;
   }
   header button {
     min-width: 56px;
@@ -146,17 +147,17 @@
     font-weight: 600;
     text-align: center;
     text-align-last: center;
-    color: var(--amber);
-    background: #0f1011;
+    color: #ffc46b;
+    background: #14100c;
     border: 1px solid #000;
-    border-radius: 3px;
+    border-radius: 7px;
     appearance: none;
   }
   .ab {
     opacity: 0.5;
   }
   .ab.lit {
-    color: var(--amber);
+    color: #ffc46b;
     opacity: 1;
   }
   .body {
@@ -179,11 +180,5 @@
   .body.bare {
     padding: 0;
     overflow: hidden;
-  }
-  .number {
-    color: var(--mark, var(--muted));
-    font-weight: 700;
-    background: color-mix(in srgb, var(--mark, transparent) 18%, transparent);
-    border-left: 3px solid var(--mark, var(--line));
   }
 </style>

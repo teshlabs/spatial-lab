@@ -270,7 +270,7 @@
     align-items: center;
     height: 100%;
     overflow: auto;
-    background: var(--bg);
+    background: #15120f url('../assets/baked/brushed.webp') center / cover;
   }
   .stage {
     position: relative;
@@ -284,7 +284,8 @@
     gap: 6px;
     height: 48px;
     padding: 0 10px 0 16px;
-    background: var(--panel);
+    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
+    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
   }
   h1 {
     margin: 0;
@@ -314,8 +315,9 @@
   .panel {
     position: absolute;
     box-sizing: border-box;
-    background: #090a0b;
-    border-radius: 3px;
+    background: #0d0a07;
+    border-radius: 9px;
+    box-shadow: inset 0 0 0 1px #2e2820, 0 2px 5px #000;
   }
   .panel h2 {
     position: absolute;
@@ -367,13 +369,13 @@
     stroke-width: 16;
   }
   .track {
-    stroke: #30343a;
+    stroke: #3a3630;
   }
   .level {
-    stroke: #e1e4e8;
+    stroke: #e8e6e1;
   }
   .lens {
-    fill: var(--amber);
+    fill: #ffb000;
     stroke: #ffc96b;
     stroke-width: 8;
   }
@@ -385,7 +387,7 @@
     text-align: center;
     font-size: 14px;
     font-weight: 700;
-    color: var(--amber);
+    color: #ffc46b;
   }
   .numbers {
     position: absolute;
@@ -402,7 +404,7 @@
   }
   .numbers b {
     font-size: 23px;
-    color: var(--amber);
+    color: #ffb000;
   }
   .numbers .plain {
     display: flex;
@@ -416,18 +418,18 @@
   }
   .ring {
     fill: none;
-    stroke: #2c2f34;
+    stroke: #3a3226;
   }
   .widest {
-    fill: #2ec4b633;
+    fill: #ffb00033;
   }
   .now {
-    fill: #2ec4b699;
+    fill: #ffb00099;
     stroke: #ffd580;
     stroke-width: 2;
   }
   .head {
-    fill: #e9ebee;
+    fill: #fbf1dc;
   }
   .map text,
   .tone text {
@@ -436,11 +438,11 @@
     text-anchor: middle;
   }
   .corridor {
-    fill: #e4e7ea22;
+    fill: #f3eadb22;
   }
   .mine {
     fill: none;
-    stroke: var(--amber);
+    stroke: #ffb000;
     stroke-width: 2.5;
     stroke-linejoin: round;
   }
@@ -483,8 +485,8 @@
     margin: 0;
     text-align: center;
     font-size: 13px;
-    color: var(--amber);
-    text-shadow: 0 0 3px #090a0b, 0 0 3px #090a0b, 0 0 3px #090a0b;
+    color: #ffc46b;
+    text-shadow: 0 0 3px #0d0a07, 0 0 3px #0d0a07, 0 0 3px #0d0a07;
     pointer-events: none;
   }
   .knobs {
@@ -531,8 +533,8 @@
     height: 46px;
     padding: 0;
     line-height: 16px;
-    color: #0f1012;
-    background: var(--amber);
+    color: #17110a;
+    background: #ffb000;
   }
   .file span {
     font-size: 12px;

@@ -81,14 +81,14 @@
           <li style:height="{view.row}px">
             {#if row.kind === 'sound'}
               {const s = $derived(sounds[row.index]!)}
-              <span class="number" style:--mark={s.colour}>{row.index + 1}</span>
+              <span class="number" style:background={s.colour}>{row.index + 1}</span>
               <button class="name" aria-pressed={row.index === app.selected} onclick={() => pick(row.index)}>
                 <b>{s.name}</b><small>{where(s)}</small>
               </button>
               {@render switches(s.name, s.mute, s.solo, (key) => edit((p) => (p.sounds[row.index]![key] = !s[key])))}
             {:else if row.kind === 'group'}
               {const group = $derived(project.groups.find((g) => g.id === row.id)!)}
-              <span class="number" style:--mark={sounds[row.members[0]!]!.colour}>G</span>
+              <span class="number" style:background={sounds[row.members[0]!]!.colour}>G</span>
               <button class="name" aria-expanded={row.open} onclick={() => toggleGroup(row.id)}>
                 <b>{group.name}</b><small>{row.members.length} objects, {row.open ? 'open' : 'folded'}</small>
               </button>
@@ -149,7 +149,8 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: var(--panel);
+    background: #1f1b16;
+    box-shadow: 3px 0 6px #0009;
   }
   .heading {
     display: flex;
@@ -160,7 +161,7 @@
     padding: 0 8px;
     font-size: 13px;
     color: var(--muted);
-    background: var(--bg);
+    background: #17130f;
   }
   .list {
     flex: 1;
@@ -176,10 +177,11 @@
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid #0d0b09;
+    box-shadow: inset 0 1px 0 #39322a;
   }
   li:has(.name[aria-pressed='true']) {
-    background: var(--raised);
+    background: linear-gradient(#4b3d2c, #382e22);
   }
   .number {
     align-self: stretch;
@@ -189,7 +191,7 @@
     justify-content: center;
     width: 24px;
     font-weight: 700;
-    color: #0f1012;
+    color: #17100a;
   }
   .number.lane {
     background: var(--amber);
@@ -269,15 +271,16 @@
     font-size: 13px;
     font-weight: 700;
     color: var(--text);
-    background: var(--raised);
+    background: linear-gradient(#463e34, #2c2620);
     border-radius: 4px;
+    box-shadow: inset 0 1px 0 #ffffff22, 0 1px 2px #000;
   }
   .mute[aria-pressed='true'] span {
-    color: #0f1011;
+    color: #1a0d06;
     background: #ff7a4f;
   }
   .solo[aria-pressed='true'] span {
-    color: #0f1011;
+    color: #1a0d06;
     background: var(--amber);
   }
   .mute[aria-pressed='true'],
@@ -296,7 +299,8 @@
     align-items: center;
     gap: 5px;
     padding: 0 8px;
-    background: var(--panel);
+    background: linear-gradient(#2c2620, #1a1612);
+    box-shadow: inset 0 1px 0 #4a4238;
   }
   .tools button {
     flex: none;
@@ -317,15 +321,5 @@
   .time {
     grid-column: 2;
     grid-row: 1;
-  }
-  .number {
-    color: var(--mark, var(--muted));
-    font-weight: 700;
-    background: color-mix(in srgb, var(--mark, transparent) 18%, transparent);
-    border-left: 3px solid var(--mark, var(--line));
-  }
-  .number.lane {
-    color: var(--text);
-    border-left-color: var(--amber);
   }
 </style>

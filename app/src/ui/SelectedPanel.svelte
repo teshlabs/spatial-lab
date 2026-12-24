@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { accent } from '../settings.svelte.ts';
   // The sounds around the listener as they are now, and the one in hand: where it is and what
   // is on it.
   import { isMoving, spotAt, whereAt } from '../steer.svelte.ts';
@@ -18,7 +17,7 @@
   const CEILING = 1.9;
   const modeName = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
   const COLOURS: Record<FxType, string> = {
-    eq: '#35675a', cut: '#3b4046', compressor: '#6b1a2a', saturator: '#8a4b1f', delay: '#8a929d', reverb: '#4a5a3a', contour: '#35675a', danfo: '#b3261a', lagoon: '#3c6655', harmattan: '#8a929d', giveway: '#c0261b', mainland: '#a5481a', suya: '#b4541d', palmwine: '#7a3a1c', gangan: '#606873', owambe: '#0f5a42', keke: '#2f7a2a', festac: '#8c3b1c', goslow: '#26292d', oriki: '#6b1a2a',
+    eq: '#35675a', cut: '#4a4137', compressor: '#6b1a2a', saturator: '#8a4b1f', delay: '#c99a5e', reverb: '#4a5a3a', contour: '#35675a', danfo: '#b3261a', lagoon: '#3c6655', harmattan: '#c99a5e', giveway: '#c0261b', mainland: '#a5481a', suya: '#b4541d', palmwine: '#7a3a1c', gangan: '#a9532a', owambe: '#0f5a42', keke: '#2f7a2a', festac: '#8c3b1c', goslow: '#2b2a28', oriki: '#6b1a2a',
   };
 
   let canvas = $state<HTMLCanvasElement>();
@@ -45,7 +44,7 @@
   }
 
   function room(g: CanvasRenderingContext2D) {
-    g.strokeStyle = accent();
+    g.strokeStyle = '#ffb000';
     g.lineWidth = 1;
     const w = ROOM;
     line(g, [[-w, FLOOR, w], [w, FLOOR, w], [w, CEILING, w], [-w, CEILING, w], [-w, FLOOR, w]], 0.5);
@@ -87,11 +86,11 @@
     const head = project(0, 0, 0);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = '700 11px "Plex Condensed"';
+    g.font = '700 11px "Barlow Condensed"';
     // The farthest first, so that the nearest are on top, with the listener among them.
     for (const d of [...dots, null].sort((a, b) => (b?.z ?? 0) - (a?.z ?? 0))) {
       if (!d) {
-        g.fillStyle = '#eceef0';
+        g.fillStyle = '#fff3dd';
         g.beginPath();
         g.arc(head[0], head[1], 6, 0, 2 * Math.PI);
         g.fill();
@@ -117,12 +116,12 @@
       g.arc(x, y, r, 0, 2 * Math.PI);
       g.fill();
       if (d.chosen) {
-        g.strokeStyle = '#eceef0';
+        g.strokeStyle = '#fff3dd';
         g.lineWidth = 1.5;
         g.stroke();
         g.lineWidth = 1;
       }
-      g.fillStyle = '#0f1012';
+      g.fillStyle = '#17100a';
       g.fillText(String(d.number), x, y + 0.5);
     }
   }
@@ -152,11 +151,11 @@
         <h2>{sound.name}</h2>
         <p>{isMoving(sound) ? 'Moving' : capital(where)}</p>
       </div>
-      <span class="mode" style:--mark={sound.colour}>{modeName[sound.mode]}</span>
+      <span class="mode" style:background={sound.colour}>{modeName[sound.mode]}</span>
     </div>
     <div class="effects">
       {#each sound.effects as effect (effect.type)}
-        <button class={{ off: !effect.on }} style:--mark={COLOURS[effect.type]} onclick={() => openFace(index, effect.type)}
+        <button class={{ off: !effect.on }} style:background={COLOURS[effect.type]} onclick={() => openFace(index, effect.type)}
           >{EFFECTS[effect.type].name}</button
         >
       {/each}
@@ -186,7 +185,7 @@
     min-height: 0;
     padding: 8px 8px 8px 14px;
     overflow-y: auto;
-    background: var(--bg);
+    background: linear-gradient(90deg, #0b0907, #2a251e 8px, #211d18);
   }
   .room {
     flex: none;
@@ -194,8 +193,9 @@
     justify-content: center;
     height: auto;
     padding: 0;
-    background: #08090a;
-    border-radius: 3px;
+    background: radial-gradient(circle at 50% 60%, #2c1c0d, #0c0906 75%);
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px #000, inset 0 4px 14px #000;
     overflow: hidden;
   }
   canvas {
@@ -227,7 +227,7 @@
     padding: 3px 7px;
     font-size: 13px;
     font-weight: 600;
-    color: var(--bg);
+    color: #1a1208;
     border-radius: 4px;
   }
   .effects {
@@ -244,12 +244,5 @@
   }
   .off {
     opacity: 0.5;
-  }
-  .mode,
-  button[style*='--mark'] {
-    color: var(--text);
-    background: var(--raised);
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--mark);
   }
 </style>

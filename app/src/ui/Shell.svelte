@@ -25,7 +25,7 @@
   import Transport from './Transport.svelte';
   import { undoTap } from './undo-tap.ts';
 
-  const names = { session: 'Arrange', stage: 'Stage', console: 'Mix', rack: 'Effects', ears: 'Ears', notes: 'Notes' };
+  const names = { session: 'Session', stage: 'Stage', console: 'Console', rack: 'Rack', ears: 'Ears', notes: 'Notes' };
 
   let timing = $state(false);
   let rendering = $state(false);
@@ -82,12 +82,10 @@
 <svelte:window onkeydown={keys} onclick={letGo} />
 
 {#if app.project}
-  {const desk = $derived(['motion', 'master', 'ears', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
+  {const desk = $derived(['console', 'motion', 'master', 'ears', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
   <div class={['shell', { desk, full: app.screen === 'stage' && app.stage.full }]} {@attach undoTap(undo)}>
-    <div class="rail">
-      {#if desk}
-        <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
-      {/if}
+    <div class="wood">
+      <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
       <nav aria-label="Screens">
         {#each SCREENS as screen}
           <button
@@ -122,12 +120,16 @@
           </button>
         {/each}
       </nav>
+      <button class="gear" aria-label="Settings" onclick={() => (choosing = true)}>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" />
+        </svg>
+      </button>
     </div>
 
     <!-- The console, Motion, Master, Ears, the notebook and the patch bay have their own bars, and the whole height. -->
     {#if !desk}
       <header class="bar">
-        <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
         <div class="title">
           <input
             aria-label="Song name"
@@ -136,16 +138,10 @@
           />
           <small>{count}{app.project.key ? `, ${app.project.key}` : ''}</small>
         </div>
-        <div class="play">
-          <Transport />
-          <button class="icon" aria-label="Loop" aria-pressed={app.project.loop.on} onclick={loop}>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 11V9a3 3 0 0 1 3-3h10M15 3l3 3-3 3M19 13v2a3 3 0 0 1-3 3H6M9 21l-3-3 3-3" /></svg>
-          </button>
-        </div>
         <div class="clock">
           <div class="seek">
             <span class="time">{clock(app.transport.frame)}</span>
-            <i style:width="{76 * Math.min(1, app.transport.frame / Math.max(1, length()))}px"></i>
+            <i style:width="{92 * Math.min(1, app.transport.frame / Math.max(1, length()))}px"></i>
             <input
               type="range"
               aria-label="Position"
@@ -166,16 +162,12 @@
             {/if}
           </button>
         </div>
-        <span class="gap"></span>
-        {#if settings.loudness}<div class="loudness"><Loudness /></div>{/if}
+        <div class="centre"><Transport /></div>
+        <button class="undo" aria-label="Undo" disabled={!app.undoable} onclick={undo}>Undo</button>
+        <button class="loop" aria-pressed={app.project.loop.on} onclick={loop}>Loop</button>
+        {#if settings.loudness}<Loudness />{/if}
         <Switch />
-        <button class="icon" aria-label="Undo" disabled={!app.undoable} onclick={undo}>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
-        </button>
         <button class="render" onclick={() => (rendering = true)}>Render</button>
-        <button class="icon" aria-label="Settings" onclick={() => (choosing = true)}>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-        </button>
       </header>
     {/if}
 
@@ -224,83 +216,81 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: 58px minmax(0, 1fr);
+    grid-template-columns: 56px minmax(0, 1fr);
     grid-template-rows: 48px minmax(0, 1fr);
     width: 100%;
     height: 100%;
-    background: var(--bg);
   }
-  .rail {
-    grid-area: 2 / 1;
-    z-index: 3;
-    min-height: 0;
-    overflow-y: auto;
-    background: var(--panel);
-    border-right: 1px solid var(--line);
+  .render {
+    flex: none;
+    padding: 0 10px;
+    font-weight: 600;
+    color: #14100a;
+    background: var(--amber);
+    border-color: var(--amber);
   }
-  .desk .rail {
+  .wood {
     grid-row: 1 / 3;
+    z-index: 3;
+    background: url('../assets/baked/wood.webp') 0 0 / 56px 100%;
+    box-shadow: 2px 0 6px #000;
   }
   .home {
     display: flex;
-    flex: none;
-    width: 50px;
+    width: 46px;
     height: 40px;
-    margin: 4px auto;
+    margin: 7px 5px 5px;
     padding: 0;
-    background: var(--brand-ground);
+    background: linear-gradient(#1f1b17, var(--brand-ground));
     border: 0;
+    border-radius: 7px;
+    box-shadow: inset 0 1px 0 #6b5a48, 0 1px 3px #000;
   }
   nav {
     display: flex;
     flex-direction: column;
-    height: 100%;
-  }
-  .desk nav {
-    height: calc(100% - 48px);
+    gap: 2px;
+    padding: 0 4px;
   }
   nav button {
-    flex: 1;
     flex-direction: column;
     gap: 2px;
-    min-height: 0;
+    height: 50px;
     padding: 0;
-    color: var(--muted);
+    color: #f3dfc4;
     font-size: 12px;
     background: none;
     border: 0;
-    border-left: 3px solid transparent;
-    border-radius: 0;
+    border-radius: 7px;
+    box-shadow: none;
   }
   nav button[aria-current='true'] {
-    color: var(--amber);
-    background: linear-gradient(90deg, color-mix(in srgb, var(--amber) 20%, transparent), transparent);
-    border-left-color: var(--amber);
+    color: #ffc46b;
+    background: #120e0b;
+    box-shadow: inset 0 2px 5px #000;
   }
   .bar {
-    grid-area: 1 / 1 / 2 / 3;
+    position: relative;
     z-index: 2;
     display: flex;
     align-items: center;
-    gap: 4px;
-    min-width: 0;
-    padding: 0 6px 0 3px;
-    background: linear-gradient(#1e242b, #14181d);
-    border-bottom: 1px solid var(--line);
+    gap: 8px;
+    padding: 0 10px;
+    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
+    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
   }
   .title {
     position: relative;
-    width: 108px;
-    margin-left: 4px;
+    width: 118px;
   }
   .bar .title input {
     width: 100%;
     height: 42px;
     padding: 0 0 13px;
-    font-size: 17px;
-    font-weight: 700;
+    font-size: 19px;
     background: none;
     border: 0;
+    box-shadow: none;
     text-overflow: ellipsis;
   }
   /* Over the foot of the name's touch area, which it lets through. */
@@ -309,39 +299,20 @@
     left: 0;
     bottom: 2px;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: 13px;
     line-height: 14px;
     color: var(--muted);
-    pointer-events: none;
-  }
-  .play {
-    display: flex;
-    gap: 2px;
-  }
-  .bar .icon {
-    flex: none;
-    width: 40px;
-    min-width: 0;
-    height: 40px;
-    padding: 0;
-  }
-  .icon svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
     pointer-events: none;
   }
   .clock {
     display: flex;
     box-sizing: border-box;
-    width: 158px;
-    height: 40px;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 3px;
+    width: 166px;
+    height: 42px;
+    color: #ffc46b;
+    background: #0f0b07;
+    border-radius: 6px;
+    box-shadow: inset 0 2px 4px #000;
   }
   .seek {
     position: relative;
@@ -354,15 +325,16 @@
     outline: 2px solid var(--amber);
   }
   .time {
-    font-size: 21px;
+    font-size: 23px;
     font-weight: 700;
   }
   .seek i {
     position: absolute;
     left: 8px;
-    bottom: 4px;
-    height: 2px;
+    bottom: 5px;
+    height: 3px;
     background: var(--amber);
+    border-radius: 2px;
   }
   /* The whole of the time is the way to seek. */
   .seek input {
@@ -378,41 +350,34 @@
     flex-direction: column;
     align-items: flex-end;
     justify-content: center;
-    width: 60px;
-    height: 38px;
+    width: 64px;
+    height: 42px;
     min-height: 0;
-    padding: 0 6px 0 0;
-    font-size: 12px;
+    padding: 0 8px 0 0;
+    font-size: 13px;
     line-height: 14px;
-    color: var(--muted);
+    color: #c9a05c;
     background: none;
     border: 0;
+    box-shadow: none;
   }
-  .gap {
-    flex: 1;
+  /* The transport hangs from the top at the middle of the screen. */
+  .centre {
+    position: absolute;
+    top: 0;
+    left: calc(50% - 89px - 28px);
   }
-  .loudness {
-    display: flex;
-    flex: 0 1 80px;
-    min-width: 0;
-    overflow: hidden;
-  }
-  .render {
-    flex: none;
-    height: 40px;
-    padding: 0 12px;
-    font-weight: 700;
-    color: #07110f;
-    background: var(--amber);
-    border-color: var(--amber);
-  }
-  main {
-    grid-area: 2 / 2;
-    min-width: 0;
-    min-height: 0;
+  .undo {
+    margin-left: auto;
+    width: 52px;
+    padding: 0;
   }
   .desk main {
     grid-row: 1 / 3;
+  }
+  main {
+    min-width: 0;
+    min-height: 0;
   }
   .warnings {
     position: absolute;
@@ -423,13 +388,51 @@
     /* Only the notices themselves take a touch. */
     pointer-events: none;
   }
+  .gear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 40px;
+    margin: 2px 4px;
+    padding: 0;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
   /* The Stage alone, edge to edge. */
-  .shell.full {
-    grid-template-columns: 0 minmax(0, 1fr);
-    grid-template-rows: 0 minmax(0, 1fr);
+  .full main {
+    grid-area: 1 / 1 / -1 / -1;
   }
   .full .bar,
-  .full .rail {
+  .full .wood {
     display: none;
+  }
+  /* Room in the bar for Render beside what was there. */
+  .bar {
+    gap: 5px;
+  }
+  .title {
+    width: 104px;
+  }
+  .clock {
+    width: 150px;
+  }
+  .centre {
+    left: calc(50% - 89px - 58px);
+  }
+  .undo,
+  .loop {
+    width: 46px;
+    min-width: 0;
+    padding: 0;
+  }
+  .bar :global(button[aria-label^='Loudness']) {
+    width: 72px;
+  }
+  .bar :global(button[aria-label^='Loudness'] span) {
+    gap: 3px;
+    font-size: 11px;
   }
 </style>

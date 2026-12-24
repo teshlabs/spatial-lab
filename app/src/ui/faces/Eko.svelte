@@ -117,8 +117,8 @@
     {/each}
 
     <svg class="map" viewBox="-164 -164 328 328" style:left="{CENTRE.x - 164}px" style:top="{CENTRE.y - 164}px" aria-hidden="true">
-      <circle r="163" fill="#9198a2" />
-      <circle r="156" fill="#121315" />
+      <circle r="163" fill="#c9a06a" />
+      <circle r="156" fill="#1c0b0c" />
       {#each [NEAR, (NEAR + FAR) / 2, FAR] as r}<circle {r} class="ring" />{/each}
       <path d={path} class="path" />
       {#each echoes as echo (echo.times)}
@@ -127,8 +127,8 @@
         <text x={echo.x} y={echo.y + 4}>{echo.times}</text>
       {/each}
       <circle cx={source.x} cy={source.y} r="5" fill={sound.colour} />
-      <circle r="25" fill="#edeeef" />
-      <path d="M-7 -23 L0 -33 L7 -23Z" fill="#edeeef" />
+      <circle r="25" fill="#fff3dd" />
+      <path d="M-7 -23 L0 -33 L7 -23Z" fill="#fff3dd" />
       <text class="you" y="5">You</text>
     </svg>
     <div class="handles">
@@ -199,8 +199,8 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #e3e5e7;
-    background: var(--panel);
+    color: #fbe6cf;
+    background: #6e2130 url('../../assets/baked/eko.webp') center / cover;
   }
   .stage {
     position: relative;
@@ -208,17 +208,18 @@
     width: 915px;
     height: 364px;
     --knob-image: url('../../assets/baked/knob-cream.webp');
-    --knob-tick: #e3e5e7;
-    --knob-value: #e3e5e7;
-    --mark: #e3e5e7;
+    --knob-pointer: #2a0b0e;
+    --knob-tick: #fbe6cf;
+    --knob-value: #fbe6cf;
+    --mark: #fbe6cf;
   }
   h2 {
     position: absolute;
     top: 6px;
     left: 44px;
     margin: 0;
-    font: 700 28px/56px 'Plex Condensed', sans-serif;
-    color: #e7e8ea;
+    font: 46px/56px 'Yeseva One', serif;
+    color: #ffe9d2;
   }
   .kind {
     position: absolute;
@@ -244,7 +245,7 @@
   }
   .ring {
     fill: none;
-    stroke: #4b5058;
+    stroke: #6d4636;
     stroke-width: 1;
   }
   .path {
@@ -261,7 +262,7 @@
     fill: #ffb000;
   }
   .map text {
-    fill: #141618;
+    fill: #241008;
     font-size: 13px;
     font-weight: 700;
     text-anchor: middle;
@@ -283,7 +284,7 @@
     touch-action: none;
   }
   .handle:focus-visible {
-    outline: 2px solid #edeeef;
+    outline: 2px solid #fff3dd;
   }
   .time {
     position: absolute;
@@ -317,6 +318,6 @@
     margin: 0;
     font-size: 12px;
     line-height: 14px;
-    color: #b7bcc2;
+    color: #ffd27a;
   }
 </style>

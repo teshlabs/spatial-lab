@@ -32,6 +32,9 @@ Stage shows the sounds round your head, in a room seen from behind you or in a p
 a sound to place it, set its height, choose Dry, Near, Room or Far, set a width, and record its
 movement while the song plays. The ring round a sound is its level, and the shape on the floor shows
 where the energy is coming from. You can also listen through virtual 5.1, 7.1 or 7.1.4 speakers.
+Drag empty space to turn the room. Pinch, the + and − buttons or a mouse wheel zoom in, up to eight
+times. Centre puts the chosen sound straight ahead, and a tap on its angle, height or distance types
+it. Full screen gives the Stage the whole window.
 
 Console is a desk: a strip for each sound, group and return, swiped along sideways, with its effects,
 position, headphone mode, fader, meter, mute and solo. Tap a name to rename it or put it in a group,

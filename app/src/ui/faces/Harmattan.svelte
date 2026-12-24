@@ -168,17 +168,17 @@
     {/each}
 
     <svg class="compass" viewBox="-143 -143 286 286" style:left="{CENTRE.x - 143}px" style:top="{CENTRE.y - 143}px" aria-hidden="true">
-      <circle r="142" fill="#d7ae84" />
+      <circle r="142" fill="#7a5228" />
       <circle r="136" fill="url(#harmattan-bowl)" />
       <defs>
         <radialGradient id="harmattan-bowl" cx=".5" cy=".42" r=".6">
-          <stop offset="0" stop-color="#d8ac83" />
-          <stop offset="1" stop-color="#e2a479" />
+          <stop offset="0" stop-color="#5a3a1c" />
+          <stop offset="1" stop-color="#1c0f06" />
         </radialGradient>
       </defs>
       {#each [46, 92, 132] as r}<circle {r} class="ring" />{/each}
       {#if !room}{#each [1, 0.66, 0.33] as share}<path d={contour(share)} class="contour" />{/each}{/if}
-      <path d="M0 -15 C7 -5 9 -1 9 3 A9 9 0 0 1 -9 3 C-9 -1 -7 -5 0 -15Z" fill="#2d3035" />
+      <path d="M0 -15 C7 -5 9 -1 9 3 A9 9 0 0 1 -9 3 C-9 -1 -7 -5 0 -15Z" fill="#fbf1dc" />
       {#if room}
         <text y="-46">{room.name.length > 24 ? `${room.name.slice(0, 23)}…` : room.name}</text>
         <text y="44">{(room.frames / 48000).toFixed(1)} s, {HEARD[room.channels]}</text>
@@ -275,8 +275,8 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #e0ad7b;
-    background: var(--panel);
+    color: #2a1a0a;
+    background: #cfa468 url('../../assets/baked/harmattan.webp') center / cover;
   }
   .stage {
     position: relative;
@@ -285,15 +285,16 @@
     width: 915px;
     height: 364px;
     --knob-image: url('../../assets/baked/knob-brown.webp');
-    --knob-tick: #e0ad7b;
-    --knob-value: #e0ad7b;
+    --knob-pointer: #ffdf9e;
+    --knob-tick: #2a1a0a;
+    --knob-value: #2a1a0a;
   }
   h2 {
     position: absolute;
     top: 6px;
     left: 24px;
     margin: 0;
-    font: 700 24px/46px 'Plex Condensed', sans-serif;
+    font: 40px/46px 'Yeseva One', serif;
   }
   .plate {
     position: absolute;
@@ -314,14 +315,14 @@
     min-height: 40px;
     padding: 0;
     font-weight: 700;
-    color: #e0ad7b;
+    color: #2a1a0a;
     background: #f6ddae99;
     border: 0;
     box-shadow: none;
   }
   .types button[aria-pressed='true'] {
-    color: #3f444a;
-    background: #dea97c;
+    color: #ffe1a6;
+    background: #2c1a0b;
   }
   .compass {
     position: absolute;
@@ -335,16 +336,16 @@
   }
   .contour {
     fill: #ffb24a30;
-    stroke: #4a4f56;
+    stroke: #ffd58a;
     stroke-width: 1.2;
   }
   .compass text {
-    fill: #2d3035;
+    fill: #fbf1dc;
     font-size: 15px;
     font-weight: 700;
     text-anchor: middle;
     paint-order: stroke;
-    stroke: #e2a479;
+    stroke: #1c0f06;
     stroke-width: 3;
   }
   .handles {
@@ -359,7 +360,7 @@
     min-width: 0;
     min-height: 0;
     padding: 0;
-    background: radial-gradient(circle, #ffb547 0 9px, #2d3035 9px 11px, transparent 11.5px);
+    background: radial-gradient(circle, #ffb547 0 9px, #fbf1dc 9px 11px, transparent 11.5px);
     border: 0;
     border-radius: 50%;
     box-shadow: none;
@@ -380,8 +381,8 @@
     position: absolute;
     width: 261px;
     height: 146px;
-    color: #2d3035;
-    background: #e1a57a;
+    color: #fbf1dc;
+    background: #1f1107;
     border-radius: 8px;
   }
   .pitch p {
@@ -407,11 +408,11 @@
   }
   .line {
     fill: none;
-    stroke: #4a4f56;
+    stroke: #ffd58a;
     stroke-width: 2.5;
   }
   .pitch text {
-    fill: #444950;
+    fill: #e8d5b0;
     font-size: 12px;
     text-anchor: middle;
   }
@@ -423,7 +424,7 @@
     height: 40px;
     min-height: 40px;
     font-weight: 700;
-    color: #e0ad7b;
+    color: #2a1a0a;
     background: #f6ddae99;
     border: 0;
   }
@@ -442,7 +443,7 @@
     min-height: 40px;
     padding: 0;
     font-weight: 700;
-    color: #e0ad7b;
+    color: #2a1a0a;
     background: #f6ddae99;
     border: 0;
   }
@@ -453,7 +454,7 @@
     opacity: 0;
   }
   .hold[aria-pressed='true'] {
-    color: #3f444a;
-    background: #dea97c;
+    color: #ffe1a6;
+    background: #2c1a0b;
   }
 </style>

@@ -32,8 +32,9 @@
 
 <style>
   .primary {
-    color: #07110f;
-    background: linear-gradient(color-mix(in srgb, var(--amber), #fff 18%), var(--amber));
+    color: #1a1208;
+    background: linear-gradient(#ffcf6e, #e8950f);
+    box-shadow: inset 0 1px 0 #ffe3a8, 0 1px 3px #000a;
   }
   .off {
     opacity: 0.5;

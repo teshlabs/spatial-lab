@@ -45,30 +45,30 @@
           <stop offset="1" stop-color="#d9541a" stop-opacity="0" />
         </radialGradient>
         <linearGradient id="meat" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#656d77" />
-          <stop offset="1" stop-color="#313439" />
+          <stop offset="0" stop-color="#b0602c" />
+          <stop offset="1" stop-color="#5a2a10" />
         </linearGradient>
       </defs>
-      <rect width="596" height="220" fill="#070809" />
+      <rect width="596" height="220" fill="#0b0705" />
       {#each ROWS as row, r}
         <g opacity={0.12 + 0.88 * (read(row.k) / 36)}>
           {#each PIECES[r]! as piece}<ellipse cx={piece.x + piece.w / 2} cy={row.y + 22} rx="40" ry="22" fill="url(#coal)" />{/each}
         </g>
-        <path d="M11 {row.y} H585" stroke="#b5bac0" stroke-width="3.5" />
+        <path d="M11 {row.y} H585" stroke="#d9c49c" stroke-width="3.5" />
         {#each PIECES[r]! as piece}
           <rect x={piece.x} y={row.y - piece.h / 2} width={piece.w} height={piece.h} rx="11" fill="url(#meat)" />
           <path d="M{piece.x + 8} {row.y - piece.h / 2 + 8} q{piece.w / 2 - 8} -6 {piece.w - 16} 0" fill="none" stroke="#e39a55" stroke-width="3" stroke-linecap="round" />
         {/each}
         <text x="11" y={row.y - 12}>{row.name}</text>
       {/each}
-      {#each { length: 14 } as _, i}<path d="M{36 + 40 * i} 0 V220" stroke="#5a616a" stroke-width="3" opacity="0.5" />{/each}
+      {#each { length: 14 } as _, i}<path d="M{36 + 40 * i} 0 V220" stroke="#6a625a" stroke-width="3" opacity="0.5" />{/each}
     </svg>
 
     <p class="title">Multiband saturator</p>
     <div class="plate"><Plate model="TL-06" /></div>
 
     <svg class="curve" viewBox="0 0 240 124" role="img" aria-label="The {names[curve]!.label} curve">
-      <path d="M120 0 V124 M0 60 H240" stroke="#3d4147" />
+      <path d="M120 0 V124 M0 60 H240" stroke="#4a433a" />
       <path d={path} fill="none" stroke="#ff9a3c" stroke-width="3" />
       <text x="8" y="116">in</text>
       <text x="232" y="116" text-anchor="end">out</text>
@@ -99,8 +99,8 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #e5e7e9;
-    background: var(--panel);
+    color: #f3eadb;
+    background: #24201d url('../../assets/baked/charcoal.webp') center / cover;
   }
   .stage {
     position: relative;
@@ -108,13 +108,15 @@
     width: 915px;
     height: 364px;
     --knob-image: url('../../assets/baked/knob.webp');
-    --knob-tick: #d3d5d9;
-    --knob-value: #e5e7e9;
-    --muted: #e5e7e9;
+    --knob-pointer: #ffb000;
+    --knob-tick: #e8dcc4;
+    --knob-value: #f3eadb;
+    --muted: #f3eadb;
     --mark: #ffb000;
   }
   .hot {
     --knob-image: url('../../assets/baked/knob-orange.webp');
+    --knob-pointer: #fff3dd;
   }
   .grill {
     position: absolute;
@@ -122,11 +124,11 @@
     top: 14px;
     width: 596px;
     height: 220px;
-    border: 1px solid #5a616a;
+    border: 1px solid #6a625a;
     border-radius: 10px;
   }
   .grill text {
-    fill: #dfe1e4;
+    fill: #ffe9c4;
     font-size: 15px;
     font-weight: 700;
   }
@@ -139,7 +141,7 @@
     font-size: 18px;
     font-weight: 700;
     line-height: 20px;
-    color: #e5e7e9;
+    color: #f3eadb;
   }
   .plate {
     position: absolute;
@@ -152,11 +154,11 @@
     top: 80px;
     width: 240px;
     height: 124px;
-    background: #070809;
+    background: #0b0705;
     border-radius: 8px;
   }
   .curve text {
-    fill: #b4b9bf;
+    fill: #cbbfa8;
     font-size: 13px;
   }
   .curves {
@@ -172,13 +174,13 @@
     height: 36px;
     padding: 0;
     font-weight: 700;
-    color: #e5e7e9;
-    background: #1f2225;
+    color: #f3eadb;
+    background: #26221e;
     border: 0;
     border-radius: 6px;
   }
   .curves button[aria-pressed='true'] {
-    color: #141618;
+    color: #1c1710;
     background: #ffb000;
   }
 </style>

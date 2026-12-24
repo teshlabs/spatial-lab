@@ -2,7 +2,7 @@
 import type { Placed } from './labels.ts';
 import { ballRadius, DOME, onDome, project, ROOM, roomUnit, type Lens, type Vec } from './room.ts';
 
-const FONT = "'Plex Condensed', sans-serif";
+const FONT = "'Barlow Condensed', sans-serif";
 
 export interface Ball {
   index: number;
@@ -27,18 +27,6 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
     g.moveTo(from.x, from.y);
     g.lineTo(to.x, to.y);
   };
-  const under = project(lens, [0, 0, floor]);
-  const lamp = g.createRadialGradient(under.x, under.y, 0, under.x, under.y, width * 0.55);
-  lamp.addColorStop(0, '#2ec4b62e');
-  lamp.addColorStop(1, '#2ec4b600');
-  g.fillStyle = lamp;
-  g.beginPath();
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * 2 * Math.PI;
-    const corner = project(lens, [DOME * Math.cos(a), DOME * Math.sin(a), floor]);
-    g.lineTo(corner.x, corner.y);
-  }
-  g.fill();
   const path = (points: Vec[]) => points.forEach((p, i) => {
     const at = project(lens, p);
     if (i) g.lineTo(at.x, at.y);
@@ -49,7 +37,7 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
 
   // The floor, crossed every 45 degrees.
   g.lineWidth = 1;
-  g.strokeStyle = '#8793a02e';
+  g.strokeStyle = '#f0a2432e';
   g.beginPath();
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * 2 * Math.PI;
@@ -61,14 +49,14 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
   path(around(Math.PI / 3));
   g.stroke();
   // Ear level, all the way round.
-  g.strokeStyle = '#8793a077';
+  g.strokeStyle = '#f0a24388';
   g.beginPath();
   path(around(0));
   g.stroke();
-  g.fillStyle = '#8793a0';
+  g.fillStyle = '#d9c199';
   g.font = `14px ${FONT}`;
   g.textAlign = 'left';
-  g.strokeStyle = '#8793a048';
+  g.strokeStyle = '#f0a24370';
   for (let m = ringStep(view); m <= view; m += ringStep(view)) {
     const r = m * roomUnit(view);
     g.beginPath();
@@ -83,11 +71,9 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
 }
 
 /** The room from above: rings, and your head in the middle with its nose to the front. */
-export function drawPlan(g: CanvasRenderingContext2D, width: number, height: number, view: number): void {
-  const [cx, cy] = [width / 2, height / 2];
-  const full = planReach(width, height);
-  g.strokeStyle = '#515861';
-  g.fillStyle = '#8793a0';
+export function drawPlan(g: CanvasRenderingContext2D, [cx, cy]: [number, number], full: number, view: number): void {
+  g.strokeStyle = '#8a6128';
+  g.fillStyle = '#d9c199';
   g.font = `14px ${FONT}`;
   g.textAlign = 'center';
   for (let m = ringStep(view); m <= view; m += ringStep(view)) {
@@ -98,7 +84,7 @@ export function drawPlan(g: CanvasRenderingContext2D, width: number, height: num
   }
   g.fillText('front', cx, cy - full + 14);
   g.fillText('behind', cx, cy + full - 6);
-  g.fillStyle = '#eceef0';
+  g.fillStyle = '#fff3dd';
   g.beginPath();
   g.arc(cx, cy, 10, 0, 2 * Math.PI);
   g.moveTo(cx - 5, cy - 8);
@@ -133,12 +119,12 @@ export function drawHead(g: CanvasRenderingContext2D, lens: Lens): void {
   const head = project(lens, [0, 0, 0]);
   const under = project(lens, [0, 0, ROOM.floor]);
   const r = ballRadius(lens, head.depth) * 0.95;
-  drawDrop(g, head.x, head.y, [under.x, under.y], r, '#eceef0');
+  drawDrop(g, head.x, head.y, [under.x, under.y], r, '#fff3dd');
   g.fillStyle = '#b9b0a0';
   g.beginPath();
   g.arc(head.x, head.y - r - 2, r * 0.35, 0, 2 * Math.PI);
   g.fill();
-  g.fillStyle = '#eceef0';
+  g.fillStyle = '#fff3dd';
   g.strokeStyle = '#0008';
   g.lineWidth = 3;
   g.beginPath();
@@ -156,8 +142,8 @@ export function drawHeat(g: CanvasRenderingContext2D, points: readonly [number, 
     const [bx, by] = points[(i + 1) % count]!;
     return [(ax + bx) / 2, (ay + by) / 2];
   };
-  g.fillStyle = '#2ec4b61c';
-  g.strokeStyle = '#2ec4b655';
+  g.fillStyle = '#ffb00024';
+  g.strokeStyle = '#ffb00073';
   g.lineWidth = 1;
   g.beginPath();
   g.moveTo(...middle(count - 1));
@@ -168,7 +154,7 @@ export function drawHeat(g: CanvasRenderingContext2D, points: readonly [number, 
 
 /** A recorded movement, dotted. */
 export function drawPath(g: CanvasRenderingContext2D, points: readonly (readonly [number, number])[]): void {
-  g.strokeStyle = '#eceef0';
+  g.strokeStyle = '#fff3dd';
   g.setLineDash([1, 7]);
   g.lineWidth = 2.5;
   g.lineCap = 'round';
@@ -194,47 +180,36 @@ export function drawBall(g: CanvasRenderingContext2D, b: Ball, look: Look): void
   g.globalAlpha = look.mute ? 0.4 : 1;
   if (b.floor) drawDrop(g, b.x, b.y, b.floor, b.radius, look.colour);
   if (look.chosen) {
-    g.fillStyle = '#eceef026';
+    g.fillStyle = '#fff3dd26';
     g.beginPath();
     g.arc(b.x, b.y, b.radius + 12, 0, 2 * Math.PI);
     g.fill();
   }
-  const r = b.radius * 0.72;
+  g.lineWidth = 4;
+  g.strokeStyle = '#0009';
+  g.beginPath();
+  g.arc(b.x, b.y, b.radius + 4, 0, 2 * Math.PI);
+  g.stroke();
   if (look.level > 0) {
-    const glow = g.createRadialGradient(b.x, b.y, r * 0.6, b.x, b.y, r * (1.6 + 1.4 * look.level));
-    glow.addColorStop(0, `${look.colour}88`);
-    glow.addColorStop(1, `${look.colour}00`);
-    g.fillStyle = glow;
+    g.strokeStyle = '#fff3dd';
     g.beginPath();
-    g.arc(b.x, b.y, r * 3, 0, 2 * Math.PI);
-    g.fill();
-    g.lineWidth = 2;
-    g.strokeStyle = '#eceef0';
-    g.beginPath();
-    g.arc(b.x, b.y, r + 4, -Math.PI / 2, -Math.PI / 2 + look.level * 2 * Math.PI);
+    g.arc(b.x, b.y, b.radius + 4, -Math.PI / 2, -Math.PI / 2 + look.level * 2 * Math.PI);
     g.stroke();
   }
   g.beginPath();
-  g.arc(b.x, b.y, r, 0, 2 * Math.PI);
-  if (look.dry) g.fillStyle = '#141a20';
-  else {
-    const lit = g.createRadialGradient(b.x - r * 0.4, b.y - r * 0.45, r * 0.1, b.x, b.y, r);
-    lit.addColorStop(0, '#ffffff');
-    lit.addColorStop(0.35, look.colour);
-    lit.addColorStop(1, `${look.colour}99`);
-    g.fillStyle = lit;
-  }
+  g.arc(b.x, b.y, b.radius, 0, 2 * Math.PI);
+  g.fillStyle = look.dry ? '#211d18' : look.colour;
   g.fill();
-  g.strokeStyle = look.chosen ? '#ffffff' : look.colour;
-  g.lineWidth = look.chosen ? 3 : 1.5;
-  if (look.dry) g.setLineDash([3, 3]);
-  g.stroke();
-  g.setLineDash([]);
+  if (look.dry || look.chosen) {
+    g.strokeStyle = look.dry ? look.colour : '#fff3dd';
+    g.lineWidth = look.dry ? 2 : 2.5;
+    g.stroke();
+  }
   g.lineWidth = 1;
-  g.fillStyle = look.dry ? '#e4e9ee' : '#0b0e11';
-  g.font = `700 12px ${FONT}`;
+  g.fillStyle = look.dry ? look.colour : '#17100a';
+  g.font = `700 15px ${FONT}`;
   g.textAlign = 'center';
-  g.fillText(`${b.index + 1}`, b.x, b.y + 4);
+  g.fillText(`${b.index + 1}`, b.x, b.y + 5.5);
   g.globalAlpha = 1;
 }
 
@@ -249,7 +224,7 @@ export function drawLabel(g: CanvasRenderingContext2D, b: Ball, text: string, wi
   const left = Math.min(width - across, Math.max(0, b.x - across / 2));
   const top = dragged ? (b.y > 90 ? b.y - 78 : b.y + 46) : b.y - b.radius - 36;
   if (dragged) {
-    g.fillStyle = '#282b30';
+    g.fillStyle = '#322d26';
     g.fillRect(left, top, across, 26);
   }
   else {
@@ -259,7 +234,7 @@ export function drawLabel(g: CanvasRenderingContext2D, b: Ball, text: string, wi
     g.strokeText(text, left + across / 2, top + 18);
     g.lineWidth = 1;
   }
-  g.fillStyle = '#eceef0';
+  g.fillStyle = '#fff3dd';
   g.fillText(text, left + across / 2, top + 18);
 }
 

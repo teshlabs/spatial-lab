@@ -54,26 +54,26 @@
 <div class="paint">
   <div class="stage">
     <svg class="deck" viewBox="0 0 500 364" aria-hidden="true">
-      <path d="M92 228L197 268M435 228L332 268" stroke="#c9ccd1" stroke-width="5" fill="none" />
+      <path d="M92 228L197 268M435 228L332 268" stroke="#3a2216" stroke-width="5" fill="none" />
       {#each [{ x: 146, wound: 84 }, { x: 382, wound: 60 }] as reel}
-        <circle cx={reel.x + 4} cy="152" r="96" fill="#ecedef" fill-opacity="0.3" />
-        <circle cx={reel.x} cy="146" r="96" fill="#35393f" />
-        <circle cx={reel.x} cy="146" r="88" fill="#878e99" />
-        <circle cx={reel.x} cy="146" r={reel.wound} fill="#c9ccd1" />
+        <circle cx={reel.x + 4} cy="152" r="96" fill="#000" fill-opacity="0.3" />
+        <circle cx={reel.x} cy="146" r="96" fill="#e8e3d8" />
+        <circle cx={reel.x} cy="146" r="88" fill="#7d776c" />
+        <circle cx={reel.x} cy="146" r={reel.wound} fill="#3a2216" />
         {#each [1, 2, 3, 4, 5] as ring}
-          <circle cx={reel.x} cy="146" r={reel.wound - 6 * ring} fill="none" stroke="#1e2124" stroke-opacity="0.07" />
+          <circle cx={reel.x} cy="146" r={reel.wound - 6 * ring} fill="none" stroke="#fff" stroke-opacity="0.07" />
         {/each}
         <g transform="rotate({turned.toFixed(1)} {reel.x} 146)">
           {#each [15, 135, 255] as spoke}
-            <path d="M{reel.x} 146V56" transform="rotate({spoke} {reel.x} 146)" stroke="#35393f" stroke-width="20" />
+            <path d="M{reel.x} 146V56" transform="rotate({spoke} {reel.x} 146)" stroke="#e8e3d8" stroke-width="20" />
           {/each}
-          <circle cx={reel.x} cy="146" r="32" fill="#35393f" />
+          <circle cx={reel.x} cy="146" r="32" fill="#e8e3d8" />
         </g>
-        <circle cx={reel.x} cy="146" r="15" fill="#cdd1d5" />
-        <circle cx={reel.x} cy="146" r="6" fill="#5f656f" />
+        <circle cx={reel.x} cy="146" r="15" fill="#2a241c" />
+        <circle cx={reel.x} cy="146" r="6" fill="#b3ab9d" />
       {/each}
-      <rect x="196" y="248" width="135" height="42" rx="5" fill="#d7dadd" />
-      {#each [212, 250, 288] as x}<rect {x} y="256" width="28" height="26" rx="2" fill="#4e545c" />{/each}
+      <rect x="196" y="248" width="135" height="42" rx="5" fill="#1c1813" />
+      {#each [212, 250, 288] as x}<rect {x} y="256" width="28" height="26" rx="2" fill="#c9c2b4" />{/each}
     </svg>
 
     <p class="badge" aria-hidden="true">Festac<span>two-track tape</span></p>
@@ -107,6 +107,9 @@
       <p class="under" aria-hidden="true" style:left="{row.x}px" style:width="{row.k === SPEED ? 194 : 164}px">{row.name}</p>
     {/each}
 
+    {#each [[16, 16, -68], [897, 48, -28], [18, 351, -5], [897, 351, 50]] as [x, y, slot]}
+      <i class="screw" style:left="{x! - 7}px" style:top="{y! - 7}px" style:rotate="{slot}deg" aria-hidden="true"></i>
+    {/each}
   </div>
 </div>
 
@@ -119,8 +122,8 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #d5d8db;
-    background: var(--panel);
+    color: #241a10;
+    background: #b3ab9d url('../../assets/baked/metal.webp') center / cover;
   }
   /* Three stripes across the head of the machine. */
   .paint::before {
@@ -136,10 +139,11 @@
     flex: none;
     width: 915px;
     height: 364px;
-    --knob-tick: #d5d8db;
-    --knob-value: #d5d8db;
-    --muted: #d5d8db;
-    --mark: #d5d8db;
+    --knob-pointer: #ffb040;
+    --knob-tick: #241a10;
+    --knob-value: #241a10;
+    --muted: #241a10;
+    --mark: #241a10;
   }
   .deck {
     position: absolute;
@@ -155,15 +159,14 @@
     width: 200px;
     margin: 0;
     text-align: center;
-    font-family: 'Plex Condensed', sans-serif;
-    font-weight: 700;
+    font-family: 'Yeseva One', serif;
     font-size: 34px;
     line-height: 38px;
-    color: #d3d5d9;
+    color: #2a1d10;
   }
   .badge span {
     display: block;
-    font-family: 'Plex Condensed', sans-serif;
+    font-family: 'Barlow Condensed', sans-serif;
     font-size: 14px;
     font-weight: 600;
     line-height: 16px;
@@ -179,7 +182,7 @@
     width: 176px;
     height: 104px;
     border-radius: 6px;
-    background: #d7dadd;
+    background: #1c1813;
   }
   .meter svg {
     position: absolute;
@@ -187,16 +190,16 @@
     top: 6px;
     width: 164px;
     height: 78px;
-    background: #3f4349;
+    background: #ffe4a8;
     border-radius: 2px;
     overflow: hidden;
   }
   .meter path {
-    stroke: #d7dadd;
+    stroke: #1c1813;
     stroke-width: 2;
   }
   .meter text {
-    fill: #d7dadd;
+    fill: #1c1813;
     font-size: 13px;
     font-weight: 700;
     text-anchor: middle;
@@ -217,7 +220,7 @@
     text-align: center;
     font-size: 13px;
     font-weight: 600;
-    color: #3f4349;
+    color: #ffe4a8;
   }
   .keys {
     position: absolute;
@@ -231,8 +234,8 @@
     padding: 0;
     border: 0;
     border-radius: 5px;
-    color: #393d43;
-    background: #d4d7da;
+    color: #f4e6c2;
+    background: #221c15;
     font-size: 15px;
     font-weight: 700;
   }
@@ -246,5 +249,13 @@
     text-align: center;
     font-size: 14px;
     font-weight: 700;
+  }
+  .screw {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: linear-gradient(#1a1612, #1a1612) center / 11px 2px no-repeat, #8b8175;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 1px 0 rgb(0 0 0 / 0.45);
   }
 </style>

@@ -149,9 +149,12 @@ export default async function ({ page, size, shot }) {
   // Full screen has the whole window and its own transport, and turning leaves the sounds be.
   const before = JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.distance]));
   await page.getByRole('button', { name: 'Full screen' }).click();
+  await page.waitForTimeout(400);
   const full = await page.getByTestId('space').boundingBox();
-  assert.ok(full.width > 0.9 * size.width * Math.min(1, size.height / 412) && !(await page.getByRole('navigation', { name: 'Screens' }).isVisible()));
-  await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
+  const shown = await page.evaluate(() => window.innerWidth);
+  assert.ok(full.width > 0.95 * shown, `full screen is ${full.width} of ${shown} wide`);
+  assert.ok(!(await page.getByRole('navigation', { name: 'Screens' }).isVisible()));
+  await page.getByRole('button', { name: /^(Play|Pause)$/ }).waitFor();
   await page.mouse.move(full.x + 30, full.y + full.height - 70);
   await page.mouse.down();
   await page.mouse.move(full.x + 200, full.y + full.height - 70, { steps: 5 });
@@ -160,4 +163,18 @@ export default async function ({ page, size, shot }) {
   assert.equal(JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.distance])), before);
   await page.getByRole('button', { name: 'Exit full screen' }).click();
   await page.getByRole('navigation', { name: 'Screens' }).waitFor();
+
+  // Zooming in keeps the sound in hand where it is, so that it can be put finely.
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Show everything' }).click();
+  await page.getByRole('button', { name: 'Put straight ahead' }).click();
+  vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
+  assert.deepEqual([vox.azimuth, vox.elevation], [0, 0]);
+  await page.getByTestId('where').getByRole('button', { name: /Angle/ }).click();
+  const pad = page.getByRole('dialog', { name: /Set Angle/ });
+  for (const key of ['3', '7']) await pad.getByRole('button', { name: key, exact: true }).click();
+  await pad.getByRole('button', { name: 'OK' }).click();
+  await pad.waitFor({ state: 'hidden' });
+  assert.equal((await saved(page)).sounds.find((s) => s.name === 'Vox').azimuth, 37);
 }

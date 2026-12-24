@@ -408,8 +408,17 @@ controls keep their places and proportions on any phone. Spare width or height g
 can use it. A phone held upright is asked to turn. At 780 by 340 the scale is 0.83, so a 40 px
 control is 33 px there.
 
-## Flat look
-Panels are flat and dark, with one accent. Colour marks a sound or a state and nothing else.
+## The look
+Warm dark panels, wood down the rail and one amber accent. A flatter, cooler look was tried and set
+aside: the warm one is preferred.
+
+## The Stage picture
+A dome over rings on the floor, fitted so that all of it is on screen at any size, which a room drawn
+with walls and a fixed camera was not. It turns under a finger and zooms up to eight times about any
+point, and a sound within 1.5 degrees of straight ahead, behind or a side is held to it. Angle,
+height and distance can also be typed.
+
+## Fonts
 The fonts are served from the app, in three subsets, of which the vietnamese one holds the dotted
 letters Yoruba uses, with their licence beside them.
 

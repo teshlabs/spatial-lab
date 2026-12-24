@@ -145,7 +145,7 @@
         {#each rows as row (row.entry.id)}
           <li class={{ on: row.entry.id === selected }}>
             <button class="move" aria-pressed={row.entry.id === selected} onclick={() => select(row.entry.id)}>
-              <span class="number" style:--mark={row.sound.colour}>{row.number}</span>
+              <span class="number" style:background={row.sound.colour}>{row.number}</span>
               <span class="name">{row.sound.name}</span>
               <span class="did">{row.did}</span>
             </button>
@@ -217,7 +217,7 @@
     align-items: center;
     height: 100%;
     overflow: auto;
-    background: var(--bg);
+    background: #15120f url('../assets/baked/brushed.webp') center / cover;
   }
   .page {
     position: relative;
@@ -231,7 +231,8 @@
     gap: 8px;
     height: 48px;
     padding: 0 12px 0 14px;
-    background: var(--panel);
+    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
+    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
   }
   h1 {
     margin: 0;
@@ -254,9 +255,10 @@
     height: 342px;
     display: flex;
     flex-direction: column;
-    border-radius: 3px;
-    background: #dde0e4;
-    color: #1a1d20;
+    border-radius: 6px;
+    background: #efe6d2;
+    color: #2a1c10;
+    box-shadow: 0 3px 8px #000;
     overflow: hidden;
   }
   /* The margin of a ruled page. */
@@ -267,7 +269,7 @@
     top: 0;
     bottom: 0;
     width: 1px;
-    background: #737c8999;
+    background: #c2563a99;
     pointer-events: none;
   }
   .heads,
@@ -283,7 +285,7 @@
     height: 34px;
     font-size: 14px;
     font-weight: 600;
-    color: #4c525b;
+    color: #6b563c;
   }
   .heads span:nth-child(2) {
     padding-left: 10px;
@@ -371,7 +373,7 @@
   }
   .standing small {
     font-size: 11px;
-    color: #4c525b;
+    color: #6b563c;
   }
   .chip {
     border-radius: 4px;
@@ -380,29 +382,30 @@
     font-weight: 700;
   }
   .hunch {
-    background: #2e3237;
-    color: #e4e7ea;
+    background: #3a332b;
+    color: #f3eadb;
   }
   .repeated {
     background: #8a5a10;
-    color: #eceef0;
+    color: #fff3dd;
   }
   .supported {
-    background: var(--amber);
-    color: #0f1012;
+    background: #ffb000;
+    color: #17110a;
   }
   .rejected {
     background: #7a2a1c;
-    color: #ebedf0;
+    color: #ffe6dc;
   }
   .card {
     position: absolute;
     left: 584px;
     width: 263px;
     box-sizing: border-box;
-    border-radius: 3px;
+    border-radius: 9px;
     padding: 10px 14px;
-    background: #1f2125;
+    background: linear-gradient(#2f2922, #211c17);
+    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
   }
   .earned {
     top: 58px;
@@ -415,7 +418,7 @@
   .card h2 {
     margin: 0;
     font-size: 17px;
-    color: var(--amber);
+    color: #ffc46b;
   }
   .ladder {
     display: flex;
@@ -431,7 +434,7 @@
     margin: 6px 0 0;
     font-size: 14px;
     line-height: 17px;
-    color: #cdd1d7;
+    color: #e2d6c2;
   }
   .pair {
     display: flex;
@@ -452,8 +455,8 @@
     line-height: 34px;
   }
   .hear.on {
-    background: #f3b23f;
-    color: var(--bg);
+    background: linear-gradient(#ffcf6e, #e8950f);
+    color: #1a1208;
   }
   .choose {
     display: flex;
@@ -467,11 +470,5 @@
   .wide {
     width: 100%;
     margin-top: 10px;
-  }
-  .number {
-    color: var(--mark, var(--muted));
-    font-weight: 700;
-    background: color-mix(in srgb, var(--mark, transparent) 18%, transparent);
-    border-left: 3px solid var(--mark, var(--line));
   }
 </style>

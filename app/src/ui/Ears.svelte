@@ -172,14 +172,15 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     height: 100%;
-    background: #1a1d20;
+    background: #221d18;
   }
   header {
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 4px 12px;
-    background: #25282c;
+    background: linear-gradient(#3a332a, #241f19);
+    box-shadow: 0 3px 6px #0009;
   }
   h1 {
     margin: 0;
@@ -221,19 +222,19 @@
   .heads > button svg {
     width: 42px;
     height: 42px;
-    fill: #8e95a0;
+    fill: #a99b85;
   }
   .heads svg circle {
     fill: none;
-    stroke: #1a1d20;
+    stroke: #221d18;
     stroke-width: 2.5;
   }
   .heads > button[aria-pressed='true'] {
     background: var(--amber);
-    color: var(--bg);
+    color: #1c140a;
   }
   .heads > button[aria-pressed='true'] svg {
-    fill: #292c31;
+    fill: #5a3300;
   }
   .heads small {
     font-size: 13px;
@@ -244,8 +245,8 @@
     flex-direction: column;
     gap: 3px;
     padding: 6px 10px;
-    background: var(--bg);
-    border-radius: 3px;
+    background: #15110d;
+    border-radius: 8px;
     font-size: 13px;
   }
   .note b {
@@ -262,8 +263,8 @@
     position: relative;
     height: min(196px, 58%);
     aspect-ratio: 1;
-    background: #090a0b;
-    border: 3px solid #4d535c;
+    background: #0d0a07;
+    border: 3px solid #6b5a3e;
     border-radius: 50%;
   }
   .ring .nose {
@@ -272,7 +273,7 @@
     left: 50%;
     width: 30%;
     translate: -50% -50%;
-    fill: #e1e4e8;
+    fill: #e9e6e0;
   }
   .ring button {
     position: absolute;
@@ -282,7 +283,7 @@
     min-height: 30px;
     padding: 0;
     translate: -50% -50%;
-    background: #4d535c;
+    background: #6b5a3e;
     border-radius: 50%;
   }
   .ring button:not(:disabled) {
@@ -302,7 +303,7 @@
     min-height: 56px;
     padding: 4px 10px;
     text-align: left;
-    background: var(--bg);
+    background: #15110d;
   }
   .correction small {
     max-width: 90px;
@@ -317,7 +318,7 @@
     height: 30px;
   }
   .correction line {
-    stroke: #4d535c;
+    stroke: #6b5a3e;
     vector-effect: non-scaling-stroke;
   }
   .correction polyline {
@@ -361,7 +362,7 @@
     flex: none;
     width: 40px;
     height: 34px;
-    fill: #e3e5e9;
+    fill: #f3ead9;
   }
   .places button span {
     display: flex;
@@ -374,13 +375,13 @@
   }
   .places button[aria-pressed='true'] {
     background: var(--amber);
-    color: var(--bg);
+    color: #1c140a;
   }
   .places button[aria-pressed='true'] svg {
-    fill: var(--bg);
+    fill: #1c140a;
   }
   .places button[aria-pressed='true'] small {
-    color: var(--bg);
+    color: #1c140a;
   }
   dialog {
     width: min(440px, 94vw);

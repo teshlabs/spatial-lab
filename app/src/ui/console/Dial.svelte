@@ -66,10 +66,10 @@
   onkeydown={(e) => e.key === 'Enter' && open()}
 >
   <svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56">
-    <circle cx="28" cy="28" r="27" fill="#111315" stroke="#3b4047" />
-    <circle cx="28" cy="28" r="13" fill="none" stroke="#3b4047" />
-    <circle cx="28" cy="30" r="5" fill="#e4e7ea" />
-    <path d="M25.5 27L28 21.500L30.500 27Z" fill="#e4e7ea" />
+    <circle cx="28" cy="28" r="27" fill="#17130f" stroke="#4a4238" />
+    <circle cx="28" cy="28" r="13" fill="none" stroke="#4a4238" />
+    <circle cx="28" cy="30" r="5" fill="#f3eadb" />
+    <path d="M25.5 27L28 21.500L30.500 27Z" fill="#f3eadb" />
     <circle cx={28 - 20 * Math.sin(angle)} cy={28 - 20 * Math.cos(angle)} r="6" fill={sound.colour} />
   </svg>
 </button>

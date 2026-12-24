@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { accent } from '../settings.svelte.ts';
   // Sections, the loop, clips and the open lane, drawn on one canvas. Only what is on screen is
   // drawn, from the peaks kept beside each recording.
   import { copy } from '../copy.ts';
@@ -25,7 +24,7 @@
   /** A finger that has not moved this far has not moved. */
   const SLOP = 6;
   const HOLD = 500;
-  const SECTION_COLOURS = ['#8793a0', '#6d7a88', '#8793a0', '#6d7a88'];
+  const SECTION_COLOURS = ['#8fc0a0', '#c7a3cf', '#ffb000', '#e37a5b'];
 
   let canvas = $state<HTMLCanvasElement>();
   let head = $state<HTMLElement>();
@@ -373,18 +372,15 @@
 
   function box(g: CanvasRenderingContext2D, from: number, to: number, y: number, h: number, colour: string, picked: boolean) {
     g.beginPath();
-    g.rect(from + 0.5, y + 0.5, Math.max(1, to - from - 1), h - 1);
-    g.fillStyle = '#12171c';
-    g.fill();
-    g.globalAlpha = picked ? 0.36 : 0.22;
+    g.roundRect(from + 0.5, y + 0.5, Math.max(1, to - from - 1), h - 1, 4);
     g.fillStyle = colour;
+    g.globalAlpha = 0.2;
     g.fill();
-    g.globalAlpha = 1;
-    g.strokeStyle = picked ? '#e4e9ee' : '#39424d';
+    g.globalAlpha = picked ? 1 : 0.75;
+    g.strokeStyle = picked ? '#fff3dd' : colour;
     g.lineWidth = picked ? 2 : 1;
     g.stroke();
-    g.fillStyle = colour;
-    g.fillRect(from + 1, y + 1, Math.max(1, to - from - 2), 12);
+    g.globalAlpha = 1;
   }
 
   /** A waveform between two edges, mirrored about the middle. */
@@ -403,22 +399,6 @@
     g.globalAlpha = 1;
   }
 
-  /** The sound's name on a clip's strip, kept in sight while the clip's start is not. */
-  function title(g: CanvasRenderingContext2D, name: string, from: number, to: number, y: number) {
-    const left = Math.max(0, from) + 5;
-    if (to - left < 24) return;
-    g.save();
-    g.beginPath();
-    g.rect(left, y, to - left - 3, 13);
-    g.clip();
-    g.fillStyle = '#0b0e11';
-    g.font = '600 10px "Plex Condensed"';
-    g.textAlign = 'left';
-    g.textBaseline = 'alphabetic';
-    g.fillText(name, left, y + 10.5);
-    g.restore();
-  }
-
   function drawSound(g: CanvasRenderingContext2D, index: number, y: number) {
     const s = project.sounds[index]!;
     const h = view.row;
@@ -427,9 +407,8 @@
       const from = x(clip.start);
       const to = x(clip.start + clip.length);
       if (to < 0 || from > width) continue;
-      box(g, from, to, y + 2, h - 4, s.colour, view.clip === clip.id);
-      title(g, s.name, from, to, y + 2);
-      wave(g, from, to, y + h / 2 + 6, h / 2 - 10, s.colour, (px) => level(s, clip, px));
+      box(g, from, to, y + 3, h - 6, s.colour, view.clip === clip.id);
+      wave(g, from, to, y + h / 2, h / 2 - 6, s.colour, (px) => level(s, clip, px));
       if (isMoving(s)) movement(g, s, from, to, y, h);
     }
   }
@@ -444,7 +423,7 @@
     g.setLineDash([1, 4]);
     g.lineCap = 'round';
     g.lineWidth = 2;
-    g.strokeStyle = '#eceef0';
+    g.strokeStyle = '#fff3dd';
     g.stroke();
     g.setLineDash([]);
   }
@@ -455,9 +434,8 @@
     const to = x(Math.max(0, ...sounds.flatMap((s) => s.clips.map((c) => c.start + c.length))));
     if (to < 0 || from > width || to <= from) return;
     const colour = sounds[0]!.colour;
-    box(g, from, to, y + 2, view.row - 4, colour, false);
-    title(g, `Group of ${members.length}`, from, to, y + 2);
-    wave(g, from, to, y + view.row / 2 + 6, view.row / 2 - 10, colour, (px) =>
+    box(g, from, to, y + 3, view.row - 6, colour, false);
+    wave(g, from, to, y + view.row / 2, view.row / 2 - 6, colour, (px) =>
       Math.max(0, ...sounds.flatMap((s) => s.clips.map((c) => level(s, c, px)))),
     );
   }
@@ -468,11 +446,11 @@
     const y = rowTop(row);
     const points = laneOf(project, s.id, control)?.points ?? [];
     const set = laneValue(s, control);
-    g.fillStyle = 'rgb(46 196 182 / 6%)';
+    g.fillStyle = 'rgb(255 176 0 / 5%)';
     g.fillRect(0, y, width, view.row);
     // Where the control stands without the lane.
     g.setLineDash([3, 5]);
-    g.strokeStyle = '#3f444b';
+    g.strokeStyle = '#5a4a30';
     g.lineWidth = 1;
     g.beginPath();
     g.moveTo(0, laneY(row, set, control));
@@ -480,7 +458,7 @@
     g.stroke();
     g.setLineDash([]);
     if (!points.length) return;
-    g.strokeStyle = accent();
+    g.strokeStyle = '#ffb000';
     g.lineWidth = 2.4;
     g.beginPath();
     const turn = control === 'azimuth' ? 360 : 0;
@@ -498,21 +476,21 @@
       if (px < -8 || px > width + 8) continue;
       g.beginPath();
       g.arc(px, laneY(row, p.v, control), 5.5, 0, 2 * Math.PI);
-      g.fillStyle = accent();
+      g.fillStyle = '#ffb000';
       g.fill();
-      g.strokeStyle = '#eceef0';
+      g.strokeStyle = '#fff3dd';
       g.lineWidth = 1.5;
       g.stroke();
     }
     if (drag?.doing === 'point' || drag?.doing === 'freehand') {
       const [px, py] = [...fingers.values()][0] ?? [0, 0];
       const text = laneText(control, laneV(row, py, control));
-      g.font = '600 13px "Plex Condensed"';
+      g.font = '600 13px "Barlow Condensed"';
       const w = g.measureText(text).width + 10;
       const lx = Math.min(width - w, Math.max(0, px - w / 2));
-      g.fillStyle = '#0a0b0c';
+      g.fillStyle = '#0f0b07';
       g.fillRect(lx, Math.max(RULER, y - 16), w, 16);
-      g.fillStyle = '#e4e9ee';
+      g.fillStyle = '#ffc46b';
       g.fillText(text, lx + 5, Math.max(RULER, y - 16) + 12);
     }
   }
@@ -529,7 +507,7 @@
     for (let k = Math.ceil(view.left / gap); k * gap < frameAt(width); k++) {
       const px = Math.round(x(k * gap)) + 0.5;
       const strong = bar && Math.abs((k * gap) / bar - Math.round((k * gap) / bar)) < 1e-6;
-      g.strokeStyle = strong ? '#2d3035' : '#1c1e21';
+      g.strokeStyle = strong ? '#3a3228' : '#241f19';
       g.beginPath();
       g.moveTo(px, RULER);
       g.lineTo(px, height);
@@ -538,9 +516,9 @@
   }
 
   function ruler(g: CanvasRenderingContext2D) {
-    g.fillStyle = '#111315';
+    g.fillStyle = '#17130f';
     g.fillRect(0, 0, width, RULER);
-    g.font = '600 12px "Plex Condensed"';
+    g.font = '600 12px "Barlow Condensed"';
     const { sections, tempo } = project;
     if (!sections.length) {
       // Until there are sections, the ruler says where in the song it is.
@@ -548,7 +526,7 @@
       const gap = bar
         ? [1, 2, 4, 8, 16, 32].map((n) => n * bar).find((f) => f / perPx >= 30)
         : [1, 5, 10, 30, 60, 300].map((s) => s * RATE).find((f) => f / perPx >= 36);
-      g.fillStyle = '#747e8b';
+      g.fillStyle = '#8d8272';
       for (let k = Math.ceil(view.left / gap!); gap && k * gap < frameAt(width); k++) {
         const s = (k * gap) / RATE;
         const text = bar ? String(barAt({ ...tempo, bpm: tempo.bpm! }, k * gap)) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -565,14 +543,14 @@
       g.globalAlpha = 0.34;
       g.fill();
       g.globalAlpha = 1;
-      g.fillStyle = '#e4e7ea';
+      g.fillStyle = '#f3eadb';
       g.save();
       g.clip();
       g.fillText(s.name, Math.max(from, 0) + 7, RULER - 9);
       g.restore();
     });
     const { loop } = project;
-    g.fillStyle = loop.on ? accent() : '#484e56';
+    g.fillStyle = loop.on ? '#ffb000' : '#5a5044';
     const to = loop.to || length;
     g.fillRect(x(loop.to ? loop.from : 0), RULER - 3, x(to) - x(loop.to ? loop.from : 0), 3);
   }
@@ -588,14 +566,14 @@
     }
     const g = canvas.getContext('2d')!;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    g.fillStyle = '#0c0d0f';
+    g.fillStyle = '#100e0b';
     g.fillRect(0, 0, width, height);
     grid(g);
     const first = Math.max(0, Math.floor(view.top / view.row));
     for (let i = first; i < rows.length && rowTop(i) < height; i++) {
       const row = rows[i]!;
       const y = rowTop(i);
-      g.fillStyle = '#0a0b0c';
+      g.fillStyle = '#0d0b09';
       g.fillRect(0, y + view.row - 1, width, 1);
       if (row.kind === 'sound') drawSound(g, row.index, y);
       else if (row.kind === 'group') drawGroup(g, row.members, y);
@@ -612,7 +590,7 @@
   onMount(() => {
     const stop = onPeaks(() => arrived++);
     // Text drawn before the font arrived is drawn again.
-    void document.fonts.load('600 12px "Plex Condensed"').then(() => arrived++);
+    void document.fonts.load('600 12px "Barlow Condensed"').then(() => arrived++);
     let raf = 0;
     const follow = () => {
       const frame = app.transport.playing ? player.heardFrame() : app.transport.frame;

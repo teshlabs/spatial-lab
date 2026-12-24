@@ -196,7 +196,7 @@
       <ul class="targets" aria-label="Targets">
         {#each targets as key (key)}
           {const wired = $derived(patch.cables.find((c) => keyOf(c.target, c.control) === key))}
-          <li data-target={key} style:--colour={wired ? COLOURS[wired.from] : '#070809'}>
+          <li data-target={key} style:--colour={wired ? COLOURS[wired.from] : '#0a0806'}>
             <button class="jack" aria-label="Plug into {named(key).name} {named(key).detail}" onclick={() => picked && (connect(picked, key), (picked = null))}></button>
             <b title={named(key).of}>{named(key).name}</b><span>{named(key).detail}</span>
           </li>
@@ -329,14 +329,15 @@
     z-index: 2;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
-    background: #1a1d20;
+    background: #221d18;
   }
   header {
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 4px 12px;
-    background: #25282c;
+    background: linear-gradient(#3a332a, #241f19);
+    box-shadow: 0 3px 6px #0009;
   }
   h1 {
     margin: 0;
@@ -394,7 +395,7 @@
     height: 38px;
     padding: 0 8px;
     text-align: left;
-    background: #222529;
+    background: #2c261f;
     border-left: 5px solid var(--colour);
     box-shadow: none;
     line-height: 17px;
@@ -420,15 +421,16 @@
     min-height: 0;
     padding: 0;
     border-radius: 50%;
-    background: radial-gradient(circle, var(--colour) 0 30%, var(--bg) 32% 45%, #b9b2a5 47%);
+    background: radial-gradient(circle, var(--colour) 0 30%, #15110d 32% 45%, #b9b2a5 47%);
+    box-shadow: 0 2px 4px #000a;
     touch-action: none;
   }
   .jack[aria-pressed='true'] {
-    box-shadow: 0 0 0 3px #eceef0;
+    box-shadow: 0 0 0 3px #fff3dd;
   }
   .targets li {
     padding: 0 8px 0 10px;
-    background: #222529;
+    background: #2c261f;
     background-clip: content-box;
   }
   .targets li b {
@@ -481,8 +483,8 @@
     margin: 4px 12px 6px;
     padding: 2px 12px;
     overflow-x: auto;
-    background: var(--bg);
-    border-radius: 3px;
+    background: #15110d;
+    border-radius: 6px;
   }
   .amounts h2 {
     flex: none;

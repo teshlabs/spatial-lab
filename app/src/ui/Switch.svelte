@@ -30,8 +30,8 @@
     display: flex;
     gap: 2px;
     padding: 2px;
-    background: #0b0c0d;
-    border-radius: 3px;
+    background: #0f0c09;
+    border-radius: 8px;
   }
   .switch button {
     position: relative;

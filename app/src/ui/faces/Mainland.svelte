@@ -115,19 +115,19 @@
           <rect width="863" height="140" fill="url(#dusk)" />
           <defs>
             <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#e39877" />
+              <stop offset="0" stop-color="#3b1a0c" />
               <stop offset="0.82" stop-color="#d0712a" />
             </linearGradient>
           </defs>
-          <circle cx="614" cy="92" r="23" fill="#3f444a" />
-          <rect y="116" width="863" height="24" fill="#e79b74" />
+          <circle cx="614" cy="92" r="23" fill="#ffe4a6" />
+          <rect y="116" width="863" height="24" fill="#5c2a10" />
           {#each piers as pier}
-            <rect x={pier.at - 4} y={pier.top + 8} width="8" height={117 - pier.top} fill="#e69975" />
-            <rect x={pier.at - 10} y={pier.top + 8} width="20" height="4" fill="#e69975" />
+            <rect x={pier.at - 4} y={pier.top + 8} width="8" height={117 - pier.top} fill="#1b0c05" />
+            <rect x={pier.at - 10} y={pier.top + 8} width="20" height="4" fill="#1b0c05" />
           {/each}
-          <path d={under} fill="#e69975" />
-          <path d="M0 71 H863" stroke="#44494f" stroke-dasharray="3 7" opacity="0.6" />
-          <path d={deck} fill="none" stroke="#4a4f57" stroke-width="2" />
+          <path d={under} fill="#1b0c05" />
+          <path d="M0 71 H863" stroke="#ffd89a" stroke-dasharray="3 7" opacity="0.6" />
+          <path d={deck} fill="none" stroke="#ffd089" stroke-width="2" />
           <text x="18" y="24" class="title">Bus compressor</text>
           <text x="300" y="58" class="reading">{now > 0.05 ? '-' : ''}{now.toFixed(1)} dB</text>
           <text x="845" y="24" class="say">The road sinks as the group is held down</text>
@@ -173,8 +173,8 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #d6d8dc;
-    background: var(--panel);
+    color: #1f1a14;
+    background: #9d968a url('../../assets/baked/concrete.webp') center / cover;
   }
   .stage {
     position: relative;
@@ -182,10 +182,11 @@
     width: 915px;
     height: 364px;
     --knob-image: url('../../assets/baked/knob-cream.webp');
-    --knob-tick: #d6d8dc;
-    --knob-value: #d6d8dc;
-    --muted: #d6d8dc;
-    --mark: #303439;
+    --knob-pointer: #b4431a;
+    --knob-tick: #1f1a14;
+    --knob-value: #1f1a14;
+    --muted: #1f1a14;
+    --mark: #f3eadb;
   }
   .bridge {
     position: absolute;
@@ -193,13 +194,13 @@
     left: 26px;
     width: 863px;
     height: 140px;
-    border: 4px solid #dde0e2;
+    border: 4px solid #17100a;
     border-radius: 6px;
     box-sizing: content-box;
     margin: -4px;
   }
   text {
-    fill: #2f3237;
+    fill: #ffedd2;
     font-weight: 700;
   }
   .title {
@@ -225,8 +226,8 @@
     gap: 6px;
     padding: 8px 12px;
     box-sizing: border-box;
-    color: #303439;
-    background: #d9dbde;
+    color: #f3eadb;
+    background: #1c1710;
     border-radius: 8px;
   }
   header {
@@ -235,7 +236,7 @@
     font-size: 15px;
   }
   header span {
-    color: #525860;
+    color: #cbbfa8;
     font-size: 13px;
   }
   ul {
@@ -259,7 +260,7 @@
     line-height: 22px;
     white-space: nowrap;
     overflow: hidden;
-    background: #cbced3;
+    background: #2f281d;
     border-left: 4px solid;
   }
   li i {

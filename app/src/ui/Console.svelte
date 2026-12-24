@@ -19,6 +19,8 @@
   import SoundDialog from './console/SoundDialog.svelte';
   import FileButton from './FileButton.svelte';
   import Reasons from './Reasons.svelte';
+  import Switch from './Switch.svelte';
+  import Transport from './Transport.svelte';
 
   /** Slots drawn on a strip; more effects than this are counted in the last. */
   const SHOWN = 4;
@@ -110,11 +112,11 @@
 
 {#snippet plate(name: string, colour: string, db: number, press: (() => void) | null)}
   {#if press}
-    <button class="plate" style:--mark={colour} onclick={press}>
+    <button class="plate" style:background={colour} onclick={press}>
       <b>{name}</b><span>{levelText(db)}</span>
     </button>
   {:else}
-    <div class="plate" style:--mark={colour}><b>{name}</b><span>{levelText(db)}</span></div>
+    <div class="plate" style:background={colour}><b>{name}</b><span>{levelText(db)}</span></div>
   {/if}
 {/snippet}
 
@@ -132,7 +134,7 @@
                 {#if type && k === SHOWN - 1 && names.length > SHOWN}
                   <span class="slot more">+{names.length - k}</span>
                 {:else if type}
-                  <span class={['slot', { off: !s.effects[k]!.on }]} style:--mark={SLOT_COLOURS[type][1]}>{EFFECTS[type].name}</span>
+                  <span class={['slot', { off: !s.effects[k]!.on }]} style:background={SLOT_COLOURS[type][0]} style:color={SLOT_COLOURS[type][1]}>{EFFECTS[type].name}</span>
                 {:else}
                   <span class="slot empty"></span>
                 {/if}
@@ -197,7 +199,7 @@
               aria-label={space < 0 ? `Room of ${r.name}` : `Directional reverb of ${r.name}`}
               onclick={() => (space < 0 ? (app.screen = 'master') : openSpace(space as SpaceSlot))}
             >
-              <span class="slot" style:--mark={colours[1]}>{space < 0 ? 'Reverb' : 'Directional reverb'}</span>
+              <span class="slot" style:background={colours[0]} style:color={colours[1]}>{space < 0 ? 'Reverb' : 'Directional reverb'}</span>
             </button>
             <div class="place"><div class="in" title="{inward} sending">{inward}<small>in</small></div></div>
             <div class="mode label">Return</div>
@@ -209,7 +211,7 @@
             <div class="ms">
               <button aria-label="Mute {r.name}" aria-pressed={r.mute} onclick={() => changeReturn(strip.index, (x) => (x.mute = !x.mute))}>M</button>
             </div>
-            {@render plate(r.name, '#89919d', r.gainDb, null)}
+            {@render plate(r.name, '#c89b5e', r.gainDb, null)}
           </li>
         {/if}
       {/each}
@@ -245,6 +247,8 @@
         <AutoMode />
       </div>
       <button class="limit" onclick={() => (app.limiter = true)}>Limiter</button>
+      <div class="side"><Switch /></div>
+      <div class="mark"><Transport compact /></div>
       {@render channel('out', {
         db: app.monitor.db,
         label: 'Headphone level',
@@ -255,8 +259,9 @@
       <div class="ms">
         <button aria-pressed={app.monitor.dim} onclick={() => setMonitor({ dim: !app.monitor.dim })}>Dim</button>
         <button aria-pressed={app.monitor.mono} onclick={() => setMonitor({ mono: !app.monitor.mono })}>Mono</button>
+        <button aria-label="Undo" disabled={!app.undoable} onclick={undo}>↶</button>
       </div>
-      {@render plate('Headphones', 'var(--amber)', app.monitor.db, null)}
+      {@render plate('Headphones', '#ffb000', app.monitor.db, null)}
     </section>
   </div>
 
@@ -291,7 +296,7 @@
     overflow: auto hidden;
     list-style: none;
     scroll-snap-type: x proximity;
-    background: var(--bg);
+    background: #1a1612;
   }
   .strip {
     display: flex;
@@ -300,12 +305,13 @@
     box-sizing: border-box;
     min-width: 0;
     min-height: 0;
-    background: var(--panel);
-    border-right: 1px solid var(--line);
+    background: linear-gradient(90deg, #332d26, #26211b 40%, #211c17);
+    border-right: 1px solid #0a0807;
+    box-shadow: inset 1px 0 0 #4a4238;
     scroll-snap-align: start;
   }
   .group {
-    background: var(--panel);
+    background: linear-gradient(90deg, #3b3126, #2c241b 40%, #261f18);
   }
   .strip button,
   .strip select {
@@ -337,13 +343,15 @@
     white-space: nowrap;
     text-align: center;
     border-radius: 3px;
+    box-shadow: inset 0 1px 0 #ffffff2e, 0 1px 3px #000;
   }
   .slot.off {
     opacity: 0.45;
   }
   .slot.empty,
   .slot.more {
-    background: #0f1012;
+    background: #14110d;
+    box-shadow: inset 0 1px 3px #000;
   }
   .place {
     position: relative;
@@ -361,7 +369,7 @@
     height: 40px;
     padding: 0 0 14px 14px;
     color: var(--amber);
-    background: radial-gradient(circle at 68% 32%, #0f1012 11px, var(--amber) 12px, transparent 13px);
+    background: radial-gradient(circle at 68% 32%, #14110d 11px, #ffb000 12px, transparent 13px);
     border: 0;
     box-shadow: none;
   }
@@ -376,13 +384,14 @@
     height: 56px;
     font-size: 20px;
     font-weight: 700;
-    color: var(--amber);
-    background: var(--bg);
-    border: 1px solid #3b4047;
+    color: #ffc46b;
+    background: #17130f;
+    border: 1px solid #4a4238;
     border-radius: 50%;
+    box-shadow: inset 0 2px 5px #000;
   }
   .count[aria-expanded='true'] {
-    color: var(--bg);
+    color: #1a1208;
     background: var(--amber);
   }
   .in {
@@ -401,14 +410,14 @@
     font-size: 14px;
     text-align: center;
     text-align-last: center;
-    color: var(--amber);
+    color: #ffc46b;
     background: none;
     border: 0;
     box-shadow: none;
     appearance: none;
   }
   .mode option {
-    background: var(--panel);
+    background: #2a251e;
   }
   .label {
     line-height: 40px;
@@ -424,13 +433,13 @@
   .meter {
     width: 9px;
     margin: 4px 0;
-    background: repeating-linear-gradient(#0f1012 0 3px, transparent 3px 6px), #222428;
+    background: repeating-linear-gradient(#14110d 0 3px, transparent 3px 6px), #2b261f;
   }
   .meter i {
     display: block;
     height: 100%;
     background: repeating-linear-gradient(transparent 0 2px, #0000 2px 3px, transparent 3px),
-      linear-gradient(#ff7a5c 0 4%, var(--amber) 4% 16%, #c9cf7a 16%);
+      linear-gradient(#ff7a5c 0 4%, #ffb000 4% 16%, #c9cf7a 16%);
     mask: repeating-linear-gradient(#000 0 3px, transparent 3px 6px);
     clip-path: inset(100% 0 0 0);
   }
@@ -455,7 +464,7 @@
     justify-content: center;
     height: 40px;
     padding: 0 2px;
-    color: #0f1012;
+    color: #17100a;
     text-align: center;
     border: 0;
     border-radius: 0;
@@ -491,7 +500,7 @@
     color: var(--muted);
   }
   .phones {
-    border-left: 3px solid var(--line);
+    border-left: 3px solid #0a0807;
   }
   .top {
     display: flex;
@@ -515,7 +524,17 @@
     font-size: 14px;
     font-weight: 700;
     color: var(--amber);
-    background: #0f1011;
+    background: #14100c;
+  }
+  .side {
+    display: flex;
+    flex: none;
+    justify-content: center;
+  }
+  .mark {
+    display: flex;
+    flex: none;
+    justify-content: center;
   }
   dialog.why {
     width: 320px;
@@ -523,19 +542,5 @@
   dialog.why button {
     display: flex;
     margin: 8px 0 0 auto;
-  }
-  .strip .plate {
-    color: #0b0e11;
-    background: linear-gradient(color-mix(in srgb, var(--mark) 100%, #fff 14%), var(--mark));
-  }
-  .slot:not(.empty, .more) {
-    padding: 0 4px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 12px;
-    color: var(--text);
-    background: var(--raised);
-    border-left: 3px solid var(--mark);
-    box-shadow: none;
   }
 </style>

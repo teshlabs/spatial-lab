@@ -73,7 +73,8 @@
     padding: 8px;
     background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 3px;
+    border-radius: 6px;
+    box-shadow: 0 6px 20px #000c;
   }
   h3 {
     display: flex;

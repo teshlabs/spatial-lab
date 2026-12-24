@@ -16,13 +16,13 @@
     padding: 3px 7px 3px 8px;
     font-size: 13px;
     font-weight: 600;
-    color: #e4e7ea;
-    background: #0c0d0e;
-    border: 1px solid #3f444b;
+    color: #f3eadb;
+    background: #0e0e0c;
+    border: 1px solid #4a4640;
     border-radius: 4px;
   }
   b {
     font-size: 12px;
-    color: var(--amber);
+    color: #ffb000;
   }
 </style>

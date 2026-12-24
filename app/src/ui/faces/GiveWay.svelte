@@ -71,21 +71,21 @@
 
     <svg class="sign" viewBox="0 0 915 364" role="img" aria-label="{acted.length} sounds give way, {Math.round(yielded * 100)}% of the way now">
       <path d="M286 14 H629 L457 344 Z" fill="#c0261b" stroke="#c0261b" stroke-width="32" stroke-linejoin="round" />
-      <path d="M322 36 H592 L457 296 Z" fill="#dbdde0" stroke="#dbdde0" stroke-width="10" stroke-linejoin="round" />
-      <path d="M457 56 V270" stroke="#949aa4" stroke-width="1.5" stroke-dasharray="4 6" />
+      <path d="M322 36 H592 L457 296 Z" fill="#171310" stroke="#171310" stroke-width="10" stroke-linejoin="round" />
+      <path d="M457 56 V270" stroke="#6f675d" stroke-width="1.5" stroke-dasharray="4 6" />
       {#each dots as dot (dot.i)}
         <path d="M{dot.full} {dot.y} H{dot.x}" stroke={dot.colour} stroke-width="3" stroke-dasharray="3 6" opacity="0.6" />
         <circle cx={dot.x} cy={dot.y} r="8.5" fill={dot.colour} opacity={1 - 0.6 * yielded * Math.min(1, -at(GIVE.down) / 12)} />
       {/each}
       {#if lead >= 0}
         <circle cx="457" cy="112" r="36" fill="#ffb000" opacity={0.2 + 0.45 * yielded} />
-        <circle cx="457" cy="112" r="20" fill={sounds[lead]!.colour} stroke="#2b2e32" stroke-width="3" />
+        <circle cx="457" cy="112" r="20" fill={sounds[lead]!.colour} stroke="#fff3dd" stroke-width="3" />
         <text x="457" y="118">{lead + 1}</text>
       {/if}
-      <circle cx="457" cy="234" r="11" fill="#2b2e32" />
-      <path d="M452 225 L457 216 L462 225 Z" fill="#2b2e32" />
-      <circle cx="457" cy="14" r="7" fill="#79818d" />
-      <path d="M453 18 L461 10" stroke="#bfc3c8" stroke-width="2.5" />
+      <circle cx="457" cy="234" r="11" fill="#fff3dd" />
+      <path d="M452 225 L457 216 L462 225 Z" fill="#fff3dd" />
+      <circle cx="457" cy="14" r="7" fill="#8d877d" />
+      <path d="M453 18 L461 10" stroke="#3a352e" stroke-width="2.5" />
     </svg>
 
     {#each KNOBS as knob}
@@ -104,8 +104,8 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #d4d7da;
-    background: var(--panel);
+    color: #231a14;
+    background: #e4ded0 url('../../assets/baked/board.webp') center / cover;
   }
   .stage {
     position: relative;
@@ -113,17 +113,18 @@
     width: 915px;
     height: 364px;
     --knob-image: url('../../assets/baked/knob-red.webp');
-    --knob-tick: #d4d7da;
-    --knob-value: #d4d7da;
-    --muted: #d4d7da;
-    --mark: #303439;
+    --knob-pointer: #fff;
+    --knob-tick: #231a14;
+    --knob-value: #231a14;
+    --muted: #231a14;
+    --mark: #f3eadb;
   }
   h2 {
     position: absolute;
     top: 14px;
     left: 30px;
     margin: 0;
-    font: 800 42px/46px 'Plex Condensed', sans-serif;
+    font: 800 42px/46px 'Barlow Condensed', sans-serif;
     color: #c0261b;
   }
   .to {
@@ -157,7 +158,7 @@
     pointer-events: none;
   }
   text {
-    fill: #dadde0;
+    fill: #1c130c;
     font-size: 17px;
     font-weight: 700;
     text-anchor: middle;
@@ -170,6 +171,6 @@
     margin: 0;
     text-align: center;
     font-size: 14px;
-    color: #2b2e32;
+    color: #fff3dd;
   }
 </style>

@@ -167,8 +167,9 @@
     --size: var(--knob-size, 76px);
     width: var(--size);
     height: var(--size);
-    /* A flat cap inside the scale; a panel may give it a colour of its own. */
-    background: radial-gradient(circle, var(--knob-cap, var(--raised)) 0 52%, var(--line) 53% 56%, transparent 57%);
+    /* The cap is baked a little up and left of centre to leave room for its shadow. */
+    background: var(--knob-image, url('../assets/baked/knob.webp')) calc(var(--size) * 0.118) calc(var(--size) * 0.132) /
+      calc(var(--size) * 0.79) calc(var(--size) * 0.79) no-repeat;
     border-radius: 50%;
     cursor: ns-resize;
     touch-action: none;
@@ -184,7 +185,7 @@
     stroke-width: 1.5;
   }
   .pointer {
-    stroke: var(--knob-pointer, var(--amber));
+    stroke: var(--knob-pointer, #ffc46b);
     stroke-width: 3;
     stroke-linecap: round;
   }

@@ -1,18 +1,18 @@
 :root {
-  --bg: #0d1013;
-  --panel: #161a1f;
-  --raised: #20262d;
-  --line: #2b323a;
-  --text: #e4e9ee;
-  --muted: #8793a0;
-  --amber: #2ec4b6;
-  --brand-ground: #0e1012;
-  --brand-line: #e8eaed;
-  --bad: #ff6f61;
-  --good: #6fcf8f;
+  --bg: #15120f;
+  --panel: #211d18;
+  --raised: #322d26;
+  --line: #4a4238;
+  --text: #f3eadb;
+  --muted: #cbbda6;
+  --amber: #ffb000;
+  --brand-ground: #0e0e0c;
+  --brand-line: #e8e6e1;
+  --bad: #ff7a5c;
+  --good: #9cc46a;
   color-scheme: dark;
-  font-family: 'Plex Condensed', 'Arial Narrow', sans-serif;
-  font-size: 15px;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 16px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
@@ -49,7 +49,7 @@ h3 {
 }
 
 a {
-  color: var(--amber);
+  color: #ffc46b;
 }
 
 button,
@@ -62,20 +62,21 @@ input:not([type='range']):not([type='file']) {
   font: inherit;
   font-weight: 600;
   color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 3px;
+  border: 1px solid #0b0907;
+  border-radius: 6px;
   padding: 0 12px;
 }
 
 button,
 .button,
 select {
-  background: linear-gradient(#2a323b, #1e242b);
-  box-shadow: inset 0 1px 0 #ffffff12, 0 1px 2px #0006;
+  background: linear-gradient(#51483d, #2f2922);
+  box-shadow: inset 0 1px 0 #7a6e5f, 0 1px 3px #000a;
 }
 
 input:not([type='range']):not([type='file']) {
-  background: var(--bg);
+  background: #0f0c09;
+  box-shadow: inset 0 2px 4px #000;
   user-select: text;
 }
 
@@ -90,15 +91,9 @@ button,
 
 button.primary,
 button[aria-pressed='true'] {
-  color: #07110f;
-  background: linear-gradient(color-mix(in srgb, var(--amber), #fff 18%), var(--amber));
-  border-color: var(--amber);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--amber) 40%, transparent);
-}
-
-button:active:not(:disabled),
-.button:active {
-  filter: brightness(1.2);
+  color: #1a1208;
+  background: linear-gradient(#ffcf6e, #e8950f);
+  box-shadow: inset 0 1px 0 #ffe3a8, 0 1px 3px #000a;
 }
 
 button.plain {
@@ -162,7 +157,7 @@ dialog {
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 10px;
 }
 dialog::backdrop {
   background: #000a;

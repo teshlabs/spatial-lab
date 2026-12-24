@@ -55,6 +55,7 @@
     translate: -50% 0;
     background: var(--raised);
     border: 1px solid var(--line);
-    border-radius: 3px;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px #000a;
   }
 </style>

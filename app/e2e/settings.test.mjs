@@ -14,7 +14,7 @@ export default async function ({ page, shot }) {
   await page.reload();
   const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--amber').trim());
   assert.equal(accent, '#5aa9ff');
-  await page.getByRole('button', { name: /^Song 1 / }).click();
+  await page.getByRole('button', { name: /Song 1/ }).click();
   await screen(page, 'Stage');
   await shot('settings-stage');
 }

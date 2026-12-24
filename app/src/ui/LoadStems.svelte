@@ -44,7 +44,7 @@
       {#each sounds as s, i (s.id)}
         <li>
           <button class={['file', { chosen: s === sound }]} aria-pressed={s === sound} onclick={() => (chosen = s.id)}>
-            <span class="number" style:--mark={s.colour}>{i + 1}</span>
+            <span class="number" style:background={s.colour}>{i + 1}</span>
             <span class="names"><b>{s.name}</b><small>{s.file}</small></span>
           </button>
         </li>
@@ -109,7 +109,8 @@
     align-items: center;
     gap: 12px;
     padding: 0 14px;
-    background: var(--panel);
+    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
+    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
   }
   .home {
     padding: 0;
@@ -151,16 +152,17 @@
     padding: 0;
     overflow: hidden;
     text-align: left;
-    background: var(--panel);
+    background: linear-gradient(#2f2922, #241f1a);
     border-radius: 5px;
+    box-shadow: inset 0 1px 0 #4a4238, 0 1px 2px #000;
     border: 0;
   }
   .file.chosen {
     color: var(--text);
-    box-shadow: 0 0 0 2px var(--amber);
+    box-shadow: 0 0 0 2px #ffc46b;
   }
   .file[aria-pressed='true'] {
-    background: #282c31;
+    background: linear-gradient(#3b342b, #2c261f);
   }
   .number {
     align-self: stretch;
@@ -170,7 +172,7 @@
     justify-content: center;
     width: 26px;
     font-weight: 700;
-    color: #0f1012;
+    color: #17100a;
   }
   .names {
     display: flex;
@@ -214,7 +216,7 @@
     gap: 10px;
     padding: 9px 14px;
     overflow-y: auto;
-    background: var(--bg);
+    background: linear-gradient(90deg, #0b0907, #2a251e 8px, #211d18);
   }
   .name,
   .group {
@@ -228,7 +230,7 @@
     height: 40px;
     width: 100%;
     font-size: 20px;
-    color: var(--amber);
+    color: #ffc46b;
   }
   .kinds {
     display: grid;
@@ -251,17 +253,11 @@
     padding: 0;
   }
   .swatch[aria-pressed='true'] {
-    box-shadow: 0 0 0 2px #eceef0;
+    box-shadow: 0 0 0 2px #fff3dd;
   }
   .note {
     margin: 0;
     font-size: 14px;
     color: var(--muted);
-  }
-  .number {
-    color: var(--mark, var(--muted));
-    font-weight: 700;
-    background: color-mix(in srgb, var(--mark, transparent) 18%, transparent);
-    border-left: 3px solid var(--mark, var(--line));
   }
 </style>
