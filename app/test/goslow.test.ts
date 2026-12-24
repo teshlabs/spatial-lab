@@ -8,7 +8,7 @@ import { readFilters } from '../src/audio/filters.ts';
 import { GOSLOW, newEffect, stepSamples } from '../src/effects.ts';
 import { freeze } from '../src/freeze/render.ts';
 import { PRESETS } from '../src/presets.ts';
-import { atTempo } from '../src/project.ts';
+import { inSong } from '../src/project.ts';
 import { pattern } from '../src/ui/faces/goslow.ts';
 
 const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.meta.url));
@@ -33,7 +33,7 @@ test('every preset is played where its curve is drawn', () => {
     const drawn = pattern(p, samples);
     const frames = drawn.length * 2;
     const audio = Float32Array.from({ length: frames }, (_, t) => ramp(t));
-    const effect = atTempo({ ...newEffect('goslow'), p }, 100);
+    const effect = inSong({ ...newEffect('goslow'), p }, { tempo: { bpm: 100, beats: 4, unit: 4 }, key: null });
     const out = freeze(new Engine(module, filters), audio, 1, [effect]);
 
     const starts = Array.from({ length: GOSLOW.steps + 1 }, (_, k) =>

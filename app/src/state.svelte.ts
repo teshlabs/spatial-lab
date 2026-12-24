@@ -7,7 +7,7 @@ import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/
 import { finished, verdict, type Answer, type BlindTest } from './blind/test.ts';
 import { closeDecision, decisionFile, glance, setStanding, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
-import { FX, isInsert, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
+import { FX, isInsert, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
 import { readRoomFile } from './import/room.ts';
 import type { Point } from './automation.ts';
 import { keepClose, valueAt } from './curve.ts';
@@ -21,7 +21,7 @@ import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import {
-  applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, atTempo, inserts, isFrozen, KIND_ROLE, madeFrom,
+  applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
   newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound, type SpaceSlot,
 } from './project.ts';
 import {
@@ -207,6 +207,9 @@ export const triosFull = (p: Project) =>
 export const slowsFull = (p: Project) =>
   p.sounds.filter((s) => s.effects.some((e) => e.type === 'goslow')).length >= MAX_SLOWS;
 
+export const tunesFull = (p: Project) =>
+  p.sounds.filter((s) => s.effects.some((e) => e.type === 'oriki')).length >= MAX_TUNES;
+
 /** The effects that can be added to a sound. */
 export function addable(p: Project, s: Sound): FxType[] {
   return FX.filter(
@@ -218,6 +221,7 @@ export function addable(p: Project, s: Sound): FxType[] {
       !(t === 'owambe' && fansFull(p)) &&
       !(t === 'keke' && triosFull(p)) &&
       !(t === 'goslow' && slowsFull(p)) &&
+      !(t === 'oriki' && tunesFull(p)) &&
       !(isInsert(t) && inserts(s).length >= MAX_INSERTS) &&
       // A new insert would undo the freeze, so it waits for Unfreeze.
       !(isFrozen(p, s) && isInsert(t)),
@@ -612,7 +616,7 @@ export async function freezeSound(index: number) {
         event.data.type === 'done' ? resolve(event.data.key) : reject(new Error(event.data.reason));
       worker.postMessage({
         projectId: project.id, wasm, filters, track: soundTrack(sound), frames: soundEnd(sound) + FROZEN_TAIL,
-        inserts: inserts(sound).map((e) => atTempo(e, project.tempo.bpm)), lanes: insertLanes(project, sound),
+        inserts: inserts(sound).map((e) => inSong(e, project)), lanes: insertLanes(project, sound),
       } satisfies FreezeRequest);
     });
     // The song may have been closed or the sound changed while it was rendering.

@@ -106,6 +106,7 @@ export interface Exports {
   sl_lead(index: number): number;
   sl_run_inserts(index: number, count: number): void;
   sl_set_feed_time(index: number, time: number): void;
+  sl_tune_curve(audio: number, frames: number, params: number, out: number): void;
   sl_effects_buffer(): number;
   sl_set_effects(index: number, count: number): void;
   sl_set_reverb(seconds: number, damping: number, predelayMs: number): void;

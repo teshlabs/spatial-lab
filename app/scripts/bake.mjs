@@ -161,6 +161,7 @@ const jobs = [
   { file: 'src/assets/baked/paint.webp', svg: green, scale: 1 },
   { file: 'src/assets/baked/metal.webp', svg: metal, scale: 1 },
   { file: 'src/assets/baked/asphalt.webp', svg: asphalt, scale: 1 },
+  { file: 'src/assets/baked/knob-brass.webp', svg: capped('#d9a441', '#a8761c', '#5c3c06'), scale: 2 },
   { file: 'src/assets/baked/knob-gold.webp', svg: capped('#ffd75c', '#e8a814', '#9a6a04'), scale: 2 },
   { file: 'src/assets/baked/knob-amber.webp', svg: capped('#ffc02a', '#b87c04', '#553800'), scale: 2 },
   { file: 'src/assets/baked/knob-vermilion.webp', svg: capped('#f0683c', '#a83c1c', '#4c180a'), scale: 2 },

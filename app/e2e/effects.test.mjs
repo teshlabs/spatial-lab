@@ -17,7 +17,7 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow'],
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow', 'oriki'],
     'one of each at most',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');

@@ -20,5 +20,6 @@ export const SLOT_COLOURS: Record<FxType, [string, string]> = {
   owambe: ['#0f4e39', '#ffe09a'],
   keke: ['#2f7a2a', '#ffd23a'],
   goslow: ['#2b2a28', '#ffc21a'],
+  oriki: ['#6b1a2a', '#f3e2bd'],
   festac: ['#8c3b1c', '#f4e6c2'],
 };

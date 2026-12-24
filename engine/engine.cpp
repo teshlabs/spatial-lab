@@ -387,6 +387,20 @@ void Engine::renderFan(Source& s, Fan& fan, const float direct[][kBlock], const 
 
 void Engine::setEffects(int index, const FxSlot* slots, int count) {
   Source& s = sources_[index];
+  // Oriki's unit is lent before the settings go in, as it is what keeps them.
+  bool tuned = false;
+  for (int i = 0; i < count; ++i) tuned = tuned || slots[i].type == int(Fx::Oriki);
+  if (tuned && s.tuneUnit < 0) {
+    s.tuneUnit = tunes_.take();
+    if (s.tuneUnit >= 0) {
+      tunes_[s.tuneUnit].takeTurn(s.tuneUnit);
+      s.effects.lend(&tunes_[s.tuneUnit]);
+    }
+  } else if (!tuned && s.tuneUnit >= 0) {
+    s.effects.lend(static_cast<oriki::Oriki*>(nullptr));
+    tunes_.give(s.tuneUnit);
+    s.tuneUnit = -1;
+  }
   s.effects.set(slots, count);
   if (s.effects.find(Fx::Owambe) && s.fanUnit < 0) s.fanUnit = fans_.take();
   if (s.effects.find(Fx::Keke) && s.trioUnit < 0) s.trioUnit = trios_.take();
@@ -395,7 +409,7 @@ void Engine::setEffects(int index, const FxSlot* slots, int count) {
     s.slowUnit = slows_.take();
     if (s.slowUnit >= 0) s.effects.lend(&slows_[s.slowUnit]);
   } else if (!slowed && s.slowUnit >= 0) {
-    s.effects.lend(nullptr);
+    s.effects.lend(static_cast<goslow::Memory*>(nullptr));
     slows_.give(s.slowUnit);
     s.slowUnit = -1;
   }

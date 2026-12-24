@@ -5,7 +5,7 @@ import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
 import type { BlindTest } from './blind/test.ts';
 import type { Decision } from './decisions.ts';
-import { EKO, GOSLOW, HARMATTAN, isInsert, isSend, KEKE, limitOf, MASTER, noteMs, newEffect, REVERB, stepSamples, turnHz, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
+import { EKO, GOSLOW, HARMATTAN, isInsert, isSend, KEKE, keyNotes, limitOf, MASTER, noteMs, newEffect, ORIKI, REVERB, stepSamples, turnHz, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
 import type { MotionPoint } from './motion.ts';
 import { movementOf, travelOf, type Movement } from './movement.ts';
 import { upgrade } from './upgrade.ts';
@@ -362,9 +362,14 @@ export const dbToGain = (db: number): number => Math.pow(10, db / 20);
 export const inserts = (s: Sound): Effect[] =>
   s.effects.filter((e) => isInsert(e.type)).map(({ type, on, p }) => ({ type, on, p }));
 
-/** An effect as the engine takes it at a tempo: Go Slow is told how long its steps are. */
-export const atTempo = (e: Effect, bpm: number | null): Effect =>
-  e.type === 'goslow' ? { ...e, p: [...e.p.slice(0, GOSLOW.length + 1), stepSamples(e.p[GOSLOW.length] ?? 1, bpm)] } : e;
+/**
+ * An effect as the engine takes it in a song: Go Slow is told how long its steps are at the
+ * song's tempo, and Oriki the notes of its key.
+ */
+export const inSong = (e: Effect, song: Pick<Project, 'tempo' | 'key'>): Effect =>
+  e.type === 'goslow' ? { ...e, p: [...e.p.slice(0, GOSLOW.length + 1), stepSamples(e.p[GOSLOW.length] ?? 1, song.tempo.bpm)] }
+  : e.type === 'oriki' ? { ...e, p: [...e.p.slice(0, ORIKI.key), keyNotes(song.key)] }
+  : e;
 
 export const isInsertLane = (lane: Lane): boolean => {
   const [fx, type] = lane.control.split('.');
@@ -375,7 +380,7 @@ export const insertLanes = (p: Project, s: Sound): Lane[] => p.lanes.filter((l) 
 
 /** Everything a frozen render depends on. */
 export const madeFrom = (p: Project, s: Sound): string =>
-  JSON.stringify([inserts(s).map((e) => atTempo(e, p.tempo.bpm)), s.clips, insertLanes(p, s)]);
+  JSON.stringify([inserts(s).map((e) => inSong(e, p)), s.clips, insertLanes(p, s)]);
 
 /** A frozen sound that has changed since, by an edit, an undo or a kept mix, plays live. */
 export const isFrozen = (p: Project, s: Sound): boolean => !!s.frozen && s.frozen.made === madeFrom(p, s);
@@ -503,7 +508,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
       s.effects
         .filter((e) => (isSend(e.type) ? space && !(e.type === 'reverb' && room.mute) : isInsert(e.type) && !frozen))
         .map((e) => (e.type === 'reverb' && room.gainDb ? { ...e, p: [e.p[0]! + room.gainDb, ...e.p.slice(1)] } : e))
-        .map((e) => atTempo(e, p.tempo.bpm))
+        .map((e) => inSong(e, p))
         // A delay set in note values takes its time from the tempo.
         .map((e) => {
           const note = e.type === 'delay' && p.tempo.bpm ? (e.p[EKO.note] ?? 0) : 0;

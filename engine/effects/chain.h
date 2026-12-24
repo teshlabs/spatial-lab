@@ -11,6 +11,7 @@
 #include "festac/festac.h"
 #include "gangan/gangan.h"
 #include "goslow/goslow.h"
+#include "oriki/oriki.h"
 #include "saturator/oversample.h"
 #include "saturator/saturator.h"
 #include "suya/suya.h"
@@ -18,8 +19,8 @@
 // The effects a sound can have, at most one of each. Delay, reverb and Harmattan are sends taken
 // after the inserts, Third Mainland hears a group together, and Give Way, Owambe and Keke act
 // where the sound is placed. The rest are inserts and run in the order they are listed.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan, Owambe, Keke, Festac, GoSlow };
-constexpr int kFxTypes = 19;
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan, Owambe, Keke, Festac, GoSlow, Oriki };
+constexpr int kFxTypes = 20;
 // Contour, with sixteen bands, has the most numbers.
 constexpr int kFxParams = contour::kParams;
 inline bool isSend(int type) {
@@ -83,6 +84,8 @@ class Chain {
 
   // Go Slow keeps seconds of the sound, so it is lent the room for that by whoever owns the chain.
   void lend(goslow::Memory* memory) { slow_.attach(memory); }
+  // Oriki keeps a good deal of the sound too, and is lent the same way. Set it before its settings.
+  void lend(oriki::Oriki* unit) { tune_ = unit; }
   // Radians Go Slow turns the sound by at this moment.
   float wander() const {
     const FxSlot* slot = find(Fx::GoSlow);
@@ -105,6 +108,10 @@ class Chain {
     if (type == Fx::Gangan) out[0] = gangan_.gain();
     if (type == Fx::Festac)
       for (int c = 0; c < 2; ++c) out[c] = festac_.level(c);
+    if (type == Fx::Oriki && tune_) {
+      out[0] = tune_->sung();
+      out[1] = tune_->heard();
+    }
     if (type == Fx::GoSlow) {
       out[0] = float(slow_.step());
       out[1] = slow_.offset();
@@ -188,6 +195,9 @@ class Chain {
         case Fx::Festac:
           festac_.process(x, channels, n, tables.filters, s.on);
           break;
+        case Fx::Oriki:
+          if (tune_) tune_->process(x, channels, n, s.on);
+          break;
         case Fx::GoSlow:
           // What comes out of it now is the song as long ago as it and those before it take.
           slow_.process(x, channels, n, time - before - slow_.latency(), s.on);
@@ -207,6 +217,7 @@ class Chain {
       // A tape machine plays back some milliseconds after it records.
       case Fx::Festac: return festac::latency();
       case Fx::GoSlow: return slow_.memory() ? slow_.latency() : 0;
+      case Fx::Oriki: return tune_ ? oriki::kLatency : 0;
       default: return 0;
     }
   }
@@ -308,6 +319,7 @@ class Chain {
       case Fx::Gangan: gangan_.set(p); break;
       case Fx::Festac: festac_.set(p); break;
       case Fx::GoSlow: slow_.set(p); break;
+      case Fx::Oriki: if (tune_) tune_->set(p); break;
       case Fx::Saturator:
         drive_ = dbToGain(limit(p[0], 0, 36));
         satOut_ = dbToGain(limit(p[2], -24, 12)) / std::sqrt(drive_);
@@ -330,6 +342,7 @@ class Chain {
       case Fx::Gangan: gangan_.clear(); break;
       case Fx::Festac: festac_.clear(); break;
       case Fx::GoSlow: slow_.clear(); break;
+      case Fx::Oriki: if (tune_) tune_->clear(); break;
       case Fx::Saturator:
         for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); last_[c] = 0; }
         mix_ = fade_ = 0;
@@ -355,6 +368,7 @@ class Chain {
   gangan::Gangan gangan_;
   festac::Tape festac_;
   goslow::Slow slow_;
+  oriki::Oriki* tune_ = nullptr;
   float makeup_ = 1;
   Saturator sat_[2];
   Oversampled over_[2];

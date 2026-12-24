@@ -65,6 +65,7 @@ class Engine {
   static constexpr int kMaxFans = 8;         // sounds that can have Owambe at once
   static constexpr int kMaxTrios = 8;        // and Keke
   static constexpr int kMaxSlows = 4;        // and Go Slow, which keeps seconds of them
+  static constexpr int kMaxTunes = 8;        // and Oriki
   static constexpr int kAmbientTaps = 8192;
   // The shorter room tail a device that cannot keep up is given.
   static constexpr int kShortTail = 4096;
@@ -283,6 +284,7 @@ class Engine {
     int fanUnit = -1;         // which of Owambe's units it holds
     int trioUnit = -1;        // and of Keke's
     int slowUnit = -1;        // and of Go Slow's
+    int tuneUnit = -1;        // and of Oriki's
     double time = 0;          // song time of the next sample fed
     float delayIn = 0;
     float echo[eko::kEchoes][kField] = {};
@@ -436,6 +438,7 @@ class Engine {
   Pool<Fan, kMaxFans> fans_;
   Pool<Trio, kMaxTrios> trios_;
   Pool<goslow::Memory, kMaxSlows> slows_;
+  Pool<oriki::Oriki, kMaxTunes> tunes_;
   // Where each echo is heard from, and the level going into its voice.
   struct EchoPoint {
     Point point;

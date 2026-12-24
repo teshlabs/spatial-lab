@@ -125,6 +125,11 @@ int SL_EXPORT(sl_lead)(int index) {
 void SL_EXPORT(sl_run_inserts)(int index, int count) {
   if (index >= 0 && index < Engine::kMaxSources) engine->runInserts(index, count);
 }
+// The pitch sung and heard over a phrase of `frames` samples, two numbers every 256, for Oriki's
+// roll. `params` are Oriki's numbers.
+void SL_EXPORT(sl_tune_curve)(const float* audio, int frames, const float* params, float* out) {
+  oriki::curve(audio, frames, params, out);
+}
 void SL_EXPORT(sl_set_feed_time)(int index, double time) {
   if (index >= 0 && index < Engine::kMaxSources) engine->setFeedTime(index, time);
 }

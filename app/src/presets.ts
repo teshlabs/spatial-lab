@@ -59,6 +59,9 @@ const keke = (name: string, ...p: number[]): Preset => ({ name, p });
 const festac = (name: string, ...p: number[]): Preset => ({ name, p });
 
 /** Sixteen steps (go, half, stop, back, skip), then smooth, gate, swing, drop, wander, blend, step length. */
+/** Speed, human, vibrato, throat, breath, blend; every note of the key on. */
+const oriki = (name: string, ...p: number[]): Preset => ({ name, p: [...p, ...Array<number>(12).fill(0)] });
+
 const goslow = (name: string, steps: string, ...p: number[]): Preset => ({ name, p: [...[...steps].map((s) => 'ghsbk'.indexOf(s)), ...p] });
 
 /** Sub, low, mid, high and air width, lift, centre below, blur. */
@@ -91,6 +94,15 @@ export const PRESETS: Partial<Record<FxType, Preset[]>> = {
     goslow('Reverse out of Balogun', 'gggbgggbggbbggbb', 8, 1, 0.5, -12, 90, 1, 1),
     goslow('Okada through the gap', 'gkggkggggkggkgkg', 4, 0.75, 0.58, -12, 140, 1, 0),
     goslow('Bus changing lanes', 'gggggggggggggggg', 40, 1, 0.5, -12, 180, 1, 2),
+  ],
+  oriki: [
+    oriki('Honest singer', 24, 0.4, 1, 0, 0.3, 1),
+    oriki('Just a nudge', 120, 0.8, 1, 0, 1, 1),
+    oriki('Choir mistress', 40, 0.3, 0.6, 0, 1, 1),
+    oriki('Straight to the note', 0, 0, 0, 0, 1, 1),
+    oriki('Deep uncle', 30, 0.4, 1, -5, 1, 1),
+    oriki('Small pikin', 30, 0.4, 1, 6, 1, 1),
+    oriki('Twin beside you', 60, 0.2, 1.4, 1.5, 0.5, 0.5),
   ],
   keke: [
     keke('Three on the road', 3, 0.8, 0.5, 120, 60, 0.25, 0.5, 150, 0.5, 0, 0),

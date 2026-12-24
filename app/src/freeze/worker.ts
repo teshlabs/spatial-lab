@@ -1,9 +1,7 @@
 // Freezes one sound off the main thread.
-import { CHUNK } from '../audio/chunks.ts';
-import { composeChunk } from '../audio/compose.ts';
+import { composed } from '../audio/composed.ts';
 import { Engine } from '../audio/engine.ts';
 import type { FilterSet } from '../audio/filters.ts';
-import { openAudio } from '../audio/stored.ts';
 import type { Lane } from '../automation.ts';
 import type { Effect } from '../effects.ts';
 import { frozenId, type Track } from '../project.ts';
@@ -25,21 +23,6 @@ export interface FreezeRequest {
 export type FreezeReply = { type: 'done'; key: string } | { type: 'failed'; reason: string };
 
 const reply = (message: FreezeReply) => self.postMessage(message);
-
-/** The sound's clips put together, interleaved. */
-async function composed(projectId: string, track: Track, frames: number): Promise<Float32Array<ArrayBuffer>> {
-  const { channels } = track;
-  const read = await openAudio(projectId, [track]);
-  const out = new Float32Array(frames * channels);
-  const chunk = new Float32Array(CHUNK * channels);
-  for (let from = 0; from < frames; from += CHUNK) {
-    await composeChunk(track, from, read, chunk);
-    for (let c = 0; c < channels; c++) {
-      for (let i = 0; i < CHUNK && from + i < frames; i++) out[(from + i) * channels + c] = chunk[c * CHUNK + i]!;
-    }
-  }
-  return out;
-}
 
 self.onmessage = async (event: MessageEvent<FreezeRequest>) => {
   const { projectId, wasm, filters, track, frames, inserts, lanes } = event.data;

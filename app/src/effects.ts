@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow', 'oriki'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -49,6 +49,27 @@ export const EKO = {
   time: 0, feedback: 1, blend: 2, turn: 3, tone: 4, repeats: 5, bass: 6, drift: 7, dirt: 8, rise: 9, away: 10,
   duck: 11, blur: 12, jump: 13, note: 14,
 } as const;
+
+/** Oriki's places in the list of its numbers: the knobs, then a switch for each note from C. */
+export const ORIKI = { speed: 0, human: 1, vibrato: 2, throat: 3, breath: 4, blend: 5, off: 6, key: 18 } as const;
+
+export const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+
+/** The keys a song can be in. */
+export const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'].flatMap((k) => [`${k} major`, `${k} minor`]);
+
+/**
+ * The notes of a key, as a bit for each from C. A key is named as the song names it, "D major"
+ * or "Bb minor" (the natural minor). Without one, every note.
+ */
+export function keyNotes(key: string | null): number {
+  if (!key) return 0xfff;
+  const [root, scale] = key.split(' ');
+  const flats: Record<string, number> = { Db: 1, Eb: 3, Gb: 6, Ab: 8, Bb: 10 };
+  const from = flats[root!] ?? NOTE_NAMES.indexOf(root as (typeof NOTE_NAMES)[number]);
+  const steps = scale === 'minor' ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+  return from < 0 ? 0xfff : steps.reduce((mask, s) => mask | (1 << ((from + s) % 12)), 0);
+}
 
 /** Go Slow's places in the list of its numbers: sixteen steps, then the rest. */
 export const GOSLOW = { steps: 16, smooth: 16, gate: 17, swing: 18, drop: 19, wander: 20, blend: 21, length: 22 } as const;
@@ -421,6 +442,23 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       },
     ],
   },
+  oriki: {
+    name: 'Oriki',
+    controls: [
+      { label: 'Speed', min: 0, max: 400, step: 1, initial: 24, format: (v) => `${v.toFixed(0)} ms` },
+      { label: 'Human', min: 0, max: 1, step: 0.01, initial: 0.4, shown: 100, format: percent },
+      { label: 'Vibrato', min: 0, max: 2, step: 0.01, initial: 1, shown: 100, format: percent },
+      { label: 'Throat', min: -12, max: 12, step: 0.5, initial: 0, format: (v) => `${v > 0 ? '+' : ''}${Number(v.toFixed(1))} st` },
+      { label: 'Breath', min: 0, max: 1, step: 0.01, initial: 0.3, shown: 100, format: percent },
+      { label: 'Blend', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
+      ...NOTE_NAMES.map(
+        (note): Control => ({
+          label: `${note} off`, min: 0, max: 1, step: 1, initial: 0,
+          choices: ['On', 'Off'].map((label, value) => ({ value, label })), format: (v) => (v > 0.5 ? 'Off' : 'On'),
+        }),
+      ),
+    ],
+  },
   keke: {
     name: 'Keke',
     controls: [
@@ -520,6 +558,9 @@ export const MAX_TRIOS = 8;
 
 /** Go Slow keeps seconds of a sound, and there is room for this many. */
 export const MAX_SLOWS = 4;
+
+/** And for this many of Oriki. */
+export const MAX_TUNES = 8;
 
 /** Inserts can be put in any order; delay and the reverbs always take what comes out of them. */
 export const isSend = (type: FxType) => type === 'delay' || type === 'reverb' || type === 'harmattan';

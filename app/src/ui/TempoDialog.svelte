@@ -4,11 +4,11 @@
   import { onMount } from 'svelte';
   import { songLevels } from '../session/levels.ts';
   import { estimateTempo, Taps } from '../session/tempo.ts';
+  import { KEYS } from '../effects.ts';
   import { app, edit } from '../state.svelte.ts';
 
   let { onclose }: { onclose: () => void } = $props();
 
-  const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'].flatMap((k) => [`${k} major`, `${k} minor`]);
 
   const taps = new Taps();
   let typed = $state(app.project!.tempo.bpm?.toString() ?? '');
