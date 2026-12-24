@@ -36,21 +36,25 @@ public class DemoTest {
         Bridge.log = new ByteArrayOutputStream();
         app = ActivityScenario.launch(MainActivity.class);
 
+        stage("opened");
         click("Play the demo", "button");
         until("!!document.querySelector('[data-testid=timeline]')", 240);
         Thread.sleep(3000);
         byte[] loaded = Bridge.log.toByteArray();
+        stage("loaded the demo, " + loaded.length + " bytes of records");
 
         js("document.querySelector('[aria-label=Play]').click()");
         until("+document.querySelector('[data-testid=transport]').dataset.frame > " + 8 * RATE, 120);
         assertEquals("\"0\"", js("document.querySelector('[data-testid=transport]').dataset.stalls"));
         js("document.querySelector('[aria-label=Pause]').click()");
+        stage("played eight seconds");
 
         js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Console').click()");
         click("Master", "button");
         click("Binaural, 24-bit WAV", "button");
         float[] web = readWave(download("binaural.wav", 600));
         app.close();
+        stage("exported in the browser engine");
 
         // The records that loaded the song, then play.
         ByteBuffer play = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(34).putInt(0);
@@ -61,6 +65,7 @@ public class DemoTest {
         File audio = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(), "audio");
         float[] here = Native.offline(audio.getAbsolutePath(), records.toByteArray(), frames);
 
+        stage("rendered in the native engine");
         double signal = 0, difference = 0;
         for (int i = 0; i < 2 * frames; i++) {
             signal += (double) web[i] * web[i];
@@ -71,6 +76,10 @@ public class DemoTest {
         System.out.println("native differs from the web render by " + db + " dB");
         assertTrue("silent", signal / frames > 1e-4);
         assertTrue("native differs from the web render by " + db + " dB", db < -40);
+    }
+
+    private static void stage(String reached) {
+        Log.i("DemoTest", reached);
     }
 
     private String js(String script) throws InterruptedException {

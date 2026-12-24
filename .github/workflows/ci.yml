@@ -67,6 +67,7 @@ jobs:
   android:
     needs: app
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -101,8 +102,15 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: gradle -p android connectedDebugAndroidTest -Pabis=x86_64 -Pkeystore="$PWD/signing/debug.keystore" || (adb logcat -d -s DemoTest chromium AndroidRuntime DEBUG | tail -150; false)
+          script: tools/emulator-test.sh
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: emulator-log
+          path: logcat.txt
       - name: Build the APK for phones
         run: |
           gradle -p android assembleDebug -PbuildNumber=${{ github.run_number }} -Pkeystore="$PWD/signing/debug.keystore"
