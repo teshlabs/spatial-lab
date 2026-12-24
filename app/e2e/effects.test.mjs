@@ -183,11 +183,9 @@ export default async function ({ page, size, shot }) {
   assert.equal(await transport(page, 'stalls'), '0');
 
   // Plays or stops by the space bar, whichever way the transport was left.
-  const running = async () => {
-    const was = await transport(page, 'frame');
-    await page.waitForTimeout(250);
-    return was !== (await transport(page, 'frame'));
-  };
+  // Read from the play button, which says so at once. The frame count goes on moving for a
+  // moment after a stop.
+  const running = () => page.getByRole('button', { name: 'Pause', exact: true }).isVisible();
   const run = async (wanted) => {
     await page.evaluate(() => document.activeElement.blur());
     if ((await running()) !== wanted) await page.keyboard.press('Space');
