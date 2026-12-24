@@ -23,6 +23,14 @@ import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import { followed, prepareFollow } from './follow.ts';
+import { burst } from './ears/burst.ts';
+import type { Correction } from './ears/filters.ts';
+import { matchDb } from './ears/monitor.ts';
+import { PLACES } from './ears/places.ts';
+import { loadEars, saveEars, type Ears } from './ears/store.ts';
+import type { Trial } from './ears/trials.ts';
+import { headAsset, useHead } from './audio/assets.ts';
+import type { HeadName } from './audio/filters.ts';
 import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
   isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound, type SpaceSlot,
 } from './project.ts';
@@ -35,7 +43,7 @@ import type { FreezeReply, FreezeRequest } from './freeze/worker.ts';
 export const player = new Player();
 
 /** The screens of an open song. */
-export const SCREENS = ['session', 'stage', 'console', 'rack', 'notes'] as const;
+export const SCREENS = ['session', 'stage', 'console', 'rack', 'ears', 'notes'] as const;
 export type Screen = (typeof SCREENS)[number] | 'master' | 'motion';
 
 /** A file on its way in, as the Load stems screen lists it. */
@@ -84,6 +92,10 @@ export const app = $state({
   console: { open: [] as string[] },
   /** What is done to the sound on its way to the headphones. Exports never hear it. */
   monitor: { db: 0, dim: false, mono: false },
+  /** The head, the check's answers and the headphone correction, kept on this device. */
+  ears: loadEars(),
+  /** The place the mix is being heard in, by its id. */
+  place: null as string | null,
   /** How the Stage shows the song. */
   stage: { mode: 'room' as 'room' | 'above', view: 3, heat: true },
   /** The effect whose face the rack has up. */
@@ -535,6 +547,52 @@ function forgetExport() {
   exporter = null;
   app.export = null;
 }
+
+async function hearAs(): Promise<void> {
+  const place = PLACES.find((p) => p.id === app.place) ?? null;
+  const db = place ? await matchDb(place) : 0;
+  // A later tap may have overtaken this one while the level was measured.
+  if ((place?.id ?? null) === app.place) player.setHearing(copy(app.ears.correction) as Correction, place, db);
+}
+
+export function hearIn(place: string | null): void {
+  app.place = place;
+  void hearAs();
+}
+
+export function keepEars(part: Partial<Ears>): void {
+  Object.assign(app.ears, part);
+  saveEars(copy(app.ears) as Ears);
+  if (part.correction) void hearAs();
+}
+
+export async function chooseHead(head: HeadName): Promise<void> {
+  if (head === app.ears.head) return;
+  try {
+    const filters = await useHead(head);
+    player.setHead(filters);
+    app.transport.playing = false;
+    keepEars({ head });
+    // What was measured or exported with the other head is not this one's.
+    matcher.stop();
+    changed();
+  } catch (error) {
+    app.problems.push(`the head was not changed: ${(error as Error).message}`);
+  }
+}
+
+export async function playBurst({ head, azimuth }: Trial): Promise<void> {
+  player.pause();
+  app.transport.playing = false;
+  try {
+    const [{ wasm, filters }, taps] = await Promise.all([engineAssets(), headAsset(head)]);
+    burstModule ??= await WebAssembly.compile(wasm.slice(0));
+    await player.playOnce(burst(burstModule, filters, taps, azimuth));
+  } catch (error) {
+    app.problems.push(`the sound could not be played: ${(error as Error).message}`);
+  }
+}
+let burstModule: WebAssembly.Module | undefined;
 
 export async function exportSong() {
   forgetExport();
@@ -1092,7 +1150,7 @@ export function saveText(text: string, type: string, name: string) {
 
 export function downloadDecisions() {
   const project = current();
-  const json = JSON.stringify(decisionFile(project), null, 2);
+  const json = JSON.stringify(decisionFile(project, app.ears.head), null, 2);
   download(new Blob([json], { type: 'application/json' }), `${project.name} decisions.json`);
 }
 

@@ -631,3 +631,28 @@ peaks, rising at once and falling with a 0.2 s time constant, scaled to the soun
 A cable is left out where a lane would be: to the place of a sound in a movement, to the inserts of
 a frozen sound, and to anything but level and inserts in stereo. Freezing renders the cables to the
 inserts in, and changing one marks the render as old.
+
+## The head and the correction belong to the listener
+
+The head chosen on Ears is kept on the device and used by playing, matching and export alike, so
+the file is what was heard. Another head gives another file from the same song. Headphone
+correction and "Hear it in" come after the engine and its meters, in Web Audio's own nodes, where an
+export cannot reach them.
+
+## The head check
+
+Each head plays a burst from each of eight directions round the level, 32 in all and mixed, so the
+listener does not know which head is playing. A head is scored by the mean angle between where a
+sound was and where it was said to be; exact answers and front-back mistakes are shown beside it.
+Eight turns a head is little to go on, so it suggests and does not choose.
+
+## Places are matched on the song itself
+
+A gain worked out beforehand on noise missed by up to 5 dB on a bass-heavy signal. Instead the
+K-weighted level going into a place and coming out of it are compared as the song plays, and the
+gain follows. It stops short where the loudest sample would clip.
+
+## Places are imitations
+
+They are a few filters and a room made from decaying noise, with a little of each side crossing to
+the other where there would be two loudspeakers. None is a measurement of a real car or hall.

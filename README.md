@@ -76,6 +76,12 @@ the phone. Pull a cable from one to a sound's level or place, a plugin's knob or
 how much; up to 32 cables. A cable adds to where the control is set, or to its lane. Export and
 freeze hear the same as playing, except for tilt, which they take as level.
 
+Ears helps with the listening end. Its check plays short noise bursts through four measured heads
+and asks where each one was, then says which head placed them best. It takes headphone correction
+(three trims, and a parametric EQ file as AutoEq writes it) and can imitate a car, a phone speaker,
+a church hall and other places at the same loudness. These are for playing only and are never in an
+export.
+
 Contour's face is its curve over a live spectrum, before and after. Drag a band, pinch for its
 width, tap twice for a new one, hold a button to hear the band alone, and start from a preset.
 Danfo's is the yellow bus: drive into a fixed threshold, five ratios, and a needle that shows what

@@ -134,6 +134,10 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'automation':
         this.automator.setMoves(message.moves);
         break;
+      case 'head':
+        // Sent only while nothing plays: the engine takes memory to hold it.
+        this.engine.setHead(message.head);
+        break;
       case 'tilt':
         this.automator.tilt[0] = message.value;
         break;

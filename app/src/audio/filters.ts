@@ -65,19 +65,19 @@ export async function readHead(read: Read, name: HeadName = 'D1'): Promise<HeadF
 }
 
 /** `read` returns the bytes of a file of the app, named as it is under the app's folder. */
-export async function readFilters(read: Read): Promise<FilterSet> {
+export async function readFilters(read: Read, head: HeadName = 'D1'): Promise<FilterSet> {
   const entries = await Promise.all(
     Object.entries(filterFiles).map(
       async ([key, file]) => [key, parseFilter(await read(`filters/${file.name}`), file.taps)] as const,
     ),
   );
-  return { ...(Object.fromEntries(entries) as unknown as FieldFilters), head: await readHead(read) };
+  return { ...(Object.fromEntries(entries) as unknown as FieldFilters), head: await readHead(read, head) };
 }
 
-export function fetchFilters(base: string | URL): Promise<FilterSet> {
-  return readFilters(async (path) => {
-    const response = await fetch(new URL(path, base));
-    if (!response.ok) throw new Error(`could not load ${path}`);
-    return response.arrayBuffer();
-  });
-}
+export const fetchFrom = (base: string | URL): Read => async (path) => {
+  const response = await fetch(new URL(path, base));
+  if (!response.ok) throw new Error(`could not load ${path}`);
+  return response.arrayBuffer();
+};
+
+export const fetchFilters = (base: string | URL, head?: HeadName): Promise<FilterSet> => readFilters(fetchFrom(base), head);
