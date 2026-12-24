@@ -18,8 +18,8 @@ namespace native {
 
 constexpr int kBlock = 128;
 constexpr int kChunk = 96000;   // two seconds, as in app/src/audio/chunks.ts
-constexpr int kSources = 49;
-constexpr int kLevels = kSources + 3;
+constexpr int kSources = 129;   // as Engine::kMaxSources
+constexpr int kLevels = kSources + 4;
 constexpr int kReadings = 38;
 constexpr int kSpectrum = 8192;
 

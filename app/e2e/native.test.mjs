@@ -25,7 +25,7 @@ function stand() {
       if (playing) frame += 1600;
       return JSON.stringify({
         frame, playing, waiting: false, stalls: 0, overflow: 0, lufs: -20, truePeak: 0.5, ears: [0.25, 0.25],
-        levels: new Array(52).fill(0), readings: new Array(38).fill(0), load: 0, slow: 0, windows: 0,
+        levels: new Array(133).fill(0), readings: new Array(38).fill(0), load: 0, slow: 0, windows: 0,
       });
     },
     recent: () => btoa('\0'.repeat(4096 * 4)),

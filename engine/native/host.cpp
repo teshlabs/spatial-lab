@@ -9,6 +9,7 @@
 #include "protocol.h"
 
 namespace native {
+static_assert(kSources == Engine::kMaxSources && kLevels == Engine::kLevels, "host.h has these by itself");
 namespace {
 
 constexpr double kRate = 48000;
