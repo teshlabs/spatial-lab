@@ -15,7 +15,7 @@ the browser's private storage on the device and are read two seconds at a time.
 "Engine check" runs thirty-two moving sounds for ten minutes and reports the time per block and any gaps
 in the sound, to show whether a device can mix with the full room.
 
-The app is made for a phone held sideways and also works in a desktop browser. New song takes a WAV
+The app is made for a phone held sideways and also works in a desktop browser. Import stems takes a WAV
 file for each sound, all starting together, and Load stems lists them to be named, coloured and given
 a type before the song opens. Every sound starts in front at one metre.
 

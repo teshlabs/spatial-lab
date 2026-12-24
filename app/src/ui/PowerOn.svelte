@@ -10,6 +10,7 @@
   import { songFrames, type Project } from '../project.ts';
   import FileButton from './FileButton.svelte';
   import { goSideways } from './screen.svelte.ts';
+  import { update, useUpdate } from '../update.svelte.ts';
 
   let { oncheck }: { oncheck: () => void } = $props();
 
@@ -115,12 +116,18 @@
           {/if}
         </li>
       {:else}
-        <li class="none">None yet. Start one from your own WAV files, or hear the demo.</li>
+        <li class="none">None yet. Import your stems to start a song, or hear the demo.</li>
       {/each}
     </ul>
     {#if app.busy}<p class="small" role="status">{app.busy}</p>{/if}
+    {#if update.ready}
+      <p class="update" role="status">
+        {update.others ? 'Close the other copies of Spatial Lab first.' : 'A new version is ready.'}
+        <button onclick={useUpdate}>Update now</button>
+      </p>
+    {/if}
     <div class="start">
-      <FileButton label="New song" multiple primary testid="new-song" onfiles={createSong} />
+      <FileButton label="Import stems" multiple primary testid="new-song" onfiles={createSong} />
       <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
     </div>
     <p class="small">
@@ -230,6 +237,14 @@
     display: flex;
     flex: none;
     gap: 4px;
+  }
+  .update {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    font-size: 15px;
   }
   .none {
     font-size: 15px;
