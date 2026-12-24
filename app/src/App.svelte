@@ -3,11 +3,13 @@
   import { app, refresh } from './state.svelte.ts';
   import Check from './ui/Check.svelte';
   import Frame from './ui/Frame.svelte';
+  import Opening from './ui/Opening.svelte';
   import LoadStems from './ui/LoadStems.svelte';
   import PowerOn from './ui/PowerOn.svelte';
   import Shell from './ui/Shell.svelte';
 
   let checking = $state(false);
+  let opening = $state(localStorage.getItem('opening') !== 'off');
   const supported = !!navigator.storage?.getDirectory && !!window.AudioWorkletNode;
 
   onMount(() => {
@@ -16,6 +18,7 @@
 </script>
 
 <Frame>
+  {#if opening && supported}<Opening ondone={() => (opening = false)} />{/if}
   {#if !supported}
     <p class="page">This browser lacks private file storage or audio worklets. Current Chrome has both.</p>
   {:else if app.project && app.stems}

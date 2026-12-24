@@ -24,6 +24,8 @@ for (const file of files) {
   const test = await import(`./${file}`);
   for (const size of test.sizes ?? sizes) {
     const context = await browser.newContext({ viewport: size, hasTouch: !size.mouse, isMobile: !size.mouse, acceptDownloads: true });
+    // The opening would stand before every test but its own.
+    if (!test.opening) await context.addInitScript(() => localStorage.setItem('opening', 'off'));
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
