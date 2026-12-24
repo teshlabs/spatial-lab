@@ -17,7 +17,7 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine'],
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan'],
     'one of each at most',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
@@ -159,6 +159,18 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('Sunday evening');
   await shot('palmwine');
   await back.click();
+  assert.equal(await transport(page, 'stalls'), '0');
+
+  // Gangan, on the other sound as this one has all its inserts. A preset, a knob, and it plays.
+  await pick(page, /pink noise/);
+  await add.selectOption('gangan');
+  await open('Gangan');
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('Front of the band');
+  await page.getByRole('slider', { name: 'Strike' }).press('ArrowUp');
+  assert.equal((await saved(page)).sounds.find((s) => s.name === 'pink noise').effects.at(-1).p[0], 6.9);
+  await shot('gangan');
+  await back.click();
+  await pick(page, /Vox/);
   assert.equal(await transport(page, 'stalls'), '0');
 
   // On a desk: space plays and pauses, and the numbers change screen.

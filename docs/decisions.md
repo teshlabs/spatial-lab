@@ -508,3 +508,8 @@ walking the tree and the cost about a quarter.
 The published work gives the circuit but not its switched capacitors. Where a schematic's values
 did not reproduce the measured hardware curves, they were fitted to those curves.
 
+## Gangan's Clip is a percentage
+The picture shows it in dB and the specification gives 0 to 100%. It is a percentage: the ceiling
+it stands for comes down from far above full scale, so a figure in dB would read oddly at the low
+end.
+

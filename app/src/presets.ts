@@ -53,7 +53,19 @@ const suya = (name: string, ...p: number[]): Preset => ({ name, p });
 /** Low boost, cut and pitch, output, high boost, width, pitch, cut and where, valve. */
 const palmwine = (name: string, ...p: number[]): Preset => ({ name, p });
 
+/** Strike, ring, sense, speed, clip, blend. */
+const gangan = (name: string, ...p: number[]): Preset => ({ name, p });
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
+  gangan: [
+    gangan('Front of the band', 6.8, -2.8, 0.5, 12, 0.3, 1),
+    gangan('Snap for the snare', 8, 0, 0.6, 8, 0.4, 1),
+    gangan('Dry up the room', 0, -9, 0.6, 20, 0, 1),
+    gangan('Let it ring', -2, 7, 0.5, 15, 0, 1),
+    gangan('Soft hands', -6, 2, 0.5, 10, 0, 1),
+    gangan('Kick through the crowd', 10, -4, 0.4, 25, 0.5, 1),
+    gangan('Shakers up close', 4, 3, 0.8, 4, 0, 0.6),
+  ],
   palmwine: [
     palmwine('Sunday evening', 5.5, 3.5, 2, 4, 4.5, 6, 4, 2, 1, 4),
     palmwine('Old trick at the bottom', 6, 5, 2, 0, 0, 5, 4, 0, 1, 2),

@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false, glued = false, suya = false, palmwine = false;
+  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false, glued = false, suya = false, palmwine = false, gangan = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -56,6 +56,7 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
   if (scene.danfo) slots = {slot(Fx::Danfo, {24, -10, 100, 200, 0, 1, 90, 0.5f})};
   if (scene.lagoon) slots = {slot(Fx::Lagoon, {70, 8, 0, 0, 1, 0.3f})};
   if (scene.suya) slots = {slot(Fx::Suya, {9, 16, 12, 220, 3200, 0.35f, 0, 0.7f, -3})};
+  if (scene.gangan) slots = {slot(Fx::Gangan, {6.8f, -2.8f, 0.5f, 12, 0.3f, 1})};
   if (scene.palmwine) slots = {slot(Fx::Palmwine, {5.5f, 3.5f, 2, 4, 4.5f, 6, 4, 2, 1, 4})};
   for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
   // Eight sounds with sixteen echoes each: 128 echoes for what voices are left, the rest through
@@ -161,6 +162,8 @@ int main(int argc, char** argv) {
        false, false, false, false, false, false, false, false, true},
   {"32 mono, all in Palmwine", 32, 1, false, false, false, Renderer::Heads,
        false, false, false, false, false, false, false, false, false, true},
+  {"32 mono, all in Gangan", 32, 1, false, false, false, Renderer::Heads,
+       false, false, false, false, false, false, false, false, false, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

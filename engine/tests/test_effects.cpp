@@ -281,6 +281,8 @@ int main() {
   const FxSlot hot = fx(Fx::Suya, {9, 16, 12, 220, 3200, 0.35f, 3, 0.7f, -3});
   const FxSlot two[] = {hot, fx(Fx::Palmwine, {5.5f, 3.5f, 2, 4, 4.5f, 6, 4, 2, 1, 4})};
   e->setEffects(1, two, 2);
+  const FxSlot shaper = fx(Fx::Gangan, {6.8f, -2.8f, 0.5f, 12, 0.3f, 1});
+  e->setEffects(2, &shaper, 1);
   e->setEffects(0, all, 7);
   double total = 0;
   Engine::Master mixed;

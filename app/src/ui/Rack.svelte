@@ -12,6 +12,7 @@
   import Danfo from './faces/Danfo.svelte';
   import Suya from './faces/Suya.svelte';
   import Palmwine from './faces/Palmwine.svelte';
+  import Gangan from './faces/Gangan.svelte';
   import Lagoon from './faces/Lagoon.svelte';
   import Space from './faces/Space.svelte';
   import Knob from './Knob.svelte';
@@ -189,7 +190,7 @@
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isInsert(shown.type) ? () => (frozen ? unfreezeSound(index) : freezeSound(index)) : undefined}
       onon={() => toggle(shown.type)}
-      bare={['danfo', 'lagoon', 'delay', 'giveway', 'suya', 'palmwine'].includes(shown.type)}
+      bare={['danfo', 'lagoon', 'delay', 'giveway', 'suya', 'palmwine', 'gangan'].includes(shown.type)}
       presets={presets && {
         names: presets.map((each) => each.name),
         ...presetOf(shown),
@@ -203,6 +204,8 @@
     >
       {#if shown.type === 'contour'}
         <Contour settings={shown} {index} {still} />
+      {:else if shown.type === 'gangan'}
+        <Gangan settings={shown} {index} {still} />
       {:else if shown.type === 'palmwine'}
         <Palmwine settings={shown} {index} {still} />
       {:else if shown.type === 'suya'}

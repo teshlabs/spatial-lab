@@ -16,4 +16,5 @@ export const SLOT_COLOURS: Record<FxType, [string, string]> = {
   mainland: ['#c4601f', '#fff3dd'],
   suya: ['#2a211c', '#ff9a3c'],
   palmwine: ['#ecdfc4', '#5a2414'],
+  gangan: ['#a9532a', '#fff0d6'],
 };

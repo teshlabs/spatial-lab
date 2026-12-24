@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -14,6 +14,8 @@ export const MAINLAND = { threshold: 0, ratio: 1, attack: 2, release: 3, makeUp:
 /** A knob that steps through named settings, held as their place in the list. */
 const stepped = (label: string, names: readonly string[], initial: number): Control =>
   ({ label, min: 0, max: names.length - 1, step: 1, initial, format: (v) => names[Math.round(v)]! });
+
+const signed = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
 
 /** Palmwine's places in the list of its numbers. */
 export const PALMWINE = {
@@ -326,6 +328,17 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       marks('High cut'),
       stepped('High cut at', ['5 kHz', '10 kHz', '20 kHz'], 1),
       marks('Valve'),
+    ],
+  },
+  gangan: {
+    name: 'Gangan',
+    controls: [
+      { label: 'Strike', min: -15, max: 15, step: 0.1, initial: 0, format: signed },
+      { label: 'Ring', min: -15, max: 15, step: 0.1, initial: 0, format: signed },
+      { label: 'Sense', min: 0, max: 1, step: 0.01, initial: 0.5, shown: 100, format: percent },
+      { label: 'Speed', min: 1, max: 50, step: 1, initial: 10, log: true, format: (v) => `${v.toFixed(0)} ms` },
+      { label: 'Clip', min: 0, max: 1, step: 0.01, initial: 0, shown: 100, format: percent },
+      { label: 'Blend', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
     ],
   },
   harmattan: {
