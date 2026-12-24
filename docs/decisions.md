@@ -721,3 +721,13 @@ diffuse field has against the direct sound. It costs less than the measured room
 differs from space to space. The decay times are typical of each kind of space, from the books
 cited in `app/src/environments.ts`, not measurements of one hall. Songs saved earlier keep the
 measured room, which is still on the list.
+
+## Speaker setups
+The setups are stereo, quad, 5.1 to 9.1.6, Auro-3D 9.1 and 11.1, and 22.2. Positions are those of
+ITU-R BS.2051 where it has the layout, and otherwise those Dolby and Auro publish for home rooms;
+they are listed in `engine/space/layout.h`. A sound is panned between the two speakers beside it in
+each layer and at constant power between layers, so it is exact on a speaker and mirrors left to
+right. A file for speakers is rendered straight to the song's setup, which is better than folding a
+larger mix down afterwards. Where a WAV channel mask cannot name the order (9.1.x, 22.2) the mask
+is left empty and the order is that of `app/src/setups.ts`. The ADM file's bed stays 7.1.4.
+Ambisonics is a way of saving the sound field, not a set of speakers, and belongs with the exports.

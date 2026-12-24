@@ -118,7 +118,7 @@ void SL_EXPORT(sl_set_path)(int index, int count, int through) {
 }
 void SL_EXPORT(sl_set_time)(double seconds) { engine->setTime(seconds); }
 void SL_EXPORT(sl_set_layout)(int layout) {
-  if (layout >= 0 && layout <= int(Layout::Immersive714)) engine->setLayout(static_cast<Layout>(layout));
+  if (layout >= 0 && layout < int(Layout::Count)) engine->setLayout(static_cast<Layout>(layout));
 }
 
 // For exports for loudspeakers: see Engine::Feed. 0 is the two ears as usual.

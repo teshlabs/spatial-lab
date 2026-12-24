@@ -1429,11 +1429,21 @@ bool Engine::convolve(FieldConvolver& filter, RealFft& fft, const float bus[kFie
   return true;
 }
 
+int Engine::frontPair(int side) const {
+  const SpeakerPanner::Set& set = SpeakerPanner::set(placedIn());
+  const int wide = placedIn() == Layout::Quad ? 3 : 1;
+  for (int c = 0; c < set.count; ++c)
+    if (set.point[c] == wide + side) return c;
+  return side;
+}
+
 // The virtual speakers, the field decoded to the same places, and dry sounds in the front pair.
 void Engine::mixFeed() {
+  const SpeakerPanner::Set& set = SpeakerPanner::set(placedIn());
+  decoder_.set(placedIn());
   for (int c = 0; c < speakers::kChannels; ++c) {
     float* out = feedOut_[c];
-    const int point = speakers::kPoint[c];
+    const int point = c < set.count ? set.point[c] : SpeakerPanner::kLfe;
     if (point < 0) {
       std::fill(out, out + kBlock, 0.f);
       continue;
@@ -1443,8 +1453,9 @@ void Engine::mixFeed() {
       const float g = decoder_.at(c, h);
       for (int i = 0; i < kBlock; ++i) out[i] += g * directBus_[h][i];
     }
-    if (c < 2)
-      for (int i = 0; i < kBlock; ++i) out[i] += dryBus_[c][i];
+    for (int side = 0; side < 2; ++side)
+      if (c == frontPair(side))
+        for (int i = 0; i < kBlock; ++i) out[i] += dryBus_[side][i];
   }
 }
 
@@ -1497,7 +1508,7 @@ void Engine::process(float* left, float* right) {
   runSpaces();
   if (feed_ != Feed::None) {
     mixFeed();
-    if (inEnvironment()) tail_.process(tailIn_, feedOut_[0], feedOut_[1]);
+    if (inEnvironment()) tail_.process(tailIn_, feedOut_[frontPair(0)], feedOut_[frontPair(1)]);
     std::fill(left, left + kBlock, 0.f);
     std::fill(right, right + kBlock, 0.f);
     ++heardBlocks_;

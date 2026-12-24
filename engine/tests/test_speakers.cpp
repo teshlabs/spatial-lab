@@ -7,9 +7,9 @@
 
 int main() {
   SpeakerPanner panner;
-  const speakers::Decoder decoder(panner);
+  const speakers::Decoder decoder(panner, Layout::Immersive714);
   // Where each channel is, in radians.
-  const float az[12] = {30, -30, 0, 0, 90, -90, 135, -135, 45, -45, 135, -135};
+  const float az[12] = {30, -30, 0, 0, 135, -135, 90, -90, 45, -45, 135, -135};
   const float el[12] = {0, 0, 0, 0, 0, 0, 0, 0, 45, 45, 45, 45};
   double mean = 0;
   int count = 0;
@@ -60,10 +60,10 @@ int main() {
     }
     double leftSide = channel[0] + channel[4] + channel[6] + channel[8] + channel[10];
     double rightSide = channel[1] + channel[5] + channel[7] + channel[9] + channel[11];
-    expect(channel[speakers::kLfe] == 0, "nothing goes to the low channel");
+    expect(channel[3] == 0, "nothing goes to the low channel");
     if (kind == Engine::Feed::Speakers) {
       whole = leftSide + rightSide;
-      expect(channel[4] > 10 * rightSide, "left is in the left side speaker");
+      expect(channel[6] > 10 * rightSide, "left is in the left side speaker");
       expect(leftSide > 10 * rightSide, "and hardly on the right");
     } else {
       expect(object > 0.1, "the object carries the sound");
@@ -72,6 +72,75 @@ int main() {
       near("bed and object against the speaker mix", (leftSide + rightSide + object) / whole, 1, 0.1);
       near("object azimuth", engine->objectPlace(0, 0)[0], 90, 1e-3);
     }
+  }
+
+  // Every layout: a sound on a speaker is that speaker alone, power is held wherever a sound is,
+  // left and right mirror each other, and nothing reaches the low channel.
+  for (int l = 0; l < int(Layout::Count); ++l) {
+    const Layout layout = static_cast<Layout>(l);
+    const SpeakerPanner::Set& set = SpeakerPanner::set(layout);
+    float share[SpeakerPanner::kSpeakers], mirror[SpeakerPanner::kSpeakers];
+    bool alone = true, mirrored = true, held = true;
+    for (int c = 0; c < set.count; ++c) {
+      const int point = set.point[c];
+      if (point < 0) continue;
+      panner.speakers(layout, SpeakerPanner::speakerAzimuth(point), SpeakerPanner::speakerElevation(point), share);
+      alone = alone && share[point] > 0.999f;
+    }
+    for (int e = -80; e <= 90; e += 5)
+      for (int a = -180; a < 180; a += 3) {
+        const float azimuth = float(a) * kPi / 180, elevation = float(e) * kPi / 180;
+        panner.speakers(layout, azimuth, elevation, share);
+        panner.speakers(layout, -azimuth, elevation, mirror);
+        double power = 0, other = 0;
+        for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) {
+          power += double(share[i]) * share[i];
+          other += double(mirror[i]) * mirror[i];
+        }
+        held = held && std::abs(power - 1) < 1e-3;
+        // Straight behind is its own mirror only in layouts with a matching pair there.
+        for (int c = 0; c < set.count; ++c) {
+          const int point = set.point[c];
+          if (point < 0 || std::abs(a) == 180) continue;
+          const float az = SpeakerPanner::speakerAzimuth(point), el = SpeakerPanner::speakerElevation(point);
+          for (int d = 0; d < set.count; ++d) {
+            const int twin = set.point[d];
+            if (twin < 0 || SpeakerPanner::speakerElevation(twin) != el) continue;
+            if (std::abs(std::remainder(SpeakerPanner::speakerAzimuth(twin) + az, 2 * kPi)) > 1e-4f) continue;
+            mirrored = mirrored && std::abs(share[point] - mirror[twin]) < 1e-3f;
+          }
+        }
+      }
+    expect(alone, "a sound on a speaker is that speaker alone");
+    expect(held, "power is held wherever a sound is");
+    expect(mirrored, "left and right mirror each other");
+
+    speakers::Decoder own(panner, layout);
+    auto engine = std::make_unique<Engine>();
+    engine->setLayout(layout);
+    SourceParams p;
+    p.azimuth = 90 * kPi / 180;
+    p.mode = Mode::Near;
+    p.room = 0;
+    engine->setSource(0, 1, p);
+    engine->setFeed(Engine::Feed::Speakers);
+    Noise noise;
+    double left = 0, right = 0, low = 0;
+    for (int block = 0; block < 60; ++block) {
+      float l1[kBlock], r1[kBlock];
+      for (int i = 0; i < kBlock; ++i) engine->input(0, 0)[i] = 0.1f * noise.next();
+      engine->process(l1, r1);
+      // Headphones have no speakers to name: their file is 7.1.4.
+      const SpeakerPanner::Set& fed = SpeakerPanner::set(layout == Layout::Free ? Layout::Immersive714 : layout);
+      for (int c = 0; c < fed.count; ++c)
+        for (int i = 0; i < kBlock; ++i) {
+          const double v = double(engine->feed(c)[i]) * engine->feed(c)[i];
+          if (fed.point[c] < 0) low += v;
+          else if (SpeakerPanner::speakerAzimuth(fed.point[c]) > 0.1f) left += v;
+          else if (SpeakerPanner::speakerAzimuth(fed.point[c]) < -0.1f) right += v;
+        }
+    }
+    expect(low == 0 && left > 4 * right && left > 0, "a sound on the left is in the left speakers of its file");
   }
   return result();
 }

@@ -4,7 +4,8 @@
   import { hasLane, hint, letGo, shown, steer, steerAll, whereAt } from '../steer.svelte.ts';
   import { movementOf } from '../movement.ts';
   import { onMount } from 'svelte';
-  import { LAYOUTS, MODES, RATE, type Layout, type Mode } from '../audio/engine.ts';
+  import { ORDER, SETUPS } from '../setups.ts';
+  import { MODES, RATE, type Layout, type Mode } from '../audio/engine.ts';
   import { describe, FARTHEST, fromXyz, NEAREST, pathAt, shift, simplify, smooth, stretch, toXyz, type MotionPoint, type Spot } from '../motion.ts';
   import type { Sound } from '../project.ts';
   import { drawBall, drawHead, drawHeat, drawLabel, drawPath, drawPlan, drawRoom, planReach, type Ball } from '../stage/draw.ts';
@@ -378,7 +379,6 @@
     azimuth === 0 ? 'Front' : Math.abs(azimuth) === 180 ? 'Behind' : `${azimuth > 0 ? 'Left' : 'Right'} ${Math.abs(azimuth)}°`;
 
   const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
-  const layoutName: Record<Layout, string> = { free: 'Free', '5.1': '5.1', '7.1': '7.1', '7.1.4': '7.1.4' };
 </script>
 
 {#if app.project && sound && now}
@@ -420,11 +420,11 @@
           {#each ENVIRONMENTS as place}<option value={place.id}>{place.name}</option>{/each}
         </select>
         <select
-          aria-label="Speaker layout"
+          aria-label="Speaker setup"
           value={app.project.layout}
           onchange={(e) => edit((p) => (p.layout = e.currentTarget.value as Layout))}
         >
-          {#each LAYOUTS as layout}<option value={layout}>{layoutName[layout]}</option>{/each}
+          {#each ORDER as layout}<option value={layout}>{SETUPS[layout].name}</option>{/each}
         </select>
         <button aria-pressed={app.stage.heat} onclick={() => (app.stage.heat = !app.stage.heat)}>Heat</button>
       </div>

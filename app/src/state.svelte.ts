@@ -1,5 +1,6 @@
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
+import { fileSetup } from './setups.ts';
 import { copy } from './copy.ts';
 import { Player, STOPPED, type Transport } from './audio/player.ts';
 import { engineAssets, stretchAsset } from './audio/assets.ts';
@@ -659,9 +660,9 @@ function forgetMore() {
   app.more = null;
 }
 
-const SAVED_AS: Record<More, string> = { stems: 'stems', speakers: '7.1.4', adm: 'ADM' };
+const savedAs = (kind: More) => (kind === 'speakers' ? fileSetup(current().layout).name : kind === 'adm' ? 'ADM' : 'stems');
 
-/** Makes stems, a 7.1.4 file or an ADM file, and saves it once it is whole. */
+/** Makes stems, a file for the speakers or an ADM file, and saves it once it is whole. */
 export async function exportMore(kind: More): Promise<void> {
   forgetMore();
   app.problems = [];
@@ -712,7 +713,7 @@ export async function exportMore(kind: More): Promise<void> {
 
 export function saveMore(): void {
   const made = app.more;
-  if (made?.file) download(made.file, `${app.project!.name} ${SAVED_AS[made.kind]}.${MORE[made.kind]}`);
+  if (made?.file) download(made.file, `${app.project!.name} ${savedAs(made.kind)}.${MORE[made.kind]}`);
 }
 
 function forgetHistory() {

@@ -36,7 +36,10 @@ export type Feed = (typeof FEEDS)[number];
 export const SIGNALS = ['sine', 'sweep', 'pink noise', 'clicks'] as const;
 export type Signal = (typeof SIGNALS)[number];
 
-export const LAYOUTS = ['free', '5.1', '7.1', '7.1.4'] as const;
+export const LAYOUTS = [
+  'free', '5.1', '7.1', '7.1.4', 'stereo', 'quad', '5.1.2', '5.1.4', '7.1.2', '9.1.4', '9.1.6',
+  'auro-9.1', 'auro-11.1', '22.2',
+] as const;
 /** `heads` hears each sound through the head's own filters; `field` is the earlier renderer. */
 export const RENDERERS = ['heads', 'field'] as const;
 export type Renderer = (typeof RENDERERS)[number];
@@ -331,7 +334,7 @@ export class Engine {
     this.wasm.sl_set_feed(FEEDS.indexOf(feed));
   }
 
-  /** The last block of one of the twelve speaker channels, while the feed is not the ears. */
+  /** The last block of one of the speaker setup’s channels, while the feed is not the ears. */
   feed(channel: number): Float32Array {
     return new Float32Array(this.wasm.memory.buffer, this.wasm.sl_feed(channel), BLOCK);
   }

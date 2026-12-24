@@ -8,7 +8,8 @@ import { readFilters } from '../src/audio/filters.ts';
 import { readWavHeader } from '../src/audio/wav.ts';
 import { newEffect } from '../src/effects.ts';
 import { exportStems, stemName } from '../src/export/stems.ts';
-import { exportSurround, MASK_714 } from '../src/export/surround.ts';
+import { exportSurround } from '../src/export/surround.ts';
+import { SETUPS } from '../src/setups.ts';
 import { waveParts } from '../src/export/wave.ts';
 import { crc32, Zip } from '../src/export/zip.ts';
 import { emptyProject, newSound, render } from '../src/project.ts';
@@ -63,7 +64,7 @@ async function surround(kind: 'speakers' | 'adm') {
   const parts: Uint8Array[] = [];
   const gain = await exportSurround(
     new Engine(module, filters),
-    { render: render(song(), 'space'), channels: [1, 1, 1], length: 2 * RATE, load: async () => AUDIO, names: ['left', 'up', 'dry'], song: song().name },
+    { setup: SETUPS['7.1.4'], render: render(song(), 'space'), channels: [1, 1, 1], length: 2 * RATE, load: async () => AUDIO, names: ['left', 'up', 'dry'], song: song().name },
     kind,
     (bytes) => parts.push(bytes.slice()),
     () => {},
@@ -77,7 +78,7 @@ test('the 7.1.4 file has twelve channels with their mask, each sound where it wa
   const fmt = new DataView(found.get('fmt ')!.slice().buffer);
   assert.equal(fmt.getUint16(0, true), 0xfffe);
   assert.equal(fmt.getUint16(2, true), 12);
-  assert.equal(fmt.getUint32(20, true), MASK_714);
+  assert.equal(fmt.getUint32(20, true), SETUPS['7.1.4'].mask);
   assert.ok(new TextDecoder().decode(found.get('LIST')!).includes('Spatial Lab by Tesh Labs'));
   assert.equal((await readWavHeader(new Blob([bytes]))).frames, 2.5 * RATE);
   assert.ok(gain > 0 && gain <= 1);
@@ -155,4 +156,25 @@ test('the sums and headers are the published ones', () => {
   assert.equal(head.length, 44);
   assert.equal(new DataView(head.buffer).getUint32(4, true), head.length + 6 + tail.length - 8);
   new Zip(() => {}).finish();
+});
+
+test('a file for speakers has the channels of the song’s setup, and its mask', async () => {
+  for (const layout of ['stereo', '5.1', '22.2'] as const) {
+    const p = song();
+    p.layout = layout;
+    const parts: Uint8Array[] = [];
+    await exportSurround(
+      new Engine(module, filters),
+      { setup: SETUPS[layout], render: render(p, 'space'), channels: [1, 1, 1], length: 2 * RATE, load: async () => AUDIO, names: ['left', 'up', 'dry'], song: p.name },
+      'speakers',
+      (bytes) => parts.push(bytes.slice()),
+      () => {},
+    );
+    const found = chunks(new Uint8Array(Buffer.concat(parts)));
+    const fmt = new DataView(found.get('fmt ')!.slice().buffer);
+    assert.equal(fmt.getUint16(2, true), SETUPS[layout].channels);
+    assert.equal(fmt.getUint32(20, true), SETUPS[layout].mask);
+    const e = energies(found.get('data')!, SETUPS[layout].channels);
+    assert.ok(e.reduce((a, b) => a + b, 0) > 100, layout);
+  }
 });

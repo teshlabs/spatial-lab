@@ -1,3 +1,4 @@
+import { fileSetup } from '../setups.ts';
 // Stems, 7.1.4 and ADM, made off the main thread into private storage.
 import { composed } from '../audio/composed.ts';
 import { Engine } from '../audio/engine.ts';
@@ -65,7 +66,7 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
       let at = 0;
       await exportSurround(
         engine,
-        { render: trimmed, channels, length, load, names: stems.map((s) => s.name), song },
+        { setup: fileSetup(space.layout), render: trimmed, channels, length, load, names: stems.map((s) => s.name), song },
         kind,
         (bytes) => {
           write(bytes, at);

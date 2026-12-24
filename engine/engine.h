@@ -393,6 +393,7 @@ class Engine {
   void release(Source& source);
   bool heads() const { return renderer_ == Renderer::Heads && head_.loaded(); }
   void renderSpeakers();
+  int frontPair(int side) const;
   void renderVoice(Point& point, const float* signal, float now, float target, float azimuth, float elevation);
   static void take(const Source& source, float in[2][kBlock], int count);
   void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation, float distance,
@@ -428,7 +429,12 @@ class Engine {
   // A speaker layout heard through the head: what each speaker plays this block.
   float speakerBus_[SpeakerPanner::kSpeakers][kBlock] = {};
   // The layout sounds are placed in: an export for speakers has its own.
-  Layout placedIn() const { return feed_ == Feed::None ? layout_ : Layout::Immersive714; }
+  // A file for speakers takes the song's layout, 7.1.4 if the song is for headphones; an object
+  // file's bed is 7.1.4.
+  Layout placedIn() const {
+    if (feed_ == Feed::None) return layout_;
+    return feed_ == Feed::Objects || layout_ == Layout::Free ? Layout::Immersive714 : layout_;
+  }
   // Whether placed sounds are shared between speakers: a feed needs no head for that.
   bool bySpeakers() const { return feed_ != Feed::None || (heads() && layout_ != Layout::Free); }
   void mixFeed();
@@ -452,7 +458,7 @@ class Engine {
   int heardBlocks_ = 0;
   double ears_[3] = {};                                     // left x right, left, right
   SpeakerPanner panner_;
-  speakers::Decoder decoder_{panner_};
+  speakers::Decoder decoder_{panner_, Layout::Immersive714};
   contour::Tap tap_;
   int tapped_ = -1;
   Layout layout_ = Layout::Free;

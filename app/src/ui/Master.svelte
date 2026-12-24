@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fileSetup } from '../setups.ts';
   // What the whole song comes to: both ears, where the energy is, its tone beside the songs it
   // is compared with, four controls on the whole mix, and the files to print.
   import { onMount } from 'svelte';
@@ -154,6 +155,7 @@
 
   const level = (v: number) => (v > -100 ? v.toFixed(1) : '--');
   const version = $derived(master.side === 'B' ? ', limiter B' : '');
+  const setup = $derived(fileSetup(app.project!.layout));
 </script>
 
 <div class="master">
@@ -243,7 +245,7 @@
             ><b>{name}</b><span>{file(kind) ? 'Save' : wanted === kind ? 'Printing' : '24-bit WAV'}</span></button
           >
         {/each}
-        {#each [['stems', 'Stems', 'ZIP of WAVs', 'Stems with their plugins, as a ZIP'], ['speakers', '7.1.4', '12 channels', '7.1.4, 24-bit WAV'], ['adm', 'ADM', 'objects', 'ADM, objects with their movement']] as const as [kind, name, what, label]}
+        {#each [['stems', 'Stems', 'ZIP of WAVs', 'Stems with their plugins, as a ZIP'], ['speakers', setup.name, `${setup.channels} channels`, `${setup.name}, 24-bit WAV`], ['adm', 'ADM', 'objects', 'ADM, objects with their movement']] as const as [kind, name, what, label]}
           {const made = $derived(app.more?.kind === kind ? app.more : null)}
           <button
             class="file"
