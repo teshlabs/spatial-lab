@@ -125,6 +125,9 @@ int SL_EXPORT(sl_lead)(int index) {
 void SL_EXPORT(sl_run_inserts)(int index, int count) {
   if (index >= 0 && index < Engine::kMaxSources) engine->runInserts(index, count);
 }
+void SL_EXPORT(sl_set_feed_time)(int index, double time) {
+  if (index >= 0 && index < Engine::kMaxSources) engine->setFeedTime(index, time);
+}
 
 // Fill sl_effects_buffer with, for each effect, its type, whether it is on and its numbers.
 float* SL_EXPORT(sl_effects_buffer)() { return effectScratch; }

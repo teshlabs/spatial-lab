@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -49,6 +49,24 @@ export const EKO = {
   time: 0, feedback: 1, blend: 2, turn: 3, tone: 4, repeats: 5, bass: 6, drift: 7, dirt: 8, rise: 9, away: 10,
   duck: 11, blur: 12, jump: 13, note: 14,
 } as const;
+
+/** Go Slow's places in the list of its numbers: sixteen steps, then the rest. */
+export const GOSLOW = { steps: 16, smooth: 16, gate: 17, swing: 18, drop: 19, wander: 20, blend: 21, length: 22 } as const;
+
+/** What a step does, in the order the engine counts them (engine/effects/goslow). */
+export const MOVES = ['Go', 'Half', 'Stop', 'Back', 'Skip'] as const;
+
+/** How long a step can be, in quarter notes. */
+export const STEP_LENGTHS = [
+  { label: '1/32', quarters: 0.125 },
+  { label: '1/16', quarters: 0.25 },
+  { label: '1/8', quarters: 0.5 },
+  { label: '1/4', quarters: 1 },
+] as const;
+
+/** A step in samples at a tempo, within what the engine keeps room for. Without a tempo, at 120. */
+export const stepSamples = (length: number, bpm: number | null): number =>
+  Math.max(750, Math.min(72000, Math.round((STEP_LENGTHS[Math.round(length)]!.quarters * 60 * 48000) / (bpm ?? 120))));
 
 /** Keke's places in the list of its numbers. */
 export const KEKE = { mode: 0, speed: 1, depth: 2, apart: 3, orbit: 4, feedback: 5, lean: 6, bass: 7, blend: 8, fast: 9, note: 10 } as const;
@@ -382,6 +400,27 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       },
     ],
   },
+  goslow: {
+    name: 'Go Slow',
+    controls: [
+      ...[0, 0, 1, 1, 0, 0, 2, 0, 0, 1, 1, 3, 3, 0, 4, 2].map(
+        (initial, i): Control => ({
+          label: `Step ${i + 1}`, min: 0, max: 4, step: 1, initial,
+          choices: MOVES.map((label, value) => ({ value, label })), format: (v) => MOVES[Math.round(v)]!,
+        }),
+      ),
+      { label: 'Smooth', min: 1, max: 60, step: 1, initial: 12, log: true, format: (v) => `${v.toFixed(0)} ms` },
+      { label: 'Gate', min: 0.1, max: 1, step: 0.01, initial: 0.5, shown: 100, format: percent },
+      { label: 'Swing', min: 0.5, max: 0.75, step: 0.01, initial: 0.55, shown: 100, format: percent },
+      { label: 'Drop', min: -48, max: -1, step: 1, initial: -12, format: (v) => `${v.toFixed(0)} st` },
+      { label: 'Wander', min: 0, max: 180, step: 1, initial: 40, format: degrees },
+      { label: 'Blend', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
+      {
+        label: 'Step length', min: 0, max: 3, step: 1, initial: 1,
+        choices: STEP_LENGTHS.map(({ label }, value) => ({ value, label })), format: (v) => STEP_LENGTHS[Math.round(v)]!.label,
+      },
+    ],
+  },
   keke: {
     name: 'Keke',
     controls: [
@@ -478,6 +517,9 @@ export const MAX_DELAYS = 8;
 /** And this many of Owambe, and of Keke. */
 export const MAX_FANS = 8;
 export const MAX_TRIOS = 8;
+
+/** Go Slow keeps seconds of a sound, and there is room for this many. */
+export const MAX_SLOWS = 4;
 
 /** Inserts can be put in any order; delay and the reverbs always take what comes out of them. */
 export const isSend = (type: FxType) => type === 'delay' || type === 'reverb' || type === 'harmattan';

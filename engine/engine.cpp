@@ -390,6 +390,15 @@ void Engine::setEffects(int index, const FxSlot* slots, int count) {
   s.effects.set(slots, count);
   if (s.effects.find(Fx::Owambe) && s.fanUnit < 0) s.fanUnit = fans_.take();
   if (s.effects.find(Fx::Keke) && s.trioUnit < 0) s.trioUnit = trios_.take();
+  const bool slowed = s.effects.find(Fx::GoSlow) != nullptr;
+  if (slowed && s.slowUnit < 0) {
+    s.slowUnit = slows_.take();
+    if (s.slowUnit >= 0) s.effects.lend(&slows_[s.slowUnit]);
+  } else if (!slowed && s.slowUnit >= 0) {
+    s.effects.lend(nullptr);
+    slows_.give(s.slowUnit);
+    s.slowUnit = -1;
+  }
   const bool wants = s.effects.find(Fx::Delay) != nullptr;
   if (wants && s.delayUnit < 0) {
     s.delayUnit = delays_.take();
@@ -542,14 +551,16 @@ void Engine::runInserts(int index, int count) {
   float in[2][kBlock];
   take(s, in, count);
   float* channels[2] = {in[0], in[1]};
-  s.effects.process(channels, s.channels, count, factor_, tables_);
+  s.effects.process(channels, s.channels, count, factor_, tables_, nullptr, s.time);
+  s.time += count;
   for (int c = 0; c < s.channels; ++c) std::copy_n(in[c], count, s.in[c]);
 }
 
 void Engine::runInsertChain(Source& s, int index) {
   take(s, s.processed, kBlock);
   float* channels[2] = {s.processed[0], s.processed[1]};
-  s.effects.process(channels, s.channels, kBlock, factor_, tables_, index == tapped_ ? &tap_ : nullptr);
+  s.effects.process(channels, s.channels, kBlock, factor_, tables_, index == tapped_ ? &tap_ : nullptr, s.time);
+  s.time += kBlock;
 }
 
 // Each group's detector hears its sounds together at their levels, before any of them is placed.
@@ -645,6 +656,7 @@ void Engine::clear(Source& s) {
   for (auto& side : s.decor)
     for (auto& ap : side) ap.line.clear();
   s.effects.clear();
+  s.time = 0;
   if (s.fanUnit >= 0) fans_[s.fanUnit].clear();
   if (s.trioUnit >= 0) trios_[s.trioUnit].clear();
   if (s.delayUnit >= 0) {
@@ -830,7 +842,7 @@ void Engine::render(Source& s, int index) {
     const float gain = p.gain * (amount > 0 ? dbToGain(set[giveway::kDown] * amount) : 1.f);
     const float level = gain * blended * (p.lockLevel ? 1.f : 1.f / near);
     const float roomLevel = gain * blended * (p.lockLevel ? std::sqrt(near) : 1.f / std::sqrt(near));
-    float azimuth = std::atan2(s.pos[1], s.pos[0]);
+    float azimuth = std::atan2(s.pos[1], s.pos[0]) + s.effects.wander();
     float spread = p.width;
     const float aside = set[giveway::kAside] * kPi / 180;
     if (aside > 0 && amount > 0 && lead >= 0 && lead < kMaxSources) {

@@ -283,8 +283,9 @@ int main() {
   e->setEffects(1, two, 2);
   const FxSlot shaper = fx(Fx::Gangan, {6.8f, -2.8f, 0.5f, 12, 0.3f, 1});
   const FxSlot tape = fx(Fx::Festac, {4, 1, 1.5f, 0.3f, -65, -4, 1, 1});
-  const FxSlot both[] = {shaper, tape};
-  e->setEffects(2, both, 2);
+  const FxSlot slowed = fx(Fx::GoSlow, {0, 1, 0, 2, 0, 1, 3, 4, 0, 1, 0, 0, 1, 3, 4, 2, 12, 0.5f, 0.55f, -24, 40, 1, 2, 3000});
+  const FxSlot both[] = {shaper, tape, slowed};
+  e->setEffects(2, both, 3);
   const FxSlot spread = fx(Fx::Owambe, {14, 45, 81, 126, 171, 20, 120, 0.5f});
   const FxSlot trio = fx(Fx::Keke, {3, 0.8f, 0.5f, 120, 60, 0.25f, 0.5f, 150, 0.5f});
   const FxSlot placed[] = {spread, trio};

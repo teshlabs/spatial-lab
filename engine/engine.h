@@ -64,6 +64,7 @@ class Engine {
   static constexpr int kMaxDelays = 8;       // sounds that can have Eko at once
   static constexpr int kMaxFans = 8;         // sounds that can have Owambe at once
   static constexpr int kMaxTrios = 8;        // and Keke
+  static constexpr int kMaxSlows = 4;        // and Go Slow, which keeps seconds of them
   static constexpr int kAmbientTaps = 8192;
   // The shorter room tail a device that cannot keep up is given.
   static constexpr int kShortTail = 4096;
@@ -160,6 +161,10 @@ class Engine {
   // place. A host uses it for what a sound that has just begun to be read ahead would otherwise
   // have missed, and drops the result; freezing a sound keeps it.
   void runInserts(int index, int count);
+
+  // The song time, in samples, of the next sample to be fed to a sound, for the effects that keep
+  // step with the song. Without it the time runs on from where it was.
+  void setFeedTime(int index, double time) { sources_[index].time = time; }
 
   // Contour's screen: which band is being listened to on a sound, which sound is drawn, and
   // the last Tap::kSize samples that went into and came out of its Contour, followed by how far
@@ -277,6 +282,8 @@ class Engine {
     int delayUnit = -1;       // which of the delay lines it holds
     int fanUnit = -1;         // which of Owambe's units it holds
     int trioUnit = -1;        // and of Keke's
+    int slowUnit = -1;        // and of Go Slow's
+    double time = 0;          // song time of the next sample fed
     float delayIn = 0;
     float echo[eko::kEchoes][kField] = {};
     float send = 0;
@@ -428,6 +435,7 @@ class Engine {
   Pool<eko::Eko, kMaxDelays> delays_;
   Pool<Fan, kMaxFans> fans_;
   Pool<Trio, kMaxTrios> trios_;
+  Pool<goslow::Memory, kMaxSlows> slows_;
   // Where each echo is heard from, and the level going into its voice.
   struct EchoPoint {
     Point point;

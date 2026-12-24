@@ -52,10 +52,12 @@ export function fillInputs(
     for (let done = fed[s]!; done < ahead; done += BLOCK) {
       const count = Math.min(BLOCK, ahead - done);
       copy(engine.inputs[s]!, channels[s]!, s, find, position + done, count, end, loop);
+      engine.setFeedTime(s, position + done);
       engine.runInserts(s, count);
     }
     fed[s] = ahead;
     copy(engine.inputs[s]!, channels[s]!, s, find, position + ahead, BLOCK, end, loop);
+    engine.setFeedTime(s, position + ahead);
 
     // The same for what Give Way listens to, ahead of the song.
     const listened = engine.keyAhead(s);

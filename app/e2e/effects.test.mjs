@@ -17,7 +17,7 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac'],
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow'],
     'one of each at most',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
@@ -235,6 +235,21 @@ export default async function ({ page, size, shot }) {
   await run(true);
   await page.waitForFunction(() => !document.querySelector('.meter .needle').getAttribute('transform').startsWith('rotate(-56'));
   await shot('festac');
+  await run(false);
+  await back.click();
+
+  // Go Slow, on the noise too. A car is tapped, the steps are made longer, and while it plays
+  // the car being passed lights and a dot runs along the curve.
+  await add.selectOption('goslow');
+  await open('Go Slow');
+  await page.getByRole('button', { name: 'Step 1: Go' }).click();
+  await page.getByRole('combobox', { name: 'Step length' }).selectOption('2');
+  const slowed = (await noise());
+  assert.deepEqual([slowed[0], slowed[22], slowed.length], [1, 2, 23]);
+  await run(true);
+  await page.locator('.car.here').waitFor();
+  await page.locator('.ground circle').waitFor();
+  await shot('goslow');
   await run(false);
   await back.click();
   await pick(page, /Vox/);

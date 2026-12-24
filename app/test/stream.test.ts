@@ -45,10 +45,12 @@ const chunks = [chunk(0), chunk(1), chunk(2)];
 // Stands in for the engine: one stereo sound, read `ahead` samples early.
 let ahead = 0;
 const primed: number[] = [];
+const times: number[] = [];
 const engine = {
   inputs: [[new Float32Array(128), new Float32Array(128)]],
   lead: () => ahead,
   keyAhead: () => -1,
+  setFeedTime: (_: number, time: number) => void times.push(time),
   runInserts: (_: number, count: number) => void primed.push(...engine.inputs[0]![0].subarray(0, count)),
 } as unknown as Engine;
 const fed = new Int32Array(2);
@@ -109,8 +111,11 @@ test('a sound read ahead is first primed with what that skips, once', () => {
   ahead = 200;
   fed.fill(0);
   primed.length = 0;
+  times.length = 0;
   assert.ok(fill(CHUNK - 100, false));
   assert.equal(primed.length, 200);
+  // Each piece fed is said to be at the song time it was taken from.
+  assert.deepEqual(times, [CHUNK - 100, CHUNK + 28, CHUNK + 100]);
   assert.ok(primed.every((v, i) => v === CHUNK - 100 + i));
   assert.equal(engine.inputs[0]![0][0], CHUNK + 100);
   assert.ok(fill(CHUNK + 28, false));
@@ -134,6 +139,7 @@ test('what Give Way listens to is read ahead into its own buffers, after the blo
     keys: [[new Float32Array(128), new Float32Array(128)]],
     lead: () => 0,
     keyAhead: () => 256,
+    setFeedTime: () => {},
     pushKey: () => void heard.push(listening.keys[0]![0][0]!),
   };
   const marks = new Int32Array(2);

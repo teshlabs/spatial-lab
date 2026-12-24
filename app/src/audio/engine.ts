@@ -105,6 +105,7 @@ export interface Exports {
   sl_latency(): number;
   sl_lead(index: number): number;
   sl_run_inserts(index: number, count: number): void;
+  sl_set_feed_time(index: number, time: number): void;
   sl_effects_buffer(): number;
   sl_set_effects(index: number, count: number): void;
   sl_set_reverb(seconds: number, damping: number, predelayMs: number): void;
@@ -286,6 +287,11 @@ export class Engine {
 
   pushKey(index: number): void {
     this.wasm.sl_push_key(index);
+  }
+
+  /** The song frame of the next sample to be fed to a sound, for effects that keep step with it. */
+  setFeedTime(index: number, frame: number): void {
+    this.wasm.sl_set_feed_time(index, frame);
   }
 
   /** Runs a sound's inserts alone over the first `count` samples of its inputs, in place. */

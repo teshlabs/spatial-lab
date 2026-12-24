@@ -23,22 +23,27 @@ export function freeze(
   const move = effectLanes(lanes);
   move(moved, 0);
   engine.setEffects(0, moved);
-  const late = engine.lead(0);
   const out = new Float32Array(audio.length);
-  for (let at = 0; at < frames + late; at += BLOCK) {
-    // Read at the time playback would: this input is heard `late` samples after it goes in.
-    if (move(moved, Math.max(0, at - late))) engine.setEffects(0, moved);
+  const run = (from: number, count: number) => {
     for (let c = 0; c < channels; c++) {
       const input = engine.inputs[0]![c]!;
-      for (let i = 0; i < BLOCK; i++) input[i] = at + i < frames ? audio[(at + i) * channels + c]! : 0;
+      for (let i = 0; i < count; i++) input[i] = from + i < frames ? audio[(from + i) * channels + c]! : 0;
     }
-    engine.runInserts(0, BLOCK);
+    engine.setFeedTime(0, from);
+    engine.runInserts(0, count);
+  };
+  // Fed as playback feeds it: read ahead by as far as the effects make it late, with what that
+  // skips run first and dropped. A moved control can change how far that is.
+  let fed = 0;
+  for (let at = 0; at < frames; at += BLOCK) {
+    if (move(moved, at)) engine.setEffects(0, moved);
+    const ahead = engine.lead(0);
+    for (; fed < ahead; fed += BLOCK) run(at + fed, Math.min(BLOCK, ahead - fed));
+    fed = ahead;
+    run(at + ahead, BLOCK);
     for (let c = 0; c < channels; c++) {
       const output = engine.inputs[0]![c]!;
-      for (let i = 0; i < BLOCK; i++) {
-        const frame = at + i - late;
-        if (frame >= 0 && frame < frames) out[frame * channels + c] = output[i]!;
-      }
+      for (let i = 0; i < BLOCK && at + i < frames; i++) out[(at + i) * channels + c] = output[i]!;
     }
   }
   engine.removeSource(0);

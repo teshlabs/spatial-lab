@@ -1,8 +1,8 @@
 <script lang="ts">
   import { hasLane, letGo, shown as readingOf, steer } from '../steer.svelte.ts';
   import AutoMode from './AutoMode.svelte';
-  import { EFFECTS, isInsert, isSend, MAX_DELAYS, MAX_FANS, MAX_TRIOS, ordered, swapSides, type Effect, type FxType } from '../effects.ts';
-  import { addable, addEffect, app, delaysFull, edit, fansFull, freezeSound, triosFull, unfreezeSound } from '../state.svelte.ts';
+  import { EFFECTS, isInsert, isSend, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, ordered, swapSides, type Effect, type FxType } from '../effects.ts';
+  import { addable, addEffect, app, delaysFull, edit, fansFull, freezeSound, slowsFull, triosFull, unfreezeSound } from '../state.svelte.ts';
   import { inserts, isFrozen } from '../project.ts';
   import Contour from './faces/Contour.svelte';
   import Eko from './faces/Eko.svelte';
@@ -16,6 +16,7 @@
   import Owambe from './faces/Owambe.svelte';
   import Keke from './faces/Keke.svelte';
   import Festac from './faces/Festac.svelte';
+  import GoSlow from './faces/GoSlow.svelte';
   import Lagoon from './faces/Lagoon.svelte';
   import Space from './faces/Space.svelte';
   import Knob from './Knob.svelte';
@@ -32,6 +33,7 @@
   const full = $derived(!!app.project && delaysFull(app.project));
   const fanned = $derived(!!app.project && fansFull(app.project));
   const crowded = $derived(!!app.project && triosFull(app.project));
+  const jammed = $derived(!!app.project && slowsFull(app.project));
   const missing = $derived(sound ? addable(app.project!, sound) : []);
 
   function change(f: (effects: Effect[]) => Effect[] | void, key = '') {
@@ -174,6 +176,9 @@
       {#if crowded && !sound.effects.some((e) => e.type === 'keke')}
         <p>All {MAX_TRIOS} of Keke are in use. Remove one from another sound to add it here.</p>
       {/if}
+      {#if jammed && !sound.effects.some((e) => e.type === 'goslow')}
+        <p>All {MAX_SLOWS} of Go Slow are in use. Remove one from another sound to add it here.</p>
+      {/if}
     </div>
   </div>
 
@@ -201,7 +206,7 @@
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isInsert(shown.type) ? () => (frozen ? unfreezeSound(index) : freezeSound(index)) : undefined}
       onon={() => toggle(shown.type)}
-      bare={['danfo', 'lagoon', 'delay', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac'].includes(shown.type)}
+      bare={['danfo', 'lagoon', 'delay', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow'].includes(shown.type)}
       presets={presets && {
         names: presets.map((each) => each.name),
         ...presetOf(shown),
@@ -217,6 +222,8 @@
         <Contour settings={shown} {index} {still} />
       {:else if shown.type === 'festac'}
         <Festac settings={shown} {index} {still} />
+      {:else if shown.type === 'goslow'}
+        <GoSlow settings={shown} {index} {still} />
       {:else if shown.type === 'keke'}
         <Keke settings={shown} {index} {still} />
       {:else if shown.type === 'owambe'}

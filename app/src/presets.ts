@@ -58,6 +58,9 @@ const gangan = (name: string, ...p: number[]): Preset => ({ name, p });
 const keke = (name: string, ...p: number[]): Preset => ({ name, p });
 const festac = (name: string, ...p: number[]): Preset => ({ name, p });
 
+/** Sixteen steps (go, half, stop, back, skip), then smooth, gate, swing, drop, wander, blend, step length. */
+const goslow = (name: string, steps: string, ...p: number[]): Preset => ({ name, p: [...[...steps].map((s) => 'ghsbk'.indexOf(s)), ...p] });
+
 /** Sub, low, mid, high and air width, lift, centre below, blur. */
 const owambe = (name: string, ...p: number[]): Preset => ({ name, p });
 
@@ -79,6 +82,15 @@ export const PRESETS: Partial<Record<FxType, Preset[]>> = {
     festac('Bass on the reel', 6, 2, 4, 0.05, -81, -5, 1, 1),
     festac('Old church reel', 3, 1, 1, 0.45, -62, -3, 0, 2),
     festac('Clean and quiet', 0, 2, 0, 0, -81, 0, 2, 0),
+  ],
+  goslow: [
+    goslow('Ojuelegba, 6 pm', 'gghhggsgghhbbgks', 12, 0.5, 0.55, -12, 40, 1, 1),
+    goslow('Conductor keeping time', 'gggggggggggggggg', 6, 0.45, 0.58, -12, 0, 1, 1),
+    goslow('Oshodi crawl', 'gggghhhhgggghhhh', 20, 1, 0.5, -12, 0, 1, 1),
+    goslow('Engine off at Obalende', 'gggggggsggggggss', 12, 1, 0.5, -36, 0, 1, 1),
+    goslow('Reverse out of Balogun', 'gggbgggbggbbggbb', 8, 1, 0.5, -12, 90, 1, 1),
+    goslow('Okada through the gap', 'gkggkggggkggkgkg', 4, 0.75, 0.58, -12, 140, 1, 0),
+    goslow('Bus changing lanes', 'gggggggggggggggg', 40, 1, 0.5, -12, 180, 1, 2),
   ],
   keke: [
     keke('Three on the road', 3, 0.8, 0.5, 120, 60, 0.25, 0.5, 150, 0.5, 0, 0),

@@ -10,6 +10,7 @@
 #include "eq/eq.h"
 #include "festac/festac.h"
 #include "gangan/gangan.h"
+#include "goslow/goslow.h"
 #include "saturator/oversample.h"
 #include "saturator/saturator.h"
 #include "suya/suya.h"
@@ -17,8 +18,8 @@
 // The effects a sound can have, at most one of each. Delay, reverb and Harmattan are sends taken
 // after the inserts, Third Mainland hears a group together, and Give Way, Owambe and Keke act
 // where the sound is placed. The rest are inserts and run in the order they are listed.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan, Owambe, Keke, Festac };
-constexpr int kFxTypes = 18;
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan, Owambe, Keke, Festac, GoSlow };
+constexpr int kFxTypes = 19;
 // Contour, with sixteen bands, has the most numbers.
 constexpr int kFxParams = contour::kParams;
 inline bool isSend(int type) {
@@ -72,16 +73,20 @@ class Chain {
     return nullptr;
   }
 
-  bool saturates() const { return present_[int(Fx::Saturator)]; }
-
   // Samples by which the inserts make the sound late. It is the same whether they are on or off,
   // so that switching does not move the sound.
   int latency(int factor) const {
-    // Palmwine always runs at four times the rate, as its circuit needs.
-    return (int(saturates()) + int(present_[int(Fx::Suya)]) + int(present_[int(Fx::Gangan)])) * Oversampled::latency(factor) +
-           int(present_[int(Fx::Palmwine)]) * Oversampled::latency(palmwine::kFactor) +
-           // A tape machine plays back some milliseconds after it records.
-           int(present_[int(Fx::Festac)]) * festac::latency();
+    int late = 0;
+    for (int i = 0; i < count_; ++i) late += latencyOf(Fx(slot_[i].type), factor);
+    return late;
+  }
+
+  // Go Slow keeps seconds of the sound, so it is lent the room for that by whoever owns the chain.
+  void lend(goslow::Memory* memory) { slow_.attach(memory); }
+  // Radians Go Slow turns the sound by at this moment.
+  float wander() const {
+    const FxSlot* slot = find(Fx::GoSlow);
+    return slot && slow_.memory() ? slow_.wander() : 0.f;
   }
 
   const contour::Contour& contour() const { return contour_; }
@@ -100,6 +105,10 @@ class Chain {
     if (type == Fx::Gangan) out[0] = gangan_.gain();
     if (type == Fx::Festac)
       for (int c = 0; c < 2; ++c) out[c] = festac_.level(c);
+    if (type == Fx::GoSlow) {
+      out[0] = float(slow_.step());
+      out[1] = slow_.offset();
+    }
   }
 
   // Plays only what a band of Contour hears, while it is held. -1 for none.
@@ -107,12 +116,15 @@ class Chain {
 
   // Runs the inserts over `n` samples of one or two channels, at most kRampSamples. `factor` is
   // the rate the saturator runs at, 2 or 4 times. `tap`, if given, is shown what goes in and
-  // out of Contour.
+  // out of Contour. `time` is the song time, in samples, of the first sample that goes in.
   void process(float* const* x, int channels, int n, int factor, const ChainTables& tables,
-               contour::Tap* tap = nullptr) {
+               contour::Tap* tap = nullptr, double time = 0) {
+    int behind = 0;                      // by which the inserts so far have made the sound late
     for (int i = 0; i < count_; ++i) {
       const FxSlot& s = slot_[i];
       if (isSend(s.type)) continue;
+      const int before = behind;
+      behind += latencyOf(Fx(s.type), factor);
       float& wet = wet_[s.type];
       const float to = s.on ? 1.f : 0.f;
       // After a reset an effect starts as set. Later, switching fades over one block.
@@ -176,6 +188,10 @@ class Chain {
         case Fx::Festac:
           festac_.process(x, channels, n, tables.filters, s.on);
           break;
+        case Fx::GoSlow:
+          // What comes out of it now is the song as long ago as it and those before it take.
+          slow_.process(x, channels, n, time - before - slow_.latency(), s.on);
+          break;
         default: break;
       }
     }
@@ -183,6 +199,18 @@ class Chain {
   }
 
  private:
+  int latencyOf(Fx type, int factor) const {
+    switch (type) {
+      case Fx::Saturator: case Fx::Suya: case Fx::Gangan: return Oversampled::latency(factor);
+      // Palmwine always runs at four times the rate, as its circuit needs.
+      case Fx::Palmwine: return Oversampled::latency(palmwine::kFactor);
+      // A tape machine plays back some milliseconds after it records.
+      case Fx::Festac: return festac::latency();
+      case Fx::GoSlow: return slow_.memory() ? slow_.latency() : 0;
+      default: return 0;
+    }
+  }
+
   // Runs an insert, fading over the block while it is being switched on or off.
   template <class Process>
   static void fade(float* const* x, int channels, int n, float from, float to, Process process) {
@@ -279,6 +307,7 @@ class Chain {
       case Fx::Palmwine: palmwine_.set(p); break;
       case Fx::Gangan: gangan_.set(p); break;
       case Fx::Festac: festac_.set(p); break;
+      case Fx::GoSlow: slow_.set(p); break;
       case Fx::Saturator:
         drive_ = dbToGain(limit(p[0], 0, 36));
         satOut_ = dbToGain(limit(p[2], -24, 12)) / std::sqrt(drive_);
@@ -300,6 +329,7 @@ class Chain {
       case Fx::Palmwine: palmwine_.clear(); break;
       case Fx::Gangan: gangan_.clear(); break;
       case Fx::Festac: festac_.clear(); break;
+      case Fx::GoSlow: slow_.clear(); break;
       case Fx::Saturator:
         for (int c = 0; c < 2; ++c) { sat_[c] = Saturator(); over_[c].clear(); dry_[c].clear(); last_[c] = 0; }
         mix_ = fade_ = 0;
@@ -324,6 +354,7 @@ class Chain {
   palmwine::Palmwine palmwine_;
   gangan::Gangan gangan_;
   festac::Tape festac_;
+  goslow::Slow slow_;
   float makeup_ = 1;
   Saturator sat_[2];
   Oversampled over_[2];

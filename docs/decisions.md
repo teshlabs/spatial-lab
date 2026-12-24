@@ -548,3 +548,19 @@ solution loses is undone by an equaliser, as a machine's recording amplifier doe
 
 A knob whose values are names, such as Bias, has no number to type. A tap on its value moves to
 the next name instead of opening the number pad.
+
+## Go Slow reads by song time and reads ahead for its skips
+
+Where each step reads is worked out from the song time alone, so a moment sounds the same however
+it is reached, and the drawn curve is what is played. A Skip needs sound from ahead of the song, so
+the sound is fed that much early, as for effects that make it late. The pattern starts at the start
+of the song, and runs at 120 BPM in a song with no tempo.
+
+## Gate is the share of each step that sounds
+
+At 100% every step sounds whole. Lower, each one is cut off early, which gives the stutter.
+
+## Four sounds can have Go Slow
+
+Each keeps eleven seconds of itself, 4 MB, so that a pattern which lags still has what it reads.
+The engine's memory went from 96 to 128 MB to hold that.
