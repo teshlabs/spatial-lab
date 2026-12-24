@@ -7,7 +7,7 @@
   import AutoMode from './AutoMode.svelte';
   import { laneChoices, laneName, trackRows } from '../session/lanes.ts';
   import { SNAPS, TIME_SNAPS } from '../session/view.ts';
-  import { app, edit } from '../state.svelte.ts';
+  import { app, edit, openClip } from '../state.svelte.ts';
   import Overview from './Overview.svelte';
   import SelectedPanel from './SelectedPanel.svelte';
   import Timeline from './Timeline.svelte';
@@ -126,6 +126,7 @@
     <button class="snap" onclick={nextSnap}>Snap {snap}</button>
     <AutoMode />
     {#if picked}
+      <button aria-label="Edit clip" onclick={() => openClip(picked.sound, picked.clip.id)}>Edit</button>
       <button aria-label="Copy clip" onclick={copyClip}>Copy</button>
       <button aria-label="Delete clip" class="danger" onclick={deleteClip}>Delete</button>
     {/if}

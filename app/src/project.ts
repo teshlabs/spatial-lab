@@ -23,6 +23,20 @@ export interface AudioRef {
   channels: 1 | 2;
   /** Length at 48 kHz. */
   frames: number;
+  /** Where the clip editor worked this one out from another of the sound's recordings. */
+  made?: Made;
+}
+
+/** How a recording was shaped: the whole of `of`, stretched, pitched or turned round. */
+export interface Made {
+  of: string;
+  stretch: number;
+  /** Semitones. */
+  pitch: number;
+  throat: number;
+  reverse: boolean;
+  /** Taken apart by its periods, as a single voice. */
+  voice: boolean;
 }
 
 /** A stretch of one recording placed in the song. Times are in frames at 48 kHz. */

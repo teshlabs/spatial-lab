@@ -10,6 +10,7 @@
   import Master from './Master.svelte';
   import Loudness from './Loudness.svelte';
   import Rack from './Rack.svelte';
+  import ClipEditor from './ClipEditor.svelte';
   import Session from './Session.svelte';
   import Motion from './Motion.svelte';
   import Notebook from './Notebook.svelte';
@@ -142,7 +143,8 @@
     {/if}
 
     <main>
-      {#if app.screen === 'session'}<Session />
+      {#if app.screen === 'session' && app.editing}<ClipEditor />
+      {:else if app.screen === 'session'}<Session />
       {:else if app.screen === 'stage'}<Stage />
       {:else if app.screen === 'console'}<Console />
       {:else if app.screen === 'motion'}<Motion />

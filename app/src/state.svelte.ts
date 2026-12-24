@@ -2,7 +2,9 @@
 // can be undone.
 import { copy } from './copy.ts';
 import { Player, STOPPED, type Transport } from './audio/player.ts';
-import { engineAssets } from './audio/assets.ts';
+import { engineAssets, stretchAsset } from './audio/assets.ts';
+import { chooseTake, madeId, originalOf, phrase, replaced, reshape, shapeOf, type Shape as TakeShape, type Span } from './clip/phrase.ts';
+import type { ShapeReply, ShapeRequest } from './clip/worker.ts';
 import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { finished, verdict, type Answer, type BlindTest } from './blind/test.ts';
 import { closeDecision, decisionFile, glance, setStanding, track } from './decisions.ts';
@@ -20,7 +22,7 @@ import type { AutoMode } from './write.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
-import { spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
+import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
   newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound, type SpaceSlot,
 } from './project.ts';
 import {
@@ -72,6 +74,10 @@ function newTimeline() {
 export const app = $state({
   project: null as Project | null,
   screen: 'session' as Screen,
+  /** The stretch of a sound the clip editor is open on. */
+  editing: null as { sound: string; from: number; to: number; stretched?: boolean } | null,
+  /** A take is being worked out or loaded. */
+  shaping: false,
   timeline: newTimeline(),
   /** Groups opened on the console. */
   console: { open: [] as string[] },
@@ -487,6 +493,8 @@ export function undo() {
   if (!app.project) return;
   const now = JSON.stringify(current());
   let previous = history.undo();
+  // Undoing a stretch would leave the editor's span where the stretch put it.
+  if (app.editing?.stretched) app.editing = null;
   // A gesture that ended where it began leaves a step with nothing in it.
   while (previous && JSON.stringify(previous) === now) previous = history.undo();
   app.undoable = history.size > 0;
@@ -582,6 +590,7 @@ async function show(project: Project) {
   forgetHistory();
   matcher.stop();
   app.screen = 'session';
+  app.editing = null;
   app.timeline = newTimeline();
   app.face = null;
   app.space = null;
@@ -602,7 +611,131 @@ async function show(project: Project) {
 /** Renders no sound refers to any more. Undo starts afresh on opening, so nothing can want them. */
 async function dropUnused(project: Project) {
   const used = new Set(project.sounds.map((s) => s.frozen && frozenId(s.frozen.key)));
-  for (const id of await listAudio(project.id)) if (id.startsWith('frozen-') && !used.has(id)) await deleteAudio(project.id, id);
+  for (const s of project.sounds) {
+    for (const clip of s.clips) used.add(clip.audio);
+    s.takes = s.takes.filter((t) => !t.made || used.has(t.id));
+  }
+  for (const id of await listAudio(project.id)) if (/^(frozen|made)-/.test(id) && !used.has(id)) await deleteAudio(project.id, id);
+}
+
+/** Opens the clip editor on the stretch of the song a clip covers. */
+export function openClip(index: number, clipId: string) {
+  const sound = current().sounds[index]!;
+  const clip = sound.clips.find((c) => c.id === clipId);
+  if (!clip) return;
+  app.selected = index;
+  app.editing = { sound: sound.id, from: clip.start, to: clip.start + clip.length };
+}
+
+/** The named shaping of a take, worked out and stored if the sound does not have it yet. */
+async function shapedTake(projectId: string, sound: Sound, of: string, shape: TakeShape, voice: boolean): Promise<AudioRef> {
+  const id = madeId(of, shape, voice);
+  const known = sound.takes.find((t) => t.id === id);
+  if (known) return known;
+  const { channels } = sound.takes.find((t) => t.id === of)!;
+  const made = { of, ...shape, voice };
+  const wasm = await stretchAsset();
+  const worker = new Worker(new URL('./clip/worker.ts', import.meta.url), { type: 'module' });
+  try {
+    const frames = await new Promise<number>((resolve, reject) => {
+      worker.onerror = (e) => reject(new Error(e.message));
+      worker.onmessage = (event: MessageEvent<ShapeReply>) =>
+        event.data.type === 'done' ? resolve(event.data.frames) : reject(new Error(event.data.reason));
+      worker.postMessage({ projectId, wasm, id, channels, made } satisfies ShapeRequest);
+    });
+    return { id, channels, frames, made };
+  } finally {
+    worker.terminate();
+  }
+}
+
+/** Works out what the phrase needs and then changes it in one step, which Undo takes back. */
+async function withShaped(
+  soundId: string,
+  needs: { of: string; shape: TakeShape }[],
+  change: (sound: Sound) => void,
+) {
+  const project = current();
+  const sound = project.sounds.find((s) => s.id === soundId);
+  if (!sound || app.shaping) return;
+  app.shaping = true;
+  app.problems = [];
+  try {
+    const voice = sound.kind === 'voice';
+    const fresh: AudioRef[] = [];
+    for (const { of, shape } of needs) {
+      const take = await shapedTake(project.id, sound, of, shape, voice);
+      if (!sound.takes.some((t) => t.id === take.id) && !fresh.some((t) => t.id === take.id)) fresh.push(take);
+    }
+    // Another song may have been opened while the work went on.
+    if (app.project?.id !== project.id) return;
+    edit((p) => {
+      const own = p.sounds.find((s) => s.id === soundId)!;
+      own.takes.push(...fresh);
+      change(own);
+    });
+  } catch (error) {
+    app.problems.push(`not changed: ${(error as Error).message}`);
+  } finally {
+    app.shaping = false;
+  }
+}
+
+/** Stretches, pitches or turns round the phrase in the editor. */
+export async function shapePhrase(will: TakeShape) {
+  const editing = app.editing!;
+  const sound = current().sounds.find((s) => s.id === editing.sound)!;
+  const needs = phrase(sound.clips, editing).map((c) => ({ of: originalOf(sound.takes.find((t) => t.id === c.audio)!), shape: will }));
+  let to = editing.to;
+  await withShaped(editing.sound, needs, (own) => {
+    const next = reshape(phrase(own.clips, editing), own.takes, will, own.kind === 'voice', editing);
+    own.clips = replaced(own.clips, editing, next.clips);
+    to = next.span.to;
+  });
+  if (app.editing?.sound === editing.sound) app.editing = { ...editing, to, stretched: to !== editing.to || editing.stretched };
+}
+
+/** Plays one part of the phrase from another of the sound's takes. */
+export async function takeFor(segment: Span, of: string) {
+  const editing = app.editing!;
+  const sound = current().sounds.find((s) => s.id === editing.sound)!;
+  const first = phrase(sound.clips, editing)[0];
+  if (!first) return;
+  const shape = shapeOf(sound.takes.find((t) => t.id === first.audio)!);
+  await withShaped(editing.sound, [{ of, shape }], (own) => {
+    const take = own.takes.find((t) => t.id === madeId(of, shape, own.kind === 'voice'))!;
+    const next = chooseTake(phrase(own.clips, editing), segment, take.id, take.frames, () => crypto.randomUUID());
+    own.clips = replaced(own.clips, editing, next);
+  });
+}
+
+/** Changes the phrase's clips in one step. */
+export function editPhrase(change: (clips: Clip[]) => Clip[], key = '') {
+  const editing = app.editing!;
+  edit((p) => {
+    const own = p.sounds.find((s) => s.id === editing.sound)!;
+    own.clips = replaced(own.clips, editing, change(phrase(own.clips, editing)));
+  }, key);
+}
+
+/** Loads another recording of a sound, to take parts from. */
+export async function addTake(soundId: string, file: File) {
+  const project = current();
+  app.shaping = true;
+  app.problems = [];
+  try {
+    await importFiles(project.id, [file], (reply) => {
+      if (app.project?.id !== project.id) return;
+      const sound = app.project.sounds.find((s) => s.id === soundId);
+      if (reply.type === 'failed') app.problems.push(`not added: ${reply.reason}`);
+      if (reply.type !== 'done' || !sound) return;
+      edit((p) => p.sounds.find((s) => s.id === soundId)!.takes.push({ id: reply.id, channels: reply.channels, frames: reply.frames }));
+    });
+  } catch (error) {
+    app.problems.push(`not added: ${(error as Error).message}`);
+  } finally {
+    app.shaping = false;
+  }
 }
 
 let freezer: Worker | null = null;

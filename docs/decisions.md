@@ -600,3 +600,15 @@ effects sheet, since old songs use them and they cost little. The room reverb se
 
 The design shows the rack without the transport bar. It is kept, so that a plugin can be switched
 and heard from here; the tiles are a little shorter for it.
+
+## The clip editor works on a phrase, and never on a recording
+
+It opens on the stretch of the song one clip covers. Trim, fades, level, takes and cuts only change
+clips. Reverse, pitch, stretch and throat make a new recording of the whole take, stored beside it,
+so that the clips can still be trimmed afterwards; those no clip uses are removed when the song is
+next opened. A sound marked as a voice is shaped period by period, anything else by phase vocoder.
+
+## Takes share a timeline
+
+A second take is loaded as a file and taken to run side by side with the first: the same moment of
+each belongs to the same moment of the song. A part played from another take crosses over in 5 ms.

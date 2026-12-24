@@ -49,6 +49,10 @@ square, rise or one you draw. Any number of them share the path, evenly spaced. 
 with the song, faster and slower with their own loudness, or where your finger leads them, and six
 knobs set the size, height, tilt, stretch, spacing and wander.
 
+Edit, with a clip picked, opens it close up: drag its edges and fades, cut it at its hits, take out
+its gaps, turn it round, change its pitch, length or throat, and choose which take plays each part.
+The recordings are never changed.
+
 The Read button (Touch and Latch on further taps) sets what moving a level, knob or place does while
 the song plays. Touch writes the lane while you hold it; Latch goes on writing until you stop.
 
