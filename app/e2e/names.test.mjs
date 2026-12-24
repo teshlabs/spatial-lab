@@ -25,7 +25,10 @@ export default async function ({ page }) {
   await page.evaluate(async () => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('projects');
     for await (const [, dir] of root.entries()) {
-      const out = await (await dir.getFileHandle('project.json')).createWritable();
+      // A deleted song's folder may still be on its way out.
+      const kept = await dir.getFileHandle('project.json').catch(() => null);
+      if (!kept) continue;
+      const out = await kept.createWritable();
       await out.write('{');
       await out.close();
     }
