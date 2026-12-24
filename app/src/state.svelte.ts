@@ -105,7 +105,7 @@ export const app = $state({
   /** The place the mix is being heard in, by its id. */
   place: null as string | null,
   /** How the Stage shows the song. */
-  stage: { mode: 'room' as 'room' | 'above', view: 3, heat: true },
+  stage: { mode: 'room' as 'room' | 'above', view: 3, heat: true, yaw: 0, full: false },
   /** The effect whose face the rack has up. */
   face: null as FxType | null,
   /** The patch bay, over the rack. */

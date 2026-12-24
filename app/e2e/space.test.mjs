@@ -145,4 +145,19 @@ export default async function ({ page, size, shot }) {
   const back = spot(0, 1);
   await drag(back, spot(-90, 2));
   assert.ok(Math.abs((await saved(page)).sounds.find((s) => s.name === 'Vox').azimuth + 90) <= 2, 'the view still works');
+
+  // Full screen has the whole window and its own transport, and turning leaves the sounds be.
+  const before = JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.distance]));
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  const full = await page.getByTestId('space').boundingBox();
+  assert.ok(full.width > 0.9 * size.width * Math.min(1, size.height / 412) && !(await page.getByRole('navigation', { name: 'Screens' }).isVisible()));
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
+  await page.mouse.move(full.x + 30, full.y + full.height - 70);
+  await page.mouse.down();
+  await page.mouse.move(full.x + 200, full.y + full.height - 70, { steps: 5 });
+  await page.mouse.up();
+  await shot('space-full');
+  assert.equal(JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.distance])), before);
+  await page.getByRole('button', { name: 'Exit full screen' }).click();
+  await page.getByRole('navigation', { name: 'Screens' }).waitFor();
 }

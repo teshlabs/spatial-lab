@@ -12,6 +12,7 @@
   import { app, createSong, open, openDemo, openFile, player, remove, seconds } from '../state.svelte.ts';
   import { songFrames, type Project } from '../project.ts';
   import FileButton from './FileButton.svelte';
+  import Mark from './Mark.svelte';
   import { goSideways } from './screen.svelte.ts';
   import SettingsDialog from './SettingsDialog.svelte';
   import { update, useUpdate } from '../update.svelte.ts';
@@ -54,43 +55,20 @@
 <svelte:window onpointerdown={power} onkeydown={power} />
 
 <div class={['power', { lit }]}>
-  <div class="lamp"></div>
-
   <div class="logo">
-    <svg aria-hidden="true" width="330" height="250" viewBox="117 63 330 250">
-      <defs>
-        <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fafafb" /><stop offset=".45" stop-color="#b9b3a6" />
-          <stop offset=".55" stop-color="#767f8c" /><stop offset="1" stop-color="#d8d2c4" />
-        </linearGradient>
-        <radialGradient id="lens" cx=".5" cy=".42" r=".7">
-          <stop offset="0" stop-color="#dadde2" /><stop offset=".35" stop-color="#ffc23a" /><stop offset="1" stop-color="#d97a00" />
-        </radialGradient>
-      </defs>
-      <g fill="none">
-        <g stroke="#000" stroke-opacity=".5" stroke-width="36">
-          <circle cx="237" cy="194" r="100" /><circle cx="329" cy="194" r="100" />
-        </g>
-        <g stroke="url(#rim)" stroke-width="30">
-          <circle cx="236" cy="188" r="100" /><circle cx="328" cy="188" r="100" />
-        </g>
-        <g stroke="#fff" stroke-opacity=".5">
-          <circle cx="236" cy="188" r="114" /><circle cx="328" cy="188" r="114" />
-        </g>
-        <g stroke="#000" stroke-opacity=".5">
-          <circle cx="236" cy="188" r="86" /><circle cx="328" cy="188" r="86" />
-        </g>
-      </g>
-      <path d="M282 99A100 100 0 0 1 282 277A100 100 0 0 1 282 99Z" fill="#6b3b05" />
-      <path class="glow" d="M282 99A100 100 0 0 1 282 277A100 100 0 0 1 282 99Z" fill="url(#lens)" />
-      <path d="M262 128Q250 160 252 196" stroke="#fff" stroke-opacity=".75" stroke-width="6" stroke-linecap="round" fill="none" />
-    </svg>
+    <div class="mark"><Mark width={150} /></div>
+    <p class="product">Spatial Lab</p>
+    <p>3D mixing and mastering</p>
     <h1>Tesh Labs</h1>
-    <p>Spatial Lab. Two ears, one image.</p>
   </div>
 
   <div class="songs">
-    <div class="label">Songs on this phone</div>
+    <div class="start">
+      <FileButton label="Import stems" multiple primary testid="new-song" onfiles={createSong} />
+      <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
+      <FileButton label="Open session file" accept=".spatiallab" testid="open-file" onfiles={(files) => void openFile(files)} />
+    </div>
+    <div class="label">Your songs</div>
     <ul>
       {#each app.projects as project (project.id)}
         <li>
@@ -130,11 +108,6 @@
         <button onclick={useUpdate}>Update now</button>
       </p>
     {/if}
-    <div class="start">
-      <FileButton label="Import stems" multiple primary testid="new-song" onfiles={createSong} />
-      <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
-      <FileButton label="Open session file" accept=".spatiallab" testid="open-file" onfiles={(files) => void openFile(files)} />
-    </div>
     <p class="small">
       <button class="plain" onclick={() => (choosing = true)}>Settings</button>
       {#if !bridge()}
@@ -150,58 +123,60 @@
 
 <style>
   .power {
-    position: relative;
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
     width: 100%;
     height: 100%;
-    background: var(--panel);
+    background: var(--bg);
   }
   .logo {
-    flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
-    /* Above the lamp's light. */
-    z-index: 1;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--amber) 22%, transparent), transparent 62%),
+      linear-gradient(#191f26, #0e1115);
+    border-right: 1px solid var(--line);
   }
-  .glow,
-  .lamp {
-    opacity: 0;
-    transition: opacity 0.4s;
+  .mark {
+    margin-bottom: 14px;
+    filter: drop-shadow(0 8px 14px #000a);
+    transition: filter 0.4s;
   }
-  .lit .glow,
-  .lit .lamp {
-    opacity: 1;
-  }
-  .lamp {
-    display: none;
-  }
-  .logo h1 {
-    margin: 0;
-    font: 600 31px Geist, sans-serif;
-    line-height: 34px;
-    color: var(--brand-line);
+  .lit .mark {
+    filter: drop-shadow(0 0 18px color-mix(in srgb, var(--amber) 70%, transparent));
   }
   .logo p {
-    margin: 4px 0 0;
-    font-size: 19px;
+    margin: 2px 0 0;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .logo .product {
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 36px;
+    color: var(--text);
+  }
+  .logo h1 {
+    margin: 22px 0 0;
+    font-size: 13px;
+    font-weight: 600;
     color: var(--muted);
   }
   .songs {
-    z-index: 1;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: 330px;
-    max-height: calc(100% - 40px);
-    margin-right: 45px;
+    min-width: 0;
+    min-height: 0;
+    padding: 16px 22px 8px;
   }
   .label {
     font-size: 15px;
     color: var(--muted);
   }
   ul {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -237,7 +212,8 @@
     height: 60px;
     padding: 0 84px 0 8px;
     text-align: left;
-    background: #1f2125;
+    background: linear-gradient(#20272f, #191f25);
+    border-left: 3px solid var(--amber);
     border-radius: 3px;
   }
   .song svg {
@@ -280,13 +256,15 @@
   }
   .start {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 9px;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    gap: 8px;
   }
   .start :global(.button),
   .start button {
-    height: 50px;
-    font-size: 18px;
+    height: 56px;
+    padding: 0 6px;
+    font-size: 17px;
+    font-weight: 700;
   }
   .small {
     display: flex;

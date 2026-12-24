@@ -17,6 +17,7 @@
   import ObjectList from './ObjectList.svelte';
   import Reasons from './Reasons.svelte';
   import SoundMenu from './SoundMenu.svelte';
+  import Transport from './Transport.svelte';
   import { screen as device } from './screen.svelte.ts';
 
   const HIT = 22;   // the radius a finger gets, however small the ball is drawn
@@ -62,7 +63,7 @@
       // Higher sounds are drawn larger, lower ones smaller.
       return { index: i, x, y, radius: 14 + (fromXyz(...at).elevation / 90) * 6, depth: 0, floor: null };
     }
-    const lens = lensFor(width, height);
+    const lens = lensFor(width, height, app.stage.yaw);
     const p = inRoom(at, view);
     const seen = project(lens, p);
     const under = project(lens, [p[0], p[1], ROOM.floor]);
@@ -160,12 +161,12 @@
   }
 
   /** The point on screen that the finger takes hold of. */
-  const grip = (at: Vec) => (above ? fromTop(at) : hold(lensFor(width, height), at, view));
+  const grip = (at: Vec) => (above ? fromTop(at) : hold(lensFor(width, height, app.stage.yaw), at, view));
 
   /** Where the sound goes when what the finger holds is brought to this point on screen. */
   function dropped(x: number, y: number, from: Vec): Vec {
     // In the room a sound slides level; from above it keeps its angle of elevation.
-    if (!above) return slide(lensFor(width, height), x, y, from, view, NEAREST);
+    if (!above) return slide(lensFor(width, height, app.stage.yaw), x, y, from, view, NEAREST);
     const dx = width / 2 - x;
     const dy = height / 2 - y;
     const distance = Math.min(FARTHEST, Math.max(NEAREST, (Math.hypot(dx, dy) / reach()) * view));
@@ -179,7 +180,7 @@
     if (event.button > 0) return;
     const [x, y] = local(event);
     const i = hit(x, y);
-    if (i < 0) return;
+    if (i < 0) return startTurn(event, x);
     app.selected = i;
     clearTimeout(held);
     held = setTimeout(() => {
@@ -203,7 +204,25 @@
     }
   }
 
+  /** A finger on empty space turns the whole view; two taps there face the front again. */
+  let turning: { pointer: number; from: number; yaw: number } | null = null;
+  let lastEmpty = 0;
+
+  function startTurn(event: PointerEvent, x: number) {
+    if (above) return;
+    if (event.timeStamp - lastEmpty < 350) app.stage.yaw = 0;
+    lastEmpty = event.timeStamp;
+    canvas!.setPointerCapture(event.pointerId);
+    turning = { pointer: event.pointerId, from: x, yaw: app.stage.yaw };
+  }
+
   function move(event: PointerEvent) {
+    if (turning?.pointer === event.pointerId) {
+      const [x] = local(event);
+      if (Math.abs(x - turning.from) > 4) lastEmpty = 0;
+      app.stage.yaw = turning.yaw + (x - turning.from) * 0.01;
+      return;
+    }
     if (!drag || event.pointerId !== drag.pointer) return;
     const [x, y] = local(event);
     if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 4) return;
@@ -229,6 +248,7 @@
 
   function up(event: PointerEvent) {
     clearTimeout(held);
+    if (turning?.pointer === event.pointerId) turning = null;
     if (!drag || event.pointerId !== drag.pointer) return;
     sample();
     const done = drag;
@@ -279,7 +299,7 @@
 
   /** The energy round the head as points on screen, on the floor of the room. */
   function heatPoints(): [number, number][] {
-    const lens = lensFor(width, height);
+    const lens = lensFor(width, height, app.stage.yaw);
     return Array.from(heard, (e, k) => {
       const a = (k / SECTORS) * 2 * Math.PI;
       if (above) {
@@ -292,7 +312,7 @@
   }
 
   function pathPoints(path: MotionPoint[], through: boolean): [number, number][] {
-    const lens = lensFor(width, height);
+    const lens = lensFor(width, height, app.stage.yaw);
     const start = path[0]!.t;
     const length = path.at(-1)!.t - start;
     return Array.from({ length: 101 }, (_, i) => {
@@ -341,7 +361,7 @@
     const dragged = drag?.moved ? all.find((b) => b.index === drag!.index) : undefined;
     const text = dragged ? `${sounds[dragged.index]!.name}: ${describe(fromXyz(...xyzNow(sounds[dragged.index]!)))}` : '';
     const r = ratio();
-    const room = `${width},${height},${r},${app.stage.mode},${view},${fonts}`;
+    const room = `${width},${height},${r},${app.stage.mode},${view},${app.stage.yaw.toFixed(3)},${fonts}`;
     const path = sound && !inMovement(sound) ? sound.motion : null;
     const key = [
       room, index, sound?.name, text,
@@ -360,14 +380,14 @@
       behindKey = room;
       const b = sized(behind, r);
       if (above) drawPlan(b, width, height, view);
-      else drawRoom(b, lensFor(width, height), view, width);
+      else drawRoom(b, lensFor(width, height, app.stage.yaw), view, width);
     }
     const g = sized(canvas, r);
     g.drawImage(behind, 0, 0, width, height);
     if (app.stage.heat) drawHeat(g, heatPoints());
     if (path?.length) drawPath(g, pathPoints(path, sound!.through));
     // In the room your head stands among the sounds: farther ones go behind it.
-    const lens = lensFor(width, height);
+    const lens = lensFor(width, height, app.stage.yaw);
     const headDepth = project(lens, [0, 0, 0]).depth;
     let headDrawn = above;
     for (const b of all) {
@@ -425,7 +445,7 @@
 </script>
 
 {#if app.project && sound && now}
-  <div class="stage">
+  <div class={['stage', { full: app.stage.full }]}>
     <ObjectList />
 
     <div class="plan" bind:clientWidth={width} bind:clientHeight={height}>
@@ -456,6 +476,11 @@
           onclick={() => edit((p) => (p.sounds[index]!.lockLevel = !p.sounds[index]!.lockLevel))}>Lock level</button
         >
       </div>
+      <!-- The bar is hidden in full screen, so the transport comes here. -->
+      {#if app.stage.full}<div class="float"><Transport compact /></div>{/if}
+      <button class="expand" aria-pressed={app.stage.full} onclick={() => (app.stage.full = !app.stage.full)}>
+        {app.stage.full ? 'Exit full screen' : 'Full screen'}
+      </button>
       <div class="corner right">
         <select
           aria-label="Environment"
@@ -752,5 +777,31 @@
   }
   .empty {
     padding: 0 16px;
+  }
+  .expand {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 2;
+    font-size: 13px;
+  }
+  .stage.full {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+  }
+  .stage.full > :global(:not(.plan)) {
+    display: none;
+  }
+  .stage.full > .plan {
+    grid-column: 1 / -1;
+  }
+  .float {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    translate: -50% 0;
+    z-index: 2;
+  }
+  .plan :global(.hint) {
+    right: 150px;
   }
 </style>

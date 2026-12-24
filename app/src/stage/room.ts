@@ -1,13 +1,15 @@
-// The room as seen from behind and above the listener. Places are in room units with the ears
-// at the origin: x to the front, y to the left, z up.
+// The space round the listener, seen from behind and above: a dome over rings on the floor,
+// all of it on screen at any size, and turned by dragging it. Places are in room units with the
+// ears at the origin: x to the front, y to the left, z up.
 
 export type Vec = [number, number, number];
 
 export const ROOM = { floor: -1.04, ceiling: 1.875, front: 2.84, side: 2.74 };
+/** How far out the dome and the widest ring reach. */
+export const DOME = 3;
 
-/** A pinhole camera, tilted down, that looks along x. Fitted to a 497 by 412 view. */
-const CAMERA = { focal: 468.9, behind: 5.225, above: 2.021, pitch: 0.358, centreY: 229.7 };
-const DESIGN = { width: 497, height: 412 };
+/** A pinhole camera, tilted down, that looks along x. */
+const CAMERA = { focal: 468.9, behind: 6.4, above: 4.6, pitch: 0.66 };
 
 const sin = Math.sin(CAMERA.pitch);
 const cos = Math.cos(CAMERA.pitch);
@@ -16,15 +18,44 @@ export interface Lens {
   focal: number;
   x: number;
   y: number;
+  /** How far the space has been turned, anticlockwise from above, in radians. */
+  yaw: number;
 }
 
-/** The camera for a view of this size: the same picture, fitted inside it. */
-export function lensFor(width: number, height: number): Lens {
-  const scale = Math.min(width / DESIGN.width, height / DESIGN.height);
+/** A point of the dome: round from the front, and up from level (below it, down to the floor). */
+export function onDome(around: number, up: number): Vec {
+  const r = DOME * Math.cos(up);
+  return [r * Math.cos(around), r * Math.sin(around), Math.sin(up) * (up > 0 ? ROOM.ceiling : -ROOM.floor)];
+}
+
+/** The edges of everything drawn, seen through a lens of focal length 1 at the origin. */
+const EDGES = (() => {
+  let [left, right, top, bottom] = [0, 0, 0, 0];
+  for (let k = 0; k < 96; k++) {
+    const a = (k / 96) * 2 * Math.PI;
+    const floor: Vec = [DOME * Math.cos(a), DOME * Math.sin(a), ROOM.floor];
+    const points = [floor, ...Array.from({ length: 13 }, (_, i) => onDome(a, (i / 12) * (Math.PI / 2)))];
+    for (const p of points) {
+      const seen = project({ focal: 1, x: 0, y: 0, yaw: 0 }, p);
+      [left, right, top, bottom] = [Math.min(left, seen.x), Math.max(right, seen.x), Math.min(top, seen.y), Math.max(bottom, seen.y)];
+    }
+  }
+  return { left, right, top, bottom };
+})();
+
+/** Room left round the picture for a ball at its edge and the name over it. */
+const MARGIN = { side: 18, top: 16, bottom: 14 };
+
+/** The camera for a view of this size: the whole space, as large as it goes. */
+export function lensFor(width: number, height: number, yaw = 0): Lens {
+  const wide = EDGES.right - EDGES.left;
+  const tall = EDGES.bottom - EDGES.top;
+  const focal = Math.max(1, Math.min((width - 2 * MARGIN.side) / wide, (height - MARGIN.top - MARGIN.bottom) / tall));
   return {
-    focal: CAMERA.focal * scale,
-    x: width / 2,
-    y: height / 2 + (CAMERA.centreY - DESIGN.height / 2) * scale,
+    focal,
+    x: width / 2 - (focal * (EDGES.left + EDGES.right)) / 2,
+    y: (MARGIN.top + height - MARGIN.bottom) / 2 - (focal * (EDGES.top + EDGES.bottom)) / 2,
+    yaw,
   };
 }
 
@@ -35,7 +66,10 @@ export interface Seen {
   depth: number;
 }
 
-export function project(lens: Lens, [x, y, z]: Vec): Seen {
+export function project(lens: Lens, [ahead, left, z]: Vec): Seen {
+  const [c, s] = [Math.cos(lens.yaw), Math.sin(lens.yaw)];
+  const x = ahead * c - left * s;
+  const y = ahead * s + left * c;
   const dx = x + CAMERA.behind;
   const dz = z - CAMERA.above;
   const depth = Math.max(0.1, dx * cos - dz * sin);
@@ -54,7 +88,9 @@ export function onPlane(lens: Lens, sx: number, sy: number, z: number): [number,
   // rise = (dx sin + dz cos) / (dx cos - dz sin), solved for dx.
   const dx = (dz * (cos + rise * sin)) / (rise * cos - sin);
   const depth = dx * cos - dz * sin;
-  return [dx - CAMERA.behind, (-(sx - lens.x) * depth) / lens.focal];
+  const [x, y] = [dx - CAMERA.behind, (-(sx - lens.x) * depth) / lens.focal];
+  const [c, s] = [Math.cos(lens.yaw), Math.sin(lens.yaw)];
+  return [x * c + y * s, y * c - x * s];
 }
 
 /** Room units for a metre: the view's distance fills as much of the room as 3 m does. */

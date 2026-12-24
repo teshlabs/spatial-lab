@@ -83,7 +83,7 @@
 
 {#if app.project}
   {const desk = $derived(['motion', 'master', 'ears', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
-  <div class={['shell', { desk }]} {@attach undoTap(undo)}>
+  <div class={['shell', { desk, full: app.screen === 'stage' && app.stage.full }]} {@attach undoTap(undo)}>
     <div class="rail">
       {#if desk}
         <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
@@ -422,5 +422,14 @@
     z-index: 4;
     /* Only the notices themselves take a touch. */
     pointer-events: none;
+  }
+  /* The Stage alone, edge to edge. */
+  .shell.full {
+    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-rows: 0 minmax(0, 1fr);
+  }
+  .full .bar,
+  .full .rail {
+    display: none;
   }
 </style>

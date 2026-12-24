@@ -1,23 +1,43 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ballRadius, hold, lensFor, onPlane, project, ROOM, slide, type Vec } from '../src/stage/room.ts';
+import { ballRadius, DOME, hold, lensFor, onDome, onPlane, project, ROOM, slide, type Vec } from '../src/stage/room.ts';
 import { energy, Meters, SECTORS } from '../src/stage/meters.ts';
 
 const lens = lensFor(497, 412);
 
-test('the room is seen as drawn: ears above their floor point, left on the left', () => {
+test('ears stand above their floor point, left is on the left, ahead is higher up', () => {
   const head = project(lens, [0, 0, 0]);
   const floor = project(lens, [0, 0, ROOM.floor]);
-  assert.ok(Math.abs(head.x - 248.5) < 0.01 && Math.abs(head.y - 235) < 1.5, `${head.y}`);
-  assert.ok(Math.abs(floor.y - 311.5) < 1.5, `${floor.y}`);
+  assert.ok(Math.abs(head.x - 248.5) < 0.01 && floor.y > head.y + 40);
   assert.ok(project(lens, [0, 1, 0]).x < head.x);
-  assert.ok(project(lens, [2, 0, 0]).y < project(lens, [-2, 0, 0]).y, 'ahead is higher up the screen');
+  assert.ok(project(lens, [2, 0, 0]).y < project(lens, [-2, 0, 0]).y);
+});
+
+test('the whole circle and dome are on screen at every size, however it is turned', () => {
+  for (const [width, height] of [[497, 412], [362, 340], [909, 364], [300, 600]] as const) {
+    for (const yaw of [0, 1, 2.5, -3]) {
+      const turned = lensFor(width, height, yaw);
+      for (let k = 0; k < 72; k++) {
+        const a = (k / 72) * 2 * Math.PI;
+        for (const p of [[DOME * Math.cos(a), DOME * Math.sin(a), ROOM.floor], onDome(a, 0), onDome(a, 1)] as Vec[]) {
+          const seen = project(turned, p);
+          assert.ok(seen.x >= 0 && seen.x <= width && seen.y >= 0 && seen.y <= height, `${width}x${height} yaw ${yaw}: ${seen.x}, ${seen.y}`);
+        }
+      }
+    }
+  }
+});
+
+test('turned a quarter anticlockwise, what was ahead is seen on the left', () => {
+  const turned = lensFor(497, 412, Math.PI / 2);
+  assert.ok(project(turned, [2, 0, 0]).x < project(turned, [0, 0, 0]).x - 40);
 });
 
 test('a place on screen leads back to the place in the room', () => {
   for (const p of [[0, 0, -1], [2.5, 1.5, 0], [-2, -2, 0.5], [1, 0.3, 1]] as Vec[]) {
-    const seen = project(lens, p);
-    const [x, y] = onPlane(lens, seen.x, seen.y, p[2]);
+    const turned = lensFor(497, 412, p[1]);
+    const seen = project(turned, p);
+    const [x, y] = onPlane(turned, seen.x, seen.y, p[2]);
     assert.ok(Math.hypot(x - p[0], y - p[1]) < 1e-6, `${p} came back as ${x}, ${y}`);
   }
 });
@@ -37,12 +57,13 @@ test('a slid sound keeps its height, even one far higher than the view reaches',
     assert.equal(left[2], from[2]);
     assert.ok(Math.hypot(left[0], left[1]) <= 3 + 1e-9);
   }
-  assert.ok(Math.hypot(...slide(lens, 248.5, 311.5, [1, 0, 0], 3, 0.3)) >= 0.3 - 1e-9, 'never inside the head');
+  const feet = project(lens, [0, 0, 0]);
+  assert.ok(Math.hypot(...slide(lens, feet.x, feet.y, [1, 0, 0], 3, 0.3)) >= 0.3 - 1e-9, 'never inside the head');
 });
 
 test('the picture fits a smaller view, and nearer things are drawn larger', () => {
   const small = lensFor(362, 340);
-  const wall = project(small, [ROOM.front, ROOM.side, ROOM.floor]);
+  const wall = project(small, [ROOM.front, 2, ROOM.floor]);
   assert.ok(wall.x > 0 && wall.x < 181, `${wall.x}`);
   assert.ok(ballRadius(lens, 4) > ballRadius(lens, 8));
 });

@@ -32,8 +32,8 @@
 
 <style>
   .primary {
-    color: var(--bg);
-    background: #f3b23f;
+    color: #07110f;
+    background: linear-gradient(color-mix(in srgb, var(--amber), #fff 18%), var(--amber));
   }
   .off {
     opacity: 0.5;

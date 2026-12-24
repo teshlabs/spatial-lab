@@ -1,6 +1,6 @@
 // The Stage's picture: the room or the plan, the sounds in it and the energy round the head.
 import type { Placed } from './labels.ts';
-import { ballRadius, project, ROOM, roomUnit, type Lens, type Vec } from './room.ts';
+import { ballRadius, DOME, onDome, project, ROOM, roomUnit, type Lens, type Vec } from './room.ts';
 
 const FONT = "'Plex Condensed', sans-serif";
 
@@ -20,42 +20,51 @@ export const planReach = (width: number, height: number) => Math.min(width, heig
 const ringStep = (view: number) => (view > 6 ? 2 : 1);
 
 export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, width: number): void {
-  const { floor, ceiling, front, side } = ROOM;
+  const { floor } = ROOM;
   const line = (a: Vec, b: Vec) => {
     const from = project(lens, a);
     const to = project(lens, b);
     g.moveTo(from.x, from.y);
     g.lineTo(to.x, to.y);
   };
-  const near = -3.6;   // as far behind you as the floor is drawn
   const under = project(lens, [0, 0, floor]);
   const lamp = g.createRadialGradient(under.x, under.y, 0, under.x, under.y, width * 0.55);
   lamp.addColorStop(0, '#2ec4b62e');
   lamp.addColorStop(1, '#2ec4b600');
   g.fillStyle = lamp;
   g.beginPath();
-  for (const [x, y] of [[near, side], [front, side], [front, -side], [near, -side]] as const) {
-    const corner = project(lens, [x, y, floor]);
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * 2 * Math.PI;
+    const corner = project(lens, [DOME * Math.cos(a), DOME * Math.sin(a), floor]);
     g.lineTo(corner.x, corner.y);
   }
   g.fill();
-  g.lineWidth = 1;
-  g.strokeStyle = '#8793a01f';
-  g.beginPath();
-  for (let y = -Math.floor(side); y <= side; y++) line([near, y, floor], [front, y, floor]);
-  for (let x = Math.ceil(near); x <= front; x++) line([x, -side, floor], [x, side, floor]);
-  g.stroke();
-  g.strokeStyle = '#8793a055';
-  g.beginPath();
-  for (const y of [-side, side]) {
-    line([front, y, floor], [front, y, ceiling]);
-    line([near, y, floor], [front, y, floor]);
-    line([near, y, ceiling], [front, y, ceiling]);
-  }
-  line([front, -side, floor], [front, side, floor]);
-  line([front, -side, ceiling], [front, side, ceiling]);
-  g.stroke();
+  const path = (points: Vec[]) => points.forEach((p, i) => {
+    const at = project(lens, p);
+    if (i) g.lineTo(at.x, at.y);
+    else g.moveTo(at.x, at.y);
+  });
+  const around = (up: number) => Array.from({ length: 97 }, (_, i) => onDome((i / 96) * 2 * Math.PI, up));
+  const over = (a: number) => Array.from({ length: 33 }, (_, i) => onDome(a, -Math.PI / 2 + (i / 32) * Math.PI));
 
+  // The floor, crossed every 45 degrees.
+  g.lineWidth = 1;
+  g.strokeStyle = '#8793a02e';
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * 2 * Math.PI;
+    line([0, 0, floor], [DOME * Math.cos(a), DOME * Math.sin(a), floor]);
+  }
+  // The dome: its meridians, and the circles 30 and 60 degrees up.
+  for (let i = 0; i < 8; i++) path(over((i / 8) * 2 * Math.PI));
+  path(around(Math.PI / 6));
+  path(around(Math.PI / 3));
+  g.stroke();
+  // Ear level, all the way round.
+  g.strokeStyle = '#8793a077';
+  g.beginPath();
+  path(around(0));
+  g.stroke();
   g.fillStyle = '#8793a0';
   g.font = `14px ${FONT}`;
   g.textAlign = 'left';
@@ -63,27 +72,14 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
   for (let m = ringStep(view); m <= view; m += ringStep(view)) {
     const r = m * roomUnit(view);
     g.beginPath();
-    let drawing = false;
-    for (let i = 0; i <= 96; i++) {
-      const a = (i / 96) * 2 * Math.PI;
-      const x = r * Math.cos(a);
-      // The part of a ring past the front wall is not drawn.
-      if (x > front) {
-        drawing = false;
-        continue;
-      }
-      const p = project(lens, [x, r * Math.sin(a), floor]);
-      if (drawing) g.lineTo(p.x, p.y);
-      else g.moveTo(p.x, p.y);
-      drawing = true;
-    }
+    path(Array.from({ length: 97 }, (_, i) => [r * Math.cos((i / 96) * 2 * Math.PI), r * Math.sin((i / 96) * 2 * Math.PI), floor] as Vec));
     g.stroke();
     const label = project(lens, [-r * 0.17, -r * 0.985, floor]);
-    g.fillText(`${m} m`, Math.min(label.x + 5, width - 24), label.y + 4);
+    g.fillText(`${m} m`, Math.min(label.x + 5, width - 24), label.y - 3);
   }
-  const corner = project(lens, [front, side, ceiling]);
-  // Below the buttons when the corner of the wall is behind them.
-  g.fillText('front', corner.x + 24, Math.max(corner.y + 22, 108));
+  const ahead = project(lens, [DOME * 1.02, 0, floor]);
+  g.textAlign = 'center';
+  g.fillText('front', ahead.x, ahead.y - 4);
 }
 
 /** The room from above: rings, and your head in the middle with its nose to the front. */
