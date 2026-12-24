@@ -50,6 +50,10 @@ function setting(p: Project, target: string, control: string): { get: () => numb
 
 export const hasLane = (p: Project, target: string, control: string): boolean => !!laneOf(p, target, control)?.points.length;
 
+/** Whether a patch cable is moving a control. */
+export const hasCable = (p: Project, target: string, control: string): boolean =>
+  !!p.patch?.cables.some((c) => c.target === target && c.control === control && c.amount);
+
 /** What a control reads at a frame: the hand's value, or its lane's while one moves it. */
 export function shown(p: Project, target: string, control: string, frame: number): number {
   return laned(p, target, control, setting(p, target, control)?.get() ?? 0, frame);

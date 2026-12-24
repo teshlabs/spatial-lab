@@ -63,7 +63,8 @@
 <svelte:window onkeydown={keys} onclick={letGo} />
 
 {#if app.project}
-  <div class={['shell', { desk: ['console', 'motion', 'master', 'notes'].includes(app.screen) }]} {@attach undoTap(undo)}>
+  {const desk = $derived(['console', 'motion', 'master', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
+  <div class={['shell', { desk }]} {@attach undoTap(undo)}>
     <div class="wood">
       <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
       <nav aria-label="Screens">
@@ -73,6 +74,7 @@
             onclick={() => {
               app.screen = screen;
               app.face = null;
+              app.bay = false;
               app.space = null;
               app.giveWay = null;
               app.glue = null;
@@ -99,8 +101,8 @@
       </nav>
     </div>
 
-    <!-- The console, Motion, Master and the notebook have their own bars, and the whole height. -->
-    {#if !['console', 'motion', 'master', 'notes'].includes(app.screen)}
+    <!-- The console, Motion, Master, the notebook and the patch bay have their own bars, and the whole height. -->
+    {#if !desk}
       <header class="bar">
         <div class="title">
           <input

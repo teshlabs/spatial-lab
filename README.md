@@ -70,6 +70,12 @@ right to raise it (or turn a mouse wheel), use a second finger for finer steps, 
 tap the number to type one. A|B holds two settings to compare. Each effect has a short note beside
 its code in `engine/effects`.
 
+The patch bay, reached from the rack or a face, moves controls by themselves: two waves, the
+loudness of any sound, a sixteen-step pattern, a slow random drift, four macro knobs and the tip of
+the phone. Pull a cable from one to a sound's level or place, a plugin's knob or a space's, and set
+how much; up to 32 cables. A cable adds to where the control is set, or to its lane. Export and
+freeze hear the same as playing, except for tilt, which they take as level.
+
 Contour's face is its curve over a live spectrum, before and after. Drag a band, pinch for its
 width, tap twice for a new one, hold a button to hear the band alone, and start from a preset.
 Danfo's is the yellow bus: drive into a fixed threshold, five ratios, and a needle that shows what

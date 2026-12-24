@@ -22,8 +22,9 @@ import type { AutoMode } from './write.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
+import { followed, prepareFollow } from './follow.ts';
 import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
-  newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound, type SpaceSlot,
+  isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound, type SpaceSlot,
 } from './project.ts';
 import {
   audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject,
@@ -87,6 +88,8 @@ export const app = $state({
   stage: { mode: 'room' as 'room' | 'above', view: 3, heat: true },
   /** The effect whose face the rack has up. */
   face: null as FxType | null,
+  /** The patch bay, over the rack. */
+  bay: false,
   /** The space return whose face the rack has up. */
   space: null as SpaceSlot | null,
   /** The group's or the mix's Give Way whose face the rack has up. */
@@ -467,9 +470,15 @@ export function listen(side: Side) {
   hear();
 }
 
+/** Works out what a follower cable reads, and has it heard once it is known. */
+function follow() {
+  if (app.project) void prepareFollow(app.project).then((fresh) => fresh && hear(), () => {});
+}
+
 function changed() {
   forgetExport();
   hear();
+  follow();
   save();
   matcher.update(current);
   void refreshTravel();
@@ -532,6 +541,7 @@ export async function exportSong() {
   app.problems = [];
   player.pause();
   app.transport.playing = false;
+  await prepareFollow(current());
   const work = workFor(current());
   const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
   app.export = { done: 0, files: [] };
@@ -579,6 +589,7 @@ async function loadAudio(project: Project): Promise<boolean> {
   try {
     kept = await player.load(song);
     hear();
+    follow();
   } catch (error) {
     app.problems.push(`playback is not available: ${(error as Error).message}`);
   }
@@ -593,6 +604,7 @@ async function show(project: Project) {
   app.editing = null;
   app.timeline = newTimeline();
   app.face = null;
+  app.bay = false;
   app.space = null;
   app.giveWay = null;
   app.glue = null;
@@ -750,6 +762,8 @@ export async function freezeSound(index: number) {
   try {
     const { wasm, filters } = await engineAssets();
     const made = madeFrom(project, sound);
+    await prepareFollow(project);
+    const wires = wiresTo(project, sound.id, followed(project)).filter((w) => isInsertControl(w.control));
     const worker = (freezer = new Worker(new URL('./freeze/worker.ts', import.meta.url), { type: 'module' }));
     const key = await new Promise<string>((resolve, reject) => {
       worker.onerror = (e) => reject(new Error(e.message));
@@ -757,7 +771,7 @@ export async function freezeSound(index: number) {
         event.data.type === 'done' ? resolve(event.data.key) : reject(new Error(event.data.reason));
       worker.postMessage({
         projectId: project.id, wasm, filters, track: soundTrack(sound), frames: soundEnd(sound) + FROZEN_TAIL,
-        inserts: inserts(sound).map((e) => inSong(e, project)), lanes: insertLanes(project, sound),
+        inserts: inserts(sound).map((e) => inSong(e, project)), lanes: insertLanes(project, sound), wires,
       } satisfies FreezeRequest);
     });
     // The song may have been closed or the sound changed while it was rendering.

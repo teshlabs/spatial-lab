@@ -6,6 +6,8 @@ import { Session } from 'node:inspector/promises';
 import { Automator } from '../src/automation.ts';
 import { RATE, type Engine } from '../src/audio/engine.ts';
 import { newMovement, SHAPES } from '../src/movement.ts';
+import { emptyPatch, SOURCES } from '../src/patch.ts';
+import { newEffect } from '../src/effects.ts';
 import { emptyProject, newSound, render } from '../src/project.ts';
 
 interface Node {
@@ -37,7 +39,7 @@ async function allocatedBy(run: () => void): Promise<Map<string, number>> {
   return found;
 }
 
-test('moving 48 sounds by lanes and movements allocates nothing', async () => {
+test('moving 48 sounds by lanes, movements and cables allocates nothing', async () => {
   const p = emptyProject('song');
   p.tempo.bpm = 120;
   for (let i = 0; i < 48; i++) {
@@ -48,7 +50,17 @@ test('moving 48 sounds by lanes and movements allocates nothing', async () => {
     const members = p.sounds.slice(k * 6, k * 6 + 6).map((s) => s.id);
     p.movements.push({ ...newMovement(`m${k}`, shape, members), wander: 0.5, drawn: [[1, 0], [0, 1], [-1, -1]] });
   });
-  const r = render(p, 'space');
+  // Cables of every kind, to a level, a place and a knob that turns by ratios.
+  p.patch = emptyPatch();
+  p.patch.follow.sound = 's0';
+  p.patch.macros = [0.5, 0, 0, 0];
+  p.sounds.forEach((s, i) => {
+    s.effects.push(newEffect('contour'), newEffect('danfo'));
+    for (const [from, control] of [[SOURCES[i % SOURCES.length]!, 'gain'], ['slow', 'azimuth'], ['drift', 'fx.danfo.0']] as const) {
+      p.patch!.cables.push({ from, target: s.id, control, amount: 0.5 });
+    }
+  });
+  const r = render(p, 'space', 0, undefined, new Uint8Array(6000).fill(128));
   const engine = { setSource: () => {}, setEffects: () => {} } as unknown as Engine;
   const channels = p.sounds.map(() => 1);
   const automator = new Automator();

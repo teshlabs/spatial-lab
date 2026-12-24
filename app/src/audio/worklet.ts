@@ -134,6 +134,9 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'automation':
         this.automator.setMoves(message.moves);
         break;
+      case 'tilt':
+        this.automator.tilt[0] = message.value;
+        break;
       case 'room': {
         const parts = this.engine.beginRoom(message.space, message.channels);
         this.incoming[message.space] = parts ? { channels: message.channels!, parts, next: 0 } : null;

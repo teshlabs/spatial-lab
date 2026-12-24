@@ -1,4 +1,5 @@
 // The page's side of playback: owns the audio context, the audio thread and the reader.
+import { followed } from '../follow.ts';
 import type { FxType, RoomRef } from '../effects.ts';
 import { pack } from '../motion.ts';
 import { render, songFrames, tracks, type Project, type Side } from '../project.ts';
@@ -283,11 +284,17 @@ export class Player {
     }
   }
 
+  /** How far the phone is tipped, for the cables that follow it. */
+  tilt(value: number): void {
+    this.send({ type: 'tilt', value });
+  }
+
   /** Sends the current settings of every sound. Cheap enough to call on every touch. */
   apply(project: Project, side: Side, trimDb: number, held?: ReadonlySet<string>): void {
-    const { layout, settings, paths, through, effects, reverb, spaces, rooms, master, moves } = render(project, side, trimDb, held);
+    const { layout, settings, paths, through, effects, reverb, spaces, rooms, master, moves } = render(project, side, trimDb, held, followed(project));
     if (this.node) void this.sendRooms(project.id, rooms);
-    const lanes = JSON.stringify(moves.map((m) => [m.source, m.lanes, m.group]));
+    const cables = (m: (typeof moves)[number]) => m.wires?.map((w) => [w.control, w.amount, w.signal.kind]);
+    const lanes = JSON.stringify(moves.map((m) => [m.source, m.lanes, m.group, cables(m)]));
     // Effects a lane has been changing are sent again when the lanes change.
     if (lanes !== this.sentLanes) this.sentEffects = [];
     this.send({ type: 'sources', settings });

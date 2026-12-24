@@ -2,7 +2,8 @@
 // or group. It is read once a block, by playback and export alike, and the engine glides to
 // each new value.
 import type { Engine, SourceSettings } from './audio/engine.ts';
-import { EFFECTS, type Effect, type FxType } from './effects.ts';
+import { EFFECTS, type Control, type Effect, type FxType } from './effects.ts';
+import { signalInto, type Wire } from './patch.ts';
 import { valueAt } from './curve.ts';
 import { FARTHEST, NEAREST } from './motion.ts';
 import { travelTo, type Travel } from './movement.ts';
@@ -60,6 +61,8 @@ export interface Moves {
   group: Lane | null;
   /** The movement it travels in, which then decides where it is. */
   travel?: Travel;
+  /** Cables from the patch bay, added after the lanes. */
+  wires?: Wire[];
 }
 
 /** A space return as automation needs it: what it is set to and the lanes that change it. */
@@ -69,11 +72,14 @@ interface Space {
   gainDb: number;
   scale: number;
   lanes: Lane[];
+  wires?: Wire[];
 }
 
 interface MovingSpace {
   slot: number;
   p: number[];
+  /** The numbers as set, which cables add to. */
+  base: readonly number[];
   gain: number;
   scale: number;
   gainDb: number;
@@ -81,9 +87,13 @@ interface MovingSpace {
   stale: boolean;
 }
 
-/** A lane worked out once: what it sets and the values it may give. */
+/** A lane and the cables to its control, worked out once: what they set and the values they may give. */
 interface Compiled {
+  /** Empty where the control is only wired. */
   points: Point[];
+  wires: Wire[];
+  /** The effect's control, for how its knob turns. */
+  knob: Control | null;
   min: number;
   max: number;
   /** `gain`, a place, or empty for an effect's control. */
@@ -101,6 +111,55 @@ interface Moving extends Moves {
 }
 
 const gainOf = (db: number) => Math.pow(10, db / 20);
+
+// How far a cable at full reaches either side of where a level or a place is set.
+const REACH = { gain: 12, azimuth: 180, elevation: 90, distance: 2, width: 90, room: 1 };
+
+// Where the value being worked out is held, and a source's: numbers handed between functions
+// that are too long to be folded into one another are allocated afresh, and these run on the
+// audio thread.
+const cell = new Float64Array(1);
+const source = new Float64Array(1);
+const level = new Float64Array([0]);
+
+/**
+ * Adds the cables to the value in `cell`, kept inside the control's ends. A knob turns by its
+ * travel, as knob.ts has it, but is rounded only where it goes in whole steps, since rounding to
+ * tenths there makes a string each time.
+ */
+function wire(lane: Compiled, frame: number, tilt: Float64Array): void {
+  let v = cell[0]!;
+  const c = lane.knob;
+  for (let i = 0; i < lane.wires.length; i++) {
+    const w = lane.wires[i]!;
+    signalInto(w.signal, frame, tilt, source);
+    const push = w.amount * source[0]!;
+    if (c) {
+      const t = c.log ? Math.log(v / c.min) / Math.log(c.max / c.min) : (v - c.min) / (c.max - c.min);
+      let along = (c.reverse ? 1 - t : t) + push / 2;
+      along = along < 0 ? 0 : along > 1 ? 1 : along;
+      const at = c.reverse ? 1 - along : along;
+      v = c.log ? c.min * (c.max / c.min) ** at : c.min + at * (c.max - c.min);
+      if (c.step >= 1) v = c.min + Math.round((v - c.min) / c.step) * c.step;
+    } else if (lane.name === 'distance') {
+      // By ratios: each way it reaches four times nearer or farther.
+      v *= 2 ** (REACH.distance * push);
+    } else v += REACH[lane.name as keyof typeof REACH] * push;
+  }
+  // The way round has no ends.
+  if (lane.name === 'azimuth') cell[0] = v > 180 ? v - 360 * Math.ceil((v - 180) / 360) : v < -180 ? v + 360 * Math.ceil((-180 - v) / 360) : v;
+  else cell[0] = v < lane.min ? lane.min : v > lane.max ? lane.max : v;
+}
+
+/** An effect's number as it is set. */
+function setTo(effects: readonly Effect[] | undefined, lane: Compiled): number {
+  if (effects) {
+    for (let i = 0; i < effects.length; i++) {
+      if (effects[i]!.type === lane.effect) return effects[i]!.p[lane.index] ?? lane.knob!.initial;
+    }
+  }
+  return lane.knob!.initial;
+}
 const DEGREES = 180 / Math.PI;
 
 /**
@@ -113,6 +172,8 @@ export class Automator {
   private settings: readonly SourceSettings[] = [];
   private readonly effects: (readonly Effect[])[] = [];
   private readonly spot = new Float64Array(3);
+  /** How far the phone is tipped, -1 to 1, which only playing has. */
+  readonly tilt = new Float64Array(1);
 
   /** Forgets everything, for another song. */
   clear(): void {
@@ -128,15 +189,15 @@ export class Automator {
     spaces.forEach((space, slot) => {
       if (!space) return engine.removeSpace(slot);
       engine.setSpace(slot, space.p, space.gain);
-      const compiled = compile(space.lanes);
+      const compiled = compile(space.lanes, space.wires);
       if (compiled.length) {
-        this.spaces.push({ slot, p: [...space.p], gain: space.gain, scale: space.scale, gainDb: space.gainDb, compiled, stale: true });
+        this.spaces.push({ slot, p: [...space.p], base: space.p, gain: space.gain, scale: space.scale, gainDb: space.gainDb, compiled, stale: true });
       }
     });
   }
 
   setMoves(moves: readonly Moves[]): void {
-    this.moving = moves.map((m) => ({ ...m, compiled: compile(m.lanes), settings: null, effects: [], stale: true }));
+    this.moving = moves.map((m) => ({ ...m, compiled: compile(m.lanes, m.wires), settings: null, effects: [], stale: true }));
     this.moving.forEach((m) => this.copy(m));
   }
 
@@ -170,8 +231,17 @@ export class Automator {
       const groupDb = m.group ? valueAt(m.group.points, frame) : m.groupDb;
       for (let k = 0; k < m.compiled.length; k++) {
         const lane = m.compiled[k]!;
-        const value = valueAt(lane.points, frame, lane.name === 'azimuth' ? 360 : 0);
-        const v = Math.min(lane.max, Math.max(lane.min, value));
+        let v: number;
+        if (lane.points.length) {
+          const value = valueAt(lane.points, frame, lane.name === 'azimuth' ? 360 : 0);
+          v = Math.min(lane.max, Math.max(lane.min, value));
+        } else if (lane.name === '') v = setTo(this.effects[m.source], lane);
+        else v = lane.name === 'gain' ? m.gainDb : this.settings[m.source]![lane.name];
+        if (lane.wires.length) {
+          cell[0] = v;
+          wire(lane, frame, this.tilt);
+          v = cell[0]!;
+        }
         if (lane.name === 'gain') gainDb = v;
         else if (lane.name === '') changed = setParam(m.effects, lane.effect, lane.index, v) || changed;
         else if (settings[lane.name] !== v) {
@@ -196,7 +266,14 @@ export class Automator {
     let gainDb = space.gainDb;
     for (let k = 0; k < space.compiled.length; k++) {
       const lane = space.compiled[k]!;
-      const v = Math.min(lane.max, Math.max(lane.min, valueAt(lane.points, frame)));
+      let v = lane.points.length
+        ? Math.min(lane.max, Math.max(lane.min, valueAt(lane.points, frame)))
+        : lane.name === 'gain' ? space.gainDb : (space.base[lane.index] ?? lane.knob!.initial);
+      if (lane.wires.length) {
+        cell[0] = v;
+        wire(lane, frame, this.tilt);
+        v = cell[0]!;
+      }
       if (lane.name === 'gain') gainDb = v;
       else if (space.p[lane.index] !== v) {
         space.p[lane.index] = v;
@@ -231,29 +308,56 @@ export class Automator {
   }
 }
 
-/** For a render that reads lanes itself: sets the values of effect lanes at `frame` in `effects`. */
-export function effectLanes(lanes: readonly Lane[]): (effects: Effect[], frame: number) => boolean {
-  const compiled = compile(lanes).filter((l) => l.name === '');
+/**
+ * For a render that reads lanes itself: sets the values of effect lanes and cables at `frame`
+ * in `effects`, which `set` holds as they were before either.
+ */
+export function effectLanes(
+  lanes: readonly Lane[],
+  wires: readonly Wire[] = [],
+  set: readonly Effect[] = [],
+): (effects: Effect[], frame: number) => boolean {
+  const compiled = compile(lanes, wires).filter((l) => l.name === '');
   return (effects, frame) => {
     let changed = false;
     for (const lane of compiled) {
-      const v = Math.min(lane.max, Math.max(lane.min, valueAt(lane.points, frame)));
+      let v = lane.points.length ? Math.min(lane.max, Math.max(lane.min, valueAt(lane.points, frame))) : setTo(set, lane);
+      if (lane.wires.length) {
+        cell[0] = v;
+        wire(lane, frame, level);
+        v = cell[0]!;
+      }
       changed = setParam(effects, lane.effect, lane.index, v) || changed;
     }
     return changed;
   };
 }
 
-function compile(lanes: readonly Lane[]): Compiled[] {
-  const out: Compiled[] = [];
+function compiledFor(control: string, points: Point[]): Compiled | null {
+  const range = rangeOf(control);
+  if (!range) return null;
+  const [fx, effect, index] = control.split('.');
+  const name = fx === 'fx' ? '' : (control as Place | 'gain');
+  const knob = fx === 'fx' ? EFFECTS[effect as FxType].controls[Number(index)]! : null;
+  return { points, wires: [], knob, min: range[0], max: range[1], name, effect: effect ?? '', index: Number(index ?? 0) };
+}
+
+function compile(lanes: readonly Lane[], wires: readonly Wire[] = []): Compiled[] {
+  const out = new Map<string, Compiled>();
   for (const lane of lanes) {
-    const range = rangeOf(lane.control);
-    if (!range || !lane.points.length) continue;
-    const [fx, effect, index] = lane.control.split('.');
-    const name = fx === 'fx' ? '' : (lane.control as Place | 'gain');
-    out.push({ points: lane.points, min: range[0], max: range[1], name, effect: effect ?? '', index: Number(index ?? 0) });
+    const made = lane.points.length ? compiledFor(lane.control, lane.points) : null;
+    if (made) out.set(lane.control, made);
   }
-  return out;
+  for (const wire of wires) {
+    let made = out.get(wire.control);
+    if (!made) {
+      const fresh = compiledFor(wire.control, []);
+      if (!fresh) continue;
+      out.set(wire.control, (made = fresh));
+    }
+    made.wires.push(wire);
+  }
+  return [...out.values()];
 }
 
 function setParam(effects: Effect[], type: string, index: number, v: number): boolean {

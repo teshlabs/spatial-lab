@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { hasLane, letGo, shown as readingOf, steer } from '../steer.svelte.ts';
+  import { hasCable, hasLane, letGo, shown as readingOf, steer } from '../steer.svelte.ts';
   import AutoMode from './AutoMode.svelte';
   import { EFFECTS, isInsert, MAX_DELAYS, MAX_FANS, MAX_INSERTS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, swapSides, type Effect, type FxType } from '../effects.ts';
   import { addable, addEffect, addSpace, app, edit, freezeSound, openGiveWay, openGlue, openSpace, unfreezeSound } from '../state.svelte.ts';
   import { inserts, isFrozen, spaceOf, type SpaceSlot } from '../project.ts';
   import InsertsDialog from './console/InsertsDialog.svelte';
+  import PatchBay from './PatchBay.svelte';
   import SongRoom from './SongRoom.svelte';
   import TileArt from './TileArt.svelte';
   import { TILES, type Tile } from './tiles.ts';
@@ -132,7 +133,8 @@
     });
 
   /** Whether a lane is moving this control. */
-  const moved = (type: FxType, k: number) => hasLane(app.project!, sound!.id, `fx.${type}.${k}`);
+  const moved = (type: FxType, k: number) =>
+    hasLane(app.project!, sound!.id, `fx.${type}.${k}`) || hasCable(app.project!, sound!.id, `fx.${type}.${k}`);
 
   /** The control's value, or where its lane has it at this moment. */
   const reading = (type: FxType, k: number) => readingOf(app.project!, sound!.id, `fx.${type}.${k}`, app.transport.frame);
@@ -163,6 +165,7 @@
           {sound.effects.length ? sound.effects.map((e) => EFFECTS[e.type].name).join(', ') : 'Nothing yet'}
         </button>
       {/if}
+      <button onclick={() => (app.bay = true)}>Patch bay</button>
       <AutoMode />
       <button onclick={() => (app.screen = 'master')}>Tone</button>
       <button onclick={() => (app.screen = 'motion')}>Movement</button>
@@ -184,6 +187,7 @@
       {/each}
     </div>
     {#if refusal}<p class="refusal" role="status">{refusal}</p>{/if}
+    {#if app.bay}<PatchBay onclose={() => (app.bay = false)} />{/if}
   </div>
 
   {#if chain}<InsertsDialog {index} onclose={() => (chain = false)} />{/if}
@@ -210,6 +214,7 @@
       frozen={still}
       on={shown.on}
       onback={() => (app.face = null)}
+      onwire={() => ((app.face = null), (app.bay = true))}
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isInsert(shown.type) ? () => (frozen ? unfreezeSound(index) : freezeSound(index)) : undefined}
       onon={() => toggle(shown.type)}

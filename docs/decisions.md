@@ -612,3 +612,22 @@ next opened. A sound marked as a voice is shaped period by period, anything else
 
 A second take is loaded as a file and taken to run side by side with the first: the same moment of
 each belongs to the same moment of the song. A part played from another take crosses over in 5 ms.
+
+## Cables add, after the lanes
+
+A control's value is what it is set to, or what its lane says, with every cable to it added and the
+result kept inside its ends. A cable at full reaches half of a knob's travel each way, 12 dB of
+level, the whole way round, or four times nearer or farther. Sources are worked out from the time in
+the song, so an export repeats what was heard. Tilt cannot be, and is taken as level there.
+
+## No cable can feed itself
+
+The follower reads a sound's recording, before its plugins and its fader, and no source reads
+anything a cable can change. So there is no loop to forbid and no block of delay to hide. It follows
+peaks, rising at once and falling with a 0.2 s time constant, scaled to the sound's own loudest.
+
+## Moves and frozen sounds
+
+A cable is left out where a lane would be: to the place of a sound in a movement, to the inserts of
+a frozen sound, and to anything but level and inserts in stereo. Freezing renders the cables to the
+inserts in, and changing one marks the render as old.

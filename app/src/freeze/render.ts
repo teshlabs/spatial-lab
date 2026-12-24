@@ -3,6 +3,7 @@
 import { BLOCK, type Engine } from '../audio/engine.ts';
 import { effectLanes, type Lane } from '../automation.ts';
 import type { Effect } from '../effects.ts';
+import type { Wire } from '../patch.ts';
 
 /**
  * `audio` is interleaved and starts where the song does; the result has the same length and
@@ -14,13 +15,14 @@ export function freeze(
   channels: number,
   effects: readonly Effect[],
   lanes: readonly Lane[] = [],
+  wires: readonly Wire[] = [],
 ): Float32Array<ArrayBuffer> {
   const frames = audio.length / channels;
   engine.reset();
   engine.setHighQuality(true);
   engine.setSource(0, channels, { azimuth: 0, elevation: 0, distance: 1, width: 0, gain: 1, mode: 'dry', lockLevel: true, room: 1 });
   const moved = effects.map((e) => ({ ...e, p: [...e.p] }));
-  const move = effectLanes(lanes);
+  const move = effectLanes(lanes, wires, effects);
   move(moved, 0);
   engine.setEffects(0, moved);
   const out = new Float32Array(audio.length);

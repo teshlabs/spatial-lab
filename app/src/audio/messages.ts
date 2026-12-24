@@ -26,6 +26,7 @@ export type ToWorklet =
   | { type: 'master'; reverb: Reverb; master: Master; spaces: (SpaceRender | null)[] }
   /** The controls that have lanes, applied block by block over what the other messages set. */
   | { type: 'automation'; moves: Moves[] }
+  | { type: 'tilt'; value: number }
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }

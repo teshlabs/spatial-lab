@@ -4,7 +4,7 @@
   import type { Snippet } from 'svelte';
   import Mark from './Mark.svelte';
 
-  let { title, number, name, colour, side, frozen, on, onback, onswap, onfreeze, onon, presets, bare = false, way = 'Back to the rack', children }: {
+  let { title, number, name, colour, side, frozen, on, onback, onswap, onfreeze, onwire, onon, presets, bare = false, way = 'Back to the rack', children }: {
     title: string;
     number: number | string;
     name: string;
@@ -17,6 +17,8 @@
     onswap: () => void;
     /** Missing where the plugin cannot be frozen, as for a send into the room. */
     onfreeze?: () => void;
+    /** Takes the plugin's controls to the patch bay. */
+    onwire?: () => void;
     onon: () => void;
     /**
      * The plugin's presets, which of them the settings are (or were last), and whether they
@@ -64,6 +66,7 @@
     <button aria-label="Compare settings A and B, now {side}" disabled={frozen} onclick={onswap}>
       <span class={['ab', { lit: side === 'A' }]}>A</span>&nbsp;|&nbsp;<span class={['ab', { lit: side === 'B' }]}>B</span>
     </button>
+    {#if onwire}<button onclick={onwire}>Wire</button>{/if}
     {#if onfreeze}<button aria-pressed={frozen} onclick={onfreeze}>{frozen ? 'Unfreeze' : 'Freeze'}</button>{/if}
     <button aria-label="{title} on" aria-pressed={on} disabled={frozen} onclick={onon}>{on ? 'On' : 'Off'}</button>
   </header>

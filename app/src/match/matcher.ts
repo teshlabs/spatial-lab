@@ -1,4 +1,5 @@
 // Keeps a loudness measurement of the current mix, redone a moment after it stops changing.
+import { followed } from '../follow.ts';
 import { engineAssets } from '../audio/assets.ts';
 import { render, songFrames, tracks, type Project } from '../project.ts';
 import { trims } from './loudness.ts';
@@ -24,8 +25,8 @@ export function workFor(project: Project): Work {
     projectId: project.id,
     tracks: tracks(project),
     length: songFrames(project),
-    space: render(whole, 'space'),
-    stereo: render(whole, 'stereo'),
+    space: render(whole, 'space', 0, undefined, followed(whole)),
+    stereo: render(whole, 'stereo', 0, undefined, followed(whole)),
   };
 }
 

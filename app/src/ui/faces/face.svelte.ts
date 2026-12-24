@@ -3,11 +3,13 @@
 import { onMount } from 'svelte';
 import { EFFECTS, type Effect, type FxType } from '../../effects.ts';
 import { app, player } from '../../state.svelte.ts';
-import { hasLane, shown, steer } from '../../steer.svelte.ts';
+import { hasCable, hasLane, shown, steer } from '../../steer.svelte.ts';
 
 export const control = (fx: FxType, k: number) => EFFECTS[fx].controls[k]!;
 
-export const moved = (soundId: string, fx: FxType, k: number) => hasLane(app.project!, soundId, `fx.${fx}.${k}`);
+/** Whether a lane or a cable is moving a control, which its knob shows with a ring. */
+export const moved = (soundId: string, fx: FxType, k: number) =>
+  hasLane(app.project!, soundId, `fx.${fx}.${k}`) || hasCable(app.project!, soundId, `fx.${fx}.${k}`);
 
 /** The control as set, or where its lane has it at this moment. */
 export function value(settings: Effect, soundId: string, k: number): number {

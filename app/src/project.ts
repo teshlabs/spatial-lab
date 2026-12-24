@@ -8,6 +8,7 @@ import type { Decision } from './decisions.ts';
 import { EKO, GOSLOW, HARMATTAN, isInsert, isSend, KEKE, keyNotes, limitOf, MASTER, noteMs, newEffect, ORIKI, REVERB, stepSamples, turnHz, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
 import type { MotionPoint } from './motion.ts';
 import { movementOf, travelOf, type Movement } from './movement.ts';
+import { signalOf, type Patch, type Wire } from './patch.ts';
 import { upgrade } from './upgrade.ts';
 
 export { upgrade };
@@ -214,6 +215,8 @@ export interface Project {
   /** Such as "D major", or null. */
   key: string | null;
   sections: Section[];
+  /** The patch bay, once a song has used it. */
+  patch?: Patch;
   /** What playing goes round: from `from` to `to`, or the whole song while `to` is 0. */
   loop: { on: boolean; from: number; to: number };
   /** The producer's own stereo mix, if one was added. */
@@ -241,6 +244,7 @@ export interface Mix {
   master: Master;
   /** Give Way for every sound that has none of its own or of its group's. */
   giveWay?: Effect | null;
+  patch?: Patch;
   sounds: Pick<Sound, 'id' | (typeof MIXED)[number]>[];
 }
 
@@ -289,6 +293,7 @@ export function captureMix(p: Project): Mix {
     movements: p.movements,
     master: p.master,
     giveWay: p.giveWay,
+    patch: p.patch,
     sounds: p.sounds.map((s) => Object.fromEntries([['id', s.id], ...MIXED.map((k) => [k, s[k]])])) as Mix['sounds'],
   });
 }
@@ -299,6 +304,7 @@ export function applyMix(p: Project, mix: Mix): void {
   p.layout = kept.layout;
   p.master = kept.master;
   p.giveWay = kept.giveWay;
+  p.patch = kept.patch;
   for (const list of ['returns', 'groups'] as const) {
     for (const old of kept[list]) {
       const now = p[list].find((x) => x.id === old.id);
@@ -385,16 +391,45 @@ export const inSong = (e: Effect, song: Pick<Project, 'tempo' | 'key'>): Effect 
   : e.type === 'oriki' ? { ...e, p: [...e.p.slice(0, ORIKI.key), keyNotes(song.key)] }
   : e;
 
-export const isInsertLane = (lane: Lane): boolean => {
-  const [fx, type] = lane.control.split('.');
+export const isInsertControl = (control: string): boolean => {
+  const [fx, type] = control.split('.');
   return fx === 'fx' && isInsert(type as Effect['type']);
 };
+
+export const isInsertLane = (lane: Lane): boolean => isInsertControl(lane.control);
 
 export const insertLanes = (p: Project, s: Sound): Lane[] => p.lanes.filter((l) => l.target === s.id && isInsertLane(l));
 
 /** Everything a frozen render depends on. */
-export const madeFrom = (p: Project, s: Sound): string =>
-  JSON.stringify([inserts(s).map((e) => inSong(e, p)), s.clips, insertLanes(p, s)]);
+export const madeFrom = (p: Project, s: Sound): string => {
+  const cables = insertCables(p, s);
+  return JSON.stringify([inserts(s).map((e) => inSong(e, p)), s.clips, insertLanes(p, s), ...(cables.length ? [cables] : [])]);
+};
+
+/** The cables to a sound's inserts, each with everything its source depends on but the audio. */
+const insertCables = (p: Project, s: Sound) =>
+  (p.patch?.cables ?? [])
+    .filter((c) => c.target === s.id && c.control.startsWith('fx.') && isInsert(c.control.split('.')[1] as Effect['type']))
+    .map((c) => {
+      const source = c.from.startsWith('macro')
+        ? p.patch!.macros[Number(c.from.slice(5)) - 1]
+        : c.from === 'follow'
+          ? p.sounds.find((x) => x.id === p.patch!.follow.sound)?.clips
+          : c.from === 'tilt'
+            ? null
+            : p.patch![c.from as 'slow' | 'quick' | 'steps' | 'drift'];
+      return [c, source, p.tempo.bpm];
+    });
+
+/** A song without a tempo moves its sources as at this one. */
+export const FALLBACK_TEMPO = 120;
+
+/** The cables to one sound or return, as the audio thread needs them. `followed` is the follower's levels. */
+export function wiresTo(p: Project, target: string, followed: Uint8Array | null): Wire[] {
+  return (p.patch?.cables ?? [])
+    .filter((c) => c.target === target && c.amount)
+    .map((c) => ({ control: c.control, amount: c.amount, signal: signalOf(p.patch!, c.from, p.tempo.bpm ?? FALLBACK_TEMPO, followed) }));
+}
 
 /** A frozen sound that has changed since, by an edit, an undo or a kept mix, plays live. */
 export const isFrozen = (p: Project, s: Sound): boolean => !!s.frozen && s.frozen.made === madeFrom(p, s);
@@ -478,6 +513,7 @@ export interface SpaceRender {
   gainDb: number;
   scale: number;
   lanes: Lane[];
+  wires?: Wire[];
 }
 
 const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lockLevel: true, room: 1 } as const;
@@ -488,7 +524,7 @@ const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lo
  * or room made for speech. `trimDb` is the loudness match.
  */
 /** Lanes of the controls in `held`, as `target/control`, are left out while they are written. */
-export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<string>): Render {
+export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<string>, followed: Uint8Array | null = null): Render {
   const soloed = p.sounds.some((s) => s.solo) || p.groups.some((g) => g.solo);
   const trim = dbToGain(trimDb);
   const space = side === 'space';
@@ -558,8 +594,16 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     const groupLane =
       p.lanes.find((l) => l.target === group?.id && l.control === 'gain' && l.points.length && !held?.has(`${l.target}/gain`)) ?? null;
     const travel = movement && travelOf(movement, movement.members.indexOf(s.id), p.tempo.beats, p.tempo.bpm);
-    if (lanes.length || groupLane || travel) {
-      moves.push({ source, scale, gainDb: s.gainDb, groupDb, lanes, group: groupLane, travel });
+    // A cable obeys what a lane for the same control would: none to a movement's place, none to
+    // a frozen insert, and in stereo only levels and inserts.
+    const wires = wiresTo(p, s.id, followed).filter(
+      (w) =>
+        !(movement && ['azimuth', 'elevation', 'distance'].includes(w.control)) &&
+        (space || w.control === 'gain' || isInsertControl(w.control)) &&
+        !(frozen && isInsertControl(w.control)),
+    );
+    if (lanes.length || groupLane || travel || wires.length) {
+      moves.push({ source, scale, gainDb: s.gainDb, groupDb, lanes, group: groupLane, travel, wires });
     }
   });
   const paths = p.sounds.map((s) => (space && !movementOf(p.movements, s.id) ? s.motion : null));
@@ -580,7 +624,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
       if (!back?.space) return null;
       const scale = space && !back.mute && back.space.on ? 1 : 0;
       const lanes = p.lanes.filter((l) => l.target === back.id && !held?.has(`${l.target}/${l.control}`));
-      return { p: back.space.p, gain: scale * dbToGain(back.gainDb), gainDb: back.gainDb, scale, lanes };
+      return { p: back.space.p, gain: scale * dbToGain(back.gainDb), gainDb: back.gainDb, scale, lanes, wires: wiresTo(p, back.id, followed) };
     }),
     rooms: [
       spaceOf(p, 0)?.space?.room ?? null,

@@ -1,4 +1,5 @@
 // The two versions a test compares, and the passage they are heard over.
+import { followed } from '../follow.ts';
 import type { Renderer } from '../audio/engine.ts';
 import { RATE } from '../audio/engine.ts';
 import { copy } from '../copy.ts';
@@ -50,7 +51,7 @@ export function renderOf(p: Project, version: Version): { render: Render; tracks
   applyMix(song, version.mix);
   for (const s of song.sounds) s.solo = false;
   for (const g of song.groups) g.solo = false;
-  return { render: render(song, 'space'), tracks: tracks(song) };
+  return { render: render(song, 'space', 0, undefined, followed(song)), tracks: tracks(song) };
 }
 
 /**
