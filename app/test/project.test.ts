@@ -222,3 +222,26 @@ test('a delay set in note values takes its time from the tempo', () => {
   p.tempo.bpm = 150;
   assert.equal(time(), 200);
 });
+
+test('make space of an old song becomes Give Way for the whole mix', () => {
+  const old = { ...emptyProject('o'), giveWay: undefined, makeSpace: { mode: 'dip', voice: 'v', amount: 0.5 } };
+  const p = upgrade(structuredClone(old) as never);
+  assert.deepEqual(p.giveWay, { type: 'giveway', on: true, lead: 'v', p: [0, -3, 2000, 0, -45, 300, 70, 600] });
+  assert.ok(!('makeSpace' in p));
+  const off = { ...old, makeSpace: { mode: 'off', voice: 'v', amount: 1 } };
+  assert.equal(upgrade(off as never).giveWay, null);
+});
+
+test('a sound is under its own Give Way, else its group\'s, else the mix\'s', () => {
+  const p = emptyProject('g');
+  p.sounds = ['lead', 'own', 'grouped', 'rest'].map((id) => newSound({ id, channels: 1, frames: 48000 }, id));
+  p.groups = [{ id: 'g', name: 'Music', gainDb: 0, mute: false, solo: false }];
+  p.sounds[1]!.group = p.sounds[2]!.group = 'g';
+  const give = (down: number, lead: string) => ({ ...newEffect('giveway'), p: [down, 0, 2000, 0, -40, 100, 40, 200], lead });
+  p.sounds[1]!.effects = [give(-1, 'rest')];
+  p.groups[0]!.giveWay = give(-2, 'lead');
+  p.giveWay = give(-3, 'lead');
+  const sent = render(p, 'space').effects.map((list) => list.map((e) => [e.p[0], e.p.at(-1)]));
+  assert.deepEqual(sent.slice(1), [[[-1, 3]], [[-2, 0]], [[-3, 0]]]);
+  assert.deepEqual(render(p, 'stereo').effects, [[], [], [], []], 'and none of them on the stereo side');
+});

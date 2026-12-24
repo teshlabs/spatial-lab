@@ -76,7 +76,8 @@ impulse response (mono, stereo or first-order ambisonic).
 Master, reached from the Console or the loudness reading, shows the level at each ear and how much the
 two share, where the energy comes from, loudness and true peak, and the mix's tone beside the songs you
 add as references. Loudness, Width, Lows and Air act on the whole mix, snapshots A to C hold whole mixes
-(tap to keep or recall, hold to replace), and Room holds the reverb and Make space. Print makes a
+(tap to keep or recall, hold to replace), and Room holds the reverb and the
+mix's Give Way. Print makes a
 binaural and a stereo file, 24-bit at 48 kHz, at matched loudness, with the full room even on a device
 that mixes with the short filters. Decisions writes the changes and their reasons as JSON.
 
@@ -90,8 +91,9 @@ between samples, and Clear, Warm or Loud. It is opened from Master or the Consol
 
 On a keyboard, space plays, R records, Z undoes, L loops and 1 to 5 change screen.
 
-Make space keeps speech clear over music: while the sound marked as speech is talking, the others
-are turned down, dipped around 2 kHz, moved aside, or dipped and moved. "Play the demo" on the first
+Give Way makes room for one sound, the lead: while the lead is heard, other sounds are turned down,
+dipped where speech is understood and moved aside, each by its own knob, starting just before the
+lead does. It goes on one sound, on a group, or on the whole mix. "Play the demo" on the first
 screen is a short mix made in code, with this switched on, so there is something to try without
 importing anything.
 

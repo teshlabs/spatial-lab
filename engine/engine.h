@@ -11,7 +11,7 @@
 #include "effects/delay/eko.h"
 #include "effects/eq/eq.h"
 #include "effects/lastbus/lastbus.h"
-#include "effects/make_space/make_space.h"
+#include "effects/giveway/give_way.h"
 #include "effects/meters/loudness.h"
 #include "effects/meters/true_peak.h"
 #include "effects/reverb/room_reverb.h"
@@ -137,8 +137,13 @@ class Engine {
   static constexpr int kReadings = 2 + kSectors;
   void takeReadings(float* out);
 
-  // Keeps room for a voice among the other sounds.
-  void setMakeSpace(const MakeSpace& space);
+  // Give Way listens to its lead ahead of the song. While keyAhead() of a sound is not negative,
+  // the host fills key() with the sound's audio that many samples ahead of the block about to be
+  // processed, as input() holds it. For what a render or a jump skips, it fills and pushes the
+  // blocks before that one by one.
+  float* key(int index, int channel) { return sources_[index].key[channel]; }
+  int keyAhead(int index) const { return keyBlocks_[index] < 0 ? -1 : keyBlocks_[index] * kBlock; }
+  void pushKey(int index);
 
   // Samples by which the sound's effects make it late. The host feeds that sound this far ahead
   // of the song time it sets, so that all sounds are heard together.
@@ -162,7 +167,7 @@ class Engine {
   }
   // What the meter on a sound's plugin face reads.
   // For Eko: how many echoes go through the field for want of a voice, and whether the delay
-  // memory is used up.
+  // memory is used up. For Give Way: how far the sound has given way, 0 to 1.
   void readMeter(int index, int type, float* out);
 
   void readTap(float* out) const {
@@ -272,6 +277,9 @@ class Engine {
     bool echoing = false;     // whether its line for reflections holds its latest samples
     harmattan::Reflector reflectors[kSpaces];
     Bell dip[2] = {};
+    giveway::Follower follower;
+    float giveWay[giveway::kParams] = {};   // as last set, to come back by when it is taken off
+    float key[2][kBlock] = {};
   };
 
   void clear(Source& source);
@@ -286,6 +294,7 @@ class Engine {
               float distance, float fader, float startFader);
   void releaseEchoes(int unit);
   void runReverb();
+  void findLeads();
   // Sends the sound to its Harmattan and adds its reflections in that box.
   void space(Source& source, int index, const float signal[][kBlock], float fader, float level, float startFader);
   void runSpaces();
@@ -366,8 +375,8 @@ class Engine {
   float reverbField_[RoomReverb::kLines][kField] = {};
   int quietReverb_ = 1 << 30;
 
-  MakeSpace space_;
-  SpeechDetector speech_;
+  giveway::Key keys_[kMaxSources];
+  int keyBlocks_[kMaxSources];   // how far ahead each sound is listened to, or -1
   LoudnessMeter live_{true};
   TruePeak peakLeft_, peakRight_;
 };

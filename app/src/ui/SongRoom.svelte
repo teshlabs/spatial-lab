@@ -1,8 +1,7 @@
 <script lang="ts">
-  // The room every send feeds, and keeping room for speech: both belong to the whole song.
+  // The room every send feeds, and Give Way for the whole mix: both belong to the song.
   import { REVERB, type Control } from '../effects.ts';
-  import { NO_SPACE, SPACE_MODES, SPACE_NAMES, type SpaceMode } from '../make-space.ts';
-  import { app, edit } from '../state.svelte.ts';
+  import { app, edit, openGiveWay, removeGiveWay } from '../state.svelte.ts';
   import Knob from './Knob.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -13,22 +12,9 @@
     ['damping', { label: 'Damping', min: 0, max: 0.9, step: 0.01, initial: REVERB.damping, shown: 100, format: (v) => `${Math.round(v * 100)}%` }],
     ['predelayMs', { label: 'Pre-delay', min: 0, max: 100, step: 1, initial: REVERB.predelayMs, format: (v) => `${v} ms` }],
   ];
-  const amount: Control = {
-    label: 'Amount', min: 0.25, max: 1.5, step: 0.05, initial: NO_SPACE.amount, shown: 100, format: (v) => `${Math.round(v * 100)}%`,
-  };
-
-  // Choosing a way of making space picks the likely voice if none is chosen yet.
-  function setMode(mode: SpaceMode) {
-    edit((p) => {
-      p.makeSpace.mode = mode;
-      if (!p.sounds.some((s) => s.id === p.makeSpace.voice)) {
-        p.makeSpace.voice = (p.sounds.find((s) => s.role === 'spotlight') ?? p.sounds[0])?.id ?? null;
-      }
-    });
-  }
 </script>
 
-<dialog {@attach (d: HTMLDialogElement) => d.showModal()} {onclose} aria-label="Room and speech">
+<dialog {@attach (d: HTMLDialogElement) => d.showModal()} {onclose} aria-label="Room and voice">
   <section aria-label="Reverb room">
     <h3>Reverb room</h3>
     <div class="knobs">
@@ -37,24 +23,16 @@
       {/each}
     </div>
   </section>
-  <section aria-label="Make space">
-    <h3>Make space for speech</h3>
+  <section aria-label="Give Way">
+    <h3>Make room for a voice</h3>
     <div class="picks">
-      <label>
-        While it talks
-        <select value={app.project!.makeSpace.mode} onchange={(e) => setMode(e.currentTarget.value as SpaceMode)}>
-          {#each SPACE_MODES as mode}<option value={mode}>{SPACE_NAMES[mode]}</option>{/each}
-        </select>
-      </label>
-      {#if app.project!.makeSpace.mode !== 'off'}
-        <label>
-          Speech is
-          <select value={app.project!.makeSpace.voice} onchange={(e) => edit((p) => (p.makeSpace.voice = e.currentTarget.value))}>
-            {#each app.project!.sounds as sound (sound.id)}<option value={sound.id}>{sound.name}</option>{/each}
-          </select>
-        </label>
-        <Knob control={amount} value={app.project!.makeSpace.amount} onchange={(v) => edit((p) => (p.makeSpace.amount = v), 'space')} />
-      {/if}
+      <button
+        onclick={() => {
+          onclose();
+          openGiveWay('mix');
+        }}>{app.project!.giveWay ? 'Open Give Way' : 'Add Give Way'}</button
+      >
+      {#if app.project!.giveWay}<button onclick={() => removeGiveWay('mix')}>Remove</button>{/if}
     </div>
   </section>
   <form method="dialog"><button class="primary">Done</button></form>
@@ -76,19 +54,7 @@
   }
   .picks {
     display: flex;
-    align-items: flex-end;
-    gap: 10px;
-    --knob-width: 80px;
-    --knob-size: 56px;
-  }
-  label {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-    font-size: 13px;
-    color: var(--muted);
+    gap: 8px;
   }
   form {
     display: flex;

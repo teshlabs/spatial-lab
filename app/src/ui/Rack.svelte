@@ -1,11 +1,13 @@
 <script lang="ts">
   import { hasLane, letGo, shown as readingOf, steer } from '../steer.svelte.ts';
   import AutoMode from './AutoMode.svelte';
-  import { EFFECTS, isSend, MAX_DELAYS, ordered, swapSides, type Effect, type FxType } from '../effects.ts';
+  import { EFFECTS, isInsert, isSend, MAX_DELAYS, ordered, swapSides, type Effect, type FxType } from '../effects.ts';
   import { addable, addEffect, app, delaysFull, edit, freezeSound, unfreezeSound } from '../state.svelte.ts';
   import { inserts, isFrozen } from '../project.ts';
   import Contour from './faces/Contour.svelte';
   import Eko from './faces/Eko.svelte';
+  import GiveWay from './faces/GiveWay.svelte';
+  import GiveWayFrame from './faces/GiveWayFrame.svelte';
   import Danfo from './faces/Danfo.svelte';
   import Lagoon from './faces/Lagoon.svelte';
   import Space from './faces/Space.svelte';
@@ -36,7 +38,7 @@
 
   /** Moves an insert to the given place among the inserts. */
   function move(type: FxType, to: number) {
-    const inserts = sound!.effects.filter((e) => !isSend(e.type));
+    const inserts = sound!.effects.filter((e) => isInsert(e.type));
     const from = inserts.findIndex((e) => e.type === type);
     const at = Math.max(0, Math.min(inserts.length - 1, to));
     if (from < 0 || from === at) return;
@@ -67,7 +69,7 @@
   const shown = $derived(sound?.effects.find((e) => e.type === app.face));
   const frozen = $derived(!!sound && isFrozen(app.project!, sound));
   // A frozen sound's inserts are in its audio, so they cannot be changed until it is unfrozen.
-  const fixed = (type: FxType) => frozen && !isSend(type);
+  const fixed = (type: FxType) => frozen && isInsert(type);
 
   // An undo can take away the effect whose face is up.
   $effect(() => {
@@ -108,8 +110,8 @@
       <div class="cards" bind:this={list}>
         {#each sound.effects as effect (effect.type)}
           {const name = $derived(EFFECTS[effect.type].name)}
-          <section class={['card', { off: !effect.on }]} aria-label={name} data-insert={isSend(effect.type) ? undefined : effect.type}>
-            {#if !isSend(effect.type)}
+          <section class={['card', { off: !effect.on }]} aria-label={name} data-insert={isInsert(effect.type) ? effect.type : undefined}>
+            {#if isInsert(effect.type)}
               <button
                 class="grip"
                 aria-label="Move {name}: drag, or use the arrow keys"
@@ -124,7 +126,7 @@
                 onkeydown={(e) => keys(e, effect.type)}>≡</button
               >
             {:else}
-              <span class="send">send</span>
+              <span class="send">{isSend(effect.type) ? 'send' : 'place'}</span>
             {/if}
             <button class="open" aria-label="Open {name}" onclick={() => (app.face = effect.type)}>{name}</button>
             <button aria-label="{name} on" aria-pressed={effect.on} disabled={fixed(effect.type)} onclick={() => toggle(effect.type)}
@@ -160,7 +162,9 @@
     </div>
   </div>
 
-  {#if app.space !== null}
+  {#if app.giveWay !== null}
+    <GiveWayFrame target={app.giveWay} onback={() => (app.giveWay = null)} />
+  {:else if app.space !== null}
     <Space slot={app.space} onback={() => (app.space = null)} />
   {:else if shown?.type === 'harmattan'}
     <Space {index} onback={() => (app.face = null)} />
@@ -178,9 +182,9 @@
       on={shown.on}
       onback={() => (app.face = null)}
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
-      onfreeze={isSend(shown.type) ? undefined : () => (frozen ? unfreezeSound(index) : freezeSound(index))}
+      onfreeze={isInsert(shown.type) ? () => (frozen ? unfreezeSound(index) : freezeSound(index)) : undefined}
       onon={() => toggle(shown.type)}
-      bare={['danfo', 'lagoon', 'delay'].includes(shown.type)}
+      bare={['danfo', 'lagoon', 'delay', 'giveway'].includes(shown.type)}
       presets={presets && {
         names: presets.map((each) => each.name),
         ...presetOf(shown),
@@ -200,6 +204,14 @@
         <Lagoon settings={shown} {index} {still} />
       {:else if shown.type === 'delay'}
         <Eko settings={shown} {index} {still} />
+      {:else if shown.type === 'giveway'}
+        <GiveWay
+          settings={shown}
+          {index}
+          members={[index]}
+          {still}
+          onlead={(id) => change((effects) => void (effects.find((e) => e.type === 'giveway')!.lead = id))}
+        />
       {:else}
       <div class="knobs">
         {#each info.controls as control, k}

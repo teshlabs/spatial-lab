@@ -3,10 +3,13 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
+
+/** Give Way's places in the list of its numbers. */
+export const GIVE = { down: 0, dip: 1, pitch: 2, aside: 3, sense: 4, hold: 5, in: 6, back: 7 } as const;
 
 /** Eko's times as note values, in quarter notes; the first leaves Time in milliseconds. */
 export const NOTES: { label: string; quarters: number }[] = [
@@ -77,6 +80,8 @@ export interface Effect {
   presetB?: string;
   /** Harmattan's loaded room, which takes the place of its tail. */
   room?: RoomRef;
+  /** The id of the sound Give Way makes room for. */
+  lead?: string | null;
 }
 
 /** A loaded impulse response, kept with the song's recordings. */
@@ -245,6 +250,19 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   // In the order of engine/effects/harmattan/harmattan.h, then where it goes and how much is sent.
+  giveway: {
+    name: 'Give Way',
+    controls: [
+      { label: 'Turn down', min: -18, max: 0, step: 0.5, initial: -3, format: db },
+      { label: 'Dip', min: -15, max: 0, step: 0.5, initial: -5, format: db },
+      { label: 'Dip pitch', min: 500, max: 6000, step: 10, initial: 2200, log: true, format: hz },
+      { label: 'Move aside', min: 0, max: 60, step: 1, initial: 24, format: (v) => `${Math.round(v)}°` },
+      { label: 'Sense', min: -60, max: -10, step: 1, initial: -40, format: db },
+      { label: 'Hold', min: 0, max: 1000, step: 10, initial: 200, format: (v) => `${Math.round(v)} ms` },
+      { label: 'Gives in', min: 5, max: 200, step: 1, initial: 40, format: (v) => `${Math.round(v)} ms` },
+      { label: 'Comes back', min: 50, max: 2000, step: 10, initial: 350, format: (v) => `${Math.round(v)} ms` },
+    ],
+  },
   harmattan: {
     name: 'Harmattan',
     controls: [
@@ -307,9 +325,14 @@ export const isSend = (type: FxType) => type === 'delay' || type === 'reverb' ||
 
 export const newEffect = (type: FxType): Effect => ({ type, on: true, p: EFFECTS[type].controls.map((c) => c.initial) });
 
-/** Keeps the sends at the end, in the order they are processed. */
+/** Whether an effect changes the sound's own audio, in its turn. Give Way acts where the sound is placed. */
+export const isInsert = (type: FxType) => !isSend(type) && type !== 'giveway';
+
+const rank = (type: FxType) => (isInsert(type) ? 0 : type === 'giveway' ? 1 : 2);
+
+/** Inserts first, in the order given, then Give Way and the sends in the order they are processed. */
 export const ordered = (effects: Effect[]): Effect[] =>
-  [...effects].sort((a, b) => Number(isSend(a.type)) - Number(isSend(b.type)) || (isSend(a.type) ? FX.indexOf(a.type) - FX.indexOf(b.type) : 0));
+  [...effects].sort((a, b) => rank(a.type) - rank(b.type) || (isSend(a.type) ? FX.indexOf(a.type) - FX.indexOf(b.type) : 0));
 
 export interface Reverb {
   seconds: number;

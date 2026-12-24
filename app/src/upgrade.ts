@@ -1,6 +1,5 @@
 // Brings songs saved by earlier versions up to date, so that they open and sound as they did.
 import { MASTER, REVERB } from './effects.ts';
-import { NO_SPACE } from './make-space.ts';
 import { COLOURS, roomReturn, VERSION, WHOLE_SONG, wholeClip, type Project } from './project.ts';
 
 // Earlier shapes are loose on purpose: songs from several versions come through here.
@@ -27,7 +26,6 @@ function fromVersion1(p: Old): void {
   p.snapshots ??= [null, null, null, null];
   p.decisions ??= [];
   p.master ??= { ...MASTER };
-  p.makeSpace ??= { ...NO_SPACE };
   p.returns = [roomReturn(p.reverb ?? REVERB)];
   delete p.reverb;
   p.groups = [];
@@ -55,7 +53,6 @@ function fromVersion1(p: Old): void {
     mix.groups = [];
     mix.lanes = [];
     mix.master ??= { ...MASTER };
-    mix.makeSpace ??= { ...NO_SPACE };
     for (const s of mix.sounds as Old[]) {
       s.group = null;
       modes(s, channels.get(s.id) ?? 1);
@@ -95,6 +92,23 @@ function eko(p: Old): void {
   }
 }
 
+/** "Make space for speech" was one setting for the whole song; it is Give Way for the whole mix. */
+function give(p: Old): void {
+  const s = p.makeSpace as Old | undefined;
+  delete p.makeSpace;
+  if (p.giveWay !== undefined) return;
+  p.giveWay = null;
+  if (!s || s.mode === 'off' || !s.voice) return;
+  const down = s.mode === 'down', dips = s.mode === 'dip' || s.mode === 'dipAndAside';
+  const moves = s.mode === 'aside' || s.mode === 'dipAndAside';
+  const a = (s.amount as number | undefined) ?? 1;
+  // The old detector's times were exponential; these ramps are over about as long.
+  p.giveWay = {
+    type: 'giveway', on: true, lead: s.voice,
+    p: [down ? -8 * a : 0, dips ? -6 * a : 0, 2000, moves ? Math.round(34 * a) : 0, -45, 300, 70, 600],
+  };
+}
+
 export function upgrade(p: Old): Project {
   if (p.version === 1) fromVersion1(p);
   // The limiter has grown since the first songs: they keep their push and release, and a ceiling
@@ -111,6 +125,8 @@ export function upgrade(p: Old): Project {
   }
   p.tests ??= [];
   eko(p);
+  give(p);
+  for (const mix of (p.snapshots ?? []) as (Old | null)[]) if (mix) give(mix);
   // Songs saved before the loop was kept went round whole.
   p.loop ??= { ...WHOLE_SONG };
   // Songs and kept mixes from before sounds could travel together.

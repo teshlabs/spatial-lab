@@ -1,7 +1,7 @@
 <script lang="ts">
   // A group's name, and the way to take it apart.
   import { membersOf, ungroup } from '../../console/strips.ts';
-  import { app, edit } from '../../state.svelte.ts';
+  import { app, edit, openGiveWay, removeGiveWay } from '../../state.svelte.ts';
 
   let { id, onclose }: { id: string; onclose: () => void } = $props();
 
@@ -21,6 +21,17 @@
       />
     </label>
     <p>{membersOf(app.project!, id).map((i) => app.project!.sounds[i]!.name).join(', ')}</p>
+    <p class="plugin">
+      <button
+        onclick={() => {
+          // Closing clears the id this reads.
+          const target = { group: id };
+          onclose();
+          openGiveWay(target);
+        }}>{group.giveWay ? 'Open Give Way' : 'Add Give Way'}</button
+      >
+      {#if group.giveWay}<button onclick={() => removeGiveWay({ group: id })}>Remove Give Way</button>{/if}
+    </p>
   {/if}
   <div>
     <button
@@ -46,6 +57,10 @@
   }
   p {
     color: var(--muted);
+  }
+  .plugin {
+    display: flex;
+    gap: 8px;
   }
   div {
     display: flex;

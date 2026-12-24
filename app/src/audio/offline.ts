@@ -10,11 +10,10 @@ import type { Render } from '../project.ts';
 /** Puts each engine at the start of its render, with no tails left over. */
 export function configure(engines: Engine[], renders: Render[], channels: number[]): Automator[] {
   return engines.map((engine, e) => {
-    const { layout, settings, paths, through, effects, reverb, spaces, master, space, moves } = renders[e]!;
+    const { layout, settings, paths, through, effects, reverb, spaces, master, moves } = renders[e]!;
     const automator = new Automator();
     engine.setReverb(reverb);
     engine.setMaster(master);
-    engine.setMakeSpace(space);
     automator.setSpaces(spaces, engine);
     engine.reset();
     engine.setLayout(layout);
@@ -51,12 +50,14 @@ export async function renderBlocks(
   // Only the pieces in use are held, however long the song is.
   const chunks = new Map<number, Chunk>();
   const find = (index: number) => chunks.get(index) ?? null;
-  const fed = engines.map(() => new Int32Array(channels.length));
+  const fed = engines.map(() => new Int32Array(2 * channels.length));
 
   for (let position = from; position < to; position += BLOCK) {
     if (position < length) {
       let lead = 0;
-      for (const engine of engines) for (let i = 0; i < channels.length; i++) lead = Math.max(lead, engine.lead(i));
+      for (const engine of engines) {
+        for (let i = 0; i < channels.length; i++) lead = Math.max(lead, engine.lead(i), engine.keyAhead(i));
+      }
       const first = Math.floor(position / CHUNK);
       const last = Math.floor((Math.min(length, position + BLOCK + lead) - 1) / CHUNK);
       for (let index = first; index <= last; index++) {
@@ -68,7 +69,7 @@ export async function renderBlocks(
     engines.forEach((engine, e) => {
       automators[e]!.apply(engine, channels, position);
       if (position < length) fillInputs(engine, channels, find, position, length, null, fed[e]!);
-      else for (let i = 0; i < channels.length; i++) for (const input of engine.inputs[i]!) input.fill(0);
+      else for (let i = 0; i < channels.length; i++) for (const input of [...engine.inputs[i]!, ...engine.keys[i]!]) input.fill(0);
       engine.setTime(position);
       tails[e]?.before();
       engine.process();

@@ -5,8 +5,7 @@ import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
 import type { BlindTest } from './blind/test.ts';
 import type { Decision } from './decisions.ts';
-import { EKO, HARMATTAN, isSend, limitOf, MASTER, noteMs, newEffect, REVERB, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
-import { NO_SPACE, spaceSettings, type MakeSpace, type SpaceSettings } from './make-space.ts';
+import { EKO, HARMATTAN, isInsert, isSend, limitOf, MASTER, noteMs, newEffect, REVERB, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
 import type { MotionPoint } from './motion.ts';
 import { movementOf, travelOf, type Movement } from './movement.ts';
 import { upgrade } from './upgrade.ts';
@@ -111,6 +110,8 @@ export interface Group {
   gainDb: number;
   mute: boolean;
   solo: boolean;
+  /** Give Way for its members that have none of their own. */
+  giveWay?: Effect | null;
 }
 
 /** Where sends go and what comes back into the mix. */
@@ -210,7 +211,8 @@ export interface Project {
   /** Blind tests, with their answers. */
   tests: BlindTest[];
   master: Master;
-  makeSpace: MakeSpace;
+  /** Give Way for every sound that has none of its own or of its group's. */
+  giveWay?: Effect | null;
 }
 
 /** Everything about how a song is mixed, apart from what its sounds are and when they play. */
@@ -221,7 +223,8 @@ export interface Mix {
   lanes: Lane[];
   movements: Movement[];
   master: Master;
-  makeSpace: MakeSpace;
+  /** Give Way for every sound that has none of its own or of its group's. */
+  giveWay?: Effect | null;
   sounds: Pick<Sound, 'id' | (typeof MIXED)[number]>[];
 }
 
@@ -257,7 +260,7 @@ export function emptyProject(name: string): Project {
     decisions: [],
     tests: [],
     master: { ...MASTER },
-    makeSpace: { ...NO_SPACE },
+    giveWay: null,
   };
 }
 
@@ -269,7 +272,7 @@ export function captureMix(p: Project): Mix {
     lanes: p.lanes,
     movements: p.movements,
     master: p.master,
-    makeSpace: p.makeSpace,
+    giveWay: p.giveWay,
     sounds: p.sounds.map((s) => Object.fromEntries([['id', s.id], ...MIXED.map((k) => [k, s[k]])])) as Mix['sounds'],
   });
 }
@@ -279,7 +282,7 @@ export function applyMix(p: Project, mix: Mix): void {
   const kept = copy(mix);
   p.layout = kept.layout;
   p.master = kept.master;
-  p.makeSpace = kept.makeSpace;
+  p.giveWay = kept.giveWay;
   for (const list of ['returns', 'groups'] as const) {
     for (const old of kept[list]) {
       const now = p[list].find((x) => x.id === old.id);
@@ -355,11 +358,11 @@ export function newSound(ref: AudioRef, name: string, number = 0, file = name): 
 export const dbToGain = (db: number): number => Math.pow(10, db / 20);
 
 export const inserts = (s: Sound): Effect[] =>
-  s.effects.filter((e) => !isSend(e.type)).map(({ type, on, p }) => ({ type, on, p }));
+  s.effects.filter((e) => isInsert(e.type)).map(({ type, on, p }) => ({ type, on, p }));
 
 export const isInsertLane = (lane: Lane): boolean => {
   const [fx, type] = lane.control.split('.');
-  return fx === 'fx' && !isSend(type as Effect['type']);
+  return fx === 'fx' && isInsert(type as Effect['type']);
 };
 
 export const insertLanes = (p: Project, s: Sound): Lane[] => p.lanes.filter((l) => l.target === s.id && isInsertLane(l));
@@ -418,6 +421,11 @@ export const songFrames = (p: Project): number => Math.max(p.reference?.frames ?
 
 export type Side = 'stereo' | 'space';
 
+/** The Give Way a sound is under: its own, else its group's, else the whole mix's. */
+export function giveWayOf(p: Pick<Project, 'groups' | 'giveWay'>, s: Sound): Effect | null {
+  return s.effects.find((e) => e.type === 'giveway') ?? p.groups.find((g) => g.id === s.group)?.giveWay ?? p.giveWay ?? null;
+}
+
 /** The engine settings for one side of the Stereo | Space switch. */
 export interface Render {
   layout: Layout;
@@ -432,7 +440,6 @@ export interface Render {
   /** The loaded room of each space: the two returns, then the sound whose Harmattan is its own. */
   rooms: (RoomRef | null)[];
   master: Master;
-  space: SpaceSettings;
   /** The sources that have lanes. */
   moves: Moves[];
 }
@@ -487,7 +494,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     const frozen = isFrozen(p, s);
     effects.push(
       s.effects
-        .filter((e) => (isSend(e.type) ? space && !(e.type === 'reverb' && room.mute) : !frozen))
+        .filter((e) => (isSend(e.type) ? space && !(e.type === 'reverb' && room.mute) : isInsert(e.type) && !frozen))
         .map((e) => (e.type === 'reverb' && room.gainDb ? { ...e, p: [e.p[0]! + room.gainDb, ...e.p.slice(1)] } : e))
         // A delay set in note values takes its time from the tempo.
         .map((e) => {
@@ -495,12 +502,17 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
           return note ? { ...e, p: e.p.map((v, k) => (k === EKO.time ? noteMs(note, p.tempo.bpm!) : v)) } : e;
         }),
     );
+    // Give Way acts only where the sound is placed. The engine takes the lead by its place.
+    const give = space ? giveWayOf(p, s) : null;
+    if (give) effects.at(-1)!.push({ ...give, p: [...give.p, p.sounds.findIndex((x) => x.id === give.lead)] });
     const movement = space ? movementOf(p.movements, s.id) : undefined;
     const lanes = p.lanes
       .filter((l) => l.target === s.id && !held?.has(`${l.target}/${l.control}`))
       // A movement decides the place, so lanes for it wait.
       .filter((l) => !(movement && ['azimuth', 'elevation', 'distance'].includes(l.control)))
       .filter((l) => (space || l.control === 'gain' || isInsertLane(l)) && !(frozen && isInsertLane(l)))
+      // A lane left by a Give Way taken off the sound must not move its group's or the mix's.
+      .filter((l) => !l.control.startsWith('fx.giveway.') || s.effects.some((e) => e.type === 'giveway'))
       .map((l) =>
         l.control === 'fx.reverb.0' && room.gainDb
           ? { ...l, points: l.points.map((point) => ({ ...point, v: point.v + room.gainDb })) }
@@ -541,7 +553,6 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     // Both sides get the whole-mix controls, so they stay level. A stereo mix of the producer's
     // own is pushed and limited like the rest, but its tone and width are left as they are.
     master: space || !p.reference ? p.master : { ...MASTER, ...limitOf(p.master), on: p.master.on },
-    space: spaceSettings(space ? p.makeSpace : NO_SPACE, p.sounds.map((s) => s.id)),
     moves,
   };
 }

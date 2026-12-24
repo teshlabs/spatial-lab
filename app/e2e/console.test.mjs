@@ -129,6 +129,19 @@ export default async function ({ page, context, size, shot }) {
   await page.getByRole('button', { name: 'Dim' }).click();
   await page.getByRole('button', { name: 'Pause' }).click();
 
+  // A group can give way to a sound outside it, set on a face of its own.
+  await page.getByRole('button', { name: /^Group 1/ }).last().click();
+  await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Add Give Way' }).click();
+  const face = page.getByRole('region', { name: 'Give Way on Group 1' });
+  await face.getByRole('img', { name: /^2 sounds give way/ }).waitFor();
+  const given = (await groups())[0].giveWay;
+  assert.equal(given.lead, (await saved(page)).sounds.find((s) => s.group === null).id);
+  await face.getByLabel('Preset', { exact: true }).selectOption('MC takes the mic');
+  assert.equal((await groups())[0].giveWay.p[3], 45);
+  await shot('giveway-group');
+  await face.getByRole('button', { name: 'Back to the rack' }).click();
+  await screen(page, 'Console');
+
   // Ungrouping keeps the sounds.
   await page.getByRole('button', { name: /^Group 1/ }).last().click();
   await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Ungroup' }).click();

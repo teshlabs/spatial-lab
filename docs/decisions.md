@@ -377,12 +377,15 @@ the worst one), then the room tail, then offers to freeze the dearest sounds by 
 Without shared memory there is no fine clock and an average over 40% decides. It steps back up only
 when playback stops, and export is never affected.
 
-## Making space for speech
-One sound is marked as speech, and a level detector on it drives all the others, so the music only
-changes while somebody is talking. Turning down is the usual way; the dip, the move and both together
-are there to be compared with it. The dip is a wide bell at 2 kHz, where consonants are understood.
-It applies in Space only, so Stereo stays the plain comparison. Loudness matching measures the whole
-song with it on.
+## Give Way
+A level detector on one sound, the lead, drives others, so they only change while the lead is heard.
+It took the place of "make space for speech", which could only do this to the whole mix at one
+strength; songs saved with that have it as the mix's Give Way. A sound is under its own Give Way,
+else its group's, else the mix's, never two at once, so that each number on a face is all that
+happens. The lead is read from the song ahead of time, so the room is there by the first word.
+Down, dip and angle follow a smoothstep over exactly Gives in and Comes back. A sound moves aside by
+the angle set if it is at the lead, less the farther round it is, and not at all if opposite. It
+applies in Space only, so Stereo stays the plain comparison.
 
 ## The whole-mix controls come after the loudness match
 The two sides of Stereo | Space are matched as mixes, before Loudness, Width, Lows, Air and Last Bus

@@ -34,7 +34,7 @@ function play(samples: Float32Array, effects: typeof inserts) {
   engine.setEffects(0, effects);
   const chunk = new Float32Array(CHUNK);
   chunk.set(samples);
-  const fed = new Int32Array(1);
+  const fed = new Int32Array(2);
   const out: number[] = [];
   for (let at = 0; at + BLOCK <= FRAMES; at += BLOCK) {
     assert.ok(fillInputs(engine, [1], () => [chunk], at, FRAMES, null, fed));

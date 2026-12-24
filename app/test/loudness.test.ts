@@ -6,7 +6,6 @@ import { BLOCK, Engine, RATE, type SourceSettings } from '../src/audio/engine.ts
 import { readFilters } from '../src/audio/filters.ts';
 import { match, renderPassage } from '../src/blind/render.ts';
 import { MASTER, REVERB } from '../src/effects.ts';
-import { NO_SPACE, spaceSettings } from '../src/make-space.ts';
 import { measure, spread, trims } from '../src/match/loudness.ts';
 import type { Render } from '../src/project.ts';
 
@@ -48,7 +47,6 @@ test('trimming by the measurement matches the two sides within 0.5 LU', async ()
     spaces: [null, null],
     rooms: [null, null, null],
     master: MASTER,
-    space: spaceSettings(NO_SPACE, []),
     moves: [],
     settings: [{ azimuth: 0, elevation: 0, distance: 1, width: 0, gain, mode: 'dry', lockLevel: true, room: 1, ...s }],
   });

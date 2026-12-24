@@ -7,7 +7,7 @@ import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/
 import { finished, verdict, type Answer, type BlindTest } from './blind/test.ts';
 import { closeDecision, decisionFile, glance, setStanding, track } from './decisions.ts';
 import { demoTracks } from './demo.ts';
-import { FX, isSend, MAX_DELAYS, MAX_INSERTS, newEffect, ordered, type FxType, type RoomRef } from './effects.ts';
+import { FX, isInsert, MAX_DELAYS, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
 import { readRoomFile } from './import/room.ts';
 import type { Point } from './automation.ts';
 import { keepClose, valueAt } from './curve.ts';
@@ -84,6 +84,8 @@ export const app = $state({
   face: null as FxType | null,
   /** The space return whose face the rack has up. */
   space: null as SpaceSlot | null,
+  /** The group's or the mix's Give Way whose face the rack has up. */
+  giveWay: null as GiveWayTarget | null,
   /** Whether Last Bus Stop's face is up, over whichever screen asked for it. */
   limiter: false,
   /** The sound the screens are about. */
@@ -200,9 +202,9 @@ export function addable(p: Project, s: Sound): FxType[] {
     (t) =>
       !s.effects.some((e) => e.type === t) &&
       !(t === 'delay' && delaysFull(p)) &&
-      !(!isSend(t) && inserts(s).length >= MAX_INSERTS) &&
+      !(isInsert(t) && inserts(s).length >= MAX_INSERTS) &&
       // A new insert would undo the freeze, so it waits for Unfreeze.
-      !(isFrozen(p, s) && !isSend(t)),
+      !(isFrozen(p, s) && isInsert(t)),
   );
 }
 
@@ -319,10 +321,50 @@ export function endLead() {
   leading = null;
 }
 
+/** A plugin as it is put on a sound: Give Way there makes room for the likely voice among the others. */
+export function newEffectOn(p: Project, index: number, type: FxType): Effect {
+  const effect = newEffect(type);
+  if (type !== 'giveway') return effect;
+  const others = p.sounds.filter((_, i) => i !== index);
+  return { ...effect, lead: (others.find((s) => s.role === 'spotlight') ?? others[0])?.id ?? null };
+}
+
 export function addEffect(index: number, type: FxType) {
   edit((p) => {
-    p.sounds[index]!.effects = ordered([...p.sounds[index]!.effects, newEffect(type)]);
+    p.sounds[index]!.effects = ordered([...p.sounds[index]!.effects, newEffectOn(p, index, type)]);
     settleSpaces(p);
+  });
+}
+
+/** Whose Give Way: a group's, or the whole mix's. */
+export type GiveWayTarget = 'mix' | { group: string };
+
+export const giveWayFor = (p: Project, target: GiveWayTarget): Effect | null =>
+  (target === 'mix' ? p.giveWay : p.groups.find((g) => g.id === target.group)?.giveWay) ?? null;
+
+/** Shows the face of a group's or the mix's Give Way, putting one there first if there is none. */
+export function openGiveWay(target: GiveWayTarget) {
+  const project = app.project!;
+  if (!giveWayFor(project, target)) {
+    // It gives way to the likely voice from among the sounds that are not under it.
+    const outside = project.sounds.filter((s) => target === 'mix' || s.group !== target.group);
+    const lead = outside.find((s) => s.role === 'spotlight') ?? outside[0] ?? project.sounds[0];
+    edit((p) => {
+      const effect = { ...newEffect('giveway'), lead: lead?.id ?? null };
+      if (target === 'mix') p.giveWay = effect;
+      else p.groups.find((g) => g.id === target.group)!.giveWay = effect;
+    });
+  }
+  app.face = null;
+  app.space = null;
+  app.giveWay = target;
+  app.screen = 'rack';
+}
+
+export function removeGiveWay(target: GiveWayTarget) {
+  edit((p) => {
+    if (target === 'mix') p.giveWay = null;
+    else p.groups.find((g) => g.id === target.group)!.giveWay = null;
   });
 }
 
@@ -331,12 +373,14 @@ export function openFace(index: number, type: FxType) {
   app.selected = index;
   app.face = type;
   app.space = null;
+  app.giveWay = null;
   app.screen = 'rack';
 }
 
 /** Shows the face of a space return. */
 export function openSpace(slot: SpaceSlot) {
   app.face = null;
+  app.giveWay = null;
   app.space = slot;
   app.screen = 'rack';
 }
@@ -496,6 +540,7 @@ async function show(project: Project) {
   app.timeline = newTimeline();
   app.face = null;
   app.space = null;
+  app.giveWay = null;
   app.limiter = false;
   app.selected = 0;
   app.recording = false;
@@ -769,7 +814,7 @@ async function makeDemo() {
     const place = places[track.name]!;
     project.sounds.push({ ...sound, ...place, role: KIND_ROLE[place.kind!] });
   }
-  project.makeSpace = { mode: 'dipAndAside', voice: project.sounds[0]!.id, amount: 1 };
+  project.giveWay = { type: 'giveway', on: true, lead: project.sounds[0]!.id, p: [0, -6, 2000, 34, -45, 300, 70, 600] };
   await saveProject(project);
   await show(project);
 }

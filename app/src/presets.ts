@@ -41,7 +41,19 @@ const [ROOM, CHAMBER, HALL, PLATE, HAZE] = [0, 1, 2, 3, 4];
 /** Time, feedback, blend, turn, tone, repeats, bass cut, drift, dirt, rise, away, duck, blur, jump. */
 const eko = (name: string, ...p: number[]): Preset => ({ name, p: [...p, 0] });
 
+/** Turn down, dip, dip pitch, move aside, sense, hold, gives in, comes back. */
+const giveway = (name: string, ...p: number[]): Preset => ({ name, p });
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
+  giveway: [
+    giveway('Voice note over a song', -3, -5, 2200, 24, -36, 180, 40, 350),
+    giveway('Lead up front', -2, -3, 2500, 12, -40, 150, 30, 250),
+    giveway('Just open a space', 0, -4, 2000, 30, -40, 250, 60, 500),
+    giveway('Radio jingle', -10, -4, 2000, 0, -38, 400, 20, 800),
+    giveway('MC takes the mic', -6, -6, 1800, 45, -30, 300, 30, 600),
+    giveway('Quiet in the chapel', -5, -2, 3000, 8, -46, 600, 120, 1500),
+    giveway('Danfo conductor', -12, -9, 1600, 60, -28, 120, 10, 200),
+  ],
   delay: [
     eko('Around the block', 216, 0.62, 0.35, 72, 4800, 9, 180, 0.48, 0.35, 8, 1.12, 8, 0.3, 0),
     eko('Back of the danfo', 110, 0.35, 0.3, 140, 3500, 3, 250, 0.2, 0.5, 0, 1, 0, 0, 0),

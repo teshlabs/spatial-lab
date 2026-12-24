@@ -12,4 +12,5 @@ export const SLOT_COLOURS: Record<FxType, [string, string]> = {
   danfo: ['#f2b915', '#17100a'],
   lagoon: ['#3c6655', '#f6ecd2'],
   harmattan: ['#c99a5e', '#241708'],
+  giveway: ['#e4ded0', '#a11f16'],
 };

@@ -48,9 +48,10 @@ const primed: number[] = [];
 const engine = {
   inputs: [[new Float32Array(128), new Float32Array(128)]],
   lead: () => ahead,
+  keyAhead: () => -1,
   runInserts: (_: number, count: number) => void primed.push(...engine.inputs[0]![0].subarray(0, count)),
 } as unknown as Engine;
-const fed = new Int32Array(1);
+const fed = new Int32Array(2);
 const whole = { from: 0, to: length, wrapped: false };
 const fill = (position: number, loop: boolean | Loop, have = [0, 1, 2]) =>
   fillInputs(engine, [2], (i) => (have.includes(i) ? chunks[i]! : null), position, length, loop === true ? whole : loop || null, fed);
@@ -124,4 +125,24 @@ test('a sound read ahead is first primed with what that skips, once', () => {
   assert.ok(fill(CHUNK - 100, { from: 0, to: CHUNK, wrapped: false }));
   near(engine.inputs[0]![0][127]!, 227);
   ahead = 0;
+});
+
+test('what Give Way listens to is read ahead into its own buffers, after the blocks that skips', () => {
+  const heard: number[] = [];
+  const listening = {
+    inputs: [[new Float32Array(128), new Float32Array(128)]],
+    keys: [[new Float32Array(128), new Float32Array(128)]],
+    lead: () => 0,
+    keyAhead: () => 256,
+    pushKey: () => void heard.push(listening.keys[0]![0][0]!),
+  };
+  const marks = new Int32Array(2);
+  const at = (position: number) =>
+    fillInputs(listening as unknown as Engine, [2], (i) => chunks[i]!, position, length, null, marks);
+  assert.ok(at(1000));
+  assert.deepEqual(heard, [1000, 1128], 'the two blocks before the one listened to');
+  assert.equal(listening.keys[0]![0][0], 1256);
+  assert.equal(listening.inputs[0]![0][0], 1000, 'while the sound plays at the song time');
+  assert.ok(at(1128));
+  assert.deepEqual([heard.length, listening.keys[0]![0][0]], [2, 1384]);
 });

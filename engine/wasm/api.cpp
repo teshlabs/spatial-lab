@@ -79,6 +79,9 @@ void SL_EXPORT(sl_late_run)(Late* late, int shortTail) {
 void SL_EXPORT(sl_late_reset)(Late* late) { late->room.reset(); }
 
 float* SL_EXPORT(sl_input)(int index, int channel) { return engine->input(index, channel); }
+float* SL_EXPORT(sl_key)(int index, int channel) { return engine->key(index, channel); }
+int SL_EXPORT(sl_key_ahead)(int index) { return index < 0 || index >= Engine::kMaxSources ? -1 : engine->keyAhead(index); }
+void SL_EXPORT(sl_push_key)(int index) { engine->pushKey(index); }
 float* SL_EXPORT(sl_output)(int ear) { return output[ear]; }
 
 void SL_EXPORT(sl_set_source)(int index, int channels, float azimuth, float elevation,
@@ -182,10 +185,6 @@ const float* SL_EXPORT(sl_take_readings)() {
   static float readings[Engine::kReadings];
   engine->takeReadings(readings);
   return readings;
-}
-void SL_EXPORT(sl_set_make_space)(int mode, int voice, float downDb, float dipDb, float radians) {
-  if (mode < 0 || mode > int(Space::DipAndAside)) return;
-  engine->setMakeSpace({static_cast<Space>(mode), voice, downDb, dipDb, radians});
 }
 void SL_EXPORT(sl_set_high_quality)(int on) { engine->setHighQuality(on != 0); }
 float SL_EXPORT(sl_momentary_lufs)() { return engine->momentaryLufs(); }

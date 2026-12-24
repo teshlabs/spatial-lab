@@ -1,16 +1,16 @@
 <script lang="ts">
   // A sound's effects: open one, switch it, move it, replace it, copy it to another sound, or
   // take it off.
-  import { EFFECTS, isSend, newEffect, ordered, type Effect, type FxType } from '../../effects.ts';
+  import { EFFECTS, isInsert, ordered, type Effect, type FxType } from '../../effects.ts';
   import { isFrozen, settleSpaces } from '../../project.ts';
-  import { addable, addEffect, app, edit, openFace, unfreezeSound } from '../../state.svelte.ts';
+  import { addable, addEffect, app, edit, newEffectOn, openFace, unfreezeSound } from '../../state.svelte.ts';
 
   let { index, onclose }: { index: number; onclose: () => void } = $props();
 
   const sound = $derived(app.project!.sounds[index]!);
   const frozen = $derived(isFrozen(app.project!, sound));
   // A frozen sound's inserts are in its audio, so they cannot be changed until it is unfrozen.
-  const fixed = (type: FxType) => frozen && !isSend(type);
+  const fixed = (type: FxType) => frozen && isInsert(type);
   const free = $derived(addable(app.project!, sound));
   // Where an effect can be copied: any other sound that could take it.
   const takers = (type: FxType) =>
@@ -24,7 +24,7 @@
   }
 
   /** Inserts run in order; the sends come after them all and have none. */
-  const inserts = $derived(sound.effects.filter((e) => !isSend(e.type)));
+  const inserts = $derived(sound.effects.filter((e) => isInsert(e.type)));
 
   function move(type: FxType, step: number) {
     change((effects) => {
@@ -37,7 +37,7 @@
   }
 
   function replace(type: FxType, by: FxType) {
-    change((effects) => effects.map((e) => (e.type === type ? newEffect(by) : e)));
+    change((effects) => effects.map((e) => (e.type === type ? newEffectOn(app.project!, index, by) : e)));
   }
 
   function copy(type: FxType, to: number) {

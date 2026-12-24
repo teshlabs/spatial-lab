@@ -1,27 +1,34 @@
-// Opens the demo song, listens with making space on, and changes how space is made.
+// Opens the demo song, where the music gives way to the voice, and works Give Way's face.
 import assert from 'node:assert/strict';
-import { screen, transport } from './app.mjs';
+import { saved, screen, transport } from './app.mjs';
 
-export default async function ({ page, shot }) {
+export default async function ({ page, size, shot }) {
+  const press = async (locator) => (size.mouse ? locator.click() : locator.tap());
   await page.getByRole('button', { name: 'Play the demo' }).click();
   await page.getByTestId('timeline').waitFor();
   await screen(page, 'Stage');
   await shot('demo-stage');
   await screen(page, 'Master');
-  await page.getByRole('button', { name: 'Room and speech' }).click();
-  const card = page.getByRole('region', { name: 'Make space' });
-  const mode = card.getByLabel('While it talks');
-  assert.equal(await mode.inputValue(), 'dipAndAside');
-  await shot('demo-room');
-  await page.getByRole('button', { name: 'Done' }).click();
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await page.waitForTimeout(3500);
-  assert.ok(Number(await page.getByTestId('lufs').innerText()) > -35, 'the demo is heard');
-  await shot('demo-master');
-  await page.getByRole('button', { name: 'Room and speech' }).click();
-  await mode.selectOption('off');
-  assert.equal(await card.getByLabel('Speech is').count(), 0);
-  await mode.selectOption('down');
-  assert.equal(await card.getByLabel('Speech is').locator('option:checked').innerText(), 'Voice');
+  await press(page.getByRole('button', { name: 'Room and voice' }));
+  await press(page.getByRole('button', { name: 'Open Give Way' }));
+  const face = page.getByRole('region', { name: 'Give Way on Whole mix' });
+  const give = async () => (await saved(page)).giveWay;
+  assert.equal(await face.getByLabel('Gives way to').locator('option:checked').innerText(), 'Voice');
+  await face.getByRole('img', { name: /^4 sounds give way, 0% of the way/ }).waitFor();
+
+  await face.getByLabel('Preset', { exact: true }).selectOption('Radio jingle');
+  assert.deepEqual((await give()).p.slice(0, 4), [-10, -4, 2000, 0]);
+  await face.getByRole('slider', { name: 'Move aside' }).press('ArrowUp');
+  assert.equal((await give()).p[3], 1);
+  await face.getByLabel('Preset', { exact: true }).selectOption('Voice note over a song');
+
+  await page.keyboard.press('Space');
+  // The voice starts at 2 s; the others give way while it speaks.
+  await face.getByRole('img', { name: /sounds give way, (100|9\d)% of the way/ }).waitFor({ timeout: 8000 });
+  await shot('giveway');
   assert.equal(await transport(page, 'stalls'), '0');
+
+  await press(face.getByRole('button', { name: 'Give Way on' }));
+  assert.equal((await give()).on, false);
+  await face.getByRole('img', { name: /sounds give way, 0% of the way/ }).waitFor();
 }

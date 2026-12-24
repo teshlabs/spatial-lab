@@ -6,9 +6,11 @@
   import Knob from '../Knob.svelte';
   import { control, moved, set, value } from './face.svelte.ts';
 
-  let { settings, index, k, still, x, y, size, gap, large = false, target }: {
+  let { settings, index, k, still, x, y, size, gap, large = false, target, own }: {
     settings: Effect;
     index: number;
+    /** Reads and sets the number itself, where no lane can move it: a group's or the mix's plugin. */
+    own?: { value: (k: number) => number; put: (k: number, v: number) => void };
     /** What its lane belongs to, where that is not the sound: a space return. */
     target?: string;
     /** Which of the plugin's controls. */
@@ -23,7 +25,7 @@
     large?: boolean;
   } = $props();
 
-  const of = $derived(target ?? app.project!.sounds[index]!.id);
+  const of = $derived(own ? '' : (target ?? app.project!.sounds[index]!.id));
 </script>
 
 <!-- The cap is a little up and left of the square's centre, to leave room for its shadow. -->
@@ -37,11 +39,11 @@
 >
   <Knob
     control={control(settings.type, k)}
-    value={value(settings, of, k)}
+    value={own ? own.value(k) : value(settings, of, k)}
     disabled={still}
-    moved={moved(of, settings.type, k)}
-    onchange={(v) => set(of, index, settings.type, k, v)}
-    onrelease={() => letGo(of, `fx.${settings.type}.${k}`)}
+    moved={!own && moved(of, settings.type, k)}
+    onchange={(v) => (own ? own.put(k, v) : set(of, index, settings.type, k, v))}
+    onrelease={() => own || letGo(of, `fx.${settings.type}.${k}`)}
   />
 </div>
 

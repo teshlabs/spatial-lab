@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEMO_SECONDS, demoTracks, PHRASES } from '../src/demo.ts';
-import { NO_SPACE, spaceSettings } from '../src/make-space.ts';
 
 const rms = (x: Float32Array, from: number, to: number) => {
   let sum = 0;
@@ -28,12 +27,4 @@ test('the demo voice speaks in phrases with silence between', () => {
   for (const [from, to] of PHRASES) assert.ok(rms(voice, from, Math.floor(to)) > 0.0056 * 2);
   assert.equal(rms(voice, 0, 2), 0);
   assert.equal(rms(voice, 7, 8), 0);
-});
-
-test('making space is off until there is a voice to make it for', () => {
-  assert.equal(spaceSettings({ ...NO_SPACE, mode: 'down' }, ['a']).mode, 'off');
-  assert.equal(spaceSettings({ mode: 'down', voice: 'gone', amount: 1 }, ['a']).mode, 'off');
-  assert.deepEqual(spaceSettings({ mode: 'dip', voice: 'b', amount: 0.5 }, ['a', 'b']), {
-    mode: 'dip', voice: 1, downDb: 4, dipDb: 3, radians: 0.3,
-  });
 });

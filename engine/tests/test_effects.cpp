@@ -268,15 +268,17 @@ int main() {
   // Everything at once, on a stereo sound, without taking memory.
   const FxSlot all[] = {fx(Fx::Eq, {3, -3, 700, 2, 120, 1, 8000, -2, 3000, 2}), fx(Fx::Cut, {80, 14000, 24}),
                         fx(Fx::Compressor, {-30, 4, 0.5f, 1, 2, 3, 6}), fx(Fx::Saturator, {12, 0.8f, 0}),
-                        fx(Fx::Delay, {120, 0.6f, 0.16f, 70, 4000, 16, 200, 0.5f, 0.3f, 10, 1.3f, 6, 0.5f, 0}), fx(Fx::Reverb, {-12})};
+                        fx(Fx::Delay, {120, 0.6f, 0.16f, 70, 4000, 16, 200, 0.5f, 0.3f, 10, 1.3f, 6, 0.5f, 0}), fx(Fx::Reverb, {-12}),
+                        fx(Fx::GiveWay, {-12, -9, 2000, 40, -50, 100, 40, 200, 1})};
   e->reset();
   SourceParams wide = dry();
   wide.mode = Mode::Room;
   wide.width = 1;
   e->setSource(0, 2, wide);
+  e->setSource(1, 1, dry());
   float l[kBlock], r[kBlock];
   const long before = allocations;
-  e->setEffects(0, all, 6);
+  e->setEffects(0, all, 7);
   double total = 0;
   Engine::Master mixed;
   mixed.limit.pushDb = 12;
@@ -290,6 +292,7 @@ int main() {
     if (b == 100) e->setMaster(mixed);
     for (int c = 0; c < 2; ++c)
       for (int i = 0; i < kBlock; ++i) e->input(0, c)[i] = x[(b * kBlock + i + c * 100) % x.size()];
+    for (int i = 0; i < kBlock; ++i) e->key(1, 0)[i] = x[(b * kBlock + i) % x.size()];
     e->process(l, r);
     e->takeReadings(readings);
     for (int i = 0; i < kBlock; ++i) total += double(l[i]) * l[i];

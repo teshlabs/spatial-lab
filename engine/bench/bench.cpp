@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false;
+  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -58,6 +58,10 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
   for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
   // Eight sounds with sixteen echoes each: 128 echoes for what voices are left, the rest through
   // the field. Drift, dirt and blur on.
+  // Every sound but the first giving way to it in full.
+  const FxSlot give = slot(Fx::GiveWay, {-12, -9, 2000, 40, -60, 200, 40, 350, 0});
+  if (scene.giving)
+    for (int i = 1; i < scene.sounds; ++i) engine->setEffects(i, &give, 1);
   if (scene.echoes) {
     const FxSlot eko = slot(Fx::Delay, {120, 0.8f, 0.4f, 70, 5000, 16, 150, 0.5f, 0.4f, 6, 1.1f, 6, 0.5f, 0});
     for (int i = 0; i < std::min(8, scene.sounds); ++i) engine->setEffects(i, &eko, 1);
@@ -98,6 +102,7 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
       for (int c = 0; c < scene.channels; ++c)
         std::copy_n(&signal[size_t((b + 200) * kBlock + i * 977 + c * 331) % (48000 - kBlock)], kBlock,
                     engine->input(i, c));
+    if (scene.giving) std::copy_n(&signal[size_t((b + 200) * kBlock) % (48000 - kBlock)], kBlock, engine->key(0, 0));
     const auto from = Clock::now();
     for (int i = 0; i < scene.sounds; ++i) {
       SourceParams p;
@@ -140,6 +145,8 @@ int main(int argc, char** argv) {
       {"32 mono, hard into Last Bus Stop", 32, 1, false, false, false, Renderer::Heads, false, false, false, false, true},
     {"32 mono, eight with sixteen echoes each", 32, 1, false, false, false, Renderer::Heads,
        false, false, false, false, false, true},
+  {"32 mono, 31 giving way to one", 32, 1, false, false, false, Renderer::Heads,
+       false, false, false, false, false, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

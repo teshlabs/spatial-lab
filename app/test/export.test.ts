@@ -92,7 +92,7 @@ function song(): Project {
   ];
   // Hard into Last Bus Stop, rounding and releasing by the sound, with the tone controls up.
   Object.assign(p.master, { pushDb: 14, style: 1, releaseMs: 0, punch: 0.7, widthKept: 0.6, width: 1.3, lowsDb: 2, airDb: -3 });
-  p.makeSpace = { mode: 'dipAndAside', voice: p.sounds[0]!.id, amount: 1 };
+  p.giveWay = { type: 'giveway', on: true, lead: p.sounds[0]!.id, p: [-8, -6, 2000, 34, -45, 300, 70, 600] };
   // A send to a return with a loaded room, and a Harmattan of one sound's own.
   const send = newEffect('harmattan');
   send.p[HARMATTAN.send] = -6;
@@ -144,12 +144,11 @@ test('the export is what playback plays', async () => {
   const tail = new LateServer(instantiate(new WebAssembly.Module(wasm)), [directLeft, directRight, ambientLeft, ambientRight], memory);
   send({ type: 'late', memory });
   send({ type: 'load', generation: 1, channels: [1, 2], length: frames });
-  const { settings, paths, through, layout, effects, reverb, spaces, rooms: wanted, master, space, moves } = render(p, 'space');
+  const { settings, paths, through, layout, effects, reverb, spaces, rooms: wanted, master, moves } = render(p, 'space');
   wanted.forEach((ref, k) => send({ type: 'room', space: k, channels: ref ? rooms[ref.id]! : null }));
   send({ type: 'sources', settings });
   send({ type: 'layout', layout });
   send({ type: 'master', reverb, master, spaces });
-  send({ type: 'space', space });
   effects.forEach((list, index) => send({ type: 'effects', index, effects: list }));
   paths.forEach((path, index) => send({ type: 'path', index, packed: pack(path ?? []), through: through[index] ?? false }));
   send({ type: 'automation', moves });

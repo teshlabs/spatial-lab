@@ -50,6 +50,7 @@ float levelFor(const int16_t* taps, float scale) {
 }  // namespace
 
 Engine::Engine() {
+  std::fill_n(keyBlocks_, kMaxSources, -1);
   for (int i = 0; i < kMaxDelays; ++i) delays_[i].attach(&echoMemory_);
   encode3(100.f * kPi / 180.f, 0, reflectionGains_[0]);
   encode3(-100.f * kPi / 180.f, 0, reflectionGains_[1]);
@@ -138,10 +139,12 @@ void Engine::setSource(int index, int channels, const SourceParams& params) {
   Source& s = sources_[index];
   // A NaN would stick in the smoothed position for good, so such settings are ignored.
   if (!std::isfinite(params.azimuth + params.elevation + params.distance + params.width + params.gain)) return;
-  if (!s.active || s.channels != channels) clear(s);
+  const bool began = !s.active;
+  if (began || s.channels != channels) clear(s);
   s.active = true;
   s.channels = channels;
   s.params = params;
+  if (began) findLeads();
 }
 
 void Engine::removeSource(int index) {
@@ -162,6 +165,11 @@ void Engine::releaseEchoes(int unit) {
 void Engine::readMeter(int index, int type, float* out) {
   if (index < 0 || index >= kMaxSources) return;
   Source& s = sources_[index];
+  if (Fx(type) == Fx::GiveWay) {
+    out[0] = s.follower.amount();
+    out[1] = out[2] = 0;
+    return;
+  }
   if (Fx(type) != Fx::Delay) return s.effects.readMeter(Fx(type), out);
   out[0] = out[1] = out[2] = 0;
   if (s.delayUnit < 0) return;
@@ -191,6 +199,8 @@ void Engine::setEffects(int index, const FxSlot* slots, int count) {
     for (auto& e : s.echo) std::fill(e, e + kField, 0.f);
     s.delayIn = 0;
   }
+  if (const FxSlot* give = s.effects.find(Fx::GiveWay)) std::copy_n(give->p, giveway::kParams, s.giveWay);
+  findLeads();
   if (!s.effects.find(Fx::Reverb)) s.send = 0;
   const FxSlot* space = s.effects.find(Fx::Harmattan);
   if (!space) s.spaceSend = 0;
@@ -290,12 +300,28 @@ void Engine::takeReadings(float* out) {
   heardBlocks_ = 0;
 }
 
-void Engine::setMakeSpace(const MakeSpace& space) {
-  if (!std::isfinite(space.downDb + space.dipDb + space.radians)) return;
-  space_ = space;
-  space_.downDb = std::min(40.f, std::max(0.f, space.downDb));
-  space_.dipDb = std::min(18.f, std::max(0.f, space.dipDb));
-  space_.radians = std::min(kPi / 2, std::max(0.f, space.radians));
+void Engine::findLeads() {
+  std::fill_n(keyBlocks_, kMaxSources, -1);
+  for (int i = 0; i < kMaxSources; ++i) {
+    const FxSlot* give = sources_[i].active ? sources_[i].effects.find(Fx::GiveWay) : nullptr;
+    if (!give) continue;
+    const int lead = int(give->p[giveway::kLead]);
+    if (lead >= 0 && lead < kMaxSources && lead != i)
+      keyBlocks_[lead] = std::max(keyBlocks_[lead], giveway::blocksFor(give->p[giveway::kIn]));
+  }
+}
+
+void Engine::pushKey(int index) {
+  if (index < 0 || index >= kMaxSources) return;
+  const Source& s = sources_[index];
+  float most = 0;
+  for (int c = 0; s.active && c < s.channels; ++c) {
+    float energy = 0;
+    for (int i = 0; i < kBlock; ++i) energy += s.key[c][i] * s.key[c][i];
+    most = std::max(most, energy);
+  }
+  const float level = std::sqrt(most / float(kBlock)) * s.params.gain;
+  keys_[index].push(level < 1e4f ? level : 0.f);
 }
 
 void Engine::take(const Source& s, float in[2][kBlock], int count) {
@@ -353,6 +379,8 @@ void Engine::clear(Source& s) {
   for (auto& r : s.reflectors) r.clear();
   for (auto& e : s.echo) std::fill(e, e + kField, 0.f);
   for (auto& d : s.dip) d.s1 = d.s2 = 0;
+  s.follower.clear();
+  std::fill(&s.key[0][0], &s.key[0][0] + 2 * kBlock, 0.f);
 }
 
 void Engine::reset() {
@@ -367,6 +395,7 @@ void Engine::reset() {
   for (auto& unit : echoPoints_)
     for (auto& e : unit) e = {};
   overflow_ = 0;
+  for (auto& key : keys_) key.clear();
   std::fill(levels_, levels_ + kLevels, 0.f);
   for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) speakerQuiet_[i] = Head::kParts + 1;
   bus_.reset();
@@ -387,7 +416,6 @@ void Engine::reset() {
   for (auto& room : spaces_) room.clear();
   std::fill(&echoTone_[0][0], &echoTone_[0][0] + kSpaces * harmattan::kDirections, 0.f);
   std::copy(spaceGain_, spaceGain_ + kSpaces, spaceGainNow_);
-  speech_.clear();
   live_.restart();
   peakLeft_ = TruePeak();
   peakRight_ = TruePeak();
@@ -431,9 +459,20 @@ void Engine::render(Source& s, int index) {
   s.wide += modeStep * (widen - s.wide);
   if (std::fabs(widen - s.wide) < 1e-3f) s.wide = widen;
 
-  // What making space asks of this sound just now. The voice is left as it is.
-  const bool music = space_.mode != Space::Off && index != space_.voice;
-  const float speaking = music ? speech_.amount() : 0.f;
+  // How far Give Way has this sound giving way just now.
+  const FxSlot* give = s.effects.find(Fx::GiveWay);
+  const int lead = int(s.giveWay[giveway::kLead]);
+  const bool listening = give && give->on && lead >= 0 && lead < kMaxSources && lead != index &&
+                         sources_[lead].active && keyBlocks_[lead] >= 0;
+  float set[giveway::kParams];
+  for (int k = 0; k < giveway::kParams; ++k) set[k] = giveway::kept(k, s.giveWay[k]);
+  float yield = 0;
+  if (give || s.follower.amount() > 0) {
+    const int ahead = giveway::blocksFor(set[giveway::kIn]);
+    const float level = listening ? keys_[lead].level(keyBlocks_[lead] - ahead, ahead) : 0.f;
+    yield = s.follower.step(level, set[giveway::kSense], set[giveway::kHold], set[giveway::kIn], set[giveway::kBack],
+                            listening);
+  }
 
   const float flat = std::hypot(s.pos[0], s.pos[1]);
   const float elevation = std::atan2(s.pos[2], flat);
@@ -456,9 +495,9 @@ void Engine::render(Source& s, int index) {
   take(s, in, kBlock);
   float* channels[2] = {in[0], in[1]};
   s.effects.process(channels, s.channels, kBlock, factor_, tables_, index == tapped_ ? &tap_ : nullptr);
-  if (space_.dips() && speaking > 0) {
+  if (yield > 0 && set[giveway::kDip] < 0) {
     for (int c = 0; c < s.channels; ++c) {
-      s.dip[c].set(kRate, MakeSpace::kDipHz, MakeSpace::kDipQ, -space_.dipDb * speaking);
+      s.dip[c].set(kRate, set[giveway::kPitch], giveway::kDipQ, set[giveway::kDip] * yield);
       for (int i = 0; i < kBlock; ++i) in[c][i] = s.dip[c].tick(in[c][i]);
     }
   } else {
@@ -487,16 +526,17 @@ void Engine::render(Source& s, int index) {
   auto aimFor = [&](float amount) {
     Aim aim;
     Gains& to = aim.gains;
-    const float gain = p.gain * (space_.down() ? dbToGain(-space_.downDb * amount) : 1.f);
+    const float gain = p.gain * (amount > 0 ? dbToGain(set[giveway::kDown] * amount) : 1.f);
     const float level = gain * blended * (p.lockLevel ? 1.f : 1.f / near);
     const float roomLevel = gain * blended * (p.lockLevel ? std::sqrt(near) : 1.f / std::sqrt(near));
     float azimuth = std::atan2(s.pos[1], s.pos[0]);
     float spread = p.width;
-    if (space_.moves() && amount > 0) {
-      const Source& voice = sources_[std::max(0, space_.voice)];
+    const float aside = set[giveway::kAside] * kPi / 180;
+    if (aside > 0 && amount > 0 && lead >= 0 && lead < kMaxSources) {
+      const Source& voice = sources_[lead];
       const float from = std::remainder(azimuth - std::atan2(voice.pos[1], voice.pos[0]), 2 * kPi);
-      // Sounds near the voice move furthest; one right behind it opposite to nothing at all.
-      const float push = space_.radians * amount * (1 - std::fabs(from) / kPi);
+      // Sounds near the lead move furthest; one right opposite it not at all.
+      const float push = aside * amount * (1 - std::fabs(from) / kPi);
       if (std::fabs(from) > 0.09f) azimuth += from > 0 ? push : -push;
       else if (stereo || wide > 0) spread += 2 * push;
       else azimuth += index % 2 ? push : -push;
@@ -540,7 +580,7 @@ void Engine::render(Source& s, int index) {
     to.reflection = roomLevel * roomShare * kReflectionLevel;
     return aim;
   };
-  Aim now = aimFor(speaking);
+  Aim now = aimFor(yield);
   // A point that starts to sound takes a voice. When none is free it joins the field, and stays
   // there until it has been silent.
   bool refused = false;
@@ -558,11 +598,11 @@ void Engine::render(Source& s, int index) {
       if (silent) point.field = false;
     }
   }
-  if (refused) now = aimFor(speaking);
+  if (refused) now = aimFor(yield);
   const Gains& to = now.gains;
   // A render starts as playback does, from silence, where nobody has spoken yet.
   const bool starting = jump && resetPending_;
-  const Aim before = starting && speaking > 0 ? aimFor(0) : now;
+  const Aim before = starting && yield > 0 ? aimFor(0) : now;
   if (starting) {
     s.now = before.gains;
   }
@@ -906,13 +946,9 @@ void Engine::process(float* left, float* right) {
   overflow_ = 0;
   std::fill(&speakerBus_[0][0], &speakerBus_[0][0] + SpeakerPanner::kSpeakers * kBlock, 0.f);
   std::fill(speakerFed_, speakerFed_ + SpeakerPanner::kSpeakers, false);
-  // The voice is listened to before anything is rendered, so the music answers in the same block.
-  if (space_.mode != Space::Off && space_.voice >= 0 && space_.voice < kMaxSources && sources_[space_.voice].active) {
-    const Source& voice = sources_[space_.voice];
-    speech_.push(voice.in[0], kBlock, voice.params.gain);
-  } else {
-    speech_.clear();
-  }
+  // The leads are listened to before anything is rendered, so the others answer in this block.
+  for (int i = 0; i < kMaxSources; ++i)
+    if (keyBlocks_[i] >= 0) pushKey(i);
   for (int i = 0; i < kMaxSources; ++i)
     if (sources_[i].active) render(sources_[i], i);
   const bool starting = resetPending_;

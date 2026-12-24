@@ -42,7 +42,7 @@ export function fillInputs(
   fed: Int32Array,
 ): boolean {
   let lead = 0;
-  for (let s = 0; s < channels.length; s++) lead = Math.max(lead, engine.lead(s));
+  for (let s = 0; s < channels.length; s++) lead = Math.max(lead, engine.lead(s), engine.keyAhead(s));
   const end = endOf(position, length, loop);
   if (!arrived(find, position, position + lead + BLOCK, end, loop)) return false;
 
@@ -56,6 +56,20 @@ export function fillInputs(
     }
     fed[s] = ahead;
     copy(engine.inputs[s]!, channels[s]!, s, find, position + ahead, BLOCK, end, loop);
+
+    // The same for what Give Way listens to, ahead of the song.
+    const listened = engine.keyAhead(s);
+    const k = channels.length + s;
+    if (listened < 0) {
+      fed[k] = 0;
+      continue;
+    }
+    for (let done = fed[k]!; done < listened; done += BLOCK) {
+      copy(engine.keys[s]!, channels[s]!, s, find, position + done, BLOCK, end, loop);
+      engine.pushKey(s);
+    }
+    fed[k] = listened;
+    copy(engine.keys[s]!, channels[s]!, s, find, position + listened, BLOCK, end, loop);
   }
   return true;
 }

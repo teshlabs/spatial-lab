@@ -3,7 +3,6 @@
 import { BANDS } from '../contour.ts';
 import { SIZE as SPECTRUM } from '../spectrum.ts';
 import { FX, HARMATTAN, PARAMS, type Effect, type FxType, type Master, type Reverb } from '../effects.ts';
-import { SPACE_MODES, type SpaceSettings } from '../make-space.ts';
 import type { FilterSet, HeadFilters } from './filters.ts';
 
 export const BLOCK = 128;
@@ -93,6 +92,9 @@ export interface Exports {
   sl_late_run(late: number, shortTail: number): void;
   sl_late_reset(late: number): void;
   sl_input(index: number, channel: number): number;
+  sl_key(index: number, channel: number): number;
+  sl_key_ahead(index: number): number;
+  sl_push_key(index: number): void;
   sl_output(ear: number): number;
   sl_set_source(
     index: number, channels: number, azimuth: number, elevation: number,
@@ -119,7 +121,6 @@ export interface Exports {
   ): void;
   sl_take_readings(): number;
   sl_set_high_quality(on: number): void;
-  sl_set_make_space(mode: number, voice: number, downDb: number, dipDb: number, radians: number): void;
   sl_momentary_lufs(): number;
   sl_take_true_peak(): number;
   sl_take_levels(): number;
@@ -172,6 +173,8 @@ export class Engine {
   private readonly wasm: Exports;
   /** Views into the engine's memory, made once so the audio thread never allocates. */
   readonly inputs: [Float32Array, Float32Array][] = [];
+  /** Where each sound's read-ahead audio for Give Way goes. */
+  readonly keys: [Float32Array, Float32Array][] = [];
   readonly left: Float32Array;
   readonly right: Float32Array;
   /** The room's input for the last block, and where the late part of its tail comes back in. */
@@ -207,6 +210,7 @@ export class Engine {
     const view = (pointer: number) => new Float32Array(this.wasm.memory.buffer, pointer, BLOCK);
     for (let i = 0; i < MAX_SOURCES; i++) {
       this.inputs.push([view(this.wasm.sl_input(i, 0)), view(this.wasm.sl_input(i, 1))]);
+      this.keys.push([view(this.wasm.sl_key(i, 0)), view(this.wasm.sl_key(i, 1))]);
     }
     this.left = view(this.wasm.sl_output(0));
     this.right = view(this.wasm.sl_output(1));
@@ -270,6 +274,18 @@ export class Engine {
   /** How far ahead of the song time a sound has to be fed, because its effects make it late. */
   lead(index: number): number {
     return this.wasm.sl_lead(index);
+  }
+
+  /**
+   * How far ahead of the song time Give Way listens to a sound, or -1 where nothing gives way to
+   * it. That much ahead goes into `keys`, and pushKey() takes a block of it that nothing plays.
+   */
+  keyAhead(index: number): number {
+    return this.wasm.sl_key_ahead(index);
+  }
+
+  pushKey(index: number): void {
+    this.wasm.sl_push_key(index);
   }
 
   /** Runs a sound's inserts alone over the first `count` samples of its inputs, in place. */
@@ -400,10 +416,6 @@ export class Engine {
     if (index < 0) return;
     this.wasm.sl_contour_read();
     into.set(this.contourValues);
-  }
-
-  setMakeSpace(s: SpaceSettings): void {
-    this.wasm.sl_set_make_space(SPACE_MODES.indexOf(s.mode), s.voice, s.downDb, s.dipDb, s.radians);
   }
 
   /** Export uses the finer setting of the effects that have one. */

@@ -73,6 +73,7 @@
               app.screen = screen;
               app.face = null;
               app.space = null;
+              app.giveWay = null;
               app.limiter = false;
             }}
           >

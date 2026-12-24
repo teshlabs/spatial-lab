@@ -32,8 +32,8 @@ class EngineProcessor extends AudioWorkletProcessor {
   private channels: number[] = [];
   /** The numbers of the pieces needed next. */
   private readonly wanted = [0, 0, 0];
-  /** How far ahead of the position each sound has been read. */
-  private readonly fed = new Int32Array(MAX_SOURCES);
+  /** How far ahead of the position each sound has been read, then how far ahead it is listened to. */
+  private readonly fed = new Int32Array(2 * MAX_SOURCES);
   private sources = 0;
   private length = 0;
   private generation = 0;
@@ -144,9 +144,6 @@ class EngineProcessor extends AudioWorkletProcessor {
         this.automator.setSpaces(message.spaces, this.engine);
         this.engine.setMaster(message.master);
         break;
-      case 'space':
-        this.engine.setMakeSpace(message.space);
-        break;
       case 'layout':
         this.engine.setLayout(message.layout);
         break;
@@ -237,6 +234,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     for (let s = 0; s < this.sources; s++) {
       this.engine.inputs[s]![0].fill(0);
       this.engine.inputs[s]![1].fill(0);
+      this.engine.keys[s]![0].fill(0);
+      this.engine.keys[s]![1].fill(0);
     }
   }
 
