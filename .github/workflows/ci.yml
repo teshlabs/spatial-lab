@@ -46,6 +46,8 @@ jobs:
         working-directory: app
       - run: npx playwright install --with-deps chromium
         working-directory: app
+      # app/test/native.test.ts compares the Android app's host with the browser's engine.
+      - run: cmake -S engine -B build && cmake --build build -j --target render_native
       - name: Build
         run: |
           emsdk/emsdk activate "$EMSDK_VERSION"
@@ -58,14 +60,61 @@ jobs:
       - run: npm run e2e
         working-directory: app
       - uses: actions/upload-artifact@v7
-        if: github.ref == 'refs/heads/main'
         with:
           name: site
           path: app/dist
 
+  android:
+    needs: app
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: app/dist
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 8.14.3
+      # The APK is signed with a debug key made here. It is kept between runs, so that a new
+      # build installs over the last one.
+      - uses: actions/cache@v6
+        with:
+          path: signing
+          key: android-signing
+      - run: |
+          test -f signing/debug.keystore || (mkdir -p signing && keytool -genkeypair -keystore signing/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -keysize 3072 -validity 10000)
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the app in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: gradle -p android connectedDebugAndroidTest -Pabis=x86_64 -Pkeystore="$PWD/signing/debug.keystore" || (adb logcat -d -s DemoTest chromium AndroidRuntime DEBUG | tail -150; false)
+      - name: Build the APK for phones
+        run: |
+          gradle -p android assembleDebug -PbuildNumber=${{ github.run_number }} -Pkeystore="$PWD/signing/debug.keystore"
+          cp android/app/build/outputs/apk/debug/app-debug.apk spatial-lab.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: spatial-lab.apk
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [engine, app]
+    needs: [engine, app, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -75,6 +124,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: site
+          path: site
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk
           path: site
       - name: Publish to the gh-pages branch
         run: tools/publish.sh site "Deploy ${GITHUB_SHA::7}"

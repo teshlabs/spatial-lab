@@ -24,7 +24,9 @@ self.addEventListener('activate', (event) =>
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  // The Android package is downloaded as it is, never answered with the app.
+  if (url.origin !== self.location.origin || url.pathname.endsWith('.apk')) return;
   event.respondWith(answer(request).then(isolate));
 });
 

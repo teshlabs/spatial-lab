@@ -1,0 +1,66 @@
+// The page as the Android app runs it, with a stand-in for the app's side of the bridge: it must
+// keep recordings, send the engine what it needs, play by what the bridge reports and save files
+// through it. The engine behind the bridge is tried by test/native.test.ts and in the emulator.
+import assert from 'node:assert/strict';
+import { screen, transport } from './app.mjs';
+import { file, tone, wav } from './wav.mjs';
+import { newSong } from './app.mjs';
+
+function stand() {
+  const seen = (globalThis.seen = { ops: [], files: new Map(), saved: [], running: false });
+  let frame = 0;
+  let playing = false;
+  globalThis.SpatialNative = {
+    send(text) {
+      const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+      const view = new DataView(bytes.buffer);
+      for (let at = 0; at < bytes.length; at += 8 + view.getInt32(at + 4, true)) {
+        const op = view.getInt32(at, true);
+        seen.ops.push(op);
+        if (op === 34) playing = true;
+        if (op === 35) playing = false;
+      }
+    },
+    poll() {
+      if (playing) frame += 1600;
+      return JSON.stringify({
+        frame, playing, waiting: false, stalls: 0, overflow: 0, lufs: -20, truePeak: 0.5, ears: [0.25, 0.25],
+        levels: new Array(52).fill(0), readings: new Array(38).fill(0), load: 0, slow: 0, windows: 0,
+      });
+    },
+    recent: () => btoa('\0'.repeat(4096 * 4)),
+    drawn: () => '',
+    start: () => (seen.running = true),
+    stop: () => (seen.running = false),
+    latency: () => 0.02,
+    has: (id) => seen.files.get(id) ?? -1,
+    write: (id, data, first) => seen.files.set(id, (first ? 0 : seen.files.get(id)) + atob(data).length),
+    keep() {},
+    save(name, type, data, first, last) {
+      if (last) seen.saved.push(name);
+      return true;
+    },
+  };
+}
+
+export default async function ({ page }) {
+  await page.addInitScript(stand);
+  await page.reload();
+  await newSong(page, [file('vox.wav', wav({ frames: 48000, sample: tone(220, 0.2) }))]);
+  await screen(page, 'Session');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.waitForFunction(() => +document.querySelector('[data-testid=transport]').dataset.frame > 48000 / 2);
+  assert.equal(await transport(page, 'stalls'), '0');
+  const seen = await page.evaluate(() => ({ ops: globalThis.seen.ops, files: [...globalThis.seen.files.values()], running: globalThis.seen.running }));
+  // Filters, a head, the song, the master stage, the sounds and then play.
+  for (const op of [1, 2, 32, 10, 3, 34]) assert.ok(seen.ops.includes(op), `no operation ${op} was sent`);
+  assert.ok(seen.ops.indexOf(32) < seen.ops.indexOf(34));
+  assert.deepEqual(seen.files, [48000 * 4]);
+  assert.ok(seen.running);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.waitForFunction(() => globalThis.seen.ops.includes(35));
+
+  await screen(page, 'Master');
+  await page.getByRole('button', { name: 'Binaural, 24-bit WAV' }).click();
+  await page.waitForFunction(() => globalThis.seen.saved.some((n) => n.endsWith('binaural.wav')));
+}

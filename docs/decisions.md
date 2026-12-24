@@ -693,3 +693,21 @@ whatever has been done to it; deleting it makes a fresh one. Owambe is left off:
 build machine it cost more than any other plugin in the song. With it gone, and one Èkó and one
 Palmwine, a block of the song takes about 1.14 ms of its 2.67 ms in the engine there. The phone has
 not been measured.
+
+## The Android app runs the engine natively and keeps the web screens
+
+Android's WebView has not supported the shared memory the browser's threads use, so the app does
+not play through Web Audio. The page turns its settings into engine calls with the same code the
+browser uses (`app/src/audio/engine.ts`), writes them down as records and hands them to
+`engine/native/host.cpp`, which does what the audio thread and the reader do in the browser.
+Automation, movements and patch cables are worked out on the page for the whole song and sent as
+timed calls, so they land where they do in the browser. A cable driven by tilting the phone holds
+the value it had when the song was last changed. Export, freeze and import still run the
+WebAssembly engine inside the WebView. A test on Linux plays the demo through the native host and
+the web engine and compares them.
+
+## The APK is signed with a test key
+
+The workflow has no right to create repository secrets, so CI signs with a debug key that it
+makes once and keeps in the Actions cache. If that cache is dropped, the next build has a new key
+and will not install over the old app. It is published on the live site, not as a GitHub release.

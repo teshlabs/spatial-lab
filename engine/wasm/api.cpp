@@ -1,4 +1,4 @@
-// C interface to the engine. The browser uses it now and the Android build can use it later.
+// C interface to the engine, used by the browser as WebAssembly and by the Android app natively.
 #include <new>
 #include <cstdlib>
 #include "../core/resampler.h"
@@ -6,7 +6,11 @@
 #include "../effects/meters/loudness.h"
 #include "../engine.h"
 
+#ifdef __wasm__
 #define SL_EXPORT(name) __attribute__((export_name(#name))) name
+#else
+#define SL_EXPORT(name) name
+#endif
 
 namespace {
 Engine* engine;

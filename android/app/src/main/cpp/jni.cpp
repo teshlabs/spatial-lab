@@ -1,0 +1,210 @@
+// The stream to the headphones, by Oboe, and the calls Java makes on the host.
+#include <jni.h>
+#include <oboe/Oboe.h>
+#include <algorithm>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+#include "../../../../../engine/native/host.h"
+
+namespace {
+
+class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
+ public:
+  explicit Output(native::Host& host) : host_(host) {}
+
+  void start() {
+    std::lock_guard<std::mutex> lock(lock_);
+    wanted_ = true;
+    if (!stream_) open();
+    if (stream_) stream_->requestStart();
+  }
+
+  void stop() {
+    std::lock_guard<std::mutex> lock(lock_);
+    wanted_ = false;
+    if (stream_) stream_->requestPause();
+  }
+
+  void close() {
+    std::lock_guard<std::mutex> lock(lock_);
+    wanted_ = false;
+    if (stream_) stream_->close();
+    stream_.reset();
+  }
+
+  // Seconds between a sample being written and being heard.
+  double latency() {
+    std::lock_guard<std::mutex> lock(lock_);
+    if (!stream_) return 0;
+    const auto result = stream_->calculateLatencyMillis();
+    return result ? result.value() / 1000 : 0;
+  }
+
+  oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override {
+    auto* out = static_cast<float*>(data);
+    float left[256], right[256];
+    for (int32_t done = 0; done < frames;) {
+      const int n = std::min<int32_t>(256, frames - done);
+      host_.render(left, right, n);
+      for (int i = 0; i < n; ++i) {
+        *out++ = left[i];
+        *out++ = right[i];
+      }
+      done += n;
+    }
+    return oboe::DataCallbackResult::Continue;
+  }
+
+  // Earphones plugged in or the like: the stream is opened again on whatever there is now.
+  void onErrorAfterClose(oboe::AudioStream*, oboe::Result) override {
+    std::lock_guard<std::mutex> lock(lock_);
+    stream_.reset();
+    if (!wanted_) return;
+    open();
+    if (stream_) stream_->requestStart();
+  }
+
+ private:
+  void open() {
+    oboe::AudioStreamBuilder builder;
+    builder.setDirection(oboe::Direction::Output)
+        ->setFormat(oboe::AudioFormat::Float)
+        ->setChannelCount(oboe::ChannelCount::Stereo)
+        ->setSampleRate(48000)
+        ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::High)
+        ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
+        ->setSharingMode(oboe::SharingMode::Shared)
+        ->setUsage(oboe::Usage::Media)
+        ->setContentType(oboe::ContentType::Music)
+        ->setDataCallback(this)
+        ->setErrorCallback(this);
+    if (builder.openStream(stream_) != oboe::Result::OK) {
+      stream_.reset();
+      return;
+    }
+    // A few bursts in hand, against the screen's work getting in the way.
+    stream_->setBufferSizeInFrames(std::max(4 * stream_->getFramesPerBurst(), 1024));
+  }
+
+  native::Host& host_;
+  std::mutex lock_;
+  std::shared_ptr<oboe::AudioStream> stream_;
+  bool wanted_ = false;
+};
+
+std::unique_ptr<native::Host> host;
+std::shared_ptr<Output> output;
+
+std::string text(JNIEnv* env, jstring s) {
+  const char* chars = env->GetStringUTFChars(s, nullptr);
+  const std::string out = chars ? chars : "";
+  if (chars) env->ReleaseStringUTFChars(s, chars);
+  return out;
+}
+
+std::string number(double v) {
+  // JSON has no infinities.
+  if (!(v > -1e30 && v < 1e30)) v = -200;
+  char out[32];
+  std::snprintf(out, sizeof out, "%.6g", v);
+  return out;
+}
+
+template <typename T>
+std::string list(const T* v, int n) {
+  std::string out = "[";
+  for (int i = 0; i < n; ++i) out += (i ? "," : "") + number(v[i]);
+  return out + "]";
+}
+
+jbyteArray bytes(JNIEnv* env, const float* v, size_t n) {
+  jbyteArray out = env->NewByteArray(jsize(n * sizeof(float)));
+  env->SetByteArrayRegion(out, 0, jsize(n * sizeof(float)), reinterpret_cast<const jbyte*>(v));
+  return out;
+}
+
+}  // namespace
+
+#define NATIVE(type, name) extern "C" JNIEXPORT type JNICALL Java_com_teshlabs_spatiallab_Native_##name
+
+NATIVE(void, create)(JNIEnv* env, jclass, jstring audio) {
+  if (host) return;
+  host = std::make_unique<native::Host>(text(env, audio));
+  output = std::make_shared<Output>(*host);
+}
+
+NATIVE(void, send)(JNIEnv* env, jclass, jbyteArray records) {
+  const jsize n = env->GetArrayLength(records);
+  std::vector<uint8_t> data(static_cast<size_t>(n));
+  env->GetByteArrayRegion(records, 0, n, reinterpret_cast<jbyte*>(data.data()));
+  if (host) host->send(data.data(), data.size());
+}
+
+NATIVE(jstring, poll)(JNIEnv* env, jclass) {
+  if (!host) return env->NewStringUTF("");
+  const native::Report r = host->report();
+  const std::string out = "{\"frame\":" + number(r.frame) + ",\"playing\":" + (r.playing ? "true" : "false") +
+                          ",\"waiting\":" + (r.waiting ? "true" : "false") + ",\"stalls\":" + std::to_string(r.stalls) +
+                          ",\"overflow\":" + std::to_string(r.overflow) + ",\"lufs\":" + number(r.lufs) +
+                          ",\"truePeak\":" + number(r.truePeak) + ",\"ears\":" + list(r.ears, 2) +
+                          ",\"levels\":" + list(r.levels, native::kLevels) +
+                          ",\"readings\":" + list(r.readings, native::kReadings) + ",\"load\":" + number(r.load) +
+                          ",\"slow\":" + number(r.slow) + ",\"windows\":" + std::to_string(r.windows) + "}";
+  return env->NewStringUTF(out.c_str());
+}
+
+NATIVE(jbyteArray, recent)(JNIEnv* env, jclass) {
+  std::vector<float> samples(native::kSpectrum);
+  host->recent(samples.data());
+  return bytes(env, samples.data() + native::kSpectrum / 2, native::kSpectrum / 2);
+}
+
+NATIVE(jstring, drawn)(JNIEnv* env, jclass) {
+  static const char* kTypes[] = {"eq", "cut", "compressor", "saturator", "delay", "reverb", "contour", "danfo", "lagoon", "harmattan", "giveway", "mainland", "suya", "palmwine", "gangan", "owambe", "keke", "festac", "goslow", "oriki"};
+  std::vector<float> values;
+  int index = -1, type = 0;
+  if (!host->drawn(values, index, type) || type < 0 || type >= 20) return env->NewStringUTF("");
+  const int n = std::string(kTypes[type]) == "contour" ? int(values.size()) : 3;
+  const std::string out = "{\"index\":" + std::to_string(index) + ",\"type\":\"" + kTypes[type] +
+                          "\",\"values\":" + list(values.data(), n) + "}";
+  return env->NewStringUTF(out.c_str());
+}
+
+NATIVE(void, start)(JNIEnv*, jclass) {
+  if (output) output->start();
+}
+
+NATIVE(void, stop)(JNIEnv*, jclass) {
+  if (output) output->stop();
+}
+
+NATIVE(jdouble, latency)(JNIEnv*, jclass) { return output ? output->latency() : 0; }
+
+// For the test in CI: closes the stream and the playing host, then plays `records` through a new
+// host with no device and returns the two ears, interleaved. The engine inside is one for the
+// whole process, so the two cannot exist at once.
+NATIVE(jfloatArray, offline)(JNIEnv* env, jclass, jstring audio, jbyteArray records, jint frames) {
+  if (output) output->close();
+  output.reset();
+  host.reset();
+  native::Host offline(text(env, audio));
+  const jsize n = env->GetArrayLength(records);
+  std::vector<uint8_t> data(static_cast<size_t>(n));
+  env->GetByteArrayRegion(records, 0, n, reinterpret_cast<jbyte*>(data.data()));
+  offline.send(data.data(), data.size());
+  std::vector<float> out(size_t(frames) * 2);
+  float left[native::kBlock], right[native::kBlock];
+  for (int at = 0; at < frames; at += native::kBlock) {
+    offline.waitForAudio();
+    offline.render(left, right, native::kBlock);
+    for (int i = 0; i < native::kBlock && at + i < frames; ++i) {
+      out[size_t(2 * (at + i))] = left[i];
+      out[size_t(2 * (at + i) + 1)] = right[i];
+    }
+  }
+  jfloatArray result = env->NewFloatArray(jsize(out.size()));
+  env->SetFloatArrayRegion(result, 0, jsize(out.size()), out.data());
+  return result;
+}

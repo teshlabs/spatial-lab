@@ -1,0 +1,192 @@
+// Takes what the page would tell the audio thread (audio/messages.ts) and writes it as records
+// for the native engine, doing what audio/worklet.ts does with each message.
+import { Engine, RATE } from '../audio/engine.ts';
+import { bandsOf, coefficients, preampDb, type Band, type Correction } from '../ears/filters.ts';
+import { impulse, type Place } from '../ears/places.ts';
+import type { FilterSet } from '../audio/filters.ts';
+import type { ToWorklet } from '../audio/messages.ts';
+import { FX } from '../effects.ts';
+import type { Track } from '../project.ts';
+import { bake, type Automated } from './bake.ts';
+import { Calls, OP, Writer } from './wire.ts';
+
+export class Encoder {
+  private readonly out = new Writer();
+  private readonly engine: Engine;
+  private state: Automated = { settings: [], effects: [], spaces: [], moves: [] };
+  private tracks: Track[] = [];
+  private sources = 0;
+  private length = 0;
+  private tilt = 0;
+  private generation = 0;
+  /** Set when something a lane reads or writes has changed. */
+  private stale = false;
+
+  private readonly filters: FilterSet;
+  private readonly send: (bytes: Uint8Array<ArrayBuffer>) => void;
+
+  constructor(filters: FilterSet, send: (bytes: Uint8Array<ArrayBuffer>) => void) {
+    this.filters = filters;
+    this.send = send;
+    this.engine = new Engine(new Calls(this.out).exports(), filters);
+    this.flush();
+  }
+
+  /** The tracks of the song about to be loaded or changed, which the reader is told. */
+  setTracks(tracks: Track[]): void {
+    this.tracks = tracks;
+  }
+
+  post(message: ToWorklet): void {
+    const { engine, out, state } = this;
+    switch (message.type) {
+      case 'load':
+        this.sources = 0;
+        this.length = message.length;
+        this.generation = message.generation;
+        this.state = { settings: [], effects: [], spaces: state.spaces, moves: [] };
+        out.record(OP.load, () => this.writeSong());
+        break;
+      case 'clips':
+        this.length = message.length;
+        this.generation = message.generation;
+        out.record(OP.clips, () => this.writeSong());
+        this.stale = true;
+        break;
+      case 'sources': {
+        const n = Math.min(message.settings.length, this.tracks.length);
+        for (let i = 0; i < n; i++) engine.setSource(i, this.tracks[i]!.channels, message.settings[i]!);
+        for (let i = n; i < this.sources; i++) engine.removeSource(i);
+        this.sources = n;
+        this.state = { ...state, settings: message.settings.slice(0, n) };
+        this.stale = true;
+        break;
+      }
+      case 'path':
+        if (message.index < this.tracks.length) engine.setPath(message.index, message.packed, message.through);
+        break;
+      case 'effects': {
+        if (message.index < this.tracks.length) engine.setEffects(message.index, message.effects);
+        const effects = [...state.effects];
+        effects[message.index] = message.effects;
+        this.state = { ...state, effects };
+        this.stale = true;
+        break;
+      }
+      case 'automation':
+        this.state = { ...state, moves: message.moves };
+        this.stale = true;
+        break;
+      case 'room': {
+        const { space, channels } = message;
+        const frames = channels?.[0]?.length ?? 0;
+        out.record(OP.room, () => {
+          out.int(space).int(frames).int(channels?.length ?? 0);
+          for (const c of channels ?? []) out.raw(c);
+        });
+        break;
+      }
+      case 'master':
+        engine.setReverb(message.reverb);
+        message.spaces.forEach((space, slot) => (space ? engine.setSpace(slot, space.p, space.gain) : engine.removeSpace(slot)));
+        engine.setMaster(message.master);
+        this.state = { ...state, spaces: message.spaces };
+        this.stale = true;
+        break;
+      case 'layout':
+        engine.setLayout(message.layout);
+        break;
+      case 'head':
+        engine.setHead(message.head);
+        break;
+      case 'short':
+        engine.setShortFilters(message.on);
+        break;
+      case 'listen':
+        engine.contourListen(message.index, message.band);
+        break;
+      case 'play':
+        out.record(OP.play);
+        break;
+      case 'pause':
+        out.record(OP.pause);
+        break;
+      case 'seek':
+        out.record(OP.seek, () => out.double(message.frame));
+        break;
+      case 'loop':
+        out.record(OP.loop, () => out.double(message.from).double(message.to).int(message.on ? 1 : 0));
+        break;
+      case 'level':
+        out.record(OP.level, () => out.int(message.level));
+        break;
+      case 'tilt':
+        this.tilt = message.value;
+        break;
+      case 'draw':
+        out.record(OP.draw, () => out.int(message.index).int(FX.indexOf(message.fx)));
+        break;
+      // The reader, the late tail's worker and the clock are the browser's own.
+    }
+    this.flush();
+  }
+
+  /** The headphone correction and the place the mix is heard in, `db` to start its level from. */
+  hearing(correction: Correction, place: Place | null, db: number): void {
+    const out = this.out;
+    const bands = (list: readonly Band[]) => {
+      out.int(list.length);
+      for (const band of list) {
+        const [b, a] = coefficients(band, RATE);
+        for (const v of [b[0]!, b[1]!, b[2]!, a[1]!, a[2]!]) out.float(v / a[0]!);
+      }
+    };
+    out.record(OP.hearing, () => {
+      const own = bandsOf(correction);
+      out.float(own.length ? 10 ** (preampDb(correction, RATE) / 20) : 1);
+      bands(own);
+      out.int(place?.mono ? 1 : 0);
+      bands(place?.bands ?? []);
+      const ir = place && impulse(place, RATE);
+      out.int(ir ? ir[0]!.length : 0);
+      for (const channel of ir ?? []) out.raw(channel);
+      out.float(10 ** (db / 20));
+    });
+    this.flush();
+  }
+
+  monitor(gain: number, mono: boolean): void {
+    this.out.record(OP.monitor, () => this.out.float(gain).int(mono ? 1 : 0));
+    this.flush();
+  }
+
+  /** A stretch of sound of its own, on top of whatever plays. */
+  once(left: Float32Array, right: Float32Array): void {
+    this.out.record(OP.once, () => this.out.int(left.length).raw(left).raw(right));
+    this.flush();
+  }
+
+  /** Works the lanes out again if anything they depend on has changed since the last time. */
+  settle(): void {
+    if (!this.stale) return;
+    this.stale = false;
+    const channels = this.tracks.map((t) => t.channels);
+    this.send(bake(this.state, channels, this.length, this.filters, this.tilt));
+  }
+
+  private writeSong(): void {
+    const out = this.out;
+    out.int(this.generation).int(this.tracks.length).double(this.length);
+    for (const track of this.tracks) {
+      out.int(track.channels).int(track.clips.length);
+      for (const c of track.clips) {
+        out.text(c.audio);
+        for (const v of [c.start, c.offset, c.length, c.gain, c.fadeIn, c.fadeOut]) out.double(v);
+      }
+    }
+  }
+
+  private flush(): void {
+    if (this.out.length) this.send(this.out.take());
+  }
+}

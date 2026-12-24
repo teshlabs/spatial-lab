@@ -6,6 +6,7 @@
 <script lang="ts">
   // The first screen: the songs kept on this phone, a new one and the demo. The first touch
   // lights the lens and, since browsers allow it only from a touch, starts the audio.
+  import { bridge } from '../native/device.ts';
   import { app, createSong, open, openDemo, player, remove, seconds } from '../state.svelte.ts';
   import { songFrames, type Project } from '../project.ts';
   import FileButton from './FileButton.svelte';
@@ -124,7 +125,10 @@
       <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
     </div>
     <p class="small">
-      <button class="plain" onclick={oncheck}>Engine check</button>
+      {#if !bridge()}
+        <button class="plain" onclick={oncheck}>Engine check</button>
+        <a href="android.html">Android app</a>
+      {/if}
       <a href="filters/LICENSE.txt">Renderer licence</a>
       <a href="filters/PATENTS.txt">Patent licence</a>
       <a href="fonts/LICENSE.txt">Font licences</a>
