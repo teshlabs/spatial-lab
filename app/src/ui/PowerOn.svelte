@@ -115,12 +115,12 @@
           {/if}
         </li>
       {:else}
-        <li class="none">None yet. Start one from your own WAV files, or hear the demo.</li>
+        <li class="none">None yet. Import your stems to start a song, or hear the demo.</li>
       {/each}
     </ul>
     {#if app.busy}<p class="small" role="status">{app.busy}</p>{/if}
     <div class="start">
-      <FileButton label="New song" multiple primary testid="new-song" onfiles={createSong} />
+      <FileButton label="Import stems" multiple primary testid="new-song" onfiles={createSong} />
       <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
     </div>
     <p class="small">
