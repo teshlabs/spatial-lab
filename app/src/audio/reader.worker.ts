@@ -15,11 +15,13 @@ let queue = Promise.resolve();
 
 async function send(index: number, forGeneration: number) {
   if (forGeneration !== generation || !port) return;
+  // Taken together: another load may arrive between two reads, and its reader knows other audio.
+  const [list, from] = [tracks, read!];
   const data: Float32Array<ArrayBuffer>[] = [];
-  for (const track of tracks) {
+  for (const track of list) {
     const size = CHUNK * track.channels;
     const out = spare.get(size)?.pop() ?? new Float32Array(size);
-    await composeChunk(track, index * CHUNK, read!, out);
+    await composeChunk(track, index * CHUNK, from, out);
     data.push(out);
   }
   const message: ReaderToWorklet = { generation: forGeneration, index, data };

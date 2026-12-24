@@ -608,6 +608,15 @@ export async function exportSong() {
   const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
   // Said before anything is waited for: whoever asked takes no export to mean it was given up.
   app.export = { done: 0, files: [] };
+  try {
+    await renderSong(trim);
+  } catch (error) {
+    forgetExport();
+    app.problems.push(`not exported: ${(error as Error).message}`);
+  }
+}
+
+async function renderSong(trim: typeof app.trim | null) {
   await prepareFollow(current());
   const work = workFor(current());
   const { wasm, filters } = await engineAssets();
@@ -936,6 +945,14 @@ export function dearest(project: Project): number[] {
 
 export async function open(id: string) {
   app.problems = [];
+  try {
+    await openStored(id);
+  } catch (error) {
+    app.problems.push(`not opened: ${(error as Error).message}`);
+  }
+}
+
+async function openStored(id: string) {
   const project = await loadProject(id);
   await dropUnused(project);
   // What was left open last time belongs to that session.
@@ -1026,10 +1043,25 @@ async function bring(files: File[]) {
   }
 }
 
+/** The first "Song N" no kept song has, since songs can be deleted from anywhere in the list. */
+async function freeName(): Promise<string> {
+  // Read from storage: the list on screen may not have caught up with a deletion.
+  const taken = new Set((await listProjects()).map((p) => p.name));
+  let n = 1;
+  while (taken.has(`Song ${n}`)) n++;
+  return `Song ${n}`;
+}
+
 export async function createSong(files: File[]) {
-  const project = emptyProject(`Song ${app.projects.length + 1}`);
+  let project: Project;
   // Saved before the audio, so that an import cut short still shows up and can be deleted.
-  await saveProject(project);
+  try {
+    project = emptyProject(await freeName());
+    await saveProject(project);
+  } catch (error) {
+    app.problems.push(`no song was started: ${(error as Error).message}`);
+    return;
+  }
   forgetHistory();
   forgetMore();
   matcher.stop();
@@ -1114,6 +1146,8 @@ export async function openDemo() {
   openingDemo = true;
   try {
     await makeDemo();
+  } catch (error) {
+    app.problems.push(`the demo was not made: ${(error as Error).message}`);
   } finally {
     openingDemo = false;
     app.busy = '';
@@ -1172,6 +1206,8 @@ export async function setReference(files: File[]) {
       if (reply.type === 'failed') app.problems.push(`${file.name}: ${reply.reason}`);
       else if (reply.type === 'done') mix = { ...reply, name: file.name };
     });
+  } catch (error) {
+    app.problems.push(`your mix was not loaded: ${(error as Error).message}`);
   } finally {
     app.busy = '';
   }
