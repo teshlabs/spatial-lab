@@ -6,7 +6,7 @@ The sound engine is C++17 with no outside libraries, compiled to WebAssembly for
 The head filters are made from the SADIE II measurements (`third_party/sadie`, Apache 2.0) and the
 room from Google's Open Binaural Renderer (`third_party/obr`, with its licences).
 
-What works today: the engine places up to 128 sounds in one of ten environments, from a car to a cathedral,, each through the measured filters for the
+What works today: the engine places up to 128 sounds in one of ten environments, from a car to a cathedral, each through the measured filters for the
 direction it is in. Reflections and reverb share a third-order sound field filtered to two
 ears by partitioned convolution. A dry stereo path is kept in time with both, and the mix ends in a
 true-peak limiter. In the browser you can import WAV stems and play the song. Stems stay in
