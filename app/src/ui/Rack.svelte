@@ -8,6 +8,7 @@
   import Eko from './faces/Eko.svelte';
   import GiveWay from './faces/GiveWay.svelte';
   import GiveWayFrame from './faces/GiveWayFrame.svelte';
+  import Mainland from './faces/Mainland.svelte';
   import Danfo from './faces/Danfo.svelte';
   import Lagoon from './faces/Lagoon.svelte';
   import Space from './faces/Space.svelte';
@@ -162,7 +163,9 @@
     </div>
   </div>
 
-  {#if app.giveWay !== null}
+  {#if app.glue !== null}
+    <Mainland group={app.glue} onback={() => (app.glue = null)} />
+  {:else if app.giveWay !== null}
     <GiveWayFrame target={app.giveWay} onback={() => (app.giveWay = null)} />
   {:else if app.space !== null}
     <Space slot={app.space} onback={() => (app.space = null)} />

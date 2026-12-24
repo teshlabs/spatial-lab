@@ -12,6 +12,7 @@
 #include "effects/eq/eq.h"
 #include "effects/lastbus/lastbus.h"
 #include "effects/giveway/give_way.h"
+#include "effects/mainland/third_mainland.h"
 #include "effects/meters/loudness.h"
 #include "effects/meters/true_peak.h"
 #include "effects/reverb/room_reverb.h"
@@ -167,7 +168,8 @@ class Engine {
   }
   // What the meter on a sound's plugin face reads.
   // For Eko: how many echoes go through the field for want of a voice, and whether the delay
-  // memory is used up. For Give Way: how far the sound has given way, 0 to 1.
+  // memory is used up. For Give Way: how far the sound has given way, 0 to 1. For Third Mainland:
+  // the most the group, then this sound, has been turned down since last asked, in dB.
   void readMeter(int index, int type, float* out);
 
   void readTap(float* out) const {
@@ -280,6 +282,10 @@ class Engine {
     giveway::Follower follower;
     float giveWay[giveway::kParams] = {};   // as last set, to come back by when it is taken off
     float key[2][kBlock] = {};
+    float processed[2][kBlock] = {};   // after the inserts
+    mainland::Detector detector;       // its own, for Third Mainland turned towards each its own
+    float glueOn = 0, glueMix = 1, glueMakeUp = 1;   // where the last block of it ended
+    float turnedDown[2] = {};          // by the group's gain and by its own, since last asked
   };
 
   void clear(Source& source);
@@ -295,6 +301,9 @@ class Engine {
   void releaseEchoes(int unit);
   void runReverb();
   void findLeads();
+  void runInsertChain(Source& source, int index);
+  void hearGroups();
+  void glue(Source& source, float in[2][kBlock]);
   // Sends the sound to its Harmattan and adds its reflections in that box.
   void space(Source& source, int index, const float signal[][kBlock], float fader, float level, float startFader);
   void runSpaces();
@@ -375,6 +384,9 @@ class Engine {
   float reverbField_[RoomReverb::kLines][kField] = {};
   int quietReverb_ = 1 << 30;
 
+  // One detector for each group that has Third Mainland, and what it says this block.
+  mainland::Detector groups_[kMaxSources];
+  float groupReduction_[kMaxSources][kBlock] = {};
   giveway::Key keys_[kMaxSources];
   int keyBlocks_[kMaxSources];   // how far ahead each sound is listened to, or -1
   LoudnessMeter live_{true};

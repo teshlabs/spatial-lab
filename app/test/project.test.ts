@@ -245,3 +245,15 @@ test('a sound is under its own Give Way, else its group\'s, else the mix\'s', ()
   assert.deepEqual(sent.slice(1), [[[-1, 3]], [[-2, 0]], [[-3, 0]]]);
   assert.deepEqual(render(p, 'stereo').effects, [[], [], [], []], 'and none of them on the stereo side');
 });
+
+test('a group\'s Third Mainland goes to each of its sounds, on both sides', () => {
+  const p = emptyProject('m');
+  p.sounds = ['a', 'b', 'c'].map((id) => newSound({ id, channels: 1, frames: 48000 }, id));
+  p.groups = ['x', 'g'].map((id) => ({ id, name: id, gainDb: 0, mute: false, solo: false }));
+  p.sounds[0]!.group = p.sounds[2]!.group = 'g';
+  p.groups[1]!.glue = newEffect('mainland');
+  for (const side of ['space', 'stereo'] as const) {
+    const sent = render(p, side).effects.map((list) => list.map((e) => [e.type, e.p.at(-1)]));
+    assert.deepEqual(sent, [[['mainland', 1]], [], [['mainland', 1]]], side);
+  }
+});

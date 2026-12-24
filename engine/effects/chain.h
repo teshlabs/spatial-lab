@@ -11,10 +11,10 @@
 #include "saturator/saturator.h"
 
 // The effects a sound can have, at most one of each. Delay, reverb and Harmattan are sends taken
-// after the inserts, and Give Way acts where the sound is placed. The rest are inserts and run in
-// the order they are listed.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay };
-constexpr int kFxTypes = 11;
+// after the inserts, Third Mainland hears a group together and Give Way acts where the sound is
+// placed. The rest are inserts and run in the order they are listed.
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland };
+constexpr int kFxTypes = 12;
 // Contour, with sixteen bands, has the most numbers.
 constexpr int kFxParams = contour::kParams;
 inline bool isSend(int type) {

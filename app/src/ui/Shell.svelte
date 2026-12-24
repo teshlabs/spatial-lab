@@ -74,6 +74,7 @@
               app.face = null;
               app.space = null;
               app.giveWay = null;
+              app.glue = null;
               app.limiter = false;
             }}
           >

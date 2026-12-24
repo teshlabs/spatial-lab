@@ -97,6 +97,10 @@ lead does. It goes on one sound, on a group, or on the whole mix. "Play the demo
 screen is a short mix made in code, with this switched on, so there is something to try without
 importing anything.
 
+Third Mainland is one compressor over a group: a single detector hears its sounds together and one
+gain turns each down where it stands, so the group keeps its balance and its places. Both are added
+from the group's name on the Console.
+
 After one visit the app opens and works without a network, and Chrome can install it from its menu
 ("Add to Home screen" on Android). Songs are kept by the browser on the device.
 

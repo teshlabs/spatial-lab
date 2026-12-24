@@ -1,7 +1,7 @@
 <script lang="ts">
   // A group's name, and the way to take it apart.
   import { membersOf, ungroup } from '../../console/strips.ts';
-  import { app, edit, openGiveWay, removeGiveWay } from '../../state.svelte.ts';
+  import { app, edit, openGiveWay, openGlue, removeGiveWay, removeGlue } from '../../state.svelte.ts';
 
   let { id, onclose }: { id: string; onclose: () => void } = $props();
 
@@ -21,6 +21,16 @@
       />
     </label>
     <p>{membersOf(app.project!, id).map((i) => app.project!.sounds[i]!.name).join(', ')}</p>
+    <p class="plugin">
+      <button
+        onclick={() => {
+          const which = id;
+          onclose();
+          openGlue(which);
+        }}>{group.glue ? 'Open Third Mainland' : 'Add Third Mainland'}</button
+      >
+      {#if group.glue}<button onclick={() => removeGlue(id)}>Remove Third Mainland</button>{/if}
+    </p>
     <p class="plugin">
       <button
         onclick={() => {

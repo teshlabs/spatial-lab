@@ -112,6 +112,8 @@ export interface Group {
   solo: boolean;
   /** Give Way for its members that have none of their own. */
   giveWay?: Effect | null;
+  /** Third Mainland, holding its members together. */
+  glue?: Effect | null;
 }
 
 /** Where sends go and what comes back into the mix. */
@@ -505,6 +507,8 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     // Give Way acts only where the sound is placed. The engine takes the lead by its place.
     const give = space ? giveWayOf(p, s) : null;
     if (give) effects.at(-1)!.push({ ...give, p: [...give.p, p.sounds.findIndex((x) => x.id === give.lead)] });
+    // Third Mainland is heard on both sides, like the inserts. The engine takes the group by its place.
+    if (group?.glue) effects.at(-1)!.push({ ...group.glue, p: [...group.glue.p, p.groups.indexOf(group)] });
     const movement = space ? movementOf(p.movements, s.id) : undefined;
     const lanes = p.lanes
       .filter((l) => l.target === s.id && !held?.has(`${l.target}/${l.control}`))

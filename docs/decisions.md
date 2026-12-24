@@ -489,3 +489,9 @@ besides the sixteen-echo Repeats, because Repeats alone does not say how fast ec
 Glide or Jump switch for changes of time. A note value needs a tempo; the Time knob rests while
 one is chosen, and a preset keeps it.
 
+## Third Mainland belongs to a group
+It is set on a group and on nothing else: with one sound it would be an ordinary compressor, which
+Rack has. It is applied after the inserts and before Give Way and placing, on both sides of
+Stereo | Space, and freezing a member leaves it live, since it depends on the others. The slider
+from "Move as one" to "Each its own" mixes the two gains in dB.
+

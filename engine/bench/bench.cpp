@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false;
+  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false, giving = false, glued = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -58,6 +58,12 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
   for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
   // Eight sounds with sixteen echoes each: 128 echoes for what voices are left, the rest through
   // the field. Drift, dirt and blur on.
+  // Four groups held by Third Mainland, halfway to each sound on its own, so both detectors run.
+  if (scene.glued)
+    for (int i = 0; i < scene.sounds; ++i) {
+      const FxSlot glue = slot(Fx::Mainland, {-30, 2, 4, 4, 3, 90, 1, 0.5f, float(i % 4)});
+      engine->setEffects(i, &glue, 1);
+    }
   // Every sound but the first giving way to it in full.
   const FxSlot give = slot(Fx::GiveWay, {-12, -9, 2000, 40, -60, 200, 40, 350, 0});
   if (scene.giving)
@@ -147,6 +153,8 @@ int main(int argc, char** argv) {
        false, false, false, false, false, true},
   {"32 mono, 31 giving way to one", 32, 1, false, false, false, Renderer::Heads,
        false, false, false, false, false, false, true},
+  {"32 mono, four groups in Third Mainland", 32, 1, false, false, false, Renderer::Heads,
+       false, false, false, false, false, false, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

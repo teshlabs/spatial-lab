@@ -44,7 +44,19 @@ const eko = (name: string, ...p: number[]): Preset => ({ name, p: [...p, 0] });
 /** Turn down, dip, dip pitch, move aside, sense, hold, gives in, comes back. */
 const giveway = (name: string, ...p: number[]): Preset => ({ name, p });
 
+/** Threshold, ratio, attack, release, make-up, bass skip, mix, each its own. */
+const mainland = (name: string, ...p: number[]): Preset => ({ name, p });
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
+  mainland: [
+    mainland('Drum glue', -18, 2, 4, 4, 3, 90, 0.8, 0),
+    mainland('Gentle band', -20, 0, 5, 2, 1.5, 60, 1, 0),
+    mainland('Choir together', -24, 1, 4, 4, 2, 120, 1, 0.3),
+    mainland('Owambe horns', -16, 2, 3, 1, 3, 150, 1, 0),
+    mainland('Toll gate', -28, 3, 2, 0, 8, 90, 0.4, 0),
+    mainland('Shakers in line', -26, 2, 2, 0, 3, 200, 1, 0.7),
+    mainland('Bottom end steady', -22, 1, 5, 2, 2, 20, 1, 0),
+  ],
   giveway: [
     giveway('Voice note over a song', -3, -5, 2200, 24, -36, 180, 40, 350),
     giveway('Lead up front', -2, -3, 2500, 12, -40, 150, 30, 250),

@@ -3,10 +3,17 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
+
+/** Third Mainland's places in the list of its numbers. */
+export const MAINLAND = { threshold: 0, ratio: 1, attack: 2, release: 3, makeUp: 4, skip: 5, mix: 6, own: 7 } as const;
+
+/** A knob that steps through named settings, held as their place in the list. */
+const stepped = (label: string, names: readonly string[], initial: number): Control =>
+  ({ label, min: 0, max: names.length - 1, step: 1, initial, format: (v) => names[Math.round(v)]! });
 
 /** Give Way's places in the list of its numbers. */
 export const GIVE = { down: 0, dip: 1, pitch: 2, aside: 3, sense: 4, hold: 5, in: 6, back: 7 } as const;
@@ -263,6 +270,19 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       { label: 'Comes back', min: 50, max: 2000, step: 10, initial: 350, format: (v) => `${Math.round(v)} ms` },
     ],
   },
+  mainland: {
+    name: 'Third Mainland',
+    controls: [
+      { label: 'Threshold', min: -40, max: 0, step: 0.5, initial: -18, format: db },
+      stepped('Ratio', ['1.5 : 1', '2 : 1', '4 : 1', '10 : 1'], 2),
+      stepped('Attack', ['0.1 ms', '0.3 ms', '1 ms', '3 ms', '10 ms', '30 ms'], 4),
+      stepped('Release', ['0.1 s', '0.3 s', '0.6 s', '1.2 s', 'Auto'], 4),
+      { label: 'Make-up', min: 0, max: 20, step: 0.5, initial: 0, format: (v) => `+${v.toFixed(1)} dB` },
+      { label: 'Bass skip', min: 20, max: 500, step: 1, initial: 90, log: true, format: (v) => (v <= 20 ? 'off' : hz(v)) },
+      { label: 'Mix', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
+      { label: 'Each its own', min: 0, max: 1, step: 0.01, initial: 0, shown: 100, format: percent },
+    ],
+  },
   harmattan: {
     name: 'Harmattan',
     controls: [
@@ -326,9 +346,9 @@ export const isSend = (type: FxType) => type === 'delay' || type === 'reverb' ||
 export const newEffect = (type: FxType): Effect => ({ type, on: true, p: EFFECTS[type].controls.map((c) => c.initial) });
 
 /** Whether an effect changes the sound's own audio, in its turn. Give Way acts where the sound is placed. */
-export const isInsert = (type: FxType) => !isSend(type) && type !== 'giveway';
+export const isInsert = (type: FxType) => !isSend(type) && type !== 'giveway' && type !== 'mainland';
 
-const rank = (type: FxType) => (isInsert(type) ? 0 : type === 'giveway' ? 1 : 2);
+const rank = (type: FxType) => (isInsert(type) ? 0 : isSend(type) ? 2 : 1);
 
 /** Inserts first, in the order given, then Give Way and the sends in the order they are processed. */
 export const ordered = (effects: Effect[]): Effect[] =>

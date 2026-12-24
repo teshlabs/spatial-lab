@@ -142,6 +142,26 @@ export default async function ({ page, context, size, shot }) {
   await face.getByRole('button', { name: 'Back to the rack' }).click();
   await screen(page, 'Console');
 
+  // And Third Mainland holds it together: the road sinks while the song plays.
+  const soloed = page.getByRole('button', { name: /^Solo / , pressed: true });
+  while (await soloed.count()) await soloed.first().click();
+  await page.getByRole('button', { name: /^Group 1/ }).last().click();
+  await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Add Third Mainland' }).click();
+  const bridge = page.getByRole('region', { name: 'Third Mainland on Group 1' });
+  await bridge.getByRole('slider', { name: 'Threshold' }).press('Home');
+  assert.equal((await groups())[0].glue.p[0], -40);
+  await bridge.getByRole('slider', { name: 'Ratio' }).press('End');
+  // A face covers the transport, so the song is played from the keyboard.
+  await bridge.getByText('Holds together').click();
+  await page.keyboard.press('Space');
+  await bridge.getByRole('img', { name: /^The group is held down ([1-9]|\d\d)/ }).waitFor();
+  await shot('mainland');
+  await page.keyboard.press('Space');
+  await bridge.getByLabel('Each its own').fill('1');
+  assert.equal((await groups())[0].glue.p[7], 1);
+  await bridge.getByRole('button', { name: 'Back to the rack' }).click();
+  await screen(page, 'Console');
+
   // Ungrouping keeps the sounds.
   await page.getByRole('button', { name: /^Group 1/ }).last().click();
   await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Ungroup' }).click();

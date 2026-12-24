@@ -86,6 +86,8 @@ export const app = $state({
   space: null as SpaceSlot | null,
   /** The group's or the mix's Give Way whose face the rack has up. */
   giveWay: null as GiveWayTarget | null,
+  /** The group whose Third Mainland face the rack has up. */
+  glue: null as string | null,
   /** Whether Last Bus Stop's face is up, over whichever screen asked for it. */
   limiter: false,
   /** The sound the screens are about. */
@@ -200,6 +202,8 @@ export const delaysFull = (p: Project) =>
 export function addable(p: Project, s: Sound): FxType[] {
   return FX.filter(
     (t) =>
+      // Third Mainland is a group's.
+      t !== 'mainland' &&
       !s.effects.some((e) => e.type === t) &&
       !(t === 'delay' && delaysFull(p)) &&
       !(isInsert(t) && inserts(s).length >= MAX_INSERTS) &&
@@ -357,9 +361,24 @@ export function openGiveWay(target: GiveWayTarget) {
   }
   app.face = null;
   app.space = null;
+  app.glue = null;
   app.giveWay = target;
   app.screen = 'rack';
 }
+
+/** Shows the face of a group's Third Mainland, putting one there first if there is none. */
+export function openGlue(group: string) {
+  if (!app.project!.groups.find((g) => g.id === group)?.glue) {
+    edit((p) => (p.groups.find((g) => g.id === group)!.glue = newEffect('mainland')));
+  }
+  app.face = null;
+  app.space = null;
+  app.giveWay = null;
+  app.glue = group;
+  app.screen = 'rack';
+}
+
+export const removeGlue = (group: string) => edit((p) => void (p.groups.find((g) => g.id === group)!.glue = null));
 
 export function removeGiveWay(target: GiveWayTarget) {
   edit((p) => {
@@ -374,6 +393,7 @@ export function openFace(index: number, type: FxType) {
   app.face = type;
   app.space = null;
   app.giveWay = null;
+  app.glue = null;
   app.screen = 'rack';
 }
 
@@ -381,6 +401,7 @@ export function openFace(index: number, type: FxType) {
 export function openSpace(slot: SpaceSlot) {
   app.face = null;
   app.giveWay = null;
+  app.glue = null;
   app.space = slot;
   app.screen = 'rack';
 }
@@ -541,6 +562,7 @@ async function show(project: Project) {
   app.face = null;
   app.space = null;
   app.giveWay = null;
+  app.glue = null;
   app.limiter = false;
   app.selected = 0;
   app.recording = false;

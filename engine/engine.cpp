@@ -170,6 +170,13 @@ void Engine::readMeter(int index, int type, float* out) {
     out[1] = out[2] = 0;
     return;
   }
+  if (Fx(type) == Fx::Mainland) {
+    out[0] = s.turnedDown[0];
+    out[1] = s.turnedDown[1];
+    out[2] = 0;
+    s.turnedDown[0] = s.turnedDown[1] = 0;
+    return;
+  }
   if (Fx(type) != Fx::Delay) return s.effects.readMeter(Fx(type), out);
   out[0] = out[1] = out[2] = 0;
   if (s.delayUnit < 0) return;
@@ -344,6 +351,81 @@ void Engine::runInserts(int index, int count) {
   for (int c = 0; c < s.channels; ++c) std::copy_n(in[c], count, s.in[c]);
 }
 
+void Engine::runInsertChain(Source& s, int index) {
+  take(s, s.processed, kBlock);
+  float* channels[2] = {s.processed[0], s.processed[1]};
+  s.effects.process(channels, s.channels, kBlock, factor_, tables_, index == tapped_ ? &tap_ : nullptr);
+}
+
+// Each group's detector hears its sounds together at their levels, before any of them is placed.
+void Engine::hearGroups() {
+  bool heard[kMaxSources] = {};
+  for (int i = 0; i < kMaxSources; ++i) {
+    const FxSlot* slot = sources_[i].active ? sources_[i].effects.find(Fx::Mainland) : nullptr;
+    if (!slot) continue;
+    const int group = int(slot->p[mainland::kGroup]);
+    if (group < 0 || group >= kMaxSources || heard[group]) continue;
+    heard[group] = true;
+    mainland::Settings settings;
+    settings.set(slot->p);
+    float sum[2][kBlock] = {};
+    for (int j = i; j < kMaxSources; ++j) {
+      const Source& member = sources_[j];
+      const FxSlot* theirs = member.active ? member.effects.find(Fx::Mainland) : nullptr;
+      if (!theirs || int(theirs->p[mainland::kGroup]) != group) continue;
+      const float gain = member.params.gain;
+      for (int c = 0; c < 2; ++c) {
+        const float* x = member.processed[member.channels == 2 ? c : 0];
+        for (int k = 0; k < kBlock; ++k) sum[c][k] += gain * x[k];
+      }
+    }
+    groups_[group].process(sum[0], sum[1], settings, groupReduction_[group], kBlock);
+  }
+  for (int g = 0; g < kMaxSources; ++g)
+    if (!heard[g]) groups_[g].clear();
+}
+
+void Engine::glue(Source& s, float in[2][kBlock]) {
+  const FxSlot* slot = s.effects.find(Fx::Mainland);
+  if (!slot) {
+    s.detector.clear();
+    s.glueOn = 0;
+    return;
+  }
+  const int group = int(slot->p[mainland::kGroup]);
+  if (group < 0 || group >= kMaxSources) return;
+  mainland::Settings settings;
+  settings.set(slot->p);
+  // Its own detector runs only when the sound is turned towards it.
+  float own[kBlock] = {};
+  if (settings.own > 0) {
+    float heard[2][kBlock];
+    for (int c = 0; c < 2; ++c)
+      for (int k = 0; k < kBlock; ++k) heard[c][k] = s.params.gain * in[s.channels == 2 ? c : 0][k];
+    s.detector.process(heard[0], heard[1], settings, own, kBlock);
+  } else {
+    s.detector.clear();
+  }
+  const float on = slot->on ? 1.f : 0.f;
+  if (s.fresh) s.glueOn = on, s.glueMix = settings.mix, s.glueMakeUp = settings.makeUp;
+  for (int k = 0; k < kBlock; ++k) {
+    const float t = float(k + 1) / kBlock;
+    const float reduction = groupReduction_[group][k] + settings.own * (own[k] - groupReduction_[group][k]);
+    const float mix = s.glueMix + t * (settings.mix - s.glueMix);
+    const float makeUp = s.glueMakeUp + t * (settings.makeUp - s.glueMakeUp);
+    const float gain = 1 + mix * (std::exp(-0.11512925f * reduction) * makeUp - 1);   // dB to gain
+    const float wet = s.glueOn + t * (on - s.glueOn);
+    for (int c = 0; c < s.channels; ++c) in[c][k] *= 1 + wet * (gain - 1);
+    if (slot->on) {
+      s.turnedDown[0] = std::max(s.turnedDown[0], groupReduction_[group][k]);
+      s.turnedDown[1] = std::max(s.turnedDown[1], reduction);
+    }
+  }
+  s.glueOn = on;
+  s.glueMix = settings.mix;
+  s.glueMakeUp = settings.makeUp;
+}
+
 void Engine::setPath(int index, const PathPoint* points, int count, bool through) {
   Source& s = sources_[index];
   count = std::min(count, kMaxPathPoints);
@@ -381,6 +463,8 @@ void Engine::clear(Source& s) {
   for (auto& d : s.dip) d.s1 = d.s2 = 0;
   s.follower.clear();
   std::fill(&s.key[0][0], &s.key[0][0] + 2 * kBlock, 0.f);
+  s.detector.clear();
+  s.turnedDown[0] = s.turnedDown[1] = 0;
 }
 
 void Engine::reset() {
@@ -396,6 +480,7 @@ void Engine::reset() {
     for (auto& e : unit) e = {};
   overflow_ = 0;
   for (auto& key : keys_) key.clear();
+  for (auto& group : groups_) group.clear();
   std::fill(levels_, levels_ + kLevels, 0.f);
   for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) speakerQuiet_[i] = Head::kParts + 1;
   bus_.reset();
@@ -492,9 +577,8 @@ void Engine::render(Source& s, int index) {
   const float a = 1.f - std::exp(-2.f * kPi * cutoff / kRate);
   const float wet = std::min(1.f, std::max(0.f, distance - 5.f));
   float in[2][kBlock];
-  take(s, in, kBlock);
-  float* channels[2] = {in[0], in[1]};
-  s.effects.process(channels, s.channels, kBlock, factor_, tables_, index == tapped_ ? &tap_ : nullptr);
+  std::copy_n(&s.processed[0][0], 2 * kBlock, &in[0][0]);
+  glue(s, in);
   if (yield > 0 && set[giveway::kDip] < 0) {
     for (int c = 0; c < s.channels; ++c) {
       s.dip[c].set(kRate, set[giveway::kPitch], giveway::kDipQ, set[giveway::kDip] * yield);
@@ -949,6 +1033,10 @@ void Engine::process(float* left, float* right) {
   // The leads are listened to before anything is rendered, so the others answer in this block.
   for (int i = 0; i < kMaxSources; ++i)
     if (keyBlocks_[i] >= 0) pushKey(i);
+  // Every sound's inserts run before any is placed, so that a group can be heard together.
+  for (int i = 0; i < kMaxSources; ++i)
+    if (sources_[i].active) runInsertChain(sources_[i], i);
+  hearGroups();
   for (int i = 0; i < kMaxSources; ++i)
     if (sources_[i].active) render(sources_[i], i);
   const bool starting = resetPending_;
