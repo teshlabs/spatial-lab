@@ -1,6 +1,6 @@
 // Settings to start from, by plugin.
 import { BELL, HIGH_SHELF, LOW_CUT, LOW_SHELF, numbers, TILT, type Band } from './contour.ts';
-import { HARMATTAN, LIMIT_KEYS, type Effect, type FxType, type Limit, type Master } from './effects.ts';
+import { EKO, HARMATTAN, LIMIT_KEYS, type Effect, type FxType, type Limit, type Master } from './effects.ts';
 
 export interface Preset {
   name: string;
@@ -38,7 +38,20 @@ function harmattan(
 }
 const [ROOM, CHAMBER, HALL, PLATE, HAZE] = [0, 1, 2, 3, 4];
 
+/** Time, feedback, blend, turn, tone, repeats, bass cut, drift, dirt, rise, away, duck, blur, jump. */
+const eko = (name: string, ...p: number[]): Preset => ({ name, p: [...p, 0] });
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
+  delay: [
+    eko('Around the block', 216, 0.62, 0.35, 72, 4800, 9, 180, 0.48, 0.35, 8, 1.12, 8, 0.3, 0),
+    eko('Back of the danfo', 110, 0.35, 0.3, 140, 3500, 3, 250, 0.2, 0.5, 0, 1, 0, 0, 0),
+    eko('Third Mainland, far off', 620, 0.6, 0.3, 30, 2800, 8, 150, 0.3, 0.2, 3, 1.3, 4, 0.5, 0),
+    eko('Slapback at Yaba', 95, 0.2, 0.3, 90, 7000, 1, 120, 0, 0.25, 0, 1, 0, 0, 0),
+    eko('Choir in the corners', 480, 0.55, 0.28, 90, 6000, 8, 200, 0.15, 0, 12, 1.05, 3, 0.8, 0),
+    eko('Owambe throw', 375, 0.7, 0.4, -110, 5000, 12, 220, 0.25, 0.4, 0, 1.08, 10, 0.2, 0),
+    eko('Lagoon, after dark', 750, 0.65, 0.32, 55, 2200, 10, 120, 0.6, 0.3, 5, 1.15, 6, 0.6, 0),
+    eko('Ping at the bus park', 300, 0.55, 0.3, 180, 6500, 6, 100, 0, 0, 0, 1, 6, 0, 0),
+  ],
   contour: [
     contour('Flat'),
     contour('Vocal, clear front', cut(80), bell(300, -2.5, 1.2), bell(2800, 3, 0.9), moving(6900, -6, 2.1, -30, 2, 80), high(11000, 3)),
@@ -84,7 +97,7 @@ export const PRESETS: Partial<Record<FxType, Preset[]>> = {
 };
 
 /** The numbers a preset leaves as they are on this effect. */
-const kept: Partial<Record<FxType, number[]>> = { harmattan: [HARMATTAN.blend, HARMATTAN.goes, HARMATTAN.send] };
+const kept: Partial<Record<FxType, number[]>> = { delay: [EKO.note], harmattan: [HARMATTAN.blend, HARMATTAN.goes, HARMATTAN.send] };
 
 /** The settings a preset gives an effect. */
 export function fromPreset(effect: Effect, preset: Preset): number[] {

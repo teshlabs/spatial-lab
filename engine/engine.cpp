@@ -50,6 +50,7 @@ float levelFor(const int16_t* taps, float scale) {
 }  // namespace
 
 Engine::Engine() {
+  for (int i = 0; i < kMaxDelays; ++i) delays_[i].attach(&echoMemory_);
   encode3(100.f * kPi / 180.f, 0, reflectionGains_[0]);
   encode3(-100.f * kPi / 180.f, 0, reflectionGains_[1]);
   static const int delays[2][3] = {{113, 337, 601}, {151, 281, 743}};
@@ -151,6 +152,23 @@ void Engine::removeSource(int index) {
   setEffects(index, nullptr, 0);
 }
 
+void Engine::releaseEchoes(int unit) {
+  for (EchoPoint& e : echoPoints_[unit]) {
+    if (e.point.voice >= 0) voices_.give(e.point.voice);
+    e = {};
+  }
+}
+
+void Engine::readMeter(int index, int type, float* out) {
+  if (index < 0 || index >= kMaxSources) return;
+  Source& s = sources_[index];
+  if (Fx(type) != Fx::Delay) return s.effects.readMeter(Fx(type), out);
+  out[0] = out[1] = out[2] = 0;
+  if (s.delayUnit < 0) return;
+  for (const EchoPoint& e : echoPoints_[s.delayUnit]) out[0] += e.point.field;
+  out[1] = delays_[s.delayUnit].starved();
+}
+
 // Hands back the sound's voices.
 void Engine::release(Source& s) {
   for (Point& p : s.points) {
@@ -166,6 +184,8 @@ void Engine::setEffects(int index, const FxSlot* slots, int count) {
   if (wants && s.delayUnit < 0) {
     s.delayUnit = delays_.take();
   } else if (!wants && s.delayUnit >= 0) {
+    releaseEchoes(s.delayUnit);
+    delays_[s.delayUnit].clear();
     delays_.give(s.delayUnit);
     s.delayUnit = -1;
     for (auto& e : s.echo) std::fill(e, e + kField, 0.f);
@@ -322,7 +342,10 @@ void Engine::clear(Source& s) {
   for (auto& side : s.decor)
     for (auto& ap : side) ap.line.clear();
   s.effects.clear();
-  if (s.delayUnit >= 0) delays_[s.delayUnit].clear();
+  if (s.delayUnit >= 0) {
+    releaseEchoes(s.delayUnit);
+    delays_[s.delayUnit].clear();
+  }
   s.delayIn = s.send = 0;
   s.spaceSend = 0;
   s.spaceSlot = -1;
@@ -341,6 +364,8 @@ void Engine::reset() {
   room_.reset();
   std::fill(&lateIn_[0][0], &lateIn_[0][0] + 2 * kBlock, 0.f);
   voices_.reset();
+  for (auto& unit : echoPoints_)
+    for (auto& e : unit) e = {};
   overflow_ = 0;
   std::fill(levels_, levels_ + kLevels, 0.f);
   for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) speakerQuiet_[i] = Head::kParts + 1;
@@ -444,9 +469,11 @@ void Engine::render(Source& s, int index) {
       s.air[c] += a * (in[c][i] - s.air[c]);
       signal[c][i] = in[c][i] + wet * (s.air[c] - in[c][i]);
     }
-  // A sound with its own Harmattan is blended with it.
+  // A sound with its own Harmattan, or with Eko turned past halfway, is blended with it.
   const FxSlot* room = s.effects.find(Fx::Harmattan);
-  const float blended = ownSpace_ == index && room && room->on ? spaces_[kOwnSpace].dryLevel() : 1.f;
+  const FxSlot* delay = s.delayUnit >= 0 ? s.effects.find(Fx::Delay) : nullptr;
+  const float blended = (ownSpace_ == index && room && room->on ? spaces_[kOwnSpace].dryLevel() : 1.f) *
+                        (delay && delay->on ? std::min(1.f, 2.f - 2.f * std::min(1.f, std::max(0.f, delay->p[2]))) : 1.f);
   // Where the sound goes and how loud, for a given amount of speech.
   struct Aim {
     Gains gains = {};
@@ -631,7 +658,7 @@ void Engine::render(Source& s, int index) {
     }
   }
   s.now.reflection = to.reflection;
-  sends(s, signal, now.azimuth, elevation, now.fader, starting ? before.fader : -1);
+  sends(s, signal, now.azimuth, elevation, distance, now.fader, starting ? before.fader : -1);
   space(s, index, signal, now.fader, p.lockLevel ? 1.f : 1.f / near, starting ? before.fader : -1);
   s.fresh = false;
 }
@@ -678,40 +705,96 @@ void Engine::renderSpeakers() {
 }
 
 // The delay and reverb sends, taken after the inserts and the fader.
-void Engine::sends(Source& s, const float signal[][kBlock], float azimuth, float elevation, float fader,
-                   float startFader) {
+void Engine::sends(Source& s, const float signal[][kBlock], float azimuth, float elevation, float distance,
+                   float fader, float startFader) {
   const FxSlot* delay = s.delayUnit >= 0 ? s.effects.find(Fx::Delay) : nullptr;
   const FxSlot* reverb = s.effects.find(Fx::Reverb);
   if (!delay && !reverb) return;
   float mono[kBlock];
   for (int i = 0; i < kBlock; ++i) mono[i] = s.channels == 2 ? 0.5f * (signal[0][i] + signal[1][i]) : signal[0][i];
 
-  if (delay) {
-    float in[kBlock] = {};
-    const float target = delay->on ? fader : 0.f;
-    float level = !s.fresh ? s.delayIn : startFader < 0 ? target : delay->on ? startFader : 0.f;
-    addGlide(mono, level, target, in);
-    s.delayIn = level;
-    float out[SpatialDelay::kEchoes][kBlock];
-    const float ms = std::min(500.f, std::max(20.f, delay->p[0]));
-    delays_[s.delayUnit].process(in, kBlock, int(ms * kRate / 1000), std::min(20000.f, std::max(200.f, delay->p[4])), out);
-    const float feedback = std::min(0.95f, std::max(0.f, delay->p[1]));
-    const float spread = std::min(180.f, std::max(-180.f, delay->p[3])) * kPi / 180;
-    float loudness = dbToGain(std::min(0.f, std::max(-60.f, delay->p[2])));
-    for (int k = 0; k < SpatialDelay::kEchoes; ++k) {
-      float to[kField];
-      panner_.encode(layout_, azimuth + float(k + 1) * spread, elevation, to);
-      for (float& g : to) g *= loudness;
-      addField(out[k], s.echo[k], to, directBus_);
-      loudness *= feedback;
-    }
-  }
+  if (delay) echoes(s, *delay, mono, azimuth, elevation, distance, fader, startFader);
 
   if (reverb) {
     const float share = reverb->on ? dbToGain(std::min(6.f, std::max(-60.f, reverb->p[0]))) : 0.f;
     const float level = fader * share;
     if (s.fresh) s.send = startFader < 0 ? level : startFader * share;
     addGlide(mono, s.send, level, reverbBus_);
+  }
+}
+
+// Makes the echoes and places each: through a voice of its own where the sounds have one, and
+// through the field where they do not or when every voice is taken.
+void Engine::echoes(Source& s, const FxSlot& delay, const float* mono, float azimuth, float elevation,
+                    float distance, float fader, float startFader) {
+  const float* p = delay.p;
+  const auto within = [](float v, float low, float high) { return std::min(high, std::max(low, v)); };
+  float in[kBlock] = {};
+  const float target = delay.on ? fader : 0.f;
+  float level = !s.fresh ? s.delayIn : startFader < 0 ? target : delay.on ? startFader : 0.f;
+  addGlide(mono, level, target, in);
+  s.delayIn = level;
+
+  eko::Settings set;
+  set.timeMs = p[0];
+  set.feedback = within(p[1], 0, 0.95f);
+  set.toneHz = p[4];
+  set.count = int(within(p[5], 1, float(eko::kEchoes)));
+  set.bassHz = p[6];
+  set.drift = p[7];
+  set.dirt = p[8];
+  set.duckDb = p[11];
+  set.blur = p[12];
+  set.jump = p[13] >= 0.5f;
+  float out[eko::kEchoes][kBlock];
+  const int count = delays_[s.delayUnit].process(in, kBlock, set, out);
+  for (int k = count; k < eko::kEchoes; ++k) std::fill(out[k], out[k] + kBlock, 0.f);
+
+  const float turn = within(p[3], -180, 180) * kPi / 180;
+  const float rise = within(p[9], -45, 45) * kPi / 180;
+  const float away = within(p[10], 1, 2);
+  const float from = std::max(distance, 0.5f);
+  const bool own = heads() && layout_ == Layout::Free;
+  float loudness = std::min(1.f, 2.f * within(p[2], 0, 1));
+  float far = from;
+  for (int k = 0; k < eko::kEchoes; ++k) {
+    EchoPoint& e = echoPoints_[s.delayUnit][k];
+    const float times = float(k + 1);
+    far = std::min(std::max(60.f, from), far * away);
+    // A farther echo is quieter, and past 5 m duller, as a sound moved there would be.
+    const float gain = k < count ? loudness * from / far : 0.f;
+    if (k < count) loudness *= set.feedback;
+    if (far > 5.f && far > from) {
+      const float cutoff = 20000.f * (5.f / far) * (5.f / far);
+      const float a = 1.f - std::exp(-2.f * kPi * cutoff / kRate);
+      for (int i = 0; i < kBlock; ++i) out[k][i] = e.air += a * (out[k][i] + 1e-18f - e.air);
+    }
+    const float az = azimuth + times * turn;
+    const float el = within(elevation + times * rise, -kPi / 2, kPi / 2);
+
+    Point& point = e.point;
+    if (own && gain != 0 && point.voice < 0 && !point.field) {
+      point.voice = voices_.take();
+      point.field = point.voice < 0;
+    }
+    const float head = point.voice >= 0 ? gain : 0.f;
+    renderVoice(point, out[k], s.fresh ? head : e.head, head, az, el);
+    e.head = head;
+    float to[kField] = {};
+    if (!own || point.field) {
+      panner_.encode(layout_, az, el, to);
+      for (float& g : to) g *= gain;
+    }
+    addField(out[k], s.echo[k], to, directBus_);
+    if (point.field) {
+      overflow_ += 1;
+      if (gain == 0 && std::all_of(s.echo[k], s.echo[k] + kField, [](float v) { return v == 0; })) point.field = false;
+    }
+    if (gain != 0) {
+      float energy = 0;
+      for (int i = 0; i < kBlock; ++i) energy += out[k][i] * out[k][i];
+      heard(az, energy * gain * gain);
+    }
   }
 }
 

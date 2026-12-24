@@ -5,7 +5,7 @@ import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
 import type { BlindTest } from './blind/test.ts';
 import type { Decision } from './decisions.ts';
-import { HARMATTAN, isSend, limitOf, MASTER, newEffect, REVERB, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
+import { EKO, HARMATTAN, isSend, limitOf, MASTER, noteMs, newEffect, REVERB, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
 import { NO_SPACE, spaceSettings, type MakeSpace, type SpaceSettings } from './make-space.ts';
 import type { MotionPoint } from './motion.ts';
 import { movementOf, travelOf, type Movement } from './movement.ts';
@@ -488,7 +488,12 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     effects.push(
       s.effects
         .filter((e) => (isSend(e.type) ? space && !(e.type === 'reverb' && room.mute) : !frozen))
-        .map((e) => (e.type === 'reverb' && room.gainDb ? { ...e, p: [e.p[0]! + room.gainDb, ...e.p.slice(1)] } : e)),
+        .map((e) => (e.type === 'reverb' && room.gainDb ? { ...e, p: [e.p[0]! + room.gainDb, ...e.p.slice(1)] } : e))
+        // A delay set in note values takes its time from the tempo.
+        .map((e) => {
+          const note = e.type === 'delay' && p.tempo.bpm ? (e.p[EKO.note] ?? 0) : 0;
+          return note ? { ...e, p: e.p.map((v, k) => (k === EKO.time ? noteMs(note, p.tempo.bpm!) : v)) } : e;
+        }),
     );
     const movement = space ? movementOf(p.movements, s.id) : undefined;
     const lanes = p.lanes

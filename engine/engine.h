@@ -8,7 +8,7 @@
 #include "effects/harmattan/harmattan.h"
 #include "effects/harmattan/reflections.h"
 #include "effects/chain.h"
-#include "effects/delay/spatial_delay.h"
+#include "effects/delay/eko.h"
 #include "effects/eq/eq.h"
 #include "effects/lastbus/lastbus.h"
 #include "effects/make_space/make_space.h"
@@ -58,7 +58,7 @@ class Engine {
   static constexpr int kLevels = kMaxSources + 1 + kSpaces;
   static constexpr int kDirectTaps = 256;
   static constexpr int kMaxPathPoints = 256;
-  static constexpr int kMaxDelays = 8;       // sounds that can have the spatial delay at once
+  static constexpr int kMaxDelays = 8;       // sounds that can have Eko at once
   static constexpr int kAmbientTaps = 8192;
   // The shorter room tail a device that cannot keep up is given.
   static constexpr int kShortTail = 4096;
@@ -161,9 +161,9 @@ class Engine {
     tapped_ = index;
   }
   // What the meter on a sound's plugin face reads.
-  void readMeter(int index, int type, float* out) {
-    if (index >= 0 && index < kMaxSources) sources_[index].effects.readMeter(Fx(type), out);
-  }
+  // For Eko: how many echoes go through the field for want of a voice, and whether the delay
+  // memory is used up.
+  void readMeter(int index, int type, float* out);
 
   void readTap(float* out) const {
     tap_.read(out);
@@ -265,7 +265,7 @@ class Engine {
     Chain effects;
     int delayUnit = -1;       // which of the delay lines it holds
     float delayIn = 0;
-    float echo[SpatialDelay::kEchoes][kField] = {};
+    float echo[eko::kEchoes][kField] = {};
     float send = 0;
     float spaceSend = 0;
     int spaceSlot = -1;       // the Harmattan its send last went to
@@ -280,8 +280,11 @@ class Engine {
   void renderSpeakers();
   void renderVoice(Point& point, const float* signal, float now, float target, float azimuth, float elevation);
   static void take(const Source& source, float in[2][kBlock], int count);
-  void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation, float fader,
-             float startFader);
+  void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation, float distance,
+             float fader, float startFader);
+  void echoes(Source& source, const FxSlot& delay, const float* mono, float azimuth, float elevation,
+              float distance, float fader, float startFader);
+  void releaseEchoes(int unit);
   void runReverb();
   // Sends the sound to its Harmattan and adds its reflections in that box.
   void space(Source& source, int index, const float signal[][kBlock], float fader, float level, float startFader);
@@ -337,7 +340,15 @@ class Engine {
 
   const ChainTables tables_;
   int factor_ = 2;
-  Pool<SpatialDelay, kMaxDelays> delays_;
+  eko::Memory echoMemory_;
+  Pool<eko::Eko, kMaxDelays> delays_;
+  // Where each echo is heard from, and the level going into its voice.
+  struct EchoPoint {
+    Point point;
+    float head = 0;
+    float air = 0;
+  };
+  EchoPoint echoPoints_[kMaxDelays][eko::kEchoes];
   RoomReverb reverb_;
   std::array<harmattan::Harmattan, kSpaces> spaces_;
   std::array<DelayLine<harmattan::kEchoSize>, kMaxSources> echoLines_;

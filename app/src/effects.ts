@@ -8,6 +8,24 @@ export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
 
+/** Eko's times as note values, in quarter notes; the first leaves Time in milliseconds. */
+export const NOTES: { label: string; quarters: number }[] = [
+  { label: 'ms', quarters: 0 },
+  ...(
+    [['1/32', 0.125], ['1/16T', 1 / 6], ['1/16', 0.25], ['1/8T', 1 / 3], ['1/16.', 0.375], ['1/8', 0.5], ['1/4T', 2 / 3],
+      ['1/8.', 0.75], ['1/4', 1], ['1/4.', 1.5], ['1/2', 2], ['1/1', 4]] as const
+  ).map(([label, quarters]) => ({ label, quarters })),
+];
+
+/** Eko's places in the list of its numbers. */
+export const EKO = {
+  time: 0, feedback: 1, blend: 2, turn: 3, tone: 4, repeats: 5, bass: 6, drift: 7, dirt: 8, rise: 9, away: 10,
+  duck: 11, blur: 12, jump: 13, note: 14,
+} as const;
+
+/** How long a note value lasts at a tempo, as far as Eko reaches. */
+export const noteMs = (note: number, bpm: number): number => Math.min(2000, (60000 * NOTES[note]!.quarters) / bpm);
+
 /** One band of Contour as controls, so that lanes and wires reach each of them. */
 function contourBand(i: number): Control[] {
   const name = (what: string) => `Band ${i + 1} ${what}`;
@@ -34,6 +52,8 @@ function contourBand(i: number): Control[] {
 
 /** Whether a control does anything as the effect is set, so that lanes offer only those. */
 export function inUse(effect: Effect, k: number): boolean {
+  // The note value is a setting of its own, and Time does nothing while one is chosen.
+  if (effect.type === 'delay') return k !== EKO.note && !(k === EKO.time && (effect.p[EKO.note] ?? 0) > 0);
   if (effect.type !== 'contour') return true;
   const band = bandAt(effect.p, Math.floor(k / FIELDS.length));
   const field = FIELDS[k % FIELDS.length]!;
@@ -155,13 +175,29 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   delay: {
-    name: 'Spatial delay',
+    name: 'Èkó',
     controls: [
-      { label: 'Time', min: 20, max: 500, step: 1, initial: 300, format: (v) => `${v} ms` },
-      { label: 'Repeats', min: 0, max: 0.85, step: 0.01, initial: 0.45, shown: 100, format: percent },
-      { label: 'Level', min: -48, max: 0, step: 0.5, initial: -12, format: db },
-      { label: 'Turn per echo', min: 0, max: 180, step: 1, initial: 72, format: (v) => `${v}°` },
-      { ...freq('Tone', 500, 16000, 5000, true) },
+      { label: 'Time', min: 1, max: 2000, step: 1, initial: 300, log: true, format: (v) => `${Math.round(v)} ms` },
+      { label: 'Feedback', min: 0, max: 0.95, step: 0.01, initial: 0.55, shown: 100, format: percent },
+      { label: 'Blend', min: 0, max: 1, step: 0.001, initial: 0.3, shown: 100, format: percent },
+      { label: 'Turn', min: -180, max: 180, step: 1, initial: 72, format: (v) => `${Math.round(v)}° each` },
+      { label: 'Tone', min: 500, max: 20000, step: 1, initial: 5000, log: true, format: hz },
+      { label: 'Repeats', min: 1, max: 16, step: 1, initial: 6, format: (v) => String(Math.round(v)) },
+      { label: 'Bass cut', min: 20, max: 1000, step: 1, initial: 20, log: true, format: (v) => (v <= 20 ? 'off' : hz(v)) },
+      { label: 'Drift', min: 0, max: 1, step: 0.01, initial: 0, format: (v) => `${Math.round(25 * v)} cents` },
+      { label: 'Dirt', min: 0, max: 1, step: 0.01, initial: 0, shown: 100, format: percent },
+      { label: 'Rise', min: -45, max: 45, step: 1, initial: 0, format: (v) => `${Math.round(v)}° each` },
+      { label: 'Drift away', min: 1, max: 2, step: 0.01, initial: 1, format: (v) => `×${v.toFixed(2)} each` },
+      { label: 'Duck', min: 0, max: 24, step: 0.5, initial: 0, format: (v) => (v ? `-${v} dB` : 'off') },
+      { label: 'Blur', min: 0, max: 1, step: 0.01, initial: 0, shown: 100, format: percent },
+      {
+        label: 'Time change', min: 0, max: 1, step: 1, initial: 0,
+        choices: ['Glide', 'Jump'].map((label, value) => ({ value, label })), format: String,
+      },
+      {
+        label: 'Note', min: 0, max: NOTES.length - 1, step: 1, initial: 0,
+        choices: NOTES.map((n, value) => ({ value, label: n.label })), format: String,
+      },
     ],
   },
   reverb: {

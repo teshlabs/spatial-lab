@@ -7,7 +7,7 @@ The head filters are made from the SADIE II measurements (`third_party/sadie`, A
 room from Google's Open Binaural Renderer (`third_party/obr`, with its licences).
 
 What works today: the engine places up to 48 sounds, each through the measured filters for the
-direction it is in. Reflections, echoes and reverb share a third-order sound field filtered to two
+direction it is in. Reflections and reverb share a third-order sound field filtered to two
 ears by partitioned convolution. A dry stereo path is kept in time with both, and the mix ends in a
 true-peak limiter. In the browser you can import WAV stems and play the song. Stems stay in
 the browser's private storage on the device and are read two seconds at a time.
@@ -56,8 +56,8 @@ After a change, one tap records why: Clearer, Wider, Softer, Space for vox or Fu
 note. On the Console the question mark on a strip asks.
 
 Rack gives each sound Contour (a sixteen-band equaliser with cuts, shelves, tilt and bands that
-move with the level), Danfo (a FET-style compressor), Lagoon (an optical leveller), an EQ, low and high cut, compressor (Clean, FET or Opto), saturation, spatial
-delay, a send to the room reverb and Harmattan (a reverb that can ring longer one way than another).
+move with the level), Danfo (a FET-style compressor), Lagoon (an optical leveller), an EQ, low and high cut, compressor (Clean, FET or Opto), saturation,
+Èkó (a delay whose echoes move round the head), a send to the room reverb and Harmattan (a reverb that can ring longer one way than another).
 Inserts can be dragged into any order, up to six. Each opens a face with
 knobs: drag up or right to raise (or turn a mouse wheel), a second finger for finer steps, two
 taps to reset, a tap on the number to type one. A|B holds two settings to compare. Each effect has a short note beside its code

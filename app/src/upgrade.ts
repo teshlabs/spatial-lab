@@ -67,6 +67,34 @@ function fromVersion1(p: Old): void {
   p.version = VERSION;
 }
 
+/**
+ * The spatial delay had five numbers, with a level in dB where Eko has Blend. It keeps its sound:
+ * five echoes, cross-faded when the time changes.
+ */
+function eko(p: Old): void {
+  const blend = (db: number) => 0.5 * 10 ** (Math.min(0, db) / 20);
+  const settings = (v: number[] | undefined): number[] | undefined =>
+    v && v.length <= 5
+      ? [v[0] ?? 300, v[1] ?? 0.45, blend(v[2] ?? -12), v[3] ?? 72, v[4] ?? 5000, 5, 20, 0, 0, 0, 1, 0, 0, 1, 0]
+      : v;
+  const old = new Set<string>();
+  const sounds = [p.sounds, ...((p.snapshots ?? []) as (Old | null)[]).map((m) => m?.sounds ?? [])].flat() as Old[];
+  for (const s of sounds) {
+    for (const e of (s.effects ?? []) as Old[]) {
+      if (e.type !== 'delay') continue;
+      if ((e.p?.length ?? 0) <= 5) old.add(s.id);
+      e.p = settings(e.p);
+      e.b = settings(e.b);
+    }
+  }
+  const lanes = [p.lanes, ...((p.snapshots ?? []) as (Old | null)[]).map((m) => m?.lanes ?? [])];
+  for (const lane of lanes.flat() as Old[]) {
+    if (lane?.control === 'fx.delay.2' && old.has(lane.target)) {
+      for (const point of lane.points as Old[]) point.v = blend(point.v);
+    }
+  }
+}
+
 export function upgrade(p: Old): Project {
   if (p.version === 1) fromVersion1(p);
   // The limiter has grown since the first songs: they keep their push and release, and a ceiling
@@ -82,6 +110,7 @@ export function upgrade(p: Old): Project {
     for (const choice of [d.before, d.after]) if (choice) choice.movement ??= null;
   }
   p.tests ??= [];
+  eko(p);
   // Songs saved before the loop was kept went round whole.
   p.loop ??= { ...WHOLE_SONG };
   // Songs and kept mixes from before sounds could travel together.

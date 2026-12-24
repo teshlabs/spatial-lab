@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false;
+  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false, echoes = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -56,6 +56,12 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
   if (scene.danfo) slots = {slot(Fx::Danfo, {24, -10, 100, 200, 0, 1, 90, 0.5f})};
   if (scene.lagoon) slots = {slot(Fx::Lagoon, {70, 8, 0, 0, 1, 0.3f})};
   for (int i = 0; i < scene.sounds; ++i) engine->setEffects(i, slots.data(), int(slots.size()));
+  // Eight sounds with sixteen echoes each: 128 echoes for what voices are left, the rest through
+  // the field. Drift, dirt and blur on.
+  if (scene.echoes) {
+    const FxSlot eko = slot(Fx::Delay, {120, 0.8f, 0.4f, 70, 5000, 16, 150, 0.5f, 0.4f, 6, 1.1f, 6, 0.5f, 0});
+    for (int i = 0; i < std::min(8, scene.sounds); ++i) engine->setEffects(i, &eko, 1);
+  }
   // Both returns fed by every sound, and the first sound with its own.
   if (scene.harmattan) {
     const float room[harmattan::kParams] = {harmattan::kHall, 20, 30, 0.5f, 0.8f, 0.5f, 0, 360, 0.5f,
@@ -132,6 +138,8 @@ int main(int argc, char** argv) {
       {"32 mono, Lagoon at work", 32, 1, false, false, false, Renderer::Heads, false, false, true},
       {"32 mono, three Harmattans", 32, 1, false, false, false, Renderer::Heads, false, false, false, true},
       {"32 mono, hard into Last Bus Stop", 32, 1, false, false, false, Renderer::Heads, false, false, false, false, true},
+    {"32 mono, eight with sixteen echoes each", 32, 1, false, false, false, Renderer::Heads,
+       false, false, false, false, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

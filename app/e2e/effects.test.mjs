@@ -109,7 +109,7 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('button', { name: '48 dB per octave' }).click();
   assert.deepEqual((await effect('cut')).p.slice(0, 3), [1000, 20000, 48]);
   await back.click();
-  for (const name of ['EQ', 'Saturation', 'Compressor', 'Spatial delay', 'Room reverb']) {
+  for (const name of ['EQ', 'Saturation', 'Compressor', 'Èkó', 'Room reverb']) {
     await page.getByRole('button', { name: `${name} on` }).click();
   }
   await screen(page, 'Master');

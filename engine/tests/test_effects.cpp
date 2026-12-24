@@ -214,7 +214,7 @@ int main() {
   SourceParams left = dry();
   left.azimuth = kPi / 2;
   const auto burst = noise(960, 0.1f);
-  const Ears echoed = render(*e, burst, left, {fx(Fx::Delay, {200, 0.5f, -6, 180, 8000})}, 48000);
+  const Ears echoed = render(*e, burst, left, {fx(Fx::Delay, {200, 0.5f, 0.25f, 180, 8000, 5, 20, 0, 0, 0, 1, 0, 0, 1})}, 48000);
   const int first = 9600, second = 19200;
   expect(energy(echoed.l, first - 2000, first - 200) + energy(echoed.r, first - 2000, first - 200) < 1e-9,
          "silent before the first echo");
@@ -222,6 +222,33 @@ int main() {
   const double secondEcho = db(energy(echoed.l, second, second + 2000), energy(echoed.r, second, second + 2000));
   expect(firstEcho > 6, "the first echo of a sound on the left comes from the right");
   expect(secondEcho > 6, "the second comes back to the left");
+
+  // Each of Eko's echoes where and as loud as it is set, heard through voices of their own.
+  {
+    std::vector<float> ping(2400);
+    for (size_t i = 0; i < ping.size(); ++i)
+      ping[i] = 0.2f * std::sin(2 * kPi * 300 * float(i) / 48000) * std::sin(kPi * float(i) / float(ping.size()));
+    const auto eko = [](float turn, float away, float count) {
+      return std::vector<FxSlot>{fx(Fx::Delay, {200, 0.5f, 0.5f, turn, 20000, count, 20, 0, 0, 0, away, 0, 0, 1})};
+    };
+    const auto heard = [](const Ears& ears, int k) {
+      const int from = k * 9600;
+      return std::pair<double, double>(energy(ears.l, from, from + 4000), energy(ears.r, from, from + 4000));
+    };
+    const Ears round = render(*e, ping, dry(), eko(90, 1, 4), 48000);
+    const auto first = heard(round, 1), second = heard(round, 2), third = heard(round, 3), fourth = heard(round, 4);
+    expect(db(first.first, first.second) > 3, "turning 90 degrees each: the first echo is on the left");
+    expect(std::fabs(db(second.first, second.second)) < 1.5, "the second behind");
+    expect(db(third.second, third.first) > 3, "the third on the right");
+    expect(std::fabs(db(fourth.first, fourth.second)) < 1.5, "the fourth ahead again");
+    const auto both = [&](const Ears& ears, int k) { return heard(ears, k).first + heard(ears, k).second; };
+    const Ears still = render(*e, ping, dry(), eko(0, 1, 3), 48000);
+    near("each echo quieter by the feedback, dB", db(both(still, 2), both(still, 1)), -6.02, 0.5);
+    near("and the third again", db(both(still, 3), both(still, 2)), -6.02, 0.5);
+    const Ears receding = render(*e, ping, dry(), eko(0, 2, 3), 48000);
+    near("drifting twice as far each time, another 6 dB, dB", db(both(receding, 2), both(receding, 1)), -12.04, 0.6);
+    expect(both(still, 4) < 1e-6 * both(still, 1), "and no echo past the count");
+  }
 
   const Ears wet = render(*e, burst, dry(), {fx(Fx::Reverb, {-6})}, 96000, [](Engine& g) { g.setReverb(1, 0.3f, 10); });
   const double early = energy(wet.l, 4800, 14400), late = energy(wet.l, 76800, 86400);
@@ -241,7 +268,7 @@ int main() {
   // Everything at once, on a stereo sound, without taking memory.
   const FxSlot all[] = {fx(Fx::Eq, {3, -3, 700, 2, 120, 1, 8000, -2, 3000, 2}), fx(Fx::Cut, {80, 14000, 24}),
                         fx(Fx::Compressor, {-30, 4, 0.5f, 1, 2, 3, 6}), fx(Fx::Saturator, {12, 0.8f, 0}),
-                        fx(Fx::Delay, {120, 0.6f, -10, 70, 4000}), fx(Fx::Reverb, {-12})};
+                        fx(Fx::Delay, {120, 0.6f, 0.16f, 70, 4000, 16, 200, 0.5f, 0.3f, 10, 1.3f, 6, 0.5f, 0}), fx(Fx::Reverb, {-12})};
   e->reset();
   SourceParams wide = dry();
   wide.mode = Mode::Room;

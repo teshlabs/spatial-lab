@@ -5,6 +5,7 @@
   import { addable, addEffect, app, delaysFull, edit, freezeSound, unfreezeSound } from '../state.svelte.ts';
   import { inserts, isFrozen } from '../project.ts';
   import Contour from './faces/Contour.svelte';
+  import Eko from './faces/Eko.svelte';
   import Danfo from './faces/Danfo.svelte';
   import Lagoon from './faces/Lagoon.svelte';
   import Space from './faces/Space.svelte';
@@ -154,7 +155,7 @@
         </select>
       {/if}
       {#if full && !sound.effects.some((e) => e.type === 'delay')}
-        <p>All {MAX_DELAYS} spatial delays are in use. Remove one from another sound to add it here.</p>
+        <p>All {MAX_DELAYS} of Èkó are in use. Remove one from another sound to add it here.</p>
       {/if}
     </div>
   </div>
@@ -179,7 +180,7 @@
       onswap={() => change((effects) => swapSides(effects.find((e) => e.type === shown.type)!))}
       onfreeze={isSend(shown.type) ? undefined : () => (frozen ? unfreezeSound(index) : freezeSound(index))}
       onon={() => toggle(shown.type)}
-      bare={shown.type === 'danfo' || shown.type === 'lagoon'}
+      bare={['danfo', 'lagoon', 'delay'].includes(shown.type)}
       presets={presets && {
         names: presets.map((each) => each.name),
         ...presetOf(shown),
@@ -197,6 +198,8 @@
         <Danfo settings={shown} {index} {still} />
       {:else if shown.type === 'lagoon'}
         <Lagoon settings={shown} {index} {still} />
+      {:else if shown.type === 'delay'}
+        <Eko settings={shown} {index} {still} />
       {:else}
       <div class="knobs">
         {#each info.controls as control, k}

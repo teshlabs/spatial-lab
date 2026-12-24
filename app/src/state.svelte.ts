@@ -760,7 +760,7 @@ async function makeDemo() {
     voice: { kind: 'voice', effects: [{ ...newEffect('reverb'), p: [-24] }] },
     pad: { kind: 'keys', mode: 'room', distance: 2, width: 110, gainDb: -4, effects: [newEffect('reverb')] },
     bass: { kind: 'bass', mode: 'dry', azimuth: 25, distance: 1.4, gainDb: -2 },
-    pluck: { kind: 'string', azimuth: 55, elevation: 15, distance: 1.5, effects: [{ ...newEffect('delay'), p: [375, 0.35, -14, 110, 5000] }] },
+    pluck: { kind: 'string', azimuth: 55, elevation: 15, distance: 1.5, effects: [{ ...newEffect('delay'), p: [375, 0.35, 0.1, 110, 5000, 5, 20, 0, 0, 0, 1, 0, 0, 1, 0] }] },
     shaker: { kind: 'drum', azimuth: -70, distance: 1.2 },
   };
   for (const track of demoTracks()) {

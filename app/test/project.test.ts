@@ -1,6 +1,6 @@
 // The saved form of a song: old ones open and sound as they did, clips are put together
 // exactly, and lanes give the values they were drawn with.
-import { newEffect, swapSides } from '../src/effects.ts';
+import { EKO, newEffect, swapSides } from '../src/effects.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rangeOf, valueAt, type Point } from '../src/automation.ts';
@@ -192,4 +192,33 @@ test('a sound saved without a type, colour or file name is given them', () => {
   }
   const now = upgrade(structuredClone(old));
   assert.deepEqual(now.sounds.map((s) => [s.kind, s.colour, s.file]), [[null, COLOURS[0], 'a'], [null, COLOURS[1], 'b']]);
+});
+
+test('the spatial delay of an old song becomes Èkó with the same sound', () => {
+  const p = emptyProject('old');
+  const sound = newSound({ id: 'a', channels: 1, frames: 48000 }, 'a');
+  sound.effects = [{ type: 'delay', on: true, p: [375, 0.35, -14, 110, 5000] }];
+  p.sounds = [sound];
+  p.lanes = [{ target: 'a', control: 'fx.delay.2', points: [{ t: 0, v: -6, join: 'straight' }] }] as never;
+  const up = upgrade(structuredClone(p) as never);
+  const [time, feedback, blend, turn, tone, repeats, , , , rise, away, , , jump] = up.sounds[0]!.effects[0]!.p;
+  assert.deepEqual([time, feedback, turn, tone, repeats, rise, away, jump], [375, 0.35, 110, 5000, 5, 0, 1, 1]);
+  // Half a turn of Blend is the old 0 dB, so -14 dB is half of a fifth.
+  assert.ok(Math.abs(blend! - 0.5 * 10 ** (-14 / 20)) < 1e-12);
+  assert.ok(Math.abs(up.lanes[0]!.points[0]!.v - 0.5 * 10 ** (-6 / 20)) < 1e-12);
+  assert.deepEqual(upgrade(structuredClone(up) as never), up, 'upgrading twice changes nothing');
+});
+
+test('a delay set in note values takes its time from the tempo', () => {
+  const p = emptyProject('t');
+  const sound = newSound({ id: 'a', channels: 1, frames: 48000 }, 'a');
+  sound.effects = [newEffect('delay')];
+  sound.effects[0]!.p[EKO.note] = 6;
+  p.sounds = [sound];
+  const time = () => render(p, 'space').effects[0]![0]!.p[EKO.time];
+  assert.equal(time(), 300, 'without a tempo the milliseconds stand');
+  p.tempo.bpm = 100;
+  assert.equal(time(), 300);
+  p.tempo.bpm = 150;
+  assert.equal(time(), 200);
 });

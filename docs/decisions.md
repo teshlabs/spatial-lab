@@ -479,3 +479,10 @@ the test. The interval is for the share who picked the second version among thos
 difference" is counted beside it. The two versions are ten seconds rendered off line, with the louder
 turned down to the quieter, so neither is clipped. Answers are not undone by Undo.
 
+## Èkó is the spatial delay, grown
+It keeps the old delay's five numbers, with Level replaced by Blend, so a song saved with the old
+one sounds the same: five echoes, cross-faded when the time changes. The face has a Feedback knob
+besides the sixteen-echo Repeats, because Repeats alone does not say how fast echoes die, and a
+Glide or Jump switch for changes of time. A note value needs a tempo; the Time knob rests while
+one is chosen, and a preset keeps it.
+
