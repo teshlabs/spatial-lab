@@ -66,16 +66,16 @@
 <div class="road">
   <div class="stage">
     <svg class="ground" viewBox="0 0 915 364" aria-hidden="true">
-      <rect y="80" width="915" height="168" fill="#1e1d1c" fill-opacity="0.75" />
+      <rect y="80" width="915" height="168" fill="#1b1d1f" fill-opacity="0.75" />
       <path d="M0 78H915M0 250H915" stroke="#ffc21a" stroke-width="4" />
-      <path d="M0 164H915" stroke="#f3eadb" stroke-width="3" stroke-dasharray="26 20" stroke-opacity="0.55" />
-      <rect x="24" y="262" width="404" height="92" rx="7" fill="#0f0e0d" />
-      <path d="M{across(0)} {up(0)}L{across(1)} {up(1)}" stroke="#6b6358" stroke-dasharray="3 5" />
+      <path d="M0 164H915" stroke="#e5e7e9" stroke-width="3" stroke-dasharray="26 20" stroke-opacity="0.55" />
+      <rect x="24" y="262" width="404" height="92" rx="7" fill="#0d0e0f" />
+      <path d="M{across(0)} {up(0)}L{across(1)} {up(1)}" stroke="#5a6069" stroke-dasharray="3 5" />
       <path d={line} fill="none" stroke="#ffb000" stroke-width="3" stroke-linejoin="round" />
       {#if step >= 0}
-        <circle cx={across(now)} cy={up(now + slip)} r="5" fill="#f3eadb" />
+        <circle cx={across(now)} cy={up(now + slip)} r="5" fill="#e5e7e9" />
       {/if}
-      <text x="36" y="280" font-size="13" font-weight="600" fill="#cbbda6">Where the song is</text>
+      <text x="36" y="280" font-size="13" font-weight="600" fill="#b3b8be">Where the song is</text>
     </svg>
 
     <p class="title">Stutter</p>
@@ -114,8 +114,8 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #f3eadb;
-    background: #2b2a28;
+    color: #e5e7e9;
+    background: var(--panel);
   }
   .stage {
     position: relative;
@@ -123,11 +123,10 @@
     width: 915px;
     height: 364px;
     --knob-image: url('../../assets/baked/knob-gold.webp');
-    --knob-pointer: #17110a;
-    --knob-tick: #f3eadb;
-    --knob-value: #f3eadb;
-    --muted: #f3eadb;
-    --mark: #f3eadb;
+    --knob-tick: #e5e7e9;
+    --knob-value: #e5e7e9;
+    --muted: #e5e7e9;
+    --mark: #e5e7e9;
   }
   .ground {
     position: absolute;
@@ -158,7 +157,7 @@
     font-size: 16px;
     font-weight: 500;
     line-height: 20px;
-    color: #e2d6c2;
+    color: #ced1d6;
   }
   .length {
     position: absolute;
@@ -176,7 +175,7 @@
     border: 0;
     border-radius: 6px;
     color: #ffc46b;
-    background: #14100c;
+    background: #0f1011;
     font: inherit;
     font-size: 16px;
     text-align: center;
@@ -203,7 +202,7 @@
     font-style: normal;
   }
   .m0 {
-    --paint: #9cc46a;
+    --paint: #8f969f;
   }
   .m1 {
     --paint: #ffc21a;
@@ -212,10 +211,10 @@
     --paint: #e0503a;
   }
   .m3 {
-    --paint: #c7a3cf;
+    --paint: #b3b8bf;
   }
   .m4 {
-    --paint: #f3eadb;
+    --paint: #e5e7e9;
   }
   .body i {
     position: absolute;
@@ -242,7 +241,7 @@
     font-size: 14px;
     font-weight: 700;
     line-height: 16px;
-    color: #17110a;
+    color: #0f1012;
   }
   /* Head lamps, red while the car is stopped or going back. */
   .body .lights {
@@ -250,7 +249,7 @@
     top: 60px;
     width: 36px;
     height: 5px;
-    --lamp: #ffcf8a;
+    --lamp: #c0c4c9;
     background: linear-gradient(90deg, var(--lamp) 9px, transparent 9px 27px, var(--lamp) 27px);
   }
   .m2 .lights,
@@ -258,7 +257,7 @@
     --lamp: #ff2a10;
   }
   .here .body {
-    outline: 2px solid #fff;
+    outline: 2px solid #ffffff;
     outline-offset: 2px;
   }
 </style>

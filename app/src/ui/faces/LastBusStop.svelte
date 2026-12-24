@@ -91,7 +91,7 @@
       path();
       g.fill();
     };
-    fill('#2a2116', () => {
+    fill('#1d2023', () => {
       for (let x = 8; x < WIDE; x += PITCH) for (let y = 7; y < TALL; y += PITCH) dot(x, y, 2);
     });
     const y = (row: number) => 7 + row * PITCH;
@@ -196,14 +196,14 @@
     align-items: center;
     min-height: 0;
     overflow: hidden;
-    background: #15120f;
+    background: var(--panel);
   }
   .stage {
     position: relative;
     flex: none;
     width: 915px;
     height: 364px;
-    --knob-value: #c9bda6;
+    --knob-value: #b2b7bd;
   }
   .display {
     position: absolute;
@@ -211,10 +211,10 @@
     left: 22px;
     width: 870px;
     height: 150px;
-    background: #0d0a07;
-    border: 1px solid #5a5044;
+    background: #090a0b;
+    border: 1px solid #494e55;
     border-radius: 12px;
-    box-shadow: inset 0 3px 8px #000;
+    box-shadow: inset 0 3px 8px #000000;
   }
   canvas {
     display: block;
@@ -235,7 +235,7 @@
   .held {
     top: 110px;
     left: 164px;
-    color: #ff9a75;
+    color: #b4b9c0;
   }
   .display .unseen {
     width: 1px;
@@ -299,7 +299,7 @@
   }
   .styles button[aria-pressed='true'],
   .auto[aria-pressed='true'] {
-    color: #17110a;
+    color: #0f1012;
     background: var(--amber);
   }
 </style>

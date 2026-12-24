@@ -44,7 +44,7 @@
     title="Ducking"
     number={group ? 'G' : 'M'}
     name={group ? group.name : 'Whole mix'}
-    colour="#8fc4a0"
+    colour="#a3a8b0"
     side={shown.side ?? 'A'}
     frozen={false}
     on={shown.on}

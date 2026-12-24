@@ -20,7 +20,7 @@
 
   const LOWEST = 20;
   const HIGHEST = 22000;
-  const COLOURS = ['#d98b4e', '#c9cf7a', '#ffb547', '#e57b5c', '#c7a3cf', '#8fc0a0', '#f0b98d', '#e0b04c'];
+  const COLOURS = ['#d98b4e', '#9da3ac', '#ffb547', '#e57b5c', '#b3b8bf', '#a0a6ae', '#b9bec4', '#e0b04c'];
   const FREQUENCIES = Float64Array.from({ length: 400 }, (_, i) => LOWEST * (HIGHEST / LOWEST) ** (i / 399));
   /** The spectrum is drawn from this far down to full scale. */
   const FLOOR = -96;
@@ -114,7 +114,7 @@
     for (const hz of [30, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 15000]) {
       g.fillStyle = '#f3eadb16';
       g.fillRect(Math.round(x(hz)), top, 1, bottom - top);
-      g.fillStyle = '#b3a68f';
+      g.fillStyle = '#99a0a9';
       if (hz !== 30 && hz !== 15000) g.fillText(hz >= 1000 ? `${hz / 1000}k` : String(hz), x(hz), bottom + 13);
     }
     g.textAlign = 'right';
@@ -123,7 +123,7 @@
     for (let db = -2 * step; db <= 2 * step; db += step) {
       g.fillStyle = db ? '#f3eadb16' : '#f3eadb4a';
       g.fillRect(left, Math.round(y(db)), right - left, 1);
-      g.fillStyle = '#b3a68f';
+      g.fillStyle = '#99a0a9';
       g.fillText(db > 0 ? `+${db}` : String(db), left - 5, y(db));
     }
 
@@ -162,7 +162,7 @@
       g.setLineDash([]);
     }
     line(g, now);
-    g.strokeStyle = '#ffd48a';
+    g.strokeStyle = '#c0c4c9';
     g.lineWidth = 2.5;
     g.lineJoin = 'round';
     g.stroke();
@@ -461,10 +461,10 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    background: #17130f;
-    border: 2px solid #000;
+    background: var(--panel);
+    border: 2px solid #000000;
     border-radius: 9px;
-    box-shadow: 0 1px 0 #5a5044;
+    box-shadow: 0 1px 0 #494e55;
     touch-action: none;
   }
   canvas {
@@ -525,7 +525,7 @@
     margin: auto;
     font-size: 14px;
     font-weight: 700;
-    color: #17100a;
+    color: #0f1012;
     background: var(--colour);
     border-radius: 50%;
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--colour) 28%, transparent);
@@ -547,7 +547,7 @@
     width: 208px;
     height: 100%;
     padding: 2px 10px;
-    background: #17130f;
+    background: #111315;
     border-radius: 9px;
   }
   .about p {
@@ -598,7 +598,7 @@
     font-size: 14px;
   }
   .shapes .on {
-    color: #17100a;
+    color: #0f1012;
     background: #ffb000;
   }
 </style>

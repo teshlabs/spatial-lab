@@ -80,18 +80,18 @@
     <svg class="meter" viewBox="-118 -118 236 236" role="img" aria-label="Turned down by {reading} dB">
       <defs>
         <linearGradient id="danfo-bezel" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#8b8175" />
-          <stop offset=".5" stop-color="#2a2520" />
-          <stop offset="1" stop-color="#57504a" />
+          <stop offset="0" stop-color="#7d8590" />
+          <stop offset=".5" stop-color="#cccfd3" />
+          <stop offset="1" stop-color="#a6acb3" />
         </linearGradient>
         <radialGradient id="danfo-face" cx=".5" cy=".4" r=".7">
-          <stop offset="0" stop-color="#fff3cf" />
-          <stop offset=".8" stop-color="#f2cf83" />
-          <stop offset="1" stop-color="#c78f3a" />
+          <stop offset="0" stop-color="#303439" />
+          <stop offset=".8" stop-color="#51575f" />
+          <stop offset="1" stop-color="#7d8590" />
         </radialGradient>
       </defs>
       <circle r="116" fill="url(#danfo-bezel)" />
-      <circle r="106" fill="url(#danfo-face)" stroke="#000" stroke-opacity=".6" stroke-width="2" />
+      <circle r="106" fill="url(#danfo-face)" stroke="#ecedef" stroke-opacity=".6" stroke-width="2" />
       <g class="dial">
         {#each Array.from({ length: 21 }, (_, i) => i) as db}
           {const long = $derived(db % 5 === 0)}
@@ -105,13 +105,10 @@
         <text class="value" y="68">{reading}</text>
       </g>
       <path class="needle" d="M-2.5 12L-.8 -92H.8L2.5 12Z" transform="rotate({swing(needle)})" />
-      <circle r="11" fill="#1b1916" />
-      <circle r="4" fill="#8b8175" />
+      <circle r="11" fill="#d7d9dd" />
+      <circle r="4" fill="#7d8590" />
     </svg>
   </div>
-  {#each ['top left', 'top right', 'bottom left', 'bottom right'] as corner, i}
-    <span class={['screw', corner]} style:--slot="{[45, -20, 20, -40][i]}deg"></span>
-  {/each}
 </div>
 
 <style>
@@ -123,18 +120,17 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #17100a;
-    background: #f4b50c;
+    color: #dde0e2;
+    background: var(--panel);
   }
   .stage {
     position: relative;
     flex: none;
     width: 915px;
     height: 364px;
-    --knob-pointer: #ffcf2e;
-    --knob-tick: #17110a;
-    --knob-value: #17110a;
-    --mark: #17110a;
+    --knob-tick: #dde0e2;
+    --knob-value: #dde0e2;
+    --mark: #dde0e2;
   }
   /* The stripes run past the stage to the edges of a wider screen. */
   .stripe {
@@ -142,7 +138,7 @@
     left: -400px;
     right: -400px;
     height: 17px;
-    background: #17130e;
+    background: #dcdee1;
   }
   .badge {
     position: absolute;
@@ -152,11 +148,11 @@
     height: 62px;
     box-sizing: border-box;
     margin: 0;
-    font: 46px/58px Danfo, serif;
+    font: 700 28px/58px 'Barlow Condensed', sans-serif;
     text-align: center;
     color: #b3261a;
     background: #f7be14;
-    border: 2.5px solid #17130e;
+    border: 2.5px solid #dcdee1;
     border-radius: 5px;
   }
   .plate {
@@ -180,14 +176,14 @@
     padding: 0;
     font-size: 18px;
     font-weight: 700;
-    color: #f3eadb;
-    background: linear-gradient(#51483d, #2f2922);
-    border: 1px solid #17100a;
+    color: #303439;
+    background: linear-gradient(#aeb3ba, #c9ccd1);
+    border: 1px solid #dde0e2;
     border-radius: 6px;
-    box-shadow: inset 0 1px 0 #7a6e5f, 0 2px 3px #0006;
+    box-shadow: inset 0 1px 0 #8e959f, 0 2px 3px #0006;
   }
   .ratios button[aria-pressed='true'] {
-    color: #fff;
+    color: #1e2124;
     background: linear-gradient(#e2503e, #b3261a);
     box-shadow: inset 0 2px 5px #0007;
   }
@@ -204,10 +200,10 @@
     filter: drop-shadow(3px 7px 5px #0007);
   }
   .dial path {
-    stroke: #17110a;
+    stroke: #dde0e2;
   }
   .dial text {
-    fill: #17110a;
+    fill: #dde0e2;
     text-anchor: middle;
     dominant-baseline: middle;
   }
@@ -220,41 +216,11 @@
     font-weight: 600;
   }
   .dial .value {
-    fill: #8f1d14;
+    fill: #eb7970;
     font-size: 21px;
     font-weight: 700;
   }
   .needle {
     fill: #b3261a;
-  }
-  .top {
-    top: 9px;
-  }
-  .bottom {
-    bottom: 9px;
-  }
-  .left {
-    left: 9px;
-  }
-  .right {
-    right: 9px;
-  }
-  .screw {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    background: #8b8175;
-    border-radius: 50%;
-    box-shadow: 0 1px 1px #0007, inset 0 1px 0 #fff9;
-  }
-  .screw::after {
-    content: '';
-    position: absolute;
-    top: 6px;
-    left: 2px;
-    width: 10px;
-    height: 2px;
-    background: #1a1612;
-    transform: rotate(var(--slot));
   }
 </style>

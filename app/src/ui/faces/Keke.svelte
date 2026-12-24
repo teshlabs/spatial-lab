@@ -46,19 +46,19 @@
     <svg class="wheels" viewBox="0 0 640 244" aria-hidden="true">
       {#each turns as turn, v}
         {const x = 150 + 190 * v}
-        <circle cx={x + 4} cy="127" r="88" fill="#000" fill-opacity="0.35" />
-        <circle cx={x} cy="120" r="88" fill="#171514" />
-        <circle cx={x} cy="120" r="84" fill="none" stroke="#34302d" stroke-width="7" stroke-dasharray="7 6" />
-        <circle cx={x} cy="120" r="66" fill="#c9c2b4" />
-        <circle cx={x} cy="120" r="59" fill="#22201e" />
+        <circle cx={x + 4} cy="127" r="88" fill="#000000" fill-opacity="0.35" />
+        <circle cx={x} cy="120" r="88" fill="#141517" />
+        <circle cx={x} cy="120" r="84" fill="none" stroke="#2d3034" stroke-width="7" stroke-dasharray="7 6" />
+        <circle cx={x} cy="120" r="66" fill="#b9bec4" />
+        <circle cx={x} cy="120" r="59" fill="#1d2023" />
         <g transform="rotate({(turn * 360).toFixed(1)} {x} 120)">
           {#each [0, 60, 120] as spoke}
-            <path d="M{x} 60V180" transform="rotate({spoke} {x} 120)" stroke="#d8d1c3" stroke-width="7" />
+            <path d="M{x} 60V180" transform="rotate({spoke} {x} 120)" stroke="#cacdd1" stroke-width="7" />
           {/each}
           <circle cx={x} cy="76" r="8" fill="#ffb000" />
         </g>
-        <circle cx={x} cy="120" r="17" fill="#d8d1c3" />
-        <circle cx={x} cy="120" r="7" fill="#2a2724" />
+        <circle cx={x} cy="120" r="17" fill="#cacdd1" />
+        <circle cx={x} cy="120" r="7" fill="#24262a" />
         <text x={x} y="230">Voice {v + 1}</text>
       {/each}
     </svg>
@@ -91,9 +91,6 @@
       <FaceKnob {settings} {index} still={still || (knob.k === KEKE.speed && note > 0)} {...knob} size={80} gap={-8} />
     {/each}
 
-    {#each [[16, 16, -55], [899, 16, -8], [16, 352, 60], [899, 352, 12]] as [x, y, slot]}
-      <i class="screw" style:left="{x! - 7}px" style:top="{y! - 7}px" style:rotate="{slot}deg" aria-hidden="true"></i>
-    {/each}
   </div>
 </div>
 
@@ -106,8 +103,8 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #f6f3df;
-    background: #35742f;
+    color: #e9eaec;
+    background: var(--panel);
   }
   /* The yellow band runs the width of the screen. */
   .paint::before {
@@ -124,11 +121,10 @@
     width: 915px;
     height: 364px;
     --knob-image: url('../../assets/baked/knob-amber.webp');
-    --knob-pointer: #1a1a10;
-    --knob-tick: #f6f3df;
-    --knob-value: #f6f3df;
-    --muted: #f6f3df;
-    --mark: #f6f3df;
+    --knob-tick: #e9eaec;
+    --knob-value: #e9eaec;
+    --muted: #e9eaec;
+    --mark: #e9eaec;
   }
   .wheels {
     position: absolute;
@@ -138,7 +134,7 @@
     height: 244px;
   }
   .wheels text {
-    fill: #1c3a10;
+    fill: #222528;
     font-size: 18px;
     font-weight: 700;
     text-anchor: middle;
@@ -173,13 +169,13 @@
     padding: 0;
     border: 0;
     border-radius: 5px;
-    color: #f6f3df;
-    background: #143a18;
+    color: #e9eaec;
+    background: #24262a;
     font-size: 15px;
     font-weight: 700;
   }
   .modes button[aria-pressed='true'] {
-    color: #1a1208;
+    color: #101112;
     background: #ffc21a;
   }
   select {
@@ -191,16 +187,8 @@
     min-height: 30px;
     border: 0;
     border-radius: 5px;
-    color: #f6f3df;
-    background: #143a18;
+    color: #e9eaec;
+    background: #24262a;
     font-weight: 600;
-  }
-  .screw {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: linear-gradient(#1a1612, #1a1612) center / 11px 2px no-repeat, #8b8175;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 1px 0 rgb(0 0 0 / 0.45);
   }
 </style>

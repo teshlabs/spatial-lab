@@ -153,28 +153,28 @@
 <div class="cloth">
   <div class="stage">
     <svg class="roll" viewBox="0 0 915 364" aria-label="The phrase, as sung and as heard" role="img">
-      <rect x="20" y="16" width="875" height="212" rx="7" fill="#1a0d06" stroke="#d9a33a" stroke-width="3" />
+      <rect x="20" y="16" width="875" height="212" rx="7" fill="#0f1011" stroke="#d9a33a" stroke-width="3" />
       {#each rows as note, row (note)}
-        {#if row % 2}<rect x="22" y={middle(row) - tall / 2} width="871" height={tall} fill="#fff" fill-opacity="0.04" />{/if}
+        {#if row % 2}<rect x="22" y={middle(row) - tall / 2} width="871" height={tall} fill="#ffffff" fill-opacity="0.04" />{/if}
       {/each}
       {#each bars as bar (bar.from)}
         <rect x={across(bar.from)} y={middle(bar.row) - tall / 2 + 2} width={across(bar.to) - across(bar.from)} height={tall - 4} fill="#d9a33a" fill-opacity="0.38" />
       {/each}
-      <path d={path('sung')} fill="none" stroke="#f0b98d" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" />
-      <path class="line" d={path('heard')} fill="none" stroke="#fdf0c8" stroke-width="3" stroke-linejoin="round" />
+      <path d={path('sung')} fill="none" stroke="#b9bec4" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" />
+      <path class="line" d={path('heard')} fill="none" stroke="#e0e2e5" stroke-width="3" stroke-linejoin="round" />
       {#if app.transport.frame > 0}
         <path d="M{across(app.transport.frame)} {TOP - 3}v{TALL + 6}" stroke="#ffb000" stroke-width="1.5" />
         {#if now.heard > 0}
-          <circle cx={across(app.transport.frame)} cy={up(now.sung)} r="3" fill="#f0b98d" />
-          <circle class="now" cx={across(app.transport.frame)} cy={up(now.heard)} r="5" fill="#fdf0c8" />
+          <circle cx={across(app.transport.frame)} cy={up(now.sung)} r="3" fill="#b9bec4" />
+          <circle class="now" cx={across(app.transport.frame)} cy={up(now.heard)} r="5" fill="#e0e2e5" />
         {/if}
       {/if}
-      <text x="84" y="222" font-size="13" font-weight="600" fill="#f0b98d">Dots: as sung</text>
-      <text x="182" y="222" font-size="13" font-weight="600" fill="#fdf0c8">Line: what you hear</text>
+      <text x="84" y="222" font-size="13" font-weight="600" fill="#b9bec4">Dots: as sung</text>
+      <text x="182" y="222" font-size="13" font-weight="600" fill="#e0e2e5">Line: what you hear</text>
       {#if failed}
-        <text x="458" y="126" text-anchor="middle" font-size="16" fill="#fdf0c8">{failed}</text>
+        <text x="458" y="126" text-anchor="middle" font-size="16" fill="#e0e2e5">{failed}</text>
       {:else if !curve}
-        <text x="458" y="126" text-anchor="middle" font-size="16" fill="#fdf0c8">Listening to the phrase</text>
+        <text x="458" y="126" text-anchor="middle" font-size="16" fill="#e0e2e5">Listening to the phrase</text>
       {/if}
     </svg>
 
@@ -217,14 +217,14 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #f3e2bd;
+    color: #d5d7db;
     /* Woven stripes. */
     background:
       repeating-linear-gradient(rgb(0 0 0 / 0.28) 0 1px, transparent 1px 4px),
       repeating-linear-gradient(
         90deg,
-        #6b1a2a 0 20px, #b8842f 20px 27px, #6b1a2a 27px 34px, #2e5138 34px 42px, #6b1a2a 42px 62px,
-        #c9b48a 62px 66px, #6b1a2a 66px 84px, #b8842f 84px 98px, #6b1a2a 98px 110px
+        #3d4248 0 20px, #6a727d 20px 27px, #3d4248 27px 34px, #3a3f45 34px 42px, #3d4248 42px 62px,
+        #a3a8b0 62px 66px, #3d4248 66px 84px, #6a727d 84px 98px, #3d4248 98px 110px
       );
   }
   .stage {
@@ -233,11 +233,10 @@
     width: 915px;
     height: 364px;
     --knob-image: url('../../assets/baked/knob-brass.webp');
-    --knob-pointer: #2a140c;
-    --knob-tick: #f3e2bd;
-    --knob-value: #f3e2bd;
-    --muted: #f3e2bd;
-    --mark: #f3e2bd;
+    --knob-tick: #d5d7db;
+    --knob-value: #d5d7db;
+    --muted: #d5d7db;
+    --mark: #d5d7db;
   }
   .roll {
     position: absolute;
@@ -254,7 +253,7 @@
     border: 0;
     background: none;
     box-shadow: none;
-    color: #ffd08a;
+    color: #c0c4c9;
     font-size: 15px;
     font-weight: 700;
   }
@@ -268,7 +267,7 @@
     top: 242px;
     height: 112px;
     border-radius: 7px;
-    background: #220c12;
+    background: var(--panel);
   }
   .name {
     left: 18px;
@@ -283,7 +282,8 @@
     left: 16px;
     top: 4px;
     margin: 0;
-    font-family: 'Yeseva One', serif;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
     font-size: 44px;
     line-height: 56px;
   }
@@ -297,7 +297,7 @@
     border: 0;
     border-radius: 5px;
     color: #ffc46b;
-    background: #220c12;
+    background: #151719;
     font: inherit;
     font-size: 17px;
     font-weight: 700;

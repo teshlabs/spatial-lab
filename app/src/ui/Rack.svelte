@@ -7,7 +7,6 @@
   import InsertsDialog from './console/InsertsDialog.svelte';
   import PatchBay from './PatchBay.svelte';
   import SongRoom from './SongRoom.svelte';
-  import TileArt from './TileArt.svelte';
   import { TILES, type Tile } from './tiles.ts';
   import Contour from './faces/Contour.svelte';
   import Eko from './faces/Eko.svelte';
@@ -180,7 +179,6 @@
           aria-label="{tile.type === 'limiter' || here ? 'Open' : 'Add'} {tile.name}"
           onclick={() => tap(tile.type)}
         >
-          <TileArt type={tile.type} />
           <span class="title">{tile.name}</span>
           <span class="kind">{tile.kind}</span>
         </button>
@@ -352,11 +350,11 @@
     min-height: 0;
     padding: 0;
     overflow: hidden;
-    border-radius: 6px;
     text-align: left;
-    background: var(--face);
-    color: var(--ink);
-    box-shadow: inset 0 1px 0 #ffffff59, inset 0 -2px 4px #0007, 0 3px 6px #000;
+    background: var(--raised);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--face);
   }
   /* A lit lamp: the plugin is on what is in hand. */
   .here::after {
@@ -386,24 +384,7 @@
     bottom: 5px;
     font-size: 14px;
     font-weight: 600;
-    color: var(--kind, var(--ink));
-  }
-  .lagoon .title,
-  .palmwine .title,
-  .festac .title,
-  .gangan .title,
-  .oriki .title,
-  .harmattan .title,
-  .owambe .title,
-  .delay .title {
-    font-family: 'Yeseva One', 'Barlow Condensed', sans-serif;
-    font-weight: 400;
-  }
-  .danfo .title,
-  .keke .title,
-  .goslow .title {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 400;
+    color: var(--muted);
   }
   .refusal {
     position: absolute;
@@ -418,22 +399,22 @@
     box-shadow: 0 0 0 1px #484e56, 0 4px 12px #000;
     font-size: 15px;
   }
-  .danfo { --face: #f4b50c; --ink: #b3261a; --kind: #111214; }
-  .lagoon { --face: #33604f; --ink: #e1e3e7; }
-  .mainland { --face: #b9581b; --ink: #eff0f2; }
-  .contour { --face: #141618; --ink: #ffd48a; }
-  .palmwine { --face: #e4d6b6; --ink: #5b2413; }
-  .suya { --face: #16181b; --ink: #ff8a2b; }
-  .festac { --face: #b3ab9d; --ink: #1a1c1f; }
-  .gangan { --face: #9c4a24; --ink: #e8eaed; }
-  .oriki { --face: #6b1a2a; --ink: #d3d7dd; }
-  .keke { --face: #2c6a29; --ink: #ffd23a; }
-  .harmattan { --face: #8a929d; --ink: #1a1c1f; }
-  .delay { --face: #6b2433; --ink: #dee1e5; }
-  .goslow { --face: #2c3035; --ink: #e4e7ea; }
-  .owambe { --face: #0f5a45; --ink: #ffdc8a; }
-  .giveway { --face: #dadde2; --ink: #b01f16; }
-  .limiter { --face: #090a0b; --ink: #ffb000; }
+  .danfo { --face: #f4b50c; }
+  .lagoon { --face: #33604f; }
+  .mainland { --face: #b9581b; }
+  .contour { --face: #ffd48a; }
+  .palmwine { --face: #e4d6b6; }
+  .suya { --face: #16181b; }
+  .festac { --face: #b3ab9d; }
+  .gangan { --face: #9c4a24; }
+  .oriki { --face: #6b1a2a; }
+  .keke { --face: #2c6a29; }
+  .harmattan { --face: #8a929d; }
+  .delay { --face: #6b2433; }
+  .goslow { --face: #2c3035; }
+  .owambe { --face: #0f5a45; }
+  .giveway { --face: #dadde2; }
+  .limiter { --face: #090a0b; }
   .knobs {
     display: flex;
     flex-wrap: wrap;

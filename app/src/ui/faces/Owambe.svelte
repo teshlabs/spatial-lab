@@ -12,10 +12,10 @@
   const [SUB, LOW, MID, HIGH, AIR, LIFT, CENTRE, BLUR] = [0, 1, 2, 3, 4, 5, 6, 7];
   const BANDS = [
     { k: SUB, colour: '#d69a00', knob: 'amber', x: 74, y: 156 },
-    { k: LOW, colour: '#cc5a34', knob: 'vermilion', x: 180, y: 156 },
-    { k: MID, colour: '#b8305a', knob: 'crimson', x: 74, y: 278 },
-    { k: HIGH, colour: '#7a3480', knob: 'purple', x: 180, y: 278 },
-    { k: AIR, colour: '#3a7a50', knob: 'green', x: 725, y: 82 },
+    { k: LOW, colour: '#767e8a', knob: 'vermilion', x: 180, y: 156 },
+    { k: MID, colour: '#6b727d', knob: 'crimson', x: 74, y: 278 },
+    { k: HIGH, colour: '#535961', knob: 'purple', x: 180, y: 278 },
+    { k: AIR, colour: '#535961', knob: 'green', x: 725, y: 82 },
   ];
   const OTHERS = [{ k: LIFT, x: 836, y: 82 }, { k: CENTRE, x: 725, y: 202 }, { k: BLUR, x: 836, y: 202 }];
 
@@ -78,10 +78,10 @@
       <svg viewBox="0 0 415 344" role="img" aria-label="How wide each band is spread">
         {#each BANDS as band, i}
           <path d={arc(i, settings.p[band.k] ?? 0)} fill={band.colour} />
-          <path d={marks(i, settings.p[band.k] ?? 0)} stroke="#fff" stroke-opacity="0.28" />
+          <path d={marks(i, settings.p[band.k] ?? 0)} stroke="#ffffff" stroke-opacity="0.28" />
         {/each}
-        <path d="M{X - 12} {Y - 8}L{X} {Y - 26}L{X + 12} {Y - 8}Z" fill="#fff2d4" />
-        <circle cx={X} cy={Y} r="17" fill="#fff2d4" />
+        <path d="M{X - 12} {Y - 8}L{X} {Y - 26}L{X + 12} {Y - 8}Z" fill="#e8e9eb" />
+        <circle cx={X} cy={Y} r="17" fill="#e8e9eb" />
       </svg>
       <p>Each colour is a band. Wide fan, wide sound.</p>
     </div>
@@ -110,33 +110,32 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #f4efe0;
-    background: #0c4533;
+    color: #e8eaec;
+    background: var(--panel);
   }
   .stage {
     position: relative;
     flex: none;
     width: 915px;
     height: 364px;
-    --knob-pointer: #fff;
-    --knob-tick: #f4efe0;
-    --knob-value: #f4efe0;
-    --muted: #f4efe0;
-    --mark: #f4efe0;
+    --knob-tick: #e8eaec;
+    --knob-value: #e8eaec;
+    --muted: #e8eaec;
+    --mark: #e8eaec;
   }
   .pale {
     --knob-image: url('../../assets/baked/knob-cream.webp');
-    --knob-pointer: #20180a;
   }
   .badge {
     position: absolute;
     left: 28px;
     top: 12px;
     margin: 0;
-    font-family: 'Yeseva One', serif;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
     font-size: 36px;
     line-height: 44px;
-    color: #ffd98a;
+    color: #c0c4c9;
   }
   .plate {
     position: absolute;
@@ -144,7 +143,7 @@
     top: 66px;
   }
   .plate :global(.plate) {
-    background: #06241a;
+    background: #131517;
   }
   .fan {
     position: absolute;
@@ -179,10 +178,10 @@
     justify-content: center;
     align-items: center;
     border-radius: 8px;
-    background: #04180f;
+    background: #0d0e0f;
   }
   .lamp strong {
-    color: #ffd98a;
+    color: #c0c4c9;
     font-size: 15px;
   }
   .lamp.over strong {

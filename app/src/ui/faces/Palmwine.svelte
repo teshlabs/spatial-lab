@@ -44,9 +44,6 @@
 
 <div class="paint">
   <div class="stage">
-    {#each [[18, 22], [897, 22], [18, 334], [897, 334]] as [x, y], i}
-      <span class="screw" style:left="{x! - 8}px" style:top="{y! - 8}px" style:rotate="{[-70, 60, 90, 40][i]}deg"></span>
-    {/each}
     <p class="badge" aria-hidden="true">Tube EQ</p>
     <div class="plate"><Plate model="TL-05" /></div>
 
@@ -74,14 +71,14 @@
     {/if}
 
     <svg class="valves" viewBox="0 0 370 195" aria-hidden="true">
-      <rect x="3" y="3" width="364" height="189" rx="94" fill="#150a05" stroke="#8b6b36" stroke-width="5" />
-      {#each { length: 20 } as _, i}<path d="M{40 + 16 * i} 14 V181" stroke="#7a552c" stroke-width="1" opacity="0.35" />{/each}
+      <rect x="3" y="3" width="364" height="189" rx="94" fill="#e09b7b" stroke="#989fa8" stroke-width="5" />
+      {#each { length: 20 } as _, i}<path d="M{40 + 16 * i} 14 V181" stroke="#a4aab1" stroke-width="1" opacity="0.35" />{/each}
       {#each [113, 255] as x}
         <ellipse cx={x} cy="100" rx="70" ry="80" fill="url(#heat)" opacity={glow} />
-        <path d="M{x - 34} 178 V52 A34 38 0 0 1 {x + 34} 52 V178 Z" fill="#ffffff" fill-opacity="0.07" stroke="#d8cdbb" stroke-opacity="0.45" />
-        <ellipse cx={x} cy="30" rx="15" ry="7" fill="#e8e0d2" opacity="0.5" />
-        <path d="M{x - 24} 62 h48 M{x - 24} 156 h48" stroke="#d8cdbb" stroke-width="3" />
-        <rect x={x - 17} y="66" width="34" height="86" rx="4" fill="#57493a" stroke="#a89880" />
+        <path d="M{x - 34} 178 V52 A34 38 0 0 1 {x + 34} 52 V178 Z" fill="#1e2124" fill-opacity="0.07" stroke="#464b52" stroke-opacity="0.45" />
+        <ellipse cx={x} cy="30" rx="15" ry="7" fill="#383c41" opacity="0.5" />
+        <path d="M{x - 24} 62 h48 M{x - 24} 156 h48" stroke="#464b52" stroke-width="3" />
+        <rect x={x - 17} y="66" width="34" height="86" rx="4" fill="#adb2b9" stroke="#6d7580" />
         <path d="M{x - 6} 74 v70 M{x + 6} 74 v70" stroke="#ffc46a" stroke-width="3" opacity={0.4 + glow / 2} />
       {/each}
       <defs>
@@ -93,7 +90,7 @@
     </svg>
 
     <svg class="curve" viewBox="0 0 228 106" role="img" aria-label="Frequency response">
-      <path d="M8 53 H220" stroke="#6b5434" />
+      <path d="M8 53 H220" stroke="#a7acb4" />
       <path d={path} fill="none" stroke="#ffd070" stroke-width="3" />
       <text x="12" y="97">30</text>
       <text x="216" y="97" text-anchor="end">16k</text>
@@ -111,9 +108,9 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #3a1a0b;
-    background: #e3d5b5;
-    border-block: 8px solid #5a2414;
+    color: #e59976;
+    background: var(--panel);
+    border-block: 8px solid #e19179;
   }
   .stage {
     position: relative;
@@ -121,29 +118,21 @@
     width: 915px;
     height: 364px;
     --knob-image: url('../../assets/baked/knob-brown.webp');
-    --knob-pointer: #ffe2a8;
-    --knob-tick: #3a1a0b;
-    --knob-value: #3a1a0b;
-    --muted: #3a1a0b;
+    --knob-tick: #e59976;
+    --knob-value: #e59976;
+    --muted: #e59976;
     --mark: #9a4a1c;
-  }
-  .screw {
-    position: absolute;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: linear-gradient(transparent 43%, #3a2a10 43% 57%, transparent 57%), #b59a62;
-    box-shadow: 0 1px 2px #0006;
   }
   .badge {
     position: absolute;
     left: 40px;
     top: 14px;
     margin: 0;
-    font-family: 'Yeseva One', serif;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
     font-size: 36px;
     line-height: 44px;
-    color: #5a2414;
+    color: #e19179;
   }
   .plate {
     position: absolute;
@@ -151,7 +140,7 @@
     top: 24px;
   }
   .plate :global(.plate) {
-    background: #3a1a0b;
+    background: #e59976;
   }
   .at {
     position: absolute;
@@ -162,7 +151,7 @@
     padding: 0;
     font-size: 13px;
     font-weight: 700;
-    color: #3a1a0b;
+    color: #e59976;
     background: none;
     border: 1px solid #3a1a0b55;
     border-radius: 6px;
@@ -176,20 +165,20 @@
     flex-direction: column;
     gap: 4px;
     padding: 6px;
-    background: #2a140a;
+    background: #e09b7b;
     border-radius: 8px;
   }
   .choose button {
     width: 72px;
     height: 36px;
     font-weight: 700;
-    color: #f3e6c8;
-    background: #46220f;
+    color: #373b41;
+    background: #e29d79;
     border: 0;
     border-radius: 6px;
   }
   .choose button[aria-pressed='true'] {
-    color: #2a140a;
+    color: #e09b7b;
     background: #ffd070;
   }
   .valves {
@@ -205,11 +194,11 @@
     top: 226px;
     width: 228px;
     height: 106px;
-    background: #1f0f06;
+    background: #e59e76;
     border-radius: 10px;
   }
   .curve text {
-    fill: #e8d6ae;
+    fill: #454a51;
     font-size: 12px;
     font-weight: 600;
   }

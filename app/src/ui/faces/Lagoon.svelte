@@ -64,14 +64,14 @@
     <svg class="lamp" viewBox="-104 -104 208 208" role="img" aria-label="Turned down by {reading.replace('-', '')} dB">
       <defs>
         <radialGradient id="lagoon-glow" cx=".5" cy=".5" r=".5">
-          <stop offset="0" stop-color="#fffbe6" />
-          <stop offset=".22" stop-color="#ffd37a" />
+          <stop offset="0" stop-color="#f1f2f4" />
+          <stop offset=".22" stop-color="#b7bcc2" />
           <stop offset=".6" stop-color="#e5741f" />
-          <stop offset="1" stop-color="#3a1304" />
+          <stop offset="1" stop-color="#1d1f21" />
         </radialGradient>
       </defs>
-      <circle r="100" fill="#c3a664" stroke="#f0dfae" stroke-width="1.5" />
-      <circle r="88" fill="#1c0d03" />
+      <circle r="100" fill="#8b929c" stroke="#cbced3" stroke-width="1.5" />
+      <circle r="88" fill="#0e0f11" />
       <!-- Dim at rest, and brighter the more it takes off. -->
       <circle r="84" fill="url(#lagoon-glow)" opacity={0.45 + 0.55 * Math.min(1, glow / 10)} />
       {#each [14, 27, 40, 53, 66] as r}<circle {r} class="ripple" />{/each}
@@ -99,9 +99,6 @@
       </div>
     {/each}
   </div>
-  {#each ['top left', 'top right', 'bottom left', 'bottom right'] as corner, i}
-    <span class={['screw', corner]} style:--slot="{[-50, 80, -10, 40][i]}deg"></span>
-  {/each}
 </div>
 
 <style>
@@ -113,8 +110,8 @@
     justify-content: center;
     min-height: 0;
     overflow: hidden;
-    color: #f6ecd2;
-    background: #44705e;
+    color: #e2e4e6;
+    background: var(--panel);
   }
   .stage {
     position: relative;
@@ -123,10 +120,9 @@
     height: 364px;
     background: radial-gradient(circle at 457px 150px, #ffb24a47, transparent 230px);
     --knob-image: url('../../assets/baked/knob-cream.webp');
-    --knob-pointer: #2a1206;
-    --knob-tick: #f6ecd2;
-    --knob-value: #f6ecd2;
-    --mark: #f6ecd2;
+    --knob-tick: #e2e4e6;
+    --knob-value: #e2e4e6;
+    --mark: #e2e4e6;
   }
   .plate {
     position: absolute;
@@ -143,19 +139,19 @@
   }
   .ripple {
     fill: none;
-    stroke: #3a1304;
+    stroke: #1d1f21;
     stroke-opacity: 0.25;
     stroke-width: 1.5;
   }
   .shine {
     fill: none;
-    stroke: #fff;
+    stroke: #ffffff;
     stroke-opacity: 0.4;
     stroke-width: 7;
     stroke-linecap: round;
   }
   .lamp text {
-    fill: #2a1206;
+    fill: #16181a;
     font-weight: 700;
     text-anchor: middle;
   }
@@ -171,7 +167,7 @@
     left: 357px;
     width: 200px;
     margin: 0;
-    font: 36px/44px 'Yeseva One', serif;
+    font: 700 22px/44px 'Barlow Condensed', sans-serif;
     text-align: center;
   }
   .memory {
@@ -183,7 +179,7 @@
   .bar {
     height: 12px;
     overflow: hidden;
-    background: #14201b;
+    background: #181a1c;
     border-radius: 6px;
   }
   .bar span {
@@ -205,7 +201,7 @@
     display: flex;
     gap: 2px;
     padding: 2px;
-    background: #10201a;
+    background: #16181a;
     border-radius: 7px;
   }
   .switch button {
@@ -215,44 +211,14 @@
     padding: 0;
     font-size: 17px;
     font-weight: 700;
-    color: #f6ecd2;
+    color: #e2e4e6;
     background: none;
     border: 0;
     border-radius: 5px;
     box-shadow: none;
   }
   .switch button[aria-pressed='true'] {
-    color: #1d2a20;
-    background: #e7d4a3;
-  }
-  .top {
-    top: 9px;
-  }
-  .bottom {
-    bottom: 9px;
-  }
-  .left {
-    left: 9px;
-  }
-  .right {
-    right: 9px;
-  }
-  .screw {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    background: #b79c63;
-    border-radius: 50%;
-    box-shadow: 0 1px 1px #0007, inset 0 1px 0 #fff9;
-  }
-  .screw::after {
-    content: '';
-    position: absolute;
-    top: 6px;
-    left: 2px;
-    width: 10px;
-    height: 2px;
-    background: #2a1e0c;
-    transform: rotate(var(--slot));
+    color: #212326;
+    background: #c0c4ca;
   }
 </style>
