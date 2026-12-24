@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No internet permission: everything the app needs is inside it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app works without a connection. It uses one only to fetch its own next version. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <application
         android:label="Spatial Lab"
         android:icon="@mipmap/icon"

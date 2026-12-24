@@ -81,13 +81,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 8.14.3
-      # The APK is signed with a debug key made here. It is kept between runs, so that a new
-      # build installs over the last one.
+      # An update installs only over an app signed with the same key. The repository's secret
+      # holds it; without one, a key made here and kept between runs has to do.
       - uses: actions/cache@v6
         with:
           path: signing
           key: android-signing
-      - run: |
+      - env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEY" ]; then mkdir -p signing && printf %s "$KEY" | base64 -d > signing/debug.keystore; fi
           test -f signing/debug.keystore || (mkdir -p signing && keytool -genkeypair -keystore signing/debug.keystore \
             -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -keysize 3072 -validity 10000)
       - name: Let the emulator use KVM
@@ -115,10 +118,14 @@ jobs:
         run: |
           gradle -p android assembleDebug -PbuildNumber=${{ github.run_number }} -Pkeystore="$PWD/signing/debug.keystore"
           cp android/app/build/outputs/apk/debug/app-debug.apk spatial-lab.apk
+          # What installed apps read to learn there is a newer one.
+          printf '{"versionCode":%s,"sha256":"%s"}\n' '${{ github.run_number }}' "$(sha256sum spatial-lab.apk | cut -d' ' -f1)" > app.json
       - uses: actions/upload-artifact@v7
         with:
           name: apk
-          path: spatial-lab.apk
+          path: |
+            spatial-lab.apk
+            app.json
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'

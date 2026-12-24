@@ -2,10 +2,19 @@
 // left alone it takes over only after every page on the old one has closed, which a phone's
 // browser may not do for days.
 
+import { bridge } from './native/device.ts';
+
 export const update = $state({ ready: false, others: false });
 
 let waiting: ServiceWorker | null = null;
 let asked = false;
+
+/** The Android app fetches its own next version and says when it has it. */
+export function watchApp(): void {
+  const look = () => (update.ready ||= !!bridge()!.update?.());
+  window.addEventListener('spatial-update', look);
+  look();
+}
 
 export function keepUpToDate(): void {
   const workers = navigator.serviceWorker;
@@ -35,6 +44,7 @@ export function keepUpToDate(): void {
 }
 
 export function useUpdate(): void {
+  if (bridge()) return bridge()!.installUpdate();
   asked = true;
   update.others = false;
   waiting?.postMessage('take over');

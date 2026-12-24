@@ -38,7 +38,10 @@ final class Bridge {
     /** Records sent, kept only while a test asks for them. */
     static volatile java.io.ByteArrayOutputStream log;
 
-    Bridge(Context context, Stream stream) {
+    private final Updater updater;
+
+    Bridge(Context context, Stream stream, Updater updater) {
+        this.updater = updater;
         this.context = context;
         this.stream = stream;
         audio = new File(context.getFilesDir(), "audio");
@@ -53,6 +56,17 @@ final class Bridge {
         java.io.ByteArrayOutputStream kept = log;
         if (kept != null) kept.write(bytes, 0, bytes.length);
         Native.send(bytes);
+    }
+
+    /** The newer version waiting to be installed, or empty. */
+    @JavascriptInterface
+    public String update() {
+        return updater.ready();
+    }
+
+    @JavascriptInterface
+    public void installUpdate() {
+        updater.install();
     }
 
     @JavascriptInterface

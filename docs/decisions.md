@@ -399,8 +399,8 @@ holds no audio and nothing needs a licence.
 ## Working offline
 The service worker keeps every file of the app, listed at build time with a version made from their
 contents. A new version takes over only when every open page has closed, so a session in progress is
-never left asking for files that are gone. There is no update prompt: closing the app and opening it
-again is enough.
+never left asking for files that are gone. The home screen offers the new version once it has been
+fetched.
 
 ## One landscape layout, scaled
 Every screen is drawn for 915 by 412, a phone held sideways, and scaled as a whole to the window, so
@@ -408,11 +408,10 @@ controls keep their places and proportions on any phone. Spare width or height g
 can use it. A phone held upright is asked to turn. At 780 by 340 the scale is 0.83, so a 40 px
 control is 33 px there.
 
-## Textures baked, needles drawn
-The wood, the brushed metal, the knob cap and the icons are drawn once by `app/scripts/bake.mjs` and
-loaded as images, because SVG noise and lighting are too slow to run on a phone. The fonts are served
-from the app, in three subsets, of which the vietnamese one holds the dotted letters Yoruba uses,
-with their licence beside them.
+## Flat look
+Panels are flat and dark, with one accent. Colour marks a sound or a state and nothing else.
+The fonts are served from the app, in three subsets, of which the vietnamese one holds the dotted
+letters Yoruba uses, with their licence beside them.
 
 ## Loading stems
 A name is the file's name without its extension, underscores or track number. The type is left for
@@ -737,3 +736,12 @@ WAV is read a slice at a time. FLAC, MP3 and AAC are decoded by the browser, at 
 do not decode Apple Lossless, so `app/src/import/alac.ts` does, after Apple's reference decoder
 (Apache 2.0), and is tested sample for sample against files ffmpeg encodes. The file picked is
 only read.
+
+## The Android app updates itself
+Each push to main publishes the APK with `app.json`, its build number and checksum. The app looks
+when it comes to the front, downloads a newer one, checks the checksum and that it is signed with
+its own key, and offers it on the home screen. Android asks once; after that the app is its own
+installer and replaces itself when put away and silent. The whole APK is replaced, so the native
+engine updates with the screens. This takes the internet permission, which the first design left
+out; the app still works without a connection, and the page inside it is never given the network.
+The signing key belongs in the repository secret `ANDROID_KEYSTORE_BASE64`.

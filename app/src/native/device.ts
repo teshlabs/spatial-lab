@@ -12,6 +12,9 @@ import { Encoder } from './node.ts';
 export interface Bridge {
   /** Records for the engine, in base64. */
   send(records: string): void;
+  /** The newer version of the app waiting to be installed, or empty. */
+  update(): string;
+  installUpdate(): void;
   /** The latest meters as JSON; see `Report` in engine/native/host.h. */
   poll(): string;
   /** The last SIZE samples of the two ears' sum, as floats in base64. */

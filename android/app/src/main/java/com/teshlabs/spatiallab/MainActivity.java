@@ -30,7 +30,7 @@ import java.util.Map;
 
 /** The web screens in a WebView, served from inside the app, over the native engine. */
 public class MainActivity extends Activity implements Bridge.Stream {
-    /** The app's own address, which nothing else answers to; there is no internet permission. */
+    /** The app's own address, which nothing else answers to: the page is never given the network. */
     static final String HOME = "https://app.spatiallab.invalid/";
     private static final int CHOOSE = 1;
 
@@ -38,6 +38,8 @@ public class MainActivity extends Activity implements Bridge.Stream {
     private ValueCallback<Uri[]> chosen;
     private MediaSession session;
     private AudioFocusRequest focus;
+    private Updater updater;
+    private volatile boolean playing;
 
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
         @Override
@@ -56,7 +58,8 @@ public class MainActivity extends Activity implements Bridge.Stream {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
-        web.addJavascriptInterface(new Bridge(this, this), "SpatialNative");
+        updater = new Updater(this, () -> tell("spatial-update"));
+        web.addJavascriptInterface(new Bridge(this, this, updater), "SpatialNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -169,12 +172,14 @@ public class MainActivity extends Activity implements Bridge.Stream {
 
     @Override
     public void started() {
+        playing = true;
         getSystemService(AudioManager.class).requestAudioFocus(focus);
         runOnUiThread(() -> state(true));
     }
 
     @Override
     public void stopped() {
+        playing = false;
         getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);
         runOnUiThread(() -> state(false));
     }
@@ -206,7 +211,21 @@ public class MainActivity extends Activity implements Bridge.Stream {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        updater.check();
+    }
+
+    /** Put away and silent is when an update can go in without being in the way. */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!playing && chosen == null && updater.unasked()) updater.install();
+    }
+
+    @Override
     protected void onDestroy() {
+        updater.close();
         unregisterReceiver(unplugged);
         Native.stop();
         session.release();
