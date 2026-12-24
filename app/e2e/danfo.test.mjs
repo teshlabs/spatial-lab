@@ -13,8 +13,7 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('snare.wav', wav({ frames: 48000 * 30, sample: snare }))]);
   await screen(page, 'Rack');
   await pick(page, /Snare/);
-  await page.getByLabel('Add effect').selectOption('danfo');
-  await page.getByRole('button', { name: 'Open Danfo' }).click();
+  await page.getByRole('button', { name: 'Add Danfo', exact: true }).click();
   const face = page.getByRole('region', { name: 'Danfo on Snare' });
   const danfo = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'danfo');
   const press = async (locator) => (size.mouse ? locator.click() : locator.tap());

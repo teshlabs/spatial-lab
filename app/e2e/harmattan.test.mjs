@@ -11,8 +11,7 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('drum.wav', wav({ frames: 48000 * 30, sample: clicks }))]);
   await screen(page, 'Rack');
   await pick(page, /Drum/);
-  await page.getByLabel('Add effect').selectOption('harmattan');
-  await page.getByRole('button', { name: 'Open Harmattan' }).click();
+  await page.getByRole('button', { name: 'Add Harmattan', exact: true }).click();
   const face = page.getByRole('region', { name: 'Harmattan on Drum' });
   const press = async (locator) => (size.mouse ? locator.click() : locator.tap());
   const song = () => saved(page);

@@ -583,3 +583,20 @@ At 100% breaths and consonants go through untouched; at nothing they are 24 dB d
 ## Eight sounds can have Oriki
 
 Each unit takes its turn at finding the pitch, so that they do not all do it in the same block.
+
+## The rack is the sixteen, and what each target takes
+
+A sound takes any of them but Third Mainland. A group is a fader over sounds that are never summed,
+so it takes the two that work that way, Third Mainland and Give Way. A space return takes
+Harmattan. Last Bus Stop belongs to the whole mix, and its tile opens it on Master. A tile that
+cannot do anything for the target says why.
+
+## The older effects stay
+
+EQ, low and high cut, compressor and saturation have no tile. They are listed apart in a sound's
+effects sheet, since old songs use them and they cost little. The room reverb send is there too.
+
+## The rack keeps the transport
+
+The design shows the rack without the transport bar. It is kept, so that a plugin can be switched
+and heard from here; the tiles are a little shorter for it.

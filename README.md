@@ -55,13 +55,16 @@ the song plays. Touch writes the lane while you hold it; Latch goes on writing u
 After a change, one tap records why: Clearer, Wider, Softer, Space for vox or Fun, with an optional
 note. On the Console the question mark on a strip asks.
 
-Rack gives each sound Contour (a sixteen-band equaliser with cuts, shelves, tilt and bands that
-move with the level), Danfo (a FET-style compressor), Lagoon (an optical leveller), an EQ, low and high cut, compressor (Clean, FET or Opto), saturation,
-Èkó (a delay whose echoes move round the head), a send to the room reverb and Harmattan (a reverb that can ring longer one way than another).
-Inserts can be dragged into any order, up to six. Each opens a face with
-knobs: drag up or right to raise (or turn a mouse wheel), a second finger for finer steps, two
-taps to reset, a tap on the number to type one. A|B holds two settings to compare. Each effect has a short note beside its code
-in `engine/effects`.
+Rack shows the sixteen plugins. Choose a sound, a group or a space return and tap one to add it
+and open its face; a lit corner marks those already there. Contour is a sixteen-band equaliser with
+cuts, shelves, tilt and bands that move with the level, Danfo a FET-style compressor, Lagoon an
+optical leveller, Èkó a delay whose echoes move round the head, and Harmattan a reverb that can ring
+longer one way than another. The list of a sound's effects, at the top, switches them, drags its
+inserts into any order (up to six), replaces and copies them, freezes the sound, and holds the send
+to the room reverb and the older EQ, cut, compressor and saturation. On a face, drag a knob up or
+right to raise it (or turn a mouse wheel), use a second finger for finer steps, tap twice to reset,
+tap the number to type one. A|B holds two settings to compare. Each effect has a short note beside
+its code in `engine/effects`.
 
 Contour's face is its curve over a live spectrum, before and after. Drag a band, pinch for its
 width, tap twice for a new one, hold a button to hear the band alone, and start from a preset.

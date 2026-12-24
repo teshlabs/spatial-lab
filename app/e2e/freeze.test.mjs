@@ -1,7 +1,7 @@
 // Freezing a sound: it says so, its inserts are fixed, it still plays, and unfreezing gives
 // them back. After a reload the tail of the room runs on a thread of its own.
 import assert from 'node:assert/strict';
-import { pick, screen, transport } from './app.mjs';
+import { addOlder, chain, done, pick, screen, transport } from './app.mjs';
 
 export default async function ({ page, shot }) {
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -9,16 +9,21 @@ export default async function ({ page, shot }) {
   await page.getByRole('button', { name: 'Play the demo' }).click();
   await screen(page, 'Rack');
   await pick(page, /Bass/);
-  await page.getByLabel('Add effect').selectOption('saturator');
+  await addOlder(page, 'saturator');
   const back = page.getByRole('button', { name: 'Back to the rack' });
-  const open = page.getByRole('button', { name: 'Open Saturation' });
+  const open = async () => {
+    await chain(page);
+    await page.getByRole('button', { name: 'Open Saturation' }).click();
+  };
   const drive = page.getByRole('slider', { name: 'Drive' });
-  await open.click();
+  await open();
   assert.ok(await drive.isEnabled());
   await back.click();
+  await chain(page);
   await page.getByRole('button', { name: 'Freeze Bass' }).click();
   await page.getByText('Bass is frozen').waitFor();
-  await open.click();
+  await done(page);
+  await open();
   assert.ok(await drive.isDisabled());
   await shot('frozen');
   await back.click();
@@ -35,8 +40,10 @@ export default async function ({ page, shot }) {
   assert.ok(Number(await page.getByTestId('lufs').innerText()) > -35, 'it is heard');
 
   await screen(page, 'Rack');
+  await chain(page);
   await page.getByRole('button', { name: 'Unfreeze' }).click();
   await page.getByRole('button', { name: 'Freeze Bass' }).waitFor();
-  await open.click();
+  await done(page);
+  await open();
   assert.ok(await drive.isEnabled());
 }

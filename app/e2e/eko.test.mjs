@@ -10,8 +10,7 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('adlib.wav', wav({ frames: 48000 * 30, sample: hit }))]);
   await screen(page, 'Rack');
   await pick(page, /Adlib/);
-  await page.getByLabel('Add effect').selectOption('delay');
-  await page.getByRole('button', { name: 'Open Èkó' }).click();
+  await page.getByRole('button', { name: 'Add Èkó', exact: true }).click();
   const face = page.getByRole('region', { name: 'Èkó on Adlib' });
   const eko = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'delay').p;
   const press = async (locator) => (size.mouse ? locator.click() : locator.tap());

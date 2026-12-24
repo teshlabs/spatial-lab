@@ -20,8 +20,7 @@ import type { AutoMode } from './write.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
-import {
-  applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
+import { spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
   newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound, type SpaceSlot,
 } from './project.ts';
 import {
@@ -411,6 +410,15 @@ export function openFace(index: number, type: FxType) {
   app.giveWay = null;
   app.glue = null;
   app.screen = 'rack';
+}
+
+/** Makes a space return that is not there yet. */
+export function addSpace(slot: SpaceSlot) {
+  edit((p) => {
+    if (spaceOf(p, slot)) return;
+    p.returns.push(spaceReturn(slot));
+    p.returns.sort((a, b) => a.id.localeCompare(b.id));
+  });
 }
 
 /** Shows the face of a space return. */

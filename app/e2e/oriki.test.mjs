@@ -24,8 +24,7 @@ export default async function ({ page, shot }) {
   await newSong(page, [file('vocal.wav', wav({ frames: 48000 * 8, sample: phrase() }))]);
   await screen(page, 'Rack');
   await pick(page, /Vocal/);
-  await page.getByLabel('Add effect').selectOption('oriki');
-  await page.getByRole('button', { name: 'Open Oriki', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Oriki', exact: true }).click();
   const oriki = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'oriki').p;
   const line = page.locator('.roll path.line');
   const drawn = () => page.waitForFunction(() => (document.querySelector('.roll path.line')?.getAttribute('d') ?? '').length > 500);

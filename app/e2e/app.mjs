@@ -30,6 +30,27 @@ export async function screen(page, name) {
 export const setLevel = (page, name, db) =>
   page.getByLabel(`Level of ${name}`, { exact: true }).fill(String(Math.round(toTravel(db) * 1000)));
 
-export const pick = (page, sound) => page.getByRole('list', { name: 'Objects' }).getByRole('button', { name: sound }).click();
+/** Takes a sound in hand: from the rack's menu, or the list beside the other screens. */
+export async function pick(page, sound) {
+  const menu = page.getByRole('combobox', { name: 'Add to' });
+  if (!(await menu.count())) return page.getByRole('list', { name: 'Objects' }).getByRole('button', { name: sound }).click();
+  const options = await menu.locator('option').evaluateAll((all) => all.map((o) => [o.value, o.textContent]));
+  await menu.selectOption(options.find(([, text]) => sound.test(text))[0]);
+}
+
+/** Taps a plugin's tile in the rack, which adds it if need be and opens its face. */
+export const tile = (page, name) => page.getByRole('button', { name: new RegExp(`^(Add|Open) ${name}$`) }).click();
+
+/** Opens the sheet of the chosen sound's effects from the rack. */
+export const chain = (page) => page.getByRole('button', { name: /^Effects on / }).click();
+
+export const done = (page) => page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+
+/** Adds one of the older effects, which have no tile, to the chosen sound. */
+export async function addOlder(page, ...types) {
+  await chain(page);
+  for (const type of types) await page.getByLabel('Add effect').selectOption(type);
+  await done(page);
+}
 
 export const transport = (page, name) => page.getByTestId('transport').getAttribute(`data-${name}`);

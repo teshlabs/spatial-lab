@@ -565,6 +565,9 @@ export const MAX_TUNES = 8;
 /** Inserts can be put in any order; delay and the reverbs always take what comes out of them. */
 export const isSend = (type: FxType) => type === 'delay' || type === 'reverb' || type === 'harmattan';
 
+/** The plain effects from before the sixteen, kept for the songs that use them. */
+export const OLDER: readonly FxType[] = ['eq', 'cut', 'compressor', 'saturator'];
+
 export const newEffect = (type: FxType): Effect => ({ type, on: true, p: EFFECTS[type].controls.map((c) => c.initial) });
 
 /** Whether an effect changes the sound's own audio, in its turn. Give Way, Owambe and Keke act where the sound is placed. */

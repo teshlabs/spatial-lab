@@ -13,8 +13,7 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('vocal.wav', wav({ frames: 48000 * 30, sample: voice }))]);
   await screen(page, 'Rack');
   await pick(page, /Vocal/);
-  await page.getByLabel('Add effect').selectOption('lagoon');
-  await page.getByRole('button', { name: 'Open Lagoon' }).click();
+  await page.getByRole('button', { name: 'Add Lagoon', exact: true }).click();
   const face = page.getByRole('region', { name: 'Lagoon on Vocal' });
   const lagoon = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'lagoon');
   const press = async (locator) => (size.mouse ? locator.click() : locator.tap());

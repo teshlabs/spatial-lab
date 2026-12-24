@@ -18,8 +18,7 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('vox.wav', wav({ frames: 48000 * 30, sample: voice() }))]);
   await screen(page, 'Rack');
   await pick(page, /Vox/);
-  await page.getByLabel('Add effect').selectOption('contour');
-  await page.getByRole('button', { name: 'Open Contour' }).click();
+  await page.getByRole('button', { name: 'Add Contour', exact: true }).click();
   const face = page.getByRole('region', { name: 'Contour on Vox' });
   const contour = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'contour');
   const band = async (i) => {

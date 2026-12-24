@@ -1,9 +1,13 @@
 <script lang="ts">
   import { hasLane, letGo, shown as readingOf, steer } from '../steer.svelte.ts';
   import AutoMode from './AutoMode.svelte';
-  import { EFFECTS, isInsert, isSend, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, ordered, swapSides, type Effect, type FxType } from '../effects.ts';
-  import { addable, addEffect, app, delaysFull, edit, fansFull, freezeSound, slowsFull, triosFull, tunesFull, unfreezeSound } from '../state.svelte.ts';
-  import { inserts, isFrozen } from '../project.ts';
+  import { EFFECTS, isInsert, MAX_DELAYS, MAX_FANS, MAX_INSERTS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, swapSides, type Effect, type FxType } from '../effects.ts';
+  import { addable, addEffect, addSpace, app, edit, freezeSound, openGiveWay, openGlue, openSpace, unfreezeSound } from '../state.svelte.ts';
+  import { inserts, isFrozen, spaceOf, type SpaceSlot } from '../project.ts';
+  import InsertsDialog from './console/InsertsDialog.svelte';
+  import SongRoom from './SongRoom.svelte';
+  import TileArt from './TileArt.svelte';
+  import { TILES, type Tile } from './tiles.ts';
   import Contour from './faces/Contour.svelte';
   import Eko from './faces/Eko.svelte';
   import GiveWay from './faces/GiveWay.svelte';
@@ -22,21 +26,76 @@
   import Space from './faces/Space.svelte';
   import Knob from './Knob.svelte';
   import { fromPreset, PRESETS, presetOf } from '../presets.ts';
-  import ObjectList from './ObjectList.svelte';
   import PluginFrame from './PluginFrame.svelte';
 
-  let dragging = $state<FxType | null>(null);
-  let list = $state<HTMLElement>();
+  /** A group or a space return in hand, in place of a sound. */
+  let bus = $state<{ group: string } | { space: SpaceSlot } | null>(null);
+  let chain = $state(false);
+  let rooms = $state(false);
+  let refusal = $state('');
 
   const sounds = $derived(app.project?.sounds ?? []);
   const index = $derived(Math.min(app.selected, sounds.length - 1));
   const sound = $derived(sounds[index]);
-  const full = $derived(!!app.project && delaysFull(app.project));
-  const fanned = $derived(!!app.project && fansFull(app.project));
-  const crowded = $derived(!!app.project && triosFull(app.project));
-  const jammed = $derived(!!app.project && slowsFull(app.project));
-  const choir = $derived(!!app.project && tunesFull(app.project));
+  const group = $derived(bus && 'group' in bus ? app.project?.groups.find((g) => g.id === (bus as { group: string }).group) : undefined);
+  const slot = $derived(bus && 'space' in bus ? bus.space : null);
   const missing = $derived(sound ? addable(app.project!, sound) : []);
+
+  const onTarget = $derived.by((): string[] => {
+    if (group) return [group.glue ? 'mainland' : '', group.giveWay ? 'giveway' : ''].filter(Boolean);
+    if (slot !== null) return spaceOf(app.project!, slot) ? ['harmattan'] : [];
+    return sound?.effects.map((e) => e.type) ?? [];
+  });
+  const targetName = $derived(group?.name ?? (slot !== null ? `Space ${slot + 1}` : (sound?.name ?? '')));
+  const targetKey = $derived(group ? `g:${group.id}` : slot !== null ? `r:${slot}` : `s:${index}`);
+
+  function aim(key: string) {
+    const [kind, which] = [key.slice(0, 1), key.slice(2)];
+    refusal = '';
+    bus = kind === 'g' ? { group: which } : kind === 'r' ? { space: Number(which) as SpaceSlot } : null;
+    if (kind === 's') app.selected = Number(which);
+  }
+
+  /** Why the sound in hand cannot take a plugin. */
+  function why(type: FxType): string {
+    const name = EFFECTS[type].name;
+    if (type === 'mainland') return `${name} holds a group together. Choose a group above to add it.`;
+    if (isInsert(type) && isFrozen(app.project!, sound!)) return `${sound!.name} is frozen. Unfreeze it to add ${name}.`;
+    if (isInsert(type) && inserts(sound!).length >= MAX_INSERTS) return `${sound!.name} has ${MAX_INSERTS} plugins in line already.`;
+    const most: Partial<Record<FxType, number>> = {
+      delay: MAX_DELAYS, owambe: MAX_FANS, keke: MAX_TRIOS, goslow: MAX_SLOWS, oriki: MAX_TUNES,
+    };
+    return `All ${most[type]} of ${name} are in use. Remove one from another sound to add it here.`;
+  }
+
+  /** Opens the plugin where it is, or adds it to what is in hand and opens it. */
+  function tap(type: Tile) {
+    refusal = '';
+    if (type === 'limiter') {
+      app.limiter = true;
+      app.screen = 'master';
+      return;
+    }
+    const name = EFFECTS[type].name;
+    if (group) {
+      if (type === 'mainland') openGlue(group.id);
+      else if (type === 'giveway') openGiveWay({ group: group.id });
+      else refusal = `A group is a fader over its sounds, which stay apart. It takes Third Mainland and Give Way, not ${name}.`;
+    } else if (slot !== null) {
+      if (type !== 'harmattan') refusal = `A space return takes Harmattan, not ${name}.`;
+      else {
+        if (!spaceOf(app.project!, slot)) addSpace(slot);
+        openSpace(slot);
+      }
+    } else if (onTarget.includes(type)) {
+      app.face = type;
+    } else if (!missing.includes(type)) {
+      refusal = why(type);
+    } else {
+      addEffect(index, type);
+      app.face = type;
+    }
+  }
 
   function change(f: (effects: Effect[]) => Effect[] | void, key = '') {
     edit((p) => {
@@ -46,38 +105,15 @@
     }, key);
   }
 
+  // A refusal goes by itself, so that it does not sit over the tiles.
+  $effect(() => {
+    if (!refusal) return;
+    const wait = setTimeout(() => (refusal = ''), 5000);
+    return () => clearTimeout(wait);
+  });
+
   const set = (type: FxType, k: number, value: number) =>
     steer(sound!.id, `fx.${type}.${k}`, value, `fx:${index}:${type}:${k}`);
-
-  /** Moves an insert to the given place among the inserts. */
-  function move(type: FxType, to: number) {
-    const inserts = sound!.effects.filter((e) => isInsert(e.type));
-    const from = inserts.findIndex((e) => e.type === type);
-    const at = Math.max(0, Math.min(inserts.length - 1, to));
-    if (from < 0 || from === at) return;
-    change((effects) => {
-      const next = effects.filter((e) => e.type !== type);
-      next.splice(at, 0, effects.find((e) => e.type === type)!);
-      return ordered(next);
-    }, `order:${index}:${type}`);
-  }
-
-  function drag(event: PointerEvent) {
-    if (!dragging || !list) return;
-    // The card goes above every card whose middle the finger has passed.
-    const middles = [...list.querySelectorAll<HTMLElement>('[data-insert]')]
-      .filter((card) => card.dataset.insert !== dragging)
-      .map((card) => card.getBoundingClientRect())
-      .map((box) => box.top + box.height / 2);
-    move(dragging, middles.filter((y) => event.clientY > y).length);
-  }
-
-  function keys(event: KeyboardEvent, type: FxType) {
-    const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    move(type, sound!.effects.findIndex((e) => e.type === type) + step);
-  }
 
   const shown = $derived(sound?.effects.find((e) => e.type === app.face));
   const frozen = $derived(!!sound && isFrozen(app.project!, sound));
@@ -104,88 +140,54 @@
 
 {#if app.project && sound}
   <div class="rack">
-    <ObjectList />
-
-    <div class="chain">
-      <div class="top">
-        <h1>{sound.name}</h1>
-        <AutoMode />
-        {#if frozen}
-          <p role="status">{sound.name} is frozen: it plays a render of its effects, made at export quality.</p>
-          <button onclick={() => unfreezeSound(index)}>Unfreeze</button>
-        {:else if inserts(sound).length}
-          <button class="freeze" disabled={!!app.freezing} onclick={() => freezeSound(index)}>
-            {app.freezing === sound.name ? `Freezing ${sound.name}` : `Freeze ${sound.name}`}
-          </button>
+    <header>
+      <h1>Rack</h1>
+      <select aria-label="Add to" value={targetKey} onchange={(e) => aim(e.currentTarget.value)}>
+        <optgroup label="Objects">
+          {#each sounds as each, i (each.id)}<option value="s:{i}">{i + 1} {each.name}</option>{/each}
+        </optgroup>
+        {#if app.project.groups.length}
+          <optgroup label="Groups">
+            {#each app.project.groups as each (each.id)}<option value="g:{each.id}">{each.name}</option>{/each}
+          </optgroup>
         {/if}
-      </div>
+        <optgroup label="Returns">
+          <option value="r:0">Space 1</option>
+          <option value="r:1">Space 2</option>
+        </optgroup>
+      </select>
+      {#if bus}
+        <p class="on">{onTarget.length ? onTarget.map((t) => EFFECTS[t as FxType].name).join(', ') : 'Nothing yet'}</p>
+      {:else}
+        <button class="on" aria-label="Effects on {sound.name}" onclick={() => (chain = true)}>
+          {sound.effects.length ? sound.effects.map((e) => EFFECTS[e.type].name).join(', ') : 'Nothing yet'}
+        </button>
+      {/if}
+      <AutoMode />
+      <button onclick={() => (app.screen = 'master')}>Tone</button>
+      <button onclick={() => (app.screen = 'motion')}>Movement</button>
+      <button onclick={() => (rooms = true)}>Room</button>
+    </header>
 
-      <div class="cards" bind:this={list}>
-        {#each sound.effects as effect (effect.type)}
-          {const name = $derived(EFFECTS[effect.type].name)}
-          <section class={['card', { off: !effect.on }]} aria-label={name} data-insert={isInsert(effect.type) ? effect.type : undefined}>
-            {#if isInsert(effect.type)}
-              <button
-                class="grip"
-                aria-label="Move {name}: drag, or use the arrow keys"
-                disabled={fixed(effect.type)}
-                onpointerdown={(e) => {
-                  dragging = effect.type;
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                }}
-                onpointermove={drag}
-                onpointerup={() => (dragging = null)}
-                onpointercancel={() => (dragging = null)}
-                onkeydown={(e) => keys(e, effect.type)}>≡</button
-              >
-            {:else}
-              <span class="send">{isSend(effect.type) ? 'send' : 'place'}</span>
-            {/if}
-            <button class="open" aria-label="Open {name}" onclick={() => (app.face = effect.type)}>{name}</button>
-            <button aria-label="{name} on" aria-pressed={effect.on} disabled={fixed(effect.type)} onclick={() => toggle(effect.type)}
-              >{effect.on ? 'On' : 'Off'}</button
-            >
-            <button
-              aria-label="Remove {name}"
-              disabled={fixed(effect.type)}
-              onclick={() => change((effects) => effects.filter((e) => e.type !== effect.type))}>✕</button
-            >
-          </section>
-        {/each}
-      </div>
-
-      {#if missing.length}
-        <select
-          class="add"
-          aria-label="Add effect"
-          value=""
-          onchange={(e) => {
-            const type = e.currentTarget.value as FxType;
-            e.currentTarget.value = '';
-            if (type) addEffect(index, type);
-          }}
+    <div class="tiles">
+      {#each TILES as tile (tile.type)}
+        {const here = $derived(tile.type !== 'limiter' && onTarget.includes(tile.type))}
+        <button
+          class={['tile', tile.type, { here }]}
+          aria-label="{tile.type === 'limiter' || here ? 'Open' : 'Add'} {tile.name}"
+          onclick={() => tap(tile.type)}
         >
-          <option value="">Add effect to {sound.name}</option>
-          {#each missing as type}<option value={type}>{EFFECTS[type].name}</option>{/each}
-        </select>
-      {/if}
-      {#if full && !sound.effects.some((e) => e.type === 'delay')}
-        <p>All {MAX_DELAYS} of Èkó are in use. Remove one from another sound to add it here.</p>
-      {/if}
-      {#if fanned && !sound.effects.some((e) => e.type === 'owambe')}
-        <p>All {MAX_FANS} of Owambe are in use. Remove one from another sound to add it here.</p>
-      {/if}
-      {#if crowded && !sound.effects.some((e) => e.type === 'keke')}
-        <p>All {MAX_TRIOS} of Keke are in use. Remove one from another sound to add it here.</p>
-      {/if}
-      {#if jammed && !sound.effects.some((e) => e.type === 'goslow')}
-        <p>All {MAX_SLOWS} of Go Slow are in use. Remove one from another sound to add it here.</p>
-      {/if}
-      {#if choir && !sound.effects.some((e) => e.type === 'oriki')}
-        <p>All {MAX_TUNES} of Oriki are in use. Remove one from another sound to add it here.</p>
-      {/if}
+          <TileArt type={tile.type} />
+          <span class="title">{tile.name}</span>
+          <span class="kind">{tile.kind}</span>
+        </button>
+      {/each}
     </div>
+    {#if refusal}<p class="refusal" role="status">{refusal}</p>{/if}
   </div>
+
+  {#if chain}<InsertsDialog {index} onclose={() => (chain = false)} />{/if}
+  {#if rooms}<SongRoom onclose={() => (rooms = false)} />{/if}
 
   {#if app.glue !== null}
     <Mainland group={app.glue} onback={() => (app.glue = null)} />
@@ -293,74 +295,141 @@
 
 <style>
   .rack {
+    position: relative;
     display: grid;
-    grid-template-columns: 158px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     height: 100%;
   }
-  .chain {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-height: 0;
-    padding: 8px 14px;
-    overflow-y: auto;
-  }
-  .chain > :global(*) {
-    flex: none;
-  }
-  .top {
+  header {
+    z-index: 1;
     display: flex;
     align-items: center;
-    gap: 12px;
-    min-height: 40px;
+    gap: 10px;
+    padding: 5px 12px;
+    background: linear-gradient(#3a332a, #241f19);
+    box-shadow: 0 3px 6px #0009;
   }
-  .top h1 {
-    flex: 1;
-    font-size: 20px;
-  }
-  .top p,
-  .chain > p {
+  header h1 {
     margin: 0;
-    font-size: 14px;
-    color: var(--muted);
+    font-size: 21px;
   }
-  /* One column, so that dragging up and down is the whole of reordering. */
-  .cards {
-    display: grid;
-    grid-template-columns: minmax(0, 460px);
-    gap: 6px;
+  header select {
+    max-width: 150px;
+    padding: 0 6px;
   }
-  .card {
-    padding: 4px 10px;
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    background: linear-gradient(#2f2922, #211c17);
-    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
-  }
-  .open {
+  header .on {
     flex: 1;
-    justify-content: flex-start;
-    height: 40px;
-    font-size: 19px;
-  }
-  .off .open {
+    min-width: 0;
+    margin: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: left;
+    font-size: 15px;
     color: var(--muted);
   }
-  .grip {
+  header button.on {
+    display: block;
+    background: none;
+    box-shadow: none;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    gap: 7px 9px;
+    min-height: 0;
+    padding: 11px 14px;
+  }
+  .tile {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
     padding: 0;
-    touch-action: none;
-    cursor: grab;
+    overflow: hidden;
+    border-radius: 6px;
+    text-align: left;
+    background: var(--face);
+    color: var(--ink);
+    box-shadow: inset 0 1px 0 #ffffff59, inset 0 -2px 4px #0007, 0 3px 6px #000;
   }
-  .send {
-    width: 40px;
-    font-size: 12px;
-    text-align: center;
-    color: var(--muted);
+  /* A lit lamp: the plugin is on what is in hand. */
+  .here::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ffb000;
+    box-shadow: 0 0 0 2px #1a120a, 0 0 6px #ffb000;
   }
-  .add {
-    max-width: 320px;
+  .title,
+  .kind {
+    position: absolute;
+    left: 10px;
+    white-space: nowrap;
   }
+  .title {
+    bottom: 24px;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 22px;
+  }
+  .kind {
+    bottom: 5px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--kind, var(--ink));
+  }
+  .lagoon .title,
+  .palmwine .title,
+  .festac .title,
+  .gangan .title,
+  .oriki .title,
+  .harmattan .title,
+  .owambe .title,
+  .delay .title {
+    font-family: 'Yeseva One', 'Barlow Condensed', sans-serif;
+    font-weight: 400;
+  }
+  .danfo .title,
+  .keke .title,
+  .goslow .title {
+    font-family: 'Danfo', 'Barlow Condensed', sans-serif;
+    font-weight: 400;
+  }
+  .refusal {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 10px;
+    margin: 0;
+    padding: 10px 14px;
+    pointer-events: none;
+    border-radius: 6px;
+    background: #14110e;
+    box-shadow: 0 0 0 1px #5a5044, 0 4px 12px #000;
+    font-size: 15px;
+  }
+  .danfo { --face: #f4b50c; --ink: #b3261a; --kind: #17130e; }
+  .lagoon { --face: #33604f; --ink: #f6ecd2; }
+  .mainland { --face: #b9581b; --ink: #fff6e2; }
+  .contour { --face: #1c1610; --ink: #ffd48a; }
+  .palmwine { --face: #e4d6b6; --ink: #5b2413; }
+  .suya { --face: #1b1816; --ink: #ff8a2b; }
+  .festac { --face: #b3ab9d; --ink: #2b1d0e; }
+  .gangan { --face: #9c4a24; --ink: #fff0d6; }
+  .oriki { --face: #6b1a2a; --ink: #f3e3bd; }
+  .keke { --face: #2c6a29; --ink: #ffd23a; }
+  .harmattan { --face: #c99a5e; --ink: #2b1d0e; }
+  .delay { --face: #6b2433; --ink: #fbe3c8; }
+  .goslow { --face: #33312e; --ink: #f3eadb; }
+  .owambe { --face: #0f5a45; --ink: #ffdc8a; }
+  .giveway { --face: #e6e1d6; --ink: #b01f16; }
+  .limiter { --face: #0c0a08; --ink: #ffb000; }
   .knobs {
     display: flex;
     flex-wrap: wrap;
