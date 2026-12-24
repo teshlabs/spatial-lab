@@ -51,7 +51,7 @@ public class DemoTest {
 
         js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Console').click()");
         click("Master", "button");
-        click("Binaural, 24-bit WAV", "button");
+        clickNamed("Binaural, 24-bit WAV");
         float[] web = readWave(download("binaural.wav", 600));
         app.close();
         stage("exported in the browser engine");
@@ -106,6 +106,13 @@ public class DemoTest {
     /** Waits for the element whose text starts so, and clicks it. */
     private void click(String text, String tag) throws InterruptedException {
         String find = "[...document.querySelectorAll('" + tag + "')].find(b => !b.disabled && b.textContent.trim().startsWith('" + text + "'))";
+        until(find, 120);
+        js(find + ".click()");
+    }
+
+    /** The same for a button known by its label. */
+    private void clickNamed(String label) throws InterruptedException {
+        String find = "document.querySelector('button[aria-label=\\\"" + label + "\\\"]:not([disabled])')";
         until(find, 120);
         js(find + ".click()");
     }
