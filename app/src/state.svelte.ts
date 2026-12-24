@@ -541,10 +541,11 @@ export async function exportSong() {
   app.problems = [];
   player.pause();
   app.transport.playing = false;
+  const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
+  // Said before anything is waited for: whoever asked takes no export to mean it was given up.
+  app.export = { done: 0, files: [] };
   await prepareFollow(current());
   const work = workFor(current());
-  const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
-  app.export = { done: 0, files: [] };
   const { wasm, filters } = await engineAssets();
   if (!app.export) return;
   const worker = new Worker(new URL('./export/worker.ts', import.meta.url), { type: 'module' });
