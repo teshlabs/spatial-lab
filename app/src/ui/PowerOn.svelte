@@ -238,8 +238,7 @@
     padding: 0 84px 0 8px;
     text-align: left;
     background: #1f2125;
-    border-radius: 9px;
-    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
+    border-radius: 3px;
   }
   .song svg {
     flex: none;
@@ -266,7 +265,7 @@
     top: 21px;
     right: 48px;
     font-size: 15px;
-    color: #ffc46b;
+    color: var(--amber);
     pointer-events: none;
   }
   .forget {
@@ -298,7 +297,7 @@
     font-size: 13px;
   }
   .small button {
-    color: #ffc46b;
+    color: var(--amber);
     font-size: 13px;
     font-weight: 500;
     text-decoration: underline;

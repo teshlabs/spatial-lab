@@ -420,7 +420,7 @@
     min-height: 0;
     padding: 0;
     border-radius: 50%;
-    background: radial-gradient(circle, var(--colour) 0 30%, #0f1113 32% 45%, #b9b2a5 47%);
+    background: radial-gradient(circle, var(--colour) 0 30%, var(--bg) 32% 45%, #b9b2a5 47%);
     touch-action: none;
   }
   .jack[aria-pressed='true'] {
@@ -481,8 +481,8 @@
     margin: 4px 12px 6px;
     padding: 2px 12px;
     overflow-x: auto;
-    background: #0f1113;
-    border-radius: 6px;
+    background: var(--bg);
+    border-radius: 3px;
   }
   .amounts h2 {
     flex: none;

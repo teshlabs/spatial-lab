@@ -123,7 +123,7 @@
     top: 14px;
     left: 30px;
     margin: 0;
-    font: 800 42px/46px 'Barlow Condensed', sans-serif;
+    font: 800 42px/46px 'Plex Condensed', sans-serif;
     color: #c0261b;
   }
   .to {

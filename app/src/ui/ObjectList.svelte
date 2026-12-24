@@ -12,7 +12,7 @@
   {#each sounds as s, i (s.id)}
     <li>
       <button aria-pressed={i === chosen} onclick={() => (app.selected = i)}>
-        <span class="number" style:background={s.colour}>{i + 1}</span>
+        <span class="number" style:--mark={s.colour}>{i + 1}</span>
         <span class="name">{s.name}</span>
         <span class="mode">{modeName[s.mode]}</span>
       </button>
@@ -28,8 +28,7 @@
     padding: 0;
     overflow-y: auto;
     list-style: none;
-    background: #181a1d;
-    box-shadow: 3px 0 6px #0009;
+    background: var(--panel);
   }
   .heading {
     display: flex;
@@ -38,7 +37,7 @@
     font-size: 14px;
     line-height: 30px;
     color: var(--muted);
-    background: #111315;
+    background: var(--bg);
   }
   button {
     justify-content: flex-start;
@@ -49,13 +48,13 @@
     text-align: left;
     background: none;
     border: 0;
-    border-bottom: 1px solid #0a0b0c;
+    border-bottom: 1px solid var(--line);
     border-radius: 0;
     box-shadow: none;
   }
   button[aria-pressed='true'] {
     color: var(--text);
-    background: #32363b;
+    background: var(--raised);
     box-shadow: none;
   }
   .number {
@@ -78,5 +77,11 @@
     padding-right: 7px;
     font-size: 13px;
     color: var(--muted);
+  }
+  .number {
+    color: var(--mark, var(--muted));
+    font-weight: 700;
+    background: color-mix(in srgb, var(--mark, transparent) 18%, transparent);
+    border-left: 3px solid var(--mark, var(--line));
   }
 </style>

@@ -107,7 +107,7 @@
     g.clearRect(0, 0, width, height);
     const { left, right, top, bottom } = plot;
 
-    g.font = '11px "Barlow Condensed", sans-serif';
+    g.font = '11px "Plex Condensed", sans-serif';
     g.lineWidth = 1;
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';

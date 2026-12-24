@@ -319,7 +319,7 @@
     position: relative;
     min-height: 0;
     margin: 8px 12px;
-    background: repeating-linear-gradient(90deg, #080809 0 59px, #202327 59px 60px);
+    background: repeating-linear-gradient(90deg, var(--line) 0 59px, #202327 59px 60px);
     border-radius: 4px;
   }
   canvas,
@@ -334,7 +334,7 @@
   }
   .fade {
     fill: none;
-    stroke: #ffb000;
+    stroke: var(--amber);
     stroke-width: 2.5;
   }
   .mark {
@@ -359,7 +359,7 @@
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    background: #ffb000;
+    background: var(--amber);
     box-shadow: inset 0 0 0 3px #eceef0;
   }
   .start,
@@ -392,8 +392,8 @@
     flex: 1;
     min-width: 0;
     padding: 4px 10px;
-    background: #111315;
-    border-radius: 6px;
+    background: var(--bg);
+    border-radius: 3px;
   }
   .heading {
     display: flex;
@@ -431,7 +431,7 @@
     border-radius: 3px;
   }
   .row button[aria-pressed='true'] {
-    background: #ffb000;
+    background: var(--amber);
   }
   .problem {
     position: absolute;
@@ -440,7 +440,7 @@
     top: 52px;
     margin: 0;
     padding: 8px 12px;
-    background: #0f1113;
-    border-radius: 6px;
+    background: var(--bg);
+    border-radius: 3px;
   }
 </style>

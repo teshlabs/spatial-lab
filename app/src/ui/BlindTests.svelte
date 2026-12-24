@@ -351,8 +351,7 @@
     align-items: center;
     gap: 8px;
     padding: 4px 12px;
-    background: #212327;
-    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
+    background: var(--panel);
   }
   header h2 {
     flex: 1;
@@ -458,7 +457,7 @@
   }
   .hear.on {
     background: #f3b23f;
-    color: #0f1113;
+    color: var(--bg);
   }
   .questions {
     flex: 1;

@@ -598,7 +598,7 @@
     display: flex;
     gap: 3px;
     padding: 3px;
-    border-radius: 8px;
+    border-radius: 3px;
     background: #0c0d0ecc;
   }
   .pair button {
@@ -646,7 +646,7 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    color: #d9c199;
+    color: var(--muted);
   }
   .panel {
     display: flex;
@@ -655,7 +655,7 @@
     min-height: 0;
     padding: 6px 10px 6px 14px;
     overflow-y: auto;
-    background: #16181b;
+    background: var(--bg);
   }
   header {
     display: flex;
@@ -697,7 +697,7 @@
   }
   .readings b {
     font-size: 18px;
-    color: #ffc46b;
+    color: var(--amber);
   }
   .up {
     flex: 1;
@@ -721,7 +721,7 @@
     gap: 2px;
     padding: 2px;
     background: #0b0c0d;
-    border-radius: 8px;
+    border-radius: 3px;
   }
   .modes button {
     min-width: 0;

@@ -155,7 +155,7 @@
     width: 200px;
     margin: 0;
     text-align: center;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: 'Plex Condensed', sans-serif;
     font-weight: 700;
     font-size: 34px;
     line-height: 38px;
@@ -163,7 +163,7 @@
   }
   .badge span {
     display: block;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: 'Plex Condensed', sans-serif;
     font-size: 14px;
     font-weight: 600;
     line-height: 16px;

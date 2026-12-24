@@ -32,9 +32,8 @@
 
 <style>
   .primary {
-    color: #0f1113;
+    color: var(--bg);
     background: #f3b23f;
-    box-shadow: inset 0 1px 0 #ced3d9, 0 1px 3px #000a;
   }
   .off {
     opacity: 0.5;

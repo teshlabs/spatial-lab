@@ -2,7 +2,7 @@
 import type { Placed } from './labels.ts';
 import { ballRadius, project, ROOM, roomUnit, type Lens, type Vec } from './room.ts';
 
-const FONT = "'Barlow Condensed', sans-serif";
+const FONT = "'Plex Condensed', sans-serif";
 
 export interface Ball {
   index: number;
@@ -28,13 +28,24 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
     g.lineTo(to.x, to.y);
   };
   const near = -3.6;   // as far behind you as the floor is drawn
+  const under = project(lens, [0, 0, floor]);
+  const lamp = g.createRadialGradient(under.x, under.y, 0, under.x, under.y, width * 0.55);
+  lamp.addColorStop(0, '#2ec4b62e');
+  lamp.addColorStop(1, '#2ec4b600');
+  g.fillStyle = lamp;
+  g.beginPath();
+  for (const [x, y] of [[near, side], [front, side], [front, -side], [near, -side]] as const) {
+    const corner = project(lens, [x, y, floor]);
+    g.lineTo(corner.x, corner.y);
+  }
+  g.fill();
   g.lineWidth = 1;
-  g.strokeStyle = '#f0a2432e';
+  g.strokeStyle = '#8793a01f';
   g.beginPath();
   for (let y = -Math.floor(side); y <= side; y++) line([near, y, floor], [front, y, floor]);
   for (let x = Math.ceil(near); x <= front; x++) line([x, -side, floor], [x, side, floor]);
   g.stroke();
-  g.strokeStyle = '#f0a24388';
+  g.strokeStyle = '#8793a055';
   g.beginPath();
   for (const y of [-side, side]) {
     line([front, y, floor], [front, y, ceiling]);
@@ -45,10 +56,10 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
   line([front, -side, ceiling], [front, side, ceiling]);
   g.stroke();
 
-  g.fillStyle = '#d9c199';
+  g.fillStyle = '#8793a0';
   g.font = `14px ${FONT}`;
   g.textAlign = 'left';
-  g.strokeStyle = '#f0a24370';
+  g.strokeStyle = '#8793a048';
   for (let m = ringStep(view); m <= view; m += ringStep(view)) {
     const r = m * roomUnit(view);
     g.beginPath();
@@ -80,7 +91,7 @@ export function drawPlan(g: CanvasRenderingContext2D, width: number, height: num
   const [cx, cy] = [width / 2, height / 2];
   const full = planReach(width, height);
   g.strokeStyle = '#515861';
-  g.fillStyle = '#d9c199';
+  g.fillStyle = '#8793a0';
   g.font = `14px ${FONT}`;
   g.textAlign = 'center';
   for (let m = ringStep(view); m <= view; m += ringStep(view)) {
@@ -149,8 +160,8 @@ export function drawHeat(g: CanvasRenderingContext2D, points: readonly [number, 
     const [bx, by] = points[(i + 1) % count]!;
     return [(ax + bx) / 2, (ay + by) / 2];
   };
-  g.fillStyle = '#ffb00024';
-  g.strokeStyle = '#ffb00073';
+  g.fillStyle = '#2ec4b61c';
+  g.strokeStyle = '#2ec4b655';
   g.lineWidth = 1;
   g.beginPath();
   g.moveTo(...middle(count - 1));
@@ -192,31 +203,42 @@ export function drawBall(g: CanvasRenderingContext2D, b: Ball, look: Look): void
     g.arc(b.x, b.y, b.radius + 12, 0, 2 * Math.PI);
     g.fill();
   }
-  g.lineWidth = 4;
-  g.strokeStyle = '#0009';
-  g.beginPath();
-  g.arc(b.x, b.y, b.radius + 4, 0, 2 * Math.PI);
-  g.stroke();
+  const r = b.radius * 0.72;
   if (look.level > 0) {
+    const glow = g.createRadialGradient(b.x, b.y, r * 0.6, b.x, b.y, r * (1.6 + 1.4 * look.level));
+    glow.addColorStop(0, `${look.colour}88`);
+    glow.addColorStop(1, `${look.colour}00`);
+    g.fillStyle = glow;
+    g.beginPath();
+    g.arc(b.x, b.y, r * 3, 0, 2 * Math.PI);
+    g.fill();
+    g.lineWidth = 2;
     g.strokeStyle = '#eceef0';
     g.beginPath();
-    g.arc(b.x, b.y, b.radius + 4, -Math.PI / 2, -Math.PI / 2 + look.level * 2 * Math.PI);
+    g.arc(b.x, b.y, r + 4, -Math.PI / 2, -Math.PI / 2 + look.level * 2 * Math.PI);
     g.stroke();
   }
   g.beginPath();
-  g.arc(b.x, b.y, b.radius, 0, 2 * Math.PI);
-  g.fillStyle = look.dry ? '#1a1c1f' : look.colour;
-  g.fill();
-  if (look.dry || look.chosen) {
-    g.strokeStyle = look.dry ? look.colour : '#eceef0';
-    g.lineWidth = look.dry ? 2 : 2.5;
-    g.stroke();
+  g.arc(b.x, b.y, r, 0, 2 * Math.PI);
+  if (look.dry) g.fillStyle = '#141a20';
+  else {
+    const lit = g.createRadialGradient(b.x - r * 0.4, b.y - r * 0.45, r * 0.1, b.x, b.y, r);
+    lit.addColorStop(0, '#ffffff');
+    lit.addColorStop(0.35, look.colour);
+    lit.addColorStop(1, `${look.colour}99`);
+    g.fillStyle = lit;
   }
+  g.fill();
+  g.strokeStyle = look.chosen ? '#ffffff' : look.colour;
+  g.lineWidth = look.chosen ? 3 : 1.5;
+  if (look.dry) g.setLineDash([3, 3]);
+  g.stroke();
+  g.setLineDash([]);
   g.lineWidth = 1;
-  g.fillStyle = look.dry ? look.colour : '#0f1012';
-  g.font = `700 15px ${FONT}`;
+  g.fillStyle = look.dry ? '#e4e9ee' : '#0b0e11';
+  g.font = `700 12px ${FONT}`;
   g.textAlign = 'center';
-  g.fillText(`${b.index + 1}`, b.x, b.y + 5.5);
+  g.fillText(`${b.index + 1}`, b.x, b.y + 4);
   g.globalAlpha = 1;
 }
 

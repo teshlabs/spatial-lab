@@ -26,7 +26,7 @@
     gap: 2px;
     width: 92px;
     padding: 0;
-    color: #cfc2ad;
+    color: var(--muted);
     background: none;
     border: 0;
     box-shadow: none;

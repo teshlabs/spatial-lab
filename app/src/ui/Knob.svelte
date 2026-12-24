@@ -184,7 +184,7 @@
     stroke-width: 1.5;
   }
   .pointer {
-    stroke: var(--knob-pointer, #ffc46b);
+    stroke: var(--knob-pointer, var(--amber));
     stroke-width: 3;
     stroke-linecap: round;
   }

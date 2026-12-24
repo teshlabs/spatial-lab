@@ -68,7 +68,7 @@ export const KINDS = ['voice', 'drum', 'bass', 'keys', 'string', 'effect'] as co
 export type Kind = (typeof KINDS)[number];
 
 /** The colours a sound can be shown in. */
-export const COLOURS = ['#f0b98d', '#d98b4e', '#e0b04c', '#c9cf7a', '#8fc0a0', '#c7a3cf'] as const;
+export const COLOURS = ['#ff8a5c', '#ffc04a', '#8bdc65', '#3fd0c9', '#5aa8ff', '#b48cff', '#ff76b4'] as const;
 
 /** What a kind of sound does in a mix, for comparing with published work. */
 export const KIND_ROLE: Record<Kind, Role> = {

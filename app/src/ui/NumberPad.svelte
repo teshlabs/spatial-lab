@@ -70,7 +70,7 @@
   }
   output {
     font-size: 24px;
-    color: #ffc46b;
+    color: var(--amber);
   }
   .keys {
     display: grid;

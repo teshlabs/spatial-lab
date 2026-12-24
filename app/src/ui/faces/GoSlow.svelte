@@ -139,7 +139,7 @@
     left: 28px;
     top: 18px;
     margin: 0;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: 'Plex Condensed', sans-serif;
     font-size: 42px;
     line-height: 52px;
   }

@@ -293,7 +293,7 @@
     top: 6px;
     left: 24px;
     margin: 0;
-    font: 700 24px/46px 'Barlow Condensed', sans-serif;
+    font: 700 24px/46px 'Plex Condensed', sans-serif;
   }
   .plate {
     position: absolute;

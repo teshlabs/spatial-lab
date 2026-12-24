@@ -148,7 +148,7 @@
     height: 62px;
     box-sizing: border-box;
     margin: 0;
-    font: 700 28px/58px 'Barlow Condensed', sans-serif;
+    font: 700 28px/58px 'Plex Condensed', sans-serif;
     text-align: center;
     color: #b3261a;
     background: #f7be14;

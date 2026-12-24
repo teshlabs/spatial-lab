@@ -167,7 +167,7 @@
     left: 357px;
     width: 200px;
     margin: 0;
-    font: 700 22px/44px 'Barlow Condensed', sans-serif;
+    font: 700 22px/44px 'Plex Condensed', sans-serif;
     text-align: center;
   }
   .memory {

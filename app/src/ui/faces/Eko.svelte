@@ -217,7 +217,7 @@
     top: 6px;
     left: 44px;
     margin: 0;
-    font: 700 28px/56px 'Barlow Condensed', sans-serif;
+    font: 700 28px/56px 'Plex Condensed', sans-serif;
     color: #e7e8ea;
   }
   .kind {

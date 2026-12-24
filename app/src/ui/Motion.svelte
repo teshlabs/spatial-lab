@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { accent } from '../settings.svelte.ts';
   // The shapes sounds travel round: choose one, shape it, say what drives it and who goes along.
   // A finger can lead a sound round the path, or draw the path itself.
   import { onMount } from 'svelte';
@@ -110,7 +111,7 @@
     for (const w of who) stroke(outline(movement, w, true), '#0009', 5);
     for (const w of who) {
       const points = outline(movement, w, false);
-      stroke(points, '#ffb000', 3.5);
+      stroke(points, accent(), 3.5);
       drawPath(g, points);
     }
   }
@@ -350,7 +351,7 @@
     grid-template-columns: 152px minmax(0, 1fr) 266px;
     grid-template-rows: 46px minmax(0, 1fr);
     height: 100%;
-    background: #0f1113;
+    background: var(--bg);
   }
   header {
     grid-column: 1 / 4;
@@ -359,7 +360,6 @@
     gap: 8px;
     padding: 0 8px 0 12px;
     background: #222428;
-    box-shadow: inset 0 1px 0 #3b4047, 0 2px 4px #0008;
   }
   h1 {
     margin: 0;
@@ -408,7 +408,7 @@
     margin: 8px 0;
     overflow: hidden;
     background: #08090a;
-    border-radius: 10px;
+    border-radius: 3px;
   }
   canvas {
     position: absolute;
@@ -456,7 +456,7 @@
     gap: 3px;
     padding: 5px 10px;
     background: #0f1011;
-    border-radius: 9px;
+    border-radius: 3px;
   }
   .laps p {
     margin: 0;

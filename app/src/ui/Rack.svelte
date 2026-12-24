@@ -365,8 +365,8 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #ffb000;
-    box-shadow: 0 0 0 2px #101214, 0 0 6px #ffb000;
+    background: var(--amber);
+    box-shadow: 0 0 0 2px var(--bg), 0 0 6px var(--amber);
   }
   .title,
   .kind {
@@ -394,9 +394,8 @@
     margin: 0;
     padding: 10px 14px;
     pointer-events: none;
-    border-radius: 6px;
-    background: #0f1113;
-    box-shadow: 0 0 0 1px #484e56, 0 4px 12px #000;
+    border-radius: 3px;
+    background: var(--bg);
     font-size: 15px;
   }
   .danfo { --face: #f4b50c; }
@@ -404,7 +403,7 @@
   .mainland { --face: #b9581b; }
   .contour { --face: #ffd48a; }
   .palmwine { --face: #e4d6b6; }
-  .suya { --face: #16181b; }
+  .suya { --face: var(--bg); }
   .festac { --face: #b3ab9d; }
   .gangan { --face: #9c4a24; }
   .oriki { --face: #6b1a2a; }

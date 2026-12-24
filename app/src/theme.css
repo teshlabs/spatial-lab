@@ -1,18 +1,18 @@
 :root {
-  --bg: #121417;
-  --panel: #1a1d21;
-  --raised: #262a30;
-  --line: #353a42;
-  --text: #e8eaed;
-  --muted: #9aa2ad;
-  --amber: #f5a524;
+  --bg: #0d1013;
+  --panel: #161a1f;
+  --raised: #20262d;
+  --line: #2b323a;
+  --text: #e4e9ee;
+  --muted: #8793a0;
+  --amber: #2ec4b6;
   --brand-ground: #0e1012;
   --brand-line: #e8eaed;
-  --bad: #ff7a66;
-  --good: #7fc98f;
+  --bad: #ff6f61;
+  --good: #6fcf8f;
   color-scheme: dark;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 16px;
+  font-family: 'Plex Condensed', 'Arial Narrow', sans-serif;
+  font-size: 15px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
@@ -63,14 +63,15 @@ input:not([type='range']):not([type='file']) {
   font-weight: 600;
   color: var(--text);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 3px;
   padding: 0 12px;
 }
 
 button,
 .button,
 select {
-  background: var(--raised);
+  background: linear-gradient(#2a323b, #1e242b);
+  box-shadow: inset 0 1px 0 #ffffff12, 0 1px 2px #0006;
 }
 
 input:not([type='range']):not([type='file']) {
@@ -89,9 +90,10 @@ button,
 
 button.primary,
 button[aria-pressed='true'] {
-  color: #14100a;
-  background: var(--amber);
+  color: #07110f;
+  background: linear-gradient(color-mix(in srgb, var(--amber), #fff 18%), var(--amber));
   border-color: var(--amber);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--amber) 40%, transparent);
 }
 
 button:active:not(:disabled),

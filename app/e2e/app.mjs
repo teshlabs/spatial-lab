@@ -19,10 +19,12 @@ export async function newSong(page, files) {
   await screen(page, 'Stage');
 }
 
+const LABELS = { Session: 'Arrange', Console: 'Mix', Rack: 'Effects', Master: 'Mix' };
+
 /** Session, Stage, Console, Rack, or Master by way of the console. */
 export async function screen(page, name) {
   const nav = page.getByRole('navigation', { name: 'Screens' });
-  await nav.getByRole('button', { name: name === 'Master' ? 'Console' : name }).click();
+  await nav.getByRole('button', { name: LABELS[name] ?? name }).click();
   if (name === 'Master') await page.getByRole('button', { name: /^Master/ }).click();
 }
 

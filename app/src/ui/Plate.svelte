@@ -23,6 +23,6 @@
   }
   b {
     font-size: 12px;
-    color: #ffb000;
+    color: var(--amber);
   }
 </style>

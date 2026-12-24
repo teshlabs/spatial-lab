@@ -270,7 +270,7 @@
     align-items: center;
     height: 100%;
     overflow: auto;
-    background: #101214;
+    background: var(--bg);
   }
   .stage {
     position: relative;
@@ -284,8 +284,7 @@
     gap: 6px;
     height: 48px;
     padding: 0 10px 0 16px;
-    background: #212327;
-    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
+    background: var(--panel);
   }
   h1 {
     margin: 0;
@@ -316,8 +315,7 @@
     position: absolute;
     box-sizing: border-box;
     background: #090a0b;
-    border-radius: 9px;
-    box-shadow: inset 0 0 0 1px #23262b, 0 2px 5px #000;
+    border-radius: 3px;
   }
   .panel h2 {
     position: absolute;
@@ -375,7 +373,7 @@
     stroke: #e1e4e8;
   }
   .lens {
-    fill: #ffb000;
+    fill: var(--amber);
     stroke: #ffc96b;
     stroke-width: 8;
   }
@@ -387,7 +385,7 @@
     text-align: center;
     font-size: 14px;
     font-weight: 700;
-    color: #ffc46b;
+    color: var(--amber);
   }
   .numbers {
     position: absolute;
@@ -404,7 +402,7 @@
   }
   .numbers b {
     font-size: 23px;
-    color: #ffb000;
+    color: var(--amber);
   }
   .numbers .plain {
     display: flex;
@@ -421,10 +419,10 @@
     stroke: #2c2f34;
   }
   .widest {
-    fill: #ffb00033;
+    fill: #2ec4b633;
   }
   .now {
-    fill: #ffb00099;
+    fill: #2ec4b699;
     stroke: #ffd580;
     stroke-width: 2;
   }
@@ -442,7 +440,7 @@
   }
   .mine {
     fill: none;
-    stroke: #ffb000;
+    stroke: var(--amber);
     stroke-width: 2.5;
     stroke-linejoin: round;
   }
@@ -485,7 +483,7 @@
     margin: 0;
     text-align: center;
     font-size: 13px;
-    color: #ffc46b;
+    color: var(--amber);
     text-shadow: 0 0 3px #090a0b, 0 0 3px #090a0b, 0 0 3px #090a0b;
     pointer-events: none;
   }
@@ -534,7 +532,7 @@
     padding: 0;
     line-height: 16px;
     color: #0f1012;
-    background: #ffb000;
+    background: var(--amber);
   }
   .file span {
     font-size: 12px;

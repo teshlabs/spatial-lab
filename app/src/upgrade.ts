@@ -21,6 +21,16 @@ function modes(s: Old, channels: number): void {
   s.room = s.mode === 'near' ? 0 : 1;
 }
 
+/** The colours of earlier versions, which give way to the ones in the same place now. */
+const EARLIER = ['#f0b98d', '#d98b4e', '#e0b04c', '#c9cf7a', '#8fc0a0', '#c7a3cf'];
+
+function recolour(p: Old): void {
+  for (const s of p.sounds as Old[]) {
+    const at = EARLIER.indexOf(s.colour);
+    if (at >= 0) s.colour = COLOURS[at]!;
+  }
+}
+
 function fromVersion1(p: Old): void {
   p.layout ??= 'free';
   // Songs saved before environments keep the room they were mixed in.
@@ -114,6 +124,7 @@ function give(p: Old): void {
 
 export function upgrade(p: Old): Project {
   if (p.version === 1) fromVersion1(p);
+  recolour(p);
   // The limiter has grown since the first songs: they keep their push and release, and a ceiling
   // lower than its range comes up to the bottom of it.
   const master = (m: Old) => ({ ...MASTER, ...m, ceilingDb: Math.min(-1, Math.max(-6, m.ceilingDb ?? MASTER.ceilingDb)) });

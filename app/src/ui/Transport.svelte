@@ -40,8 +40,9 @@
     gap: 4px;
   }
   button {
-    width: 54px;
-    height: 46px;
+    width: 40px;
+    min-width: 0;
+    height: 40px;
     padding: 0;
   }
   svg {
@@ -51,7 +52,7 @@
     pointer-events: none;
   }
   .play {
-    width: 62px;
+    width: 48px;
     color: var(--amber);
   }
   .record {

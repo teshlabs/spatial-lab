@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { accent } from '../settings.svelte.ts';
   // The sounds around the listener as they are now, and the one in hand: where it is and what
   // is on it.
   import { isMoving, spotAt, whereAt } from '../steer.svelte.ts';
@@ -44,7 +45,7 @@
   }
 
   function room(g: CanvasRenderingContext2D) {
-    g.strokeStyle = '#ffb000';
+    g.strokeStyle = accent();
     g.lineWidth = 1;
     const w = ROOM;
     line(g, [[-w, FLOOR, w], [w, FLOOR, w], [w, CEILING, w], [-w, CEILING, w], [-w, FLOOR, w]], 0.5);
@@ -86,7 +87,7 @@
     const head = project(0, 0, 0);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = '700 11px "Barlow Condensed"';
+    g.font = '700 11px "Plex Condensed"';
     // The farthest first, so that the nearest are on top, with the listener among them.
     for (const d of [...dots, null].sort((a, b) => (b?.z ?? 0) - (a?.z ?? 0))) {
       if (!d) {
@@ -151,11 +152,11 @@
         <h2>{sound.name}</h2>
         <p>{isMoving(sound) ? 'Moving' : capital(where)}</p>
       </div>
-      <span class="mode" style:background={sound.colour}>{modeName[sound.mode]}</span>
+      <span class="mode" style:--mark={sound.colour}>{modeName[sound.mode]}</span>
     </div>
     <div class="effects">
       {#each sound.effects as effect (effect.type)}
-        <button class={{ off: !effect.on }} style:background={COLOURS[effect.type]} onclick={() => openFace(index, effect.type)}
+        <button class={{ off: !effect.on }} style:--mark={COLOURS[effect.type]} onclick={() => openFace(index, effect.type)}
           >{EFFECTS[effect.type].name}</button
         >
       {/each}
@@ -185,7 +186,7 @@
     min-height: 0;
     padding: 8px 8px 8px 14px;
     overflow-y: auto;
-    background: #16181b;
+    background: var(--bg);
   }
   .room {
     flex: none;
@@ -194,8 +195,7 @@
     height: auto;
     padding: 0;
     background: #08090a;
-    border-radius: 8px;
-    box-shadow: inset 0 0 0 1px #000, inset 0 4px 14px #000;
+    border-radius: 3px;
     overflow: hidden;
   }
   canvas {
@@ -227,7 +227,7 @@
     padding: 3px 7px;
     font-size: 13px;
     font-weight: 600;
-    color: #0f1113;
+    color: var(--bg);
     border-radius: 4px;
   }
   .effects {
@@ -244,5 +244,12 @@
   }
   .off {
     opacity: 0.5;
+  }
+  .mode,
+  button[style*='--mark'] {
+    color: var(--text);
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--mark);
   }
 </style>

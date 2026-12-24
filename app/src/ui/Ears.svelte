@@ -230,7 +230,7 @@
   }
   .heads > button[aria-pressed='true'] {
     background: var(--amber);
-    color: #111315;
+    color: var(--bg);
   }
   .heads > button[aria-pressed='true'] svg {
     fill: #292c31;
@@ -244,8 +244,8 @@
     flex-direction: column;
     gap: 3px;
     padding: 6px 10px;
-    background: #0f1113;
-    border-radius: 8px;
+    background: var(--bg);
+    border-radius: 3px;
     font-size: 13px;
   }
   .note b {
@@ -302,7 +302,7 @@
     min-height: 56px;
     padding: 4px 10px;
     text-align: left;
-    background: #0f1113;
+    background: var(--bg);
   }
   .correction small {
     max-width: 90px;
@@ -374,13 +374,13 @@
   }
   .places button[aria-pressed='true'] {
     background: var(--amber);
-    color: #111315;
+    color: var(--bg);
   }
   .places button[aria-pressed='true'] svg {
-    fill: #111315;
+    fill: var(--bg);
   }
   .places button[aria-pressed='true'] small {
-    color: #111315;
+    color: var(--bg);
   }
   dialog {
     width: min(440px, 94vw);

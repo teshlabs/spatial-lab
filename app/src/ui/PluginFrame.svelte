@@ -42,7 +42,7 @@
 <section class="face" aria-label="{title} on {name}">
   <header>
     <button class="back" aria-label={way} onclick={onback}><Mark width={28} /></button>
-    <span class="number" style:background={colour}>{number}</span>
+    <span class="number" style:--mark={colour}>{number}</span>
     <span class="name">{name}</span>
     {#if presets}
       <h1 class="unseen">{title}</h1>
@@ -89,8 +89,7 @@
     gap: 8px;
     height: 48px;
     padding: 0 12px;
-    background: #212327;
-    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
+    background: var(--panel);
   }
   .back {
     width: 52px;
@@ -117,7 +116,7 @@
     flex: 1;
     font-size: 20px;
     text-align: center;
-    color: #ffc46b;
+    color: var(--amber);
   }
   header button {
     min-width: 56px;
@@ -147,17 +146,17 @@
     font-weight: 600;
     text-align: center;
     text-align-last: center;
-    color: #ffc46b;
+    color: var(--amber);
     background: #0f1011;
     border: 1px solid #000;
-    border-radius: 7px;
+    border-radius: 3px;
     appearance: none;
   }
   .ab {
     opacity: 0.5;
   }
   .ab.lit {
-    color: #ffc46b;
+    color: var(--amber);
     opacity: 1;
   }
   .body {
@@ -180,5 +179,11 @@
   .body.bare {
     padding: 0;
     overflow: hidden;
+  }
+  .number {
+    color: var(--mark, var(--muted));
+    font-weight: 700;
+    background: color-mix(in srgb, var(--mark, transparent) 18%, transparent);
+    border-left: 3px solid var(--mark, var(--line));
   }
 </style>

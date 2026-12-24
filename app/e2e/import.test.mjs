@@ -47,7 +47,7 @@ export default async function ({ page, shot }) {
 
   const { project, files } = await stored(page);
   const vocal = project.sounds.find((s) => s.name === 'Lead vocal');
-  assert.deepEqual([vocal.file, vocal.kind, vocal.role, vocal.colour], ['vox float.wav', 'voice', 'spotlight', '#c7a3cf']);
+  assert.deepEqual([vocal.file, vocal.kind, vocal.role, vocal.colour], ['vox float.wav', 'voice', 'spotlight', '#b48cff']);
   assert.ok(project.sounds.every((s) => s.azimuth === 0 && s.distance === 1), 'nothing is placed for you');
   assert.ok(files['Shaker'], 'a track number is dropped from the name');
   assert.equal(files['Bass 44k'].frames, 48000 * seconds, '44.1 kHz is converted to 48 kHz');

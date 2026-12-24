@@ -48,7 +48,7 @@
     line-height: 16px;
     background: var(--raised);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 3px;
     pointer-events: auto;
     touch-action: none;
   }

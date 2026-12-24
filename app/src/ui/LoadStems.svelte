@@ -44,7 +44,7 @@
       {#each sounds as s, i (s.id)}
         <li>
           <button class={['file', { chosen: s === sound }]} aria-pressed={s === sound} onclick={() => (chosen = s.id)}>
-            <span class="number" style:background={s.colour}>{i + 1}</span>
+            <span class="number" style:--mark={s.colour}>{i + 1}</span>
             <span class="names"><b>{s.name}</b><small>{s.file}</small></span>
           </button>
         </li>
@@ -109,8 +109,7 @@
     align-items: center;
     gap: 12px;
     padding: 0 14px;
-    background: #212327;
-    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
+    background: var(--panel);
   }
   .home {
     padding: 0;
@@ -152,14 +151,13 @@
     padding: 0;
     overflow: hidden;
     text-align: left;
-    background: #212327;
+    background: var(--panel);
     border-radius: 5px;
-    box-shadow: inset 0 1px 0 #3b4047, 0 1px 2px #000;
     border: 0;
   }
   .file.chosen {
     color: var(--text);
-    box-shadow: 0 0 0 2px #ffc46b;
+    box-shadow: 0 0 0 2px var(--amber);
   }
   .file[aria-pressed='true'] {
     background: #282c31;
@@ -216,7 +214,7 @@
     gap: 10px;
     padding: 9px 14px;
     overflow-y: auto;
-    background: #16181b;
+    background: var(--bg);
   }
   .name,
   .group {
@@ -230,7 +228,7 @@
     height: 40px;
     width: 100%;
     font-size: 20px;
-    color: #ffc46b;
+    color: var(--amber);
   }
   .kinds {
     display: grid;
@@ -259,5 +257,11 @@
     margin: 0;
     font-size: 14px;
     color: var(--muted);
+  }
+  .number {
+    color: var(--mark, var(--muted));
+    font-weight: 700;
+    background: color-mix(in srgb, var(--mark, transparent) 18%, transparent);
+    border-left: 3px solid var(--mark, var(--line));
   }
 </style>

@@ -144,7 +144,7 @@
     left: 650px;
     top: 16px;
     margin: 0;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: 'Plex Condensed', sans-serif;
     font-size: 54px;
     line-height: 66px;
     color: #ffc21a;

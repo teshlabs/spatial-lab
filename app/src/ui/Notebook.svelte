@@ -145,7 +145,7 @@
         {#each rows as row (row.entry.id)}
           <li class={{ on: row.entry.id === selected }}>
             <button class="move" aria-pressed={row.entry.id === selected} onclick={() => select(row.entry.id)}>
-              <span class="number" style:background={row.sound.colour}>{row.number}</span>
+              <span class="number" style:--mark={row.sound.colour}>{row.number}</span>
               <span class="name">{row.sound.name}</span>
               <span class="did">{row.did}</span>
             </button>
@@ -217,7 +217,7 @@
     align-items: center;
     height: 100%;
     overflow: auto;
-    background: #101214;
+    background: var(--bg);
   }
   .page {
     position: relative;
@@ -231,8 +231,7 @@
     gap: 8px;
     height: 48px;
     padding: 0 12px 0 14px;
-    background: #212327;
-    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
+    background: var(--panel);
   }
   h1 {
     margin: 0;
@@ -255,7 +254,7 @@
     height: 342px;
     display: flex;
     flex-direction: column;
-    border-radius: 6px;
+    border-radius: 3px;
     background: #dde0e4;
     color: #1a1d20;
     overflow: hidden;
@@ -389,7 +388,7 @@
     color: #eceef0;
   }
   .supported {
-    background: #ffb000;
+    background: var(--amber);
     color: #0f1012;
   }
   .rejected {
@@ -401,10 +400,9 @@
     left: 584px;
     width: 263px;
     box-sizing: border-box;
-    border-radius: 9px;
+    border-radius: 3px;
     padding: 10px 14px;
     background: #1f2125;
-    box-shadow: inset 0 1px 0 #484e56, 0 2px 5px #000;
   }
   .earned {
     top: 58px;
@@ -417,7 +415,7 @@
   .card h2 {
     margin: 0;
     font-size: 17px;
-    color: #ffc46b;
+    color: var(--amber);
   }
   .ladder {
     display: flex;
@@ -455,7 +453,7 @@
   }
   .hear.on {
     background: #f3b23f;
-    color: #0f1113;
+    color: var(--bg);
   }
   .choose {
     display: flex;
@@ -469,5 +467,11 @@
   .wide {
     width: 100%;
     margin-top: 10px;
+  }
+  .number {
+    color: var(--mark, var(--muted));
+    font-weight: 700;
+    background: color-mix(in srgb, var(--mark, transparent) 18%, transparent);
+    border-left: 3px solid var(--mark, var(--line));
   }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { accent } from '../settings.svelte.ts';
   // The whole song, a line for each sound, with the part on screen framed. Drag to move about.
   import { songFrames } from '../project.ts';
   import { app } from '../state.svelte.ts';
@@ -41,7 +42,7 @@
     const from = app.timeline.left * scale;
     const to = Math.min(width, from + shown * scale);
     g.fillStyle = 'rgb(255 176 0 / 16%)';
-    g.strokeStyle = '#ffb000';
+    g.strokeStyle = accent();
     g.lineWidth = 1.5;
     g.beginPath();
     g.roundRect(from + 0.75, 0.75, Math.max(6, to - from - 1.5), HEIGHT - 1.5, 3);
