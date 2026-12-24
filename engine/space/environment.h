@@ -84,6 +84,19 @@ inline void images(const Space& space, const float source[3], Image out[kReflect
         }
 }
 
+// The energy of the first and second reflections of a source, against its direct sound at 1 m.
+inline float energy(const Space& space, const float source[3]) {
+  Image found[kReflections];
+  images(space, source, found);
+  const float kept = 1 - space.absorption(space.mid);
+  float sum = 0;
+  for (const Image& i : found) {
+    const float travel = i.at[0] * i.at[0] + i.at[1] * i.at[1] + i.at[2] * i.at[2];
+    sum += (i.order == 1 ? kept : kept * kept) / std::max(travel, 1.f);
+  }
+  return sum;
+}
+
 // One sound's reflections: its last moments, and where in them each reflection is read.
 class Early {
  public:

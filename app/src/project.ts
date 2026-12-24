@@ -280,7 +280,7 @@ export function emptyProject(name: string): Project {
     loop: { ...WHOLE_SONG },
     reference: null,
     layout: 'free',
-    environment: 'studio',
+    environment: 'small-studio',
     snapshots: [null, null, null, null],
     decisions: [],
     tests: [],

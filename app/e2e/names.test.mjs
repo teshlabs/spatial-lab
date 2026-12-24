@@ -17,6 +17,7 @@ export default async function ({ page }) {
   await page.getByRole('button', { name: 'Delete Song 1' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await make();
+  await page.locator('.song b').nth(1).waitFor();
   const names = await page.locator('.song b').allInnerTexts();
   assert.deepEqual(names.sort(), ['Song 1', 'Song 2']);
 

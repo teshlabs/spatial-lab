@@ -141,7 +141,12 @@ void Engine::setEnvironment(const float* p) {
   space_ = {p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8]};
   for (auto& e : early_) e.retune();
   // 0.707 of a source is what each ear has of it dry, a metre away in front.
-  tail_.set(space_, 0.7071f * std::sqrt(space_.reverberant()));
+  // The diffuse field's energy takes in the first reflections, which are already there one by
+  // one; the tail gets what is left, for a sound a metre ahead.
+  const float ahead[3] = {1, 0, 0};
+  const float first = environment::energy(space_, ahead);
+  const float whole = space_.reverberant();
+  tail_.set(space_, 0.7071f * std::sqrt(std::max(whole - first, 0.25f * whole)));
   if (!had) {
     tail_.clear();
     for (auto& e : early_) e.clear();
