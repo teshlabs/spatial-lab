@@ -3,6 +3,7 @@
   // them. Browsers give a page no sound before a touch, so there it waits for one.
   import { onMount } from 'svelte';
   import { bridge } from '../native/device.ts';
+  import { settings } from '../settings.svelte.ts';
   import { LENGTH, openingSound } from '../opening/sound.ts';
 
   let { ondone }: { ondone: () => void } = $props();
@@ -16,6 +17,7 @@
     if (playing) return finish();
     playing = true;
     ending = setTimeout(finish, LENGTH * 1000);
+    if (settings.opening === 'silent') return;
     try {
       context = new AudioContext();
       const source = new AudioBufferSourceNode(context, { buffer: await sound });

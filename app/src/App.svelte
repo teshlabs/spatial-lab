@@ -3,13 +3,14 @@
   import { app, refresh } from './state.svelte.ts';
   import Check from './ui/Check.svelte';
   import Frame from './ui/Frame.svelte';
+  import { settings } from './settings.svelte.ts';
   import Opening from './ui/Opening.svelte';
   import LoadStems from './ui/LoadStems.svelte';
   import PowerOn from './ui/PowerOn.svelte';
   import Shell from './ui/Shell.svelte';
 
   let checking = $state(false);
-  let opening = $state(localStorage.getItem('opening') !== 'off');
+  let opening = $state(settings.opening !== 'off');
   const supported = !!navigator.storage?.getDirectory && !!window.AudioWorkletNode;
 
   onMount(() => {

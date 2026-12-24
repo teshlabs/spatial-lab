@@ -9,6 +9,7 @@
   import { describe, FARTHEST, fromXyz, NEAREST, pathAt, shift, simplify, smooth, stretch, toXyz, type MotionPoint, type Spot } from '../motion.ts';
   import type { Sound } from '../project.ts';
   import { place as placeNames } from '../stage/labels.ts';
+  import { settings } from '../settings.svelte.ts';
   import { drawBall, drawHead, drawHeat, drawLabel, drawNames, nameWidth, drawPath, drawPlan, drawRoom, planReach, type Ball } from '../stage/draw.ts';
   import { energy, Meters, SECTORS } from '../stage/meters.ts';
   import { ballRadius, hold, inRoom, lensFor, project, ROOM, slide, type Vec } from '../stage/room.ts';
@@ -183,7 +184,7 @@
     clearTimeout(held);
     held = setTimeout(() => {
       if (!drag?.moved && !app.recording) open(i, x, y);
-    }, 550);
+    }, settings.hold);
     if (inMovement(sounds[i]!)) return hint(`${sounds[i]!.name} travels in Motion. Change its path there.`);
     gesture++;
     canvas!.setPointerCapture(event.pointerId);
@@ -387,7 +388,7 @@
     if (!headDrawn) drawHead(g, lens);
     // The one in hand is named first, then the nearest.
     const named = [...all].reverse().map((b) => ({ index: b.index, x: b.x, y: b.y, radius: b.radius, across: nameWidth(g, short(b.index)) }));
-    drawNames(g, placeNames(named, covered(), width, height), short, index);
+    if (settings.names) drawNames(g, placeNames(named, covered(), width, height), short, index);
     if (dragged) drawLabel(g, dragged, text, width, true);
   }
 

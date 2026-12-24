@@ -3,6 +3,8 @@
   let lit = $state(false);
 </script>
 
+{#if choosing}<SettingsDialog onclose={() => (choosing = false)} />{/if}
+
 <script lang="ts">
   // The first screen: the songs kept on this phone, a new one and the demo. The first touch
   // lights the lens and, since browsers allow it only from a touch, starts the audio.
@@ -11,8 +13,10 @@
   import { songFrames, type Project } from '../project.ts';
   import FileButton from './FileButton.svelte';
   import { goSideways } from './screen.svelte.ts';
+  import SettingsDialog from './SettingsDialog.svelte';
   import { update, useUpdate } from '../update.svelte.ts';
 
+  let choosing = $state(false);
   let { oncheck }: { oncheck: () => void } = $props();
 
   let confirming = $state('');
@@ -132,6 +136,7 @@
       <FileButton label="Open session file" accept=".spatiallab" testid="open-file" onfiles={(files) => void openFile(files)} />
     </div>
     <p class="small">
+      <button class="plain" onclick={() => (choosing = true)}>Settings</button>
       {#if !bridge()}
         <button class="plain" onclick={oncheck}>Engine check</button>
         <a href="android.html">Android app</a>

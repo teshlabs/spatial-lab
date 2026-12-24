@@ -16,7 +16,10 @@
   import Session from './Session.svelte';
   import Motion from './Motion.svelte';
   import Notebook from './Notebook.svelte';
+  import SettingsDialog from './SettingsDialog.svelte';
   import Stage from './Stage.svelte';
+  import Notice from './Notice.svelte';
+  import { settings } from '../settings.svelte.ts';
   import TempoDialog from './TempoDialog.svelte';
   import Switch from './Switch.svelte';
   import Transport from './Transport.svelte';
@@ -26,6 +29,13 @@
 
   let timing = $state(false);
   let rendering = $state(false);
+  let choosing = $state(false);
+
+  $effect(() => {
+    if (!settings.awake || !app.transport.playing) return;
+    const lock = navigator.wakeLock?.request('screen').catch(() => null);
+    return () => void lock?.then((held) => held?.release());
+  });
 
   const tempo = $derived(app.project?.tempo);
   const count = $derived(app.project?.sounds.length === 1 ? '1 object' : `${app.project?.sounds.length} objects`);
@@ -110,6 +120,11 @@
           </button>
         {/each}
       </nav>
+      <button class="gear" aria-label="Settings" onclick={() => (choosing = true)}>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" />
+        </svg>
+      </button>
     </div>
 
     <!-- The console, Motion, Master, Ears, the notebook and the patch bay have their own bars, and the whole height. -->
@@ -150,7 +165,7 @@
         <div class="centre"><Transport /></div>
         <button class="undo" aria-label="Undo" disabled={!app.undoable} onclick={undo}>Undo</button>
         <button class="loop" aria-pressed={app.project.loop.on} onclick={loop}>Loop</button>
-        <Loudness />
+        {#if settings.loudness}<Loudness />{/if}
         <Switch />
         <button class="render" onclick={() => (rendering = true)}>Render</button>
       </header>
@@ -170,39 +185,29 @@
 
     {#if app.limiter}<LastBusStop />{/if}
     {#if timing}<TempoDialog onclose={() => (timing = false)} />{/if}
+    {#if choosing}<SettingsDialog onclose={() => (choosing = false)} />{/if}
     {#if rendering}<RenderDialog onclose={() => (rendering = false)} />{/if}
 
-    {#snippet closer(put: () => void)}
-      <button class="close" aria-label="Close this notice" onclick={put}>✕</button>
-    {/snippet}
-
     <div class="warnings" role="status">
-      {#if app.hint}<p>{app.hint}</p>{/if}
-      {#if app.level > closedLevel}
-        <p>
-          This device is struggling, so it is playing with shorter head filters{app.level > 1 ? ' and a shorter room tail' : ''}.
-          Export is not affected.
+      {#if app.hint}<Notice>{app.hint}</Notice>{/if}
+      {#if settings.notices && app.level > closedLevel}
+        <Notice put={() => (closedLevel = app.level)}>
+          This device is struggling: playing with shorter head filters{app.level > 1 ? ' and a shorter room tail' : ''}. Export is not affected.
           {#if costly.length}
             <button disabled={!!app.freezing} onclick={freezeCostly}>
               Freeze {costly.map((i) => app.project!.sounds[i]!.name).join(' and ')}
             </button>
           {/if}
-          {@render closer(() => (closedLevel = app.level))}
-        </p>
+        </Notice>
       {/if}
       <!-- One or two late pieces, such as at a start, pass unnoticed. -->
-      {#if app.transport.lateMisses > 2 && !closedLate}
-        <p>
-          The end of the room's tail has been late {app.transport.lateMisses} times and was faded out.
-          {@render closer(() => (closedLate = true))}
-        </p>
+      {#if settings.notices && app.transport.lateMisses > 2 && !closedLate}
+        <Notice put={() => (closedLate = true)}>The end of the room's tail has been late {app.transport.lateMisses} times and was faded out.</Notice>
       {/if}
-      {#if app.transport.overflow > 0 && !closedOverflow}
-        <p>
-          {app.transport.overflow === 1 ? '1 point is' : `${app.transport.overflow} points are`} past the voice pool and placed
-          less sharply.
-          {@render closer(() => (closedOverflow = true))}
-        </p>
+      {#if settings.notices && app.transport.overflow > 0 && !closedOverflow}
+        <Notice put={() => (closedOverflow = true)}>
+          {app.transport.overflow === 1 ? '1 point is' : `${app.transport.overflow} points are`} past the voice pool and placed less sharply.
+        </Notice>
       {/if}
     </div>
   </div>
@@ -243,13 +248,13 @@
   nav {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
     padding: 0 4px;
   }
   nav button {
     flex-direction: column;
     gap: 2px;
-    height: 55px;
+    height: 50px;
     padding: 0;
     color: #d7dbe0;
     font-size: 12px;
@@ -373,22 +378,24 @@
   }
   .warnings {
     position: absolute;
-    left: 64px;
+    right: 6px;
     bottom: 6px;
-    max-width: 520px;
+    width: 300px;
     z-index: 4;
+    /* Only the notices themselves take a touch. */
+    pointer-events: none;
   }
-  .warnings p {
-    margin: 4px 0 0;
-    padding: 6px 10px;
-    font-size: 14px;
-    background: var(--raised);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-  }
-  .warnings .close {
-    min-width: 40px;
-    min-height: 34px;
-    margin-left: 6px;
+  .gear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 40px;
+    margin: 2px 4px;
+    padding: 0;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    box-shadow: none;
   }
 </style>
