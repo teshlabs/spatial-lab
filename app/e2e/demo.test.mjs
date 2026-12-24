@@ -11,8 +11,8 @@ export default async function ({ page, size, shot }) {
   await shot('demo-stage');
   await screen(page, 'Master');
   await press(page.getByRole('button', { name: 'Room and voice' }));
-  await press(page.getByRole('button', { name: 'Open Give Way' }));
-  const face = page.getByRole('region', { name: 'Give Way on Whole mix' });
+  await press(page.getByRole('button', { name: 'Open Ducking' }));
+  const face = page.getByRole('region', { name: 'Ducking on Whole mix' });
   const give = async () => (await saved(page)).giveWay;
   assert.equal(await face.getByLabel('Gives way to').locator('option:checked').innerText(), 'Lead voice');
   await face.getByRole('img', { name: /^31 sounds give way, 0% of the way/ }).waitFor();
@@ -29,7 +29,7 @@ export default async function ({ page, size, shot }) {
   await shot('giveway');
   assert.equal(await transport(page, 'stalls'), '0');
 
-  await press(face.getByRole('button', { name: 'Give Way on' }));
+  await press(face.getByRole('button', { name: 'Ducking on' }));
   assert.equal((await give()).on, false);
   await face.getByRole('img', { name: /sounds give way, 0% of the way/ }).waitFor();
 }

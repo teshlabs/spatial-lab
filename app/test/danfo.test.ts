@@ -11,7 +11,7 @@ const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.
 const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
 const module = new WebAssembly.Module(file('engine.wasm'));
 
-test('Danfo tells the face how far it has turned the sound down', () => {
+test('FET compressor tells the face how far it has turned the sound down', () => {
   const engine = new Engine(module, filters);
   engine.setSource(0, 1, { azimuth: 0, elevation: 0, distance: 1, width: 0, gain: 1, mode: 'dry', lockLevel: true, room: 1 });
   engine.setEffects(0, [{ ...newEffect('danfo'), p: [...PRESETS.danfo![0]!.p] }]);

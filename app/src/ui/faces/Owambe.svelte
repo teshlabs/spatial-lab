@@ -62,7 +62,7 @@
   const dry = $derived(app.project?.sounds[index]?.mode === 'dry');
   const rest = $derived(!settings.on || [SUB, LOW, MID, HIGH, AIR, LIFT].every((k) => !settings.p[k]));
   const lamp = $derived.by(() => {
-    if (dry) return ['Dry: nothing spreads', 'place the sound to use Owambe'];
+    if (dry) return ['Dry: nothing spreads', 'place the sound to use Pitch spreader'];
     if (rest) return ['Folds to mono: safe', 'loses 0.0 dB'];
     if (loss === null) return ['Folds to mono', 'play to measure it'];
     return [`Folds to mono: ${loss < 1 ? 'safe' : 'thinner'}`, `loses ${loss.toFixed(1)} dB${short ? ', in part' : ''}`];
@@ -71,7 +71,7 @@
 
 <div class="paint">
   <div class="stage">
-    <p class="badge" aria-hidden="true">Owambe</p>
+    <p class="badge" aria-hidden="true">Pitch spreader</p>
     <div class="plate"><Plate model="TL-14" /></div>
 
     <div class="fan">

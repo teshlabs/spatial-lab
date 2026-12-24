@@ -55,7 +55,7 @@
     <div class="stripe" style:top="26px"></div>
     <div class="stripe" style:top="51px"></div>
 
-    <p class="badge" aria-hidden="true">Danfo</p>
+    <p class="badge" aria-hidden="true">FET compressor</p>
     <div class="plate"><Plate model="TL-01" /></div>
 
     <Marks x={112} y={205} from={64} to={71} words={86} names={['0', '', '12', '', '24', '', '36']} />

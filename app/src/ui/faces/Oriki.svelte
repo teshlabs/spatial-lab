@@ -195,7 +195,7 @@
     </div>
 
     <div class="name">
-      <p class="title">Oriki</p>
+      <p class="title">Pitch correction</p>
       <select aria-label="Key of the song" value={app.project!.key ?? ''} onchange={(e) => edit((p) => (p.key = e.currentTarget.value || null))}>
         <option value="">Every note</option>
         {#each KEYS as key}<option value={key}>{key}</option>{/each}

@@ -14,25 +14,25 @@ export default async function ({ page, shot }) {
   const refused = page.getByRole('status');
 
   // A tap adds and opens; the tile is lit after, and opens without adding another.
-  for (const name of ['Contour', 'Lagoon']) {
+  for (const name of ['Parametric EQ', 'Optical compressor']) {
     await page.getByRole('button', { name: `Add ${name}`, exact: true }).click();
     await back.click();
     await tile(page, name);
     await back.click();
   }
   assert.deepEqual((await saved(page)).sounds[0].effects.map((e) => e.type), ['contour', 'lagoon']);
-  assert.equal(await chosen.innerText(), 'Contour, Lagoon');
+  assert.equal(await chosen.innerText(), 'Parametric EQ, Optical compressor');
   assert.equal(await page.locator('.tile.here').count(), 2);
   await shot('rack-tiles');
 
   // Six in line at most.
-  for (const name of ['Danfo', 'Palmwine', 'Suya', 'Festac']) {
+  for (const name of ['FET compressor', 'Tube EQ', 'Multiband saturator', 'Tape']) {
     await tile(page, name);
     await back.click();
   }
-  await tile(page, 'Gangan');
+  await tile(page, 'Transient shaper');
   await refused.filter({ hasText: '6 plugins' }).waitFor();
-  await tile(page, 'Third Mainland');
+  await tile(page, 'Bus compressor');
   await refused.filter({ hasText: 'Choose a group' }).waitFor();
 
   // A group, made on the console.
@@ -45,23 +45,23 @@ export default async function ({ page, shot }) {
   const menu = page.getByRole('combobox', { name: 'Add to' });
   const group = (await saved(page)).groups[0];
   await menu.selectOption(`g:${group.id}`);
-  await tile(page, 'Contour');
+  await tile(page, 'Parametric EQ');
   await refused.filter({ hasText: 'stay apart' }).waitFor();
-  await tile(page, 'Third Mainland');
+  await tile(page, 'Bus compressor');
   await back.click();
   await menu.selectOption(`g:${group.id}`);
-  await page.getByRole('button', { name: 'Open Third Mainland' }).waitFor();
+  await page.getByRole('button', { name: 'Open Bus compressor' }).waitFor();
   assert.ok((await saved(page)).groups[0].glue);
 
   // A space return takes Harmattan.
   await menu.selectOption('r:1');
-  await tile(page, 'Danfo');
-  await refused.filter({ hasText: 'takes Harmattan' }).waitFor();
-  await tile(page, 'Harmattan');
+  await tile(page, 'FET compressor');
+  await refused.filter({ hasText: 'takes Directional reverb' }).waitFor();
+  await tile(page, 'Directional reverb');
   await back.click();
   assert.ok((await saved(page)).returns.some((r) => r.id === 'space2' && r.space));
 
   // Last Bus Stop is the master's.
-  await tile(page, 'Last Bus Stop');
+  await tile(page, 'Limiter');
   await page.getByRole('slider', { name: 'Ceiling' }).waitFor();
 }

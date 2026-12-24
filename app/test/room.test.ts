@@ -39,7 +39,7 @@ test('the rooms of a render are the two returns and then the sound that has its 
   assert.deepEqual(render(p, 'space').rooms, [null, null, own.room]);
 });
 
-test('recalling a kept mix keeps one lane to a control and one Harmattan of a sound’s own', () => {
+test('recalling a kept mix keeps one lane to a control and one Directional reverb of a sound’s own', () => {
   const p = emptyProject('song');
   p.sounds = [0, 1].map((i) => newSound({ id: `${i}`, channels: 1, frames: RATE }, `s${i}`));
   p.sounds[0]!.effects = [newEffect('harmattan')];

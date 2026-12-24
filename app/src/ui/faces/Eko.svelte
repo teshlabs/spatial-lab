@@ -105,7 +105,7 @@
 
 <div class="paint">
   <div class="stage">
-    <h2>Èkó</h2>
+    <h2>Delay</h2>
     <p class="kind">spatial delay</p>
     <div class="plate"><Plate model="TL-12" /></div>
 

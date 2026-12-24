@@ -129,7 +129,7 @@
 </script>
 
 <PluginFrame
-  title="Last Bus Stop"
+  title="Limiter"
   number="M"
   name="Headphones"
   colour="#ffb000"
@@ -137,7 +137,7 @@
   frozen={false}
   on={master.on}
   onback={() => (app.limiter = false)}
-  way="Close Last Bus Stop"
+  way="Close Limiter"
   onswap={() => edit((p) => swapLimit(p.master))}
   onon={toggle}
   bare
@@ -177,7 +177,7 @@
         >Auto</button
       >
 
-      <h2>Last Bus Stop</h2>
+      <h2>Limiter</h2>
       <div class="plate"><Plate model="TL-16" /></div>
       <div class="styles" role="group" aria-label="Character">
         {#each LIMIT_STYLES as name, style}

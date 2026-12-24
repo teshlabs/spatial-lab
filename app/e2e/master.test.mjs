@@ -45,9 +45,9 @@ export default async function ({ page, size, shot }) {
   assert.equal((await master()).width, 1.5);
 
   // The limiter: pushed hard, it says what it holds back.
-  await press(page.getByRole('button', { name: 'Last Bus Stop' }));
-  const face = page.getByRole('region', { name: 'Last Bus Stop on Headphones' });
-  await face.getByLabel('Preset', { exact: true }).selectOption('Owambe loud');
+  await press(page.getByRole('button', { name: 'Limiter' }));
+  const face = page.getByRole('region', { name: 'Limiter on Headphones' });
+  await face.getByLabel('Preset', { exact: true }).selectOption('Party loud');
   let now = await master();
   assert.deepEqual([now.pushDb, now.releaseMs, now.style], [9, 0, 2]);
   await press(face.getByRole('button', { name: 'Type Push' }));
@@ -68,15 +68,15 @@ export default async function ({ page, size, shot }) {
   assert.deepEqual([now.style, now.pushDb, now.side], [2, 18, undefined]);
   await press(face.getByRole('button', { name: 'Release set by the sound' }));
   assert.equal((await master()).releaseMs, 100);
-  await press(face.getByRole('button', { name: 'Last Bus Stop on' }));
+  await press(face.getByRole('button', { name: 'Limiter on' }));
   assert.equal((await master()).on, false);
-  await press(face.getByRole('button', { name: 'Close Last Bus Stop' }));
+  await press(face.getByRole('button', { name: 'Close Limiter' }));
   assert.equal(await face.count(), 0);
   assert.equal(await transport(page, 'stalls'), '0');
 
   // It opens from the console as well.
   await screen(page, 'Console');
-  await press(page.getByRole('button', { name: 'Last Bus Stop', exact: true }));
-  await page.getByRole('region', { name: 'Last Bus Stop on Headphones' }).waitFor();
+  await press(page.getByRole('button', { name: 'Limiter', exact: true }));
+  await page.getByRole('region', { name: 'Limiter on Headphones' }).waitFor();
   await shot('console-limiter');
 }

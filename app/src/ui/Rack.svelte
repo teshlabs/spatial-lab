@@ -81,9 +81,9 @@
     if (group) {
       if (type === 'mainland') openGlue(group.id);
       else if (type === 'giveway') openGiveWay({ group: group.id });
-      else refusal = `A group is a fader over its sounds, which stay apart. It takes Third Mainland and Give Way, not ${name}.`;
+      else refusal = `A group is a fader over its sounds, which stay apart. It takes Bus compressor and Ducking, not ${name}.`;
     } else if (slot !== null) {
-      if (type !== 'harmattan') refusal = `A space return takes Harmattan, not ${name}.`;
+      if (type !== 'harmattan') refusal = `A space return takes Directional reverb, not ${name}.`;
       else {
         if (!spaceOf(app.project!, slot)) addSpace(slot);
         openSpace(slot);
@@ -402,7 +402,7 @@
   .danfo .title,
   .keke .title,
   .goslow .title {
-    font-family: 'Danfo', 'Barlow Condensed', sans-serif;
+    font-family: 'Barlow Condensed', sans-serif;
     font-weight: 400;
   }
   .refusal {

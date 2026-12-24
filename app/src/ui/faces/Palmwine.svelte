@@ -47,7 +47,7 @@
     {#each [[18, 22], [897, 22], [18, 334], [897, 334]] as [x, y], i}
       <span class="screw" style:left="{x! - 8}px" style:top="{y! - 8}px" style:rotate="{[-70, 60, 90, 40][i]}deg"></span>
     {/each}
-    <p class="badge" aria-hidden="true">Palmwine</p>
+    <p class="badge" aria-hidden="true">Tube EQ</p>
     <div class="plate"><Plate model="TL-05" /></div>
 
     {#each TOP as knob}<FaceKnob {settings} {index} {still} {...knob} size={88} gap={-10} />{/each}

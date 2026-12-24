@@ -52,9 +52,9 @@ export default async function ({ page, context, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor']) await sheet.getByLabel('Add effect to Vox').selectOption(type);
   assert.deepEqual(await order(), ['eq', 'compressor', 'reverb']);
   await sheet.getByRole('button', { name: 'Move Compressor earlier' }).click();
-  await sheet.getByRole('button', { name: 'EQ on' }).click();
+  await sheet.getByRole('button', { name: 'Tone EQ on' }).click();
   assert.deepEqual(await order(), ['compressor', 'eq off', 'reverb']);
-  await sheet.getByLabel('Replace EQ').selectOption('saturator');
+  await sheet.getByLabel('Replace Tone EQ').selectOption('saturator');
   assert.deepEqual(await order(), ['compressor', 'saturator', 'reverb']);
   await sheet.getByLabel('Copy Compressor to').selectOption({ label: '1 Kick' });
   assert.deepEqual(await order('Kick'), ['compressor']);
@@ -137,8 +137,8 @@ export default async function ({ page, context, size, shot }) {
 
   // A group can give way to a sound outside it, set on a face of its own.
   await page.getByRole('button', { name: /^Group 1/ }).last().click();
-  await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Add Give Way' }).click();
-  const face = page.getByRole('region', { name: 'Give Way on Group 1' });
+  await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Add Ducking' }).click();
+  const face = page.getByRole('region', { name: 'Ducking on Group 1' });
   await face.getByRole('img', { name: /^2 sounds give way/ }).waitFor();
   const given = (await groups())[0].giveWay;
   assert.equal(given.lead, (await saved(page)).sounds.find((s) => s.group === null).id);
@@ -152,8 +152,8 @@ export default async function ({ page, context, size, shot }) {
   const soloed = page.getByRole('button', { name: /^Solo / , pressed: true });
   while (await soloed.count()) await soloed.first().click();
   await page.getByRole('button', { name: /^Group 1/ }).last().click();
-  await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Add Third Mainland' }).click();
-  const bridge = page.getByRole('region', { name: 'Third Mainland on Group 1' });
+  await page.getByRole('dialog', { name: 'Group' }).getByRole('button', { name: 'Add Bus compressor' }).click();
+  const bridge = page.getByRole('region', { name: 'Bus compressor on Group 1' });
   await bridge.getByRole('slider', { name: 'Threshold' }).press('Home');
   assert.equal((await groups())[0].glue.p[0], -40);
   await bridge.getByRole('slider', { name: 'Ratio' }).press('End');

@@ -38,7 +38,7 @@ export const PLACES: Place[] = [
   { id: 'club', name: 'Club', detail: 'big low end', mono: false, speakers: true, bands: [low(90, 7), peak(3500, -2, 0.7)], room: { rt60: 0.7, gap: 0.015, level: -11, damping: 3500 } },
   { id: 'church', name: 'Church hall', detail: 'long tail', mono: false, speakers: true, bands: [peak(400, 2, 0.8), high(5000, -3)], room: { rt60: 2.6, gap: 0.03, level: -5, damping: 3000 } },
   { id: 'living', name: 'Living room', detail: 'two speakers', mono: false, speakers: true, bands: [hp(45), peak(120, 2, 1)], room: { rt60: 0.4, gap: 0.006, level: -13, damping: 6000 } },
-  { id: 'danfo', name: 'Danfo radio', detail: 'one tired speaker', mono: true, speakers: false, bands: [hp(220), hp(220), peak(1200, 6, 1.4), lp(3800), lp(3800)], room: { rt60: 0.15, gap: 0.003, level: -12, damping: 3000 } },
+  { id: 'danfo', name: 'Small radio', detail: 'one tired speaker', mono: true, speakers: false, bands: [hp(220), hp(220), peak(1200, 6, 1.4), lp(3800), lp(3800)], room: { rt60: 0.15, gap: 0.003, level: -12, damping: 3000 } },
   { id: 'earbuds', name: 'Earbuds', detail: 'dry and close', mono: false, speakers: false, bands: [low(120, -5), peak(3000, 3, 1.2), high(9000, 2)], room: null },
 ];
 

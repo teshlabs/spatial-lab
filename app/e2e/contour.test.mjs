@@ -18,8 +18,8 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('vox.wav', wav({ frames: 48000 * 30, sample: voice() }))]);
   await screen(page, 'Rack');
   await pick(page, /Vox/);
-  await page.getByRole('button', { name: 'Add Contour', exact: true }).click();
-  const face = page.getByRole('region', { name: 'Contour on Vox' });
+  await page.getByRole('button', { name: 'Add Parametric EQ', exact: true }).click();
+  const face = page.getByRole('region', { name: 'Parametric EQ on Vox' });
   const contour = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'contour');
   const band = async (i) => {
     const [on, type, hz, db, q, slope, threshold, range] = (await contour()).p.slice(11 * i);
@@ -125,5 +125,5 @@ export default async function ({ page, size, shot }) {
   await face.getByRole('button', { name: 'Freeze' }).waitFor();
 
   await press(face.getByRole('button', { name: 'Back to the rack' }));
-  await page.getByRole('button', { name: 'Open Contour' }).waitFor();
+  await page.getByRole('button', { name: 'Open Parametric EQ' }).waitFor();
 }

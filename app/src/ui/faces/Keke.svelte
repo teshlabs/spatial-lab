@@ -63,7 +63,7 @@
       {/each}
     </svg>
 
-    <p class="badge" aria-hidden="true">Keke</p>
+    <p class="badge" aria-hidden="true">Chorus and rotary</p>
     <div class="plate"><Plate model="TL-10" /></div>
 
     <div class="modes" role="group" aria-label="Kind of movement">
@@ -148,7 +148,7 @@
     left: 650px;
     top: 16px;
     margin: 0;
-    font-family: 'Danfo', serif;
+    font-family: 'Barlow Condensed', sans-serif;
     font-size: 54px;
     line-height: 66px;
     color: #ffc21a;

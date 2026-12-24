@@ -57,7 +57,7 @@
 
 <div class="paint">
   <div class="stage">
-    <h2>Give Way</h2>
+    <h2>Ducking</h2>
     <label class="to">
       to
       <select aria-label="Gives way to" value={settings.lead ?? ''} disabled={still} onchange={(e) => onlead(e.currentTarget.value)}>

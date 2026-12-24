@@ -100,7 +100,7 @@ test('lanes are offered for the controls a band is using', () => {
   assert.ok(!offered.includes(slot(0, 'db')), 'a cut has no gain');
   assert.ok(!offered.includes(slot(1, 'attack')), 'a steady band has no timing');
   assert.ok(!offered.includes(slot(5, 'hz')), 'a band that is off has nothing');
-  assert.equal(laneName(slot(3, 'threshold')), 'Contour band 4 threshold');
+  assert.equal(laneName(slot(3, 'threshold')), 'Parametric EQ band 4 threshold');
 });
 
 test('each side of A|B remembers its preset', () => {

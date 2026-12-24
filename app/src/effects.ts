@@ -211,7 +211,7 @@ const freq = (label: string, min: number, max: number, initial: number, more = f
 
 export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
   eq: {
-    name: 'EQ',
+    name: 'Tone EQ',
     controls: [
       gain('Low'), gain('Mid'), freq('Mid frequency', 100, 10000, 1000), gain('High'),
       freq('Low frequency', 40, 500, 120, true),
@@ -257,7 +257,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   delay: {
-    name: 'Èkó',
+    name: 'Delay',
     controls: [
       { label: 'Time', min: 1, max: 2000, step: 1, initial: 300, log: true, format: (v) => `${Math.round(v)} ms` },
       { label: 'Feedback', min: 0, max: 0.95, step: 0.01, initial: 0.55, shown: 100, format: percent },
@@ -287,12 +287,12 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     controls: [{ label: 'Send', min: -48, max: 0, step: 0.5, initial: -18, format: db }],
   },
   contour: {
-    name: 'Contour',
+    name: 'Parametric EQ',
     controls: Array.from({ length: BANDS }, (_, i) => contourBand(i)).flat(),
   },
   // In the order of engine/effects/danfo/danfo.h.
   danfo: {
-    name: 'Danfo',
+    name: 'FET compressor',
     controls: [
       { label: 'Drive', min: 0, max: 36, step: 0.5, initial: 12, format: (v) => `+${v} dB in` },
       { label: 'Output', min: -36, max: 0, step: 0.5, initial: -8, format: (v) => `${v} dB` },
@@ -310,7 +310,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
   },
   // In the order of engine/effects/lagoon/lagoon.h.
   lagoon: {
-    name: 'Lagoon',
+    name: 'Optical compressor',
     controls: [
       { label: 'Squeeze', min: 0, max: 100, step: 1, initial: 40, format: (v) => String(v) },
       { label: 'Gain', min: 0, max: 40, step: 0.5, initial: 3, format: (v) => `+${v} dB` },
@@ -328,7 +328,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
   },
   // In the order of engine/effects/harmattan/harmattan.h, then where it goes and how much is sent.
   giveway: {
-    name: 'Give Way',
+    name: 'Ducking',
     controls: [
       { label: 'Turn down', min: -18, max: 0, step: 0.5, initial: -3, format: db },
       { label: 'Dip', min: -15, max: 0, step: 0.5, initial: -5, format: db },
@@ -341,7 +341,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   mainland: {
-    name: 'Third Mainland',
+    name: 'Bus compressor',
     controls: [
       { label: 'Threshold', min: -40, max: 0, step: 0.5, initial: -18, format: db },
       stepped('Ratio', ['1.5 : 1', '2 : 1', '4 : 1', '10 : 1'], 2),
@@ -354,7 +354,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   suya: {
-    name: 'Suya',
+    name: 'Multiband saturator',
     controls: [
       heat('High heat'),
       heat('Mid heat'),
@@ -371,7 +371,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   palmwine: {
-    name: 'Palmwine',
+    name: 'Tube EQ',
     controls: [
       marks('Low boost'),
       marks('Low cut'),
@@ -386,7 +386,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   owambe: {
-    name: 'Owambe',
+    name: 'Pitch spreader',
     controls: [
       { label: 'Sub', min: 0, max: 180, step: 1, initial: 0, format: degrees },
       { label: 'Low', min: 0, max: 180, step: 1, initial: 0, format: degrees },
@@ -399,7 +399,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   festac: {
-    name: 'Festac',
+    name: 'Tape',
     controls: [
       { label: 'Level in', min: -12, max: 18, step: 0.5, initial: 4, format: db },
       {
@@ -422,7 +422,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   goslow: {
-    name: 'Go Slow',
+    name: 'Stutter',
     controls: [
       ...[0, 0, 1, 1, 0, 0, 2, 0, 0, 1, 1, 3, 3, 0, 4, 2].map(
         (initial, i): Control => ({
@@ -443,7 +443,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   oriki: {
-    name: 'Oriki',
+    name: 'Pitch correction',
     controls: [
       { label: 'Speed', min: 0, max: 400, step: 1, initial: 24, format: (v) => `${v.toFixed(0)} ms` },
       { label: 'Human', min: 0, max: 1, step: 0.01, initial: 0.4, shown: 100, format: percent },
@@ -460,7 +460,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   keke: {
-    name: 'Keke',
+    name: 'Chorus and rotary',
     controls: [
       {
         label: 'Mode', min: 0, max: 3, step: 1, initial: 3,
@@ -485,7 +485,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   gangan: {
-    name: 'Gangan',
+    name: 'Transient shaper',
     controls: [
       { label: 'Strike', min: -15, max: 15, step: 0.1, initial: 0, format: signed },
       { label: 'Ring', min: -15, max: 15, step: 0.1, initial: 0, format: signed },
@@ -496,7 +496,7 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
     ],
   },
   harmattan: {
-    name: 'Harmattan',
+    name: 'Directional reverb',
     controls: [
       {
         label: 'Type', min: 0, max: 4, step: 1, initial: 2,

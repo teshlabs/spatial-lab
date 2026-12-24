@@ -29,7 +29,7 @@ export default async function ({ page, size, shot }) {
   // Drag the saturator to the front by its handle.
   const grip = page.getByRole('button', { name: /^Move Saturation:/ });
   await grip.scrollIntoViewIfNeeded();
-  const eq = page.getByRole('listitem', { name: 'EQ' });
+  const eq = page.getByRole('listitem', { name: 'Tone EQ' });
   const from = await grip.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
@@ -115,7 +115,7 @@ export default async function ({ page, size, shot }) {
   assert.deepEqual((await effect('cut')).p.slice(0, 3), [1000, 20000, 48]);
   await back.click();
   await chain(page);
-  for (const name of ['EQ', 'Saturation', 'Compressor', 'Èkó', 'Room reverb']) {
+  for (const name of ['Tone EQ', 'Saturation', 'Compressor', 'Delay', 'Room reverb']) {
     await page.getByRole('button', { name: `${name} on` }).click();
   }
   await done(page);
@@ -135,14 +135,14 @@ export default async function ({ page, size, shot }) {
   await shot('rack');
   await chain(page);
   await shot('chain');
-  await page.getByRole('button', { name: 'Remove EQ' }).click();
+  await page.getByRole('button', { name: 'Remove Tone EQ' }).click();
   assert.ok(!(await order()).includes('eq'));
   await done(page);
   await page.getByRole('button', { name: 'Undo' }).click();
   assert.ok((await order()).includes('eq'), 'undo brings it back');
 
   // Suya: heat from its knobs, the curve from its buttons, and the sound still plays.
-  await tile(page, 'Suya');
+  await tile(page, 'Multiband saturator');
   await page.getByRole('slider', { name: 'Mid heat' }).press('End');
   await page.getByRole('button', { name: 'Fold' }).click();
   await page.getByRole('slider', { name: 'Pepper' }).press('End');
@@ -156,7 +156,7 @@ export default async function ({ page, size, shot }) {
   assert.equal(await transport(page, 'stalls'), '0');
 
   // Palmwine: a low boost, the high cut's pitch by holding its knob, and it still plays.
-  await tile(page, 'Palmwine');
+  await tile(page, 'Tube EQ');
   await page.getByRole('slider', { name: 'Low boost' }).press('End');
   const box = await page.getByRole('slider', { name: 'High cut' }).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -173,7 +173,7 @@ export default async function ({ page, size, shot }) {
 
   // Gangan, on the other sound as this one has all its inserts. A preset, a knob, and it plays.
   await pick(page, /pink noise/);
-  await tile(page, 'Gangan');
+  await tile(page, 'Transient shaper');
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('Front of the band');
   await page.getByRole('slider', { name: 'Strike' }).press('ArrowUp');
   assert.equal((await saved(page)).sounds.find((s) => s.name === 'pink noise').effects.at(-1).p[0], 6.9);
@@ -193,7 +193,7 @@ export default async function ({ page, size, shot }) {
 
   // Owambe spreads a sound by pitch. It places the sound and is not an insert, so Vox takes it
   // with all six of those. A preset, a knob, and the lamp reads while it plays.
-  await tile(page, 'Owambe');
+  await tile(page, 'Pitch spreader');
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('Whole hall');
   await page.getByRole('slider', { name: 'Air' }).press('ArrowUp');
   assert.equal((await effect('owambe')).p[4], 172);
@@ -206,7 +206,7 @@ export default async function ({ page, size, shot }) {
 
   // Keke stands three moving voices round the sound. Rotary, pressed again, turns fast; its
   // wheels go round while the song plays.
-  await tile(page, 'Keke');
+  await tile(page, 'Chorus and rotary');
   await shot('keke');
   const kinds = page.getByRole('group', { name: 'Kind of movement' });
   await kinds.getByRole('button', { name: 'Rotary' }).click();
@@ -230,7 +230,7 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('button', { name: 'Mute pink noise' }).click();
   await screen(page, 'Rack');
   await pick(page, /pink noise/);
-  await tile(page, 'Festac');
+  await tile(page, 'Tape');
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('Cassette from Alaba');
   await page.getByRole('button', { name: 'Type Bias' }).click();
   await page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: '30 ips' }).click();
@@ -244,7 +244,7 @@ export default async function ({ page, size, shot }) {
 
   // Go Slow, on the noise too. A car is tapped, the steps are made longer, and while it plays
   // the car being passed lights and a dot runs along the curve.
-  await tile(page, 'Go Slow');
+  await tile(page, 'Stutter');
   await page.getByRole('button', { name: 'Step 1: Go' }).click();
   await page.getByRole('combobox', { name: 'Step length' }).selectOption('2');
   const slowed = (await noise());

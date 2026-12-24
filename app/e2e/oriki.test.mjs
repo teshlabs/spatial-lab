@@ -24,7 +24,7 @@ export default async function ({ page, shot }) {
   await newSong(page, [file('vocal.wav', wav({ frames: 48000 * 8, sample: phrase() }))]);
   await screen(page, 'Rack');
   await pick(page, /Vocal/);
-  await page.getByRole('button', { name: 'Add Oriki', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Pitch correction', exact: true }).click();
   const oriki = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'oriki').p;
   const line = page.locator('.roll path.line');
   const drawn = () => page.waitForFunction(() => (document.querySelector('.roll path.line')?.getAttribute('d') ?? '').length > 500);
@@ -59,7 +59,7 @@ export default async function ({ page, shot }) {
 
   // A face covers the transport, so playing starts from the rack.
   const back = page.getByRole('button', { name: 'Back to the rack' });
-  const face = page.getByRole('button', { name: 'Open Oriki', exact: true });
+  const face = page.getByRole('button', { name: 'Open Pitch correction', exact: true });
   await back.click();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await face.click();

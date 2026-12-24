@@ -88,7 +88,7 @@
 
 {#if shown && group}
   <PluginFrame
-    title="Third Mainland"
+    title="Bus compressor"
     number="G"
     name={group.name}
     colour="#d98a4e"
@@ -128,7 +128,7 @@
           <path d={under} fill="#1b0c05" />
           <path d="M0 71 H863" stroke="#ffd89a" stroke-dasharray="3 7" opacity="0.6" />
           <path d={deck} fill="none" stroke="#ffd089" stroke-width="2" />
-          <text x="18" y="24" class="title">Third Mainland</text>
+          <text x="18" y="24" class="title">Bus compressor</text>
           <text x="300" y="58" class="reading">{now > 0.05 ? '-' : ''}{now.toFixed(1)} dB</text>
           <text x="845" y="24" class="say">The road sinks as the group is held down</text>
         </svg>

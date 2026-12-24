@@ -41,7 +41,7 @@
 
 {#if shown}
   <PluginFrame
-    title="Give Way"
+    title="Ducking"
     number={group ? 'G' : 'M'}
     name={group ? group.name : 'Whole mix'}
     colour="#8fc4a0"

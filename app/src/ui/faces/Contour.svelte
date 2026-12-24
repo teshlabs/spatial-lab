@@ -379,7 +379,7 @@
 >
   <canvas bind:this={canvas} aria-hidden="true"></canvas>
   <div class="heading">
-    <h2>Contour</h2>
+    <h2>Parametric EQ</h2>
     <button class="add" disabled={still} onclick={addOne}>+ Band</button>
   </div>
   <div class="maker"><Plate model="TL-04" /></div>

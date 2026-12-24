@@ -194,7 +194,7 @@ test('a sound saved without a type, colour or file name is given them', () => {
   assert.deepEqual(now.sounds.map((s) => [s.kind, s.colour, s.file]), [[null, COLOURS[0], 'a'], [null, COLOURS[1], 'b']]);
 });
 
-test('the spatial delay of an old song becomes Èkó with the same sound', () => {
+test('the spatial delay of an old song becomes Delay with the same sound', () => {
   const p = emptyProject('old');
   const sound = newSound({ id: 'a', channels: 1, frames: 48000 }, 'a');
   sound.effects = [{ type: 'delay', on: true, p: [375, 0.35, -14, 110, 5000] }];
@@ -223,7 +223,7 @@ test('a delay set in note values takes its time from the tempo', () => {
   assert.equal(time(), 200);
 });
 
-test('make space of an old song becomes Give Way for the whole mix', () => {
+test('make space of an old song becomes Ducking for the whole mix', () => {
   const old = { ...emptyProject('o'), giveWay: undefined, makeSpace: { mode: 'dip', voice: 'v', amount: 0.5 } };
   const p = upgrade(structuredClone(old) as never);
   assert.deepEqual(p.giveWay, { type: 'giveway', on: true, lead: 'v', p: [0, -3, 2000, 0, -45, 300, 70, 600] });
@@ -232,7 +232,7 @@ test('make space of an old song becomes Give Way for the whole mix', () => {
   assert.equal(upgrade(off as never).giveWay, null);
 });
 
-test('a sound is under its own Give Way, else its group\'s, else the mix\'s', () => {
+test('a sound is under its own Ducking, else its group\'s, else the mix\'s', () => {
   const p = emptyProject('g');
   p.sounds = ['lead', 'own', 'grouped', 'rest'].map((id) => newSound({ id, channels: 1, frames: 48000 }, id));
   p.groups = [{ id: 'g', name: 'Music', gainDb: 0, mute: false, solo: false }];
@@ -246,7 +246,7 @@ test('a sound is under its own Give Way, else its group\'s, else the mix\'s', ()
   assert.deepEqual(render(p, 'stereo').effects, [[], [], [], []], 'and none of them on the stereo side');
 });
 
-test('Owambe goes to the engine where the sound is placed, frozen or not, and not on the stereo side', () => {
+test('Pitch spreader goes to the engine where the sound is placed, frozen or not, and not on the stereo side', () => {
   const p = emptyProject('o');
   p.sounds = [newSound({ id: 'a', channels: 1, frames: 48000 }, 'a')];
   p.sounds[0]!.effects = [newEffect('gangan'), newEffect('owambe')];
@@ -255,7 +255,7 @@ test('Owambe goes to the engine where the sound is placed, frozen or not, and no
   assert.deepEqual(types('stereo'), ['gangan']);
 });
 
-test('Keke goes to the engine where the sound is placed, its note value turned to hertz by the tempo', () => {
+test('Chorus and rotary goes to the engine where the sound is placed, its note value turned to hertz by the tempo', () => {
   const p = emptyProject('k');
   p.sounds = [newSound({ id: 'a', channels: 1, frames: 48000 }, 'a')];
   p.sounds[0]!.effects = [newEffect('keke')];
@@ -267,7 +267,7 @@ test('Keke goes to the engine where the sound is placed, its note value turned t
   assert.deepEqual(speed('space'), [1.6]);
 });
 
-test('a group\'s Third Mainland goes to each of its sounds, on both sides', () => {
+test('a group\'s Bus compressor goes to each of its sounds, on both sides', () => {
   const p = emptyProject('m');
   p.sounds = ['a', 'b', 'c'].map((id) => newSound({ id, channels: 1, frames: 48000 }, id));
   p.groups = ['x', 'g'].map((id) => ({ id, name: id, gainDb: 0, mute: false, solo: false }));

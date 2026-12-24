@@ -163,7 +163,7 @@
     <header>
       <h1>Master</h1>
       <span class="song">{app.project!.name}{version}</span>
-      <button onclick={() => (app.limiter = true)}>Last Bus Stop</button>
+      <button onclick={() => (app.limiter = true)}>Limiter</button>
       <button aria-label="Room and voice" onclick={() => (rooms = true)}>Room</button>
       <div class="mark"><Transport compact /></div>
       <Snapshots count={3} />

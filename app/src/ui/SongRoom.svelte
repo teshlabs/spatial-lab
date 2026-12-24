@@ -23,14 +23,14 @@
       {/each}
     </div>
   </section>
-  <section aria-label="Give Way">
+  <section aria-label="Ducking">
     <h3>Make room for a voice</h3>
     <div class="picks">
       <button
         onclick={() => {
           onclose();
           openGiveWay('mix');
-        }}>{app.project!.giveWay ? 'Open Give Way' : 'Add Give Way'}</button
+        }}>{app.project!.giveWay ? 'Open Ducking' : 'Add Ducking'}</button
       >
       {#if app.project!.giveWay}<button onclick={() => removeGiveWay('mix')}>Remove</button>{/if}
     </div>

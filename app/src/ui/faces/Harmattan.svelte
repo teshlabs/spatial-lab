@@ -148,7 +148,7 @@
 
 <div class="dust">
   <div class="stage">
-    <h2>Harmattan</h2>
+    <h2>Directional reverb</h2>
     <div class="plate"><Plate model="TL-11" /></div>
 
     <div class="types" role="group" aria-label="Type">

@@ -49,7 +49,7 @@
 
   function goes(where: number) {
     if (where === 0 && owner && owner.id !== sound!.id) {
-      return hint(`${owner.name} has a Harmattan of its own, and the phone has room for one.`);
+      return hint(`${owner.name} has a Directional reverb of its own, and the phone has room for one.`);
     }
     // Read before the change, which takes the sound off the return.
     const from = back?.space;
@@ -80,7 +80,7 @@
 
 {#if shown}
   <PluginFrame
-    title="Harmattan"
+    title="Directional reverb"
     number={sound ? index + 1 : 'R'}
     name={sound ? sound.name : `Space return ${to! + 1}`}
     colour={sound ? sound.colour : '#c99a5e'}

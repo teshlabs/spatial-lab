@@ -27,9 +27,9 @@
           const which = id;
           onclose();
           openGlue(which);
-        }}>{group.glue ? 'Open Third Mainland' : 'Add Third Mainland'}</button
+        }}>{group.glue ? 'Open Bus compressor' : 'Add Bus compressor'}</button
       >
-      {#if group.glue}<button onclick={() => removeGlue(id)}>Remove Third Mainland</button>{/if}
+      {#if group.glue}<button onclick={() => removeGlue(id)}>Remove Bus compressor</button>{/if}
     </p>
     <p class="plugin">
       <button
@@ -38,9 +38,9 @@
           const target = { group: id };
           onclose();
           openGiveWay(target);
-        }}>{group.giveWay ? 'Open Give Way' : 'Add Give Way'}</button
+        }}>{group.giveWay ? 'Open Ducking' : 'Add Ducking'}</button
       >
-      {#if group.giveWay}<button onclick={() => removeGiveWay({ group: id })}>Remove Give Way</button>{/if}
+      {#if group.giveWay}<button onclick={() => removeGiveWay({ group: id })}>Remove Ducking</button>{/if}
     </p>
   {/if}
   <div>

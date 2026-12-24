@@ -13,8 +13,8 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('snare.wav', wav({ frames: 48000 * 30, sample: snare }))]);
   await screen(page, 'Rack');
   await pick(page, /Snare/);
-  await page.getByRole('button', { name: 'Add Danfo', exact: true }).click();
-  const face = page.getByRole('region', { name: 'Danfo on Snare' });
+  await page.getByRole('button', { name: 'Add FET compressor', exact: true }).click();
+  const face = page.getByRole('region', { name: 'FET compressor on Snare' });
   const danfo = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'danfo');
   const press = async (locator) => (size.mouse ? locator.click() : locator.tap());
 
@@ -49,7 +49,7 @@ export default async function ({ page, size, shot }) {
   assert.ok((await danfo()).p[2] < 50, 'up is faster');
 
   // Stopped or switched off, the meter rests at nothing.
-  await press(face.getByRole('button', { name: 'Danfo on' }));
+  await press(face.getByRole('button', { name: 'FET compressor on' }));
   await face.getByRole('img', { name: 'Turned down by 0.0 dB' }).waitFor();
   await page.keyboard.press('Space');
 

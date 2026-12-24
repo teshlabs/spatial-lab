@@ -196,10 +196,10 @@
           <li class="strip" data-testid="return">
             <button
               class="slots"
-              aria-label={space < 0 ? `Room of ${r.name}` : `Harmattan of ${r.name}`}
+              aria-label={space < 0 ? `Room of ${r.name}` : `Directional reverb of ${r.name}`}
               onclick={() => (space < 0 ? (app.screen = 'master') : openSpace(space as SpaceSlot))}
             >
-              <span class="slot" style:background={colours[0]} style:color={colours[1]}>{space < 0 ? 'Reverb' : 'Harmattan'}</span>
+              <span class="slot" style:background={colours[0]} style:color={colours[1]}>{space < 0 ? 'Reverb' : 'Directional reverb'}</span>
             </button>
             <div class="place"><div class="in" title="{inward} sending">{inward}<small>in</small></div></div>
             <div class="mode label">Return</div>
@@ -246,7 +246,7 @@
         <button class="master" aria-label="Master: meters, tone and export" onclick={() => (app.screen = 'master')}>Master</button>
         <AutoMode />
       </div>
-      <button class="limit" onclick={() => (app.limiter = true)}>Last Bus Stop</button>
+      <button class="limit" onclick={() => (app.limiter = true)}>Limiter</button>
       <div class="side"><Switch /></div>
       <div class="mark"><Transport compact /></div>
       {@render channel('out', {

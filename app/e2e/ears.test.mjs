@@ -37,7 +37,7 @@ export default async function ({ page, shot }) {
 
   // The song plays through every place without a stall, and on into another screen.
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  for (const place of ['Car', 'Phone speaker', 'Bluetooth box', 'Club', 'Church hall', 'Living room', 'Danfo radio', 'Earbuds']) {
+  for (const place of ['Car', 'Phone speaker', 'Bluetooth box', 'Club', 'Church hall', 'Living room', 'Small radio', 'Earbuds']) {
     const tile = page.getByRole('region', { name: 'Hear it in' }).getByRole('button', { name: place });
     await tile.click();
     assert.equal(await tile.getAttribute('aria-pressed'), 'true');

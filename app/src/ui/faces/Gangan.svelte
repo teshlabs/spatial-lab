@@ -46,7 +46,7 @@
       <rect width="915" height="24" fill="url(#teeth)" />
     </svg>
 
-    <p class="badge" aria-hidden="true">Gangan</p>
+    <p class="badge" aria-hidden="true">Transient shaper</p>
     <div class="plate"><Plate model="TL-08" /></div>
 
     <svg class="drum" viewBox="0 0 215 290" aria-hidden="true">

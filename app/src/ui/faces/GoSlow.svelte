@@ -78,7 +78,7 @@
       <text x="36" y="280" font-size="13" font-weight="600" fill="#cbbda6">Where the song is</text>
     </svg>
 
-    <p class="title">Go Slow</p>
+    <p class="title">Stutter</p>
     <div class="plate"><Plate model="TL-13" /></div>
     <p class="how">Sixteen steps. Tap a car to change how that moment of the song moves.</p>
     <div class="length">
@@ -140,7 +140,7 @@
     left: 28px;
     top: 18px;
     margin: 0;
-    font-family: 'Danfo', serif;
+    font-family: 'Barlow Condensed', sans-serif;
     font-size: 42px;
     line-height: 52px;
   }

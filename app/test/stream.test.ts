@@ -132,7 +132,7 @@ test('a sound read ahead is first primed with what that skips, once', () => {
   ahead = 0;
 });
 
-test('what Give Way listens to is read ahead into its own buffers, after the blocks that skips', () => {
+test('what Ducking listens to is read ahead into its own buffers, after the blocks that skips', () => {
   const heard: number[] = [];
   const listening = {
     inputs: [[new Float32Array(128), new Float32Array(128)]],

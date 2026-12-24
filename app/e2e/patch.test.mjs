@@ -55,11 +55,11 @@ export default async function ({ page, shot }) {
   await page.getByRole('button', { name: 'Rack', exact: true }).last().click();
 
   // From a plugin's face, and its knob then shows a ring.
-  await tile(page, 'Danfo');
+  await tile(page, 'FET compressor');
   await page.getByRole('button', { name: 'Wire' }).click();
-  await add('Danfo drive');
+  await add('FET compressor drive');
   await page.getByRole('button', { name: 'Cable from Drift' }).click();
-  await page.getByRole('button', { name: 'Plug into Danfo drive' }).click();
+  await page.getByRole('button', { name: 'Plug into FET compressor drive' }).click();
   await shot('patch');
   assert.equal((await patch()).cables.at(-1).control, 'fx.danfo.0');
   await page.getByRole('button', { name: 'Unplug Steps from Vox level' }).click();
@@ -70,7 +70,7 @@ export default async function ({ page, shot }) {
   await page.waitForTimeout(2000);
   assert.ok(Number(await transport(page, 'frame')) > 48000);
   assert.equal(await transport(page, 'stalls'), '0');
-  await tile(page, 'Danfo');
+  await tile(page, 'FET compressor');
   await page.locator('.ring').first().waitFor();
   await page.getByRole('button', { name: 'Back to the rack' }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();

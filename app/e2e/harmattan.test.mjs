@@ -11,8 +11,8 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('drum.wav', wav({ frames: 48000 * 30, sample: clicks }))]);
   await screen(page, 'Rack');
   await pick(page, /Drum/);
-  await page.getByRole('button', { name: 'Add Harmattan', exact: true }).click();
-  const face = page.getByRole('region', { name: 'Harmattan on Drum' });
+  await page.getByRole('button', { name: 'Add Directional reverb', exact: true }).click();
+  const face = page.getByRole('region', { name: 'Directional reverb on Drum' });
   const press = async (locator) => (size.mouse ? locator.click() : locator.tap());
   const song = () => saved(page);
   const back = async () => (await song()).returns.find((r) => r.id === 'space1');
@@ -109,7 +109,7 @@ export default async function ({ page, size, shot }) {
     return clip && Number(clip[1]) < 90;
   });
   await page.keyboard.press('Space');
-  await press(strip.getByRole('button', { name: 'Harmattan of Space 1' }));
-  await page.getByRole('region', { name: 'Harmattan on Space return 1' }).waitFor();
+  await press(strip.getByRole('button', { name: 'Directional reverb of Space 1' }));
+  await page.getByRole('region', { name: 'Directional reverb on Space return 1' }).waitFor();
   await shot('harmattan-return');
 }

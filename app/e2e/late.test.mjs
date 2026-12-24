@@ -16,7 +16,7 @@ export default async function ({ page }) {
   await page.reload();
   await newSong(page, [file('vox.wav', wav({ frames: 48000 * 8, sample: tone(220, 0.2) }))]);
   await screen(page, 'Rack');
-  await tile(page, 'Danfo');
+  await tile(page, 'FET compressor');
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press('Space');
   await page.waitForTimeout(800);

@@ -3,7 +3,6 @@
   // the sound is pushed through.
   import { SUYA, type Effect } from '../../effects.ts';
   import { app } from '../../state.svelte.ts';
-  import title from '../../assets/baked/suya-title.webp';
   import Plate from '../Plate.svelte';
   import { control, set, value } from './face.svelte.ts';
   import FaceKnob from './FaceKnob.svelte';
@@ -65,7 +64,7 @@
       {#each { length: 14 } as _, i}<path d="M{36 + 40 * i} 0 V220" stroke="#6a625a" stroke-width="3" opacity="0.5" />{/each}
     </svg>
 
-    <img class="title" src={title} alt="Suya" />
+    <p class="title">Multiband saturator</p>
     <div class="plate"><Plate model="TL-06" /></div>
 
     <svg class="curve" viewBox="0 0 240 124" role="img" aria-label="The {names[curve]!.label} curve">
@@ -137,8 +136,12 @@
     position: absolute;
     left: 648px;
     top: 26px;
-    width: 80px;
-    height: 45px;
+    margin: 0;
+    max-width: 110px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 20px;
+    color: #f3eadb;
   }
   .plate {
     position: absolute;

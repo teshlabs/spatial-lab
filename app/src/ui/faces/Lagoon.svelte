@@ -80,7 +80,7 @@
       <text class="unit" y="33">dB</text>
     </svg>
 
-    <p class="title" aria-hidden="true">Lagoon</p>
+    <p class="title" aria-hidden="true">Optical compressor</p>
     <div class="memory">
       <div class="bar"><span style:width="{100 * memory}%"></span></div>
       <p><span>Cell memory</span> <span>{lets}</span></p>

@@ -13,8 +13,8 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('vocal.wav', wav({ frames: 48000 * 30, sample: voice }))]);
   await screen(page, 'Rack');
   await pick(page, /Vocal/);
-  await page.getByRole('button', { name: 'Add Lagoon', exact: true }).click();
-  const face = page.getByRole('region', { name: 'Lagoon on Vocal' });
+  await page.getByRole('button', { name: 'Add Optical compressor', exact: true }).click();
+  const face = page.getByRole('region', { name: 'Optical compressor on Vocal' });
   const lagoon = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'lagoon');
   const press = async (locator) => (size.mouse ? locator.click() : locator.tap());
 
@@ -46,7 +46,7 @@ export default async function ({ page, size, shot }) {
   await page.keyboard.press('z');
   assert.equal((await lagoon()).p[0], 46);
 
-  await press(face.getByRole('button', { name: 'Lagoon on' }));
+  await press(face.getByRole('button', { name: 'Optical compressor on' }));
   await face.getByRole('img', { name: 'Turned down by 0.0 dB' }).waitFor();
   await page.keyboard.press('Space');
 

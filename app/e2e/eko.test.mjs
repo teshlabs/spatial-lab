@@ -10,8 +10,8 @@ export default async function ({ page, size, shot }) {
   await newSong(page, [file('adlib.wav', wav({ frames: 48000 * 30, sample: hit }))]);
   await screen(page, 'Rack');
   await pick(page, /Adlib/);
-  await page.getByRole('button', { name: 'Add Èkó', exact: true }).click();
-  const face = page.getByRole('region', { name: 'Èkó on Adlib' });
+  await page.getByRole('button', { name: 'Add Delay', exact: true }).click();
+  const face = page.getByRole('region', { name: 'Delay on Adlib' });
   const eko = async () => (await saved(page)).sounds[0].effects.find((e) => e.type === 'delay').p;
   const press = async (locator) => (size.mouse ? locator.click() : locator.tap());
 
@@ -43,12 +43,12 @@ export default async function ({ page, size, shot }) {
   await page.getByLabel('Beats a minute').press('Enter');
   await page.getByRole('button', { name: 'Done' }).click();
   await screen(page, 'Rack');
-  await page.getByRole('button', { name: 'Open Èkó' }).click();
+  await page.getByRole('button', { name: 'Open Delay' }).click();
   await face.getByLabel('Time in').selectOption({ label: '1/8' });
   await face.getByText('250 ms at 120 BPM').waitFor();
   assert.equal((await eko())[14], 6);
 
-  await face.getByLabel('Preset', { exact: true }).selectOption('Owambe throw');
+  await face.getByLabel('Preset', { exact: true }).selectOption('Party throw');
   assert.equal((await eko())[14], 6, 'a preset keeps the note value');
   await page.keyboard.press('Space');
   await page.waitForTimeout(2500);
