@@ -100,12 +100,17 @@ export default async function ({ page, context, size, shot }) {
     output.channelCount = 2;
     output.channelCountMode = 'explicit';
     monitor.connect(output).connect(split);
-    window.ears = [0, 1].map((ear) => {
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 4096;
-      split.connect(analyser, ear);
-      return analyser;
-    });
+    const analyser = () => Object.assign(context.createAnalyser(), { fftSize: 4096 });
+    window.ears = [analyser(), analyser(), analyser()];
+    split.connect(window.ears[0], 0);
+    split.connect(window.ears[1], 1);
+    // Left less right, in one window: the two above are read one after the other, and the
+    // audio moves on between them.
+    const turned = context.createGain();
+    turned.gain.value = -1;
+    split.connect(window.ears[2], 0);
+    split.connect(turned, 1);
+    turned.connect(window.ears[2]);
   });
   const ears = async () => {
     await page.waitForTimeout(500);
@@ -119,7 +124,8 @@ export default async function ({ page, context, size, shot }) {
   assert.ok(open[0] - open[1] > 3, `left is louder: ${open}`);
   await page.getByRole('button', { name: 'Mono' }).click();
   const mono = await ears();
-  assert.ok(Math.abs(mono[0] - mono[1]) < 0.01, `both ears the same: ${mono}`);
+  assert.ok(open[2] > -60, `the ears differ: ${open}`);
+  assert.ok(mono[0] > -60 && mono[2] < -100, `both ears the same: ${mono}`);
   await page.getByRole('button', { name: 'Mono' }).click();
   await page.getByRole('button', { name: 'Dim' }).click();
   const dim = await ears();
