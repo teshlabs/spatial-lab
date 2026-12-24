@@ -73,11 +73,15 @@ Harmattan runs as one of two returns that sounds send to, or as one sound's own.
 its compass to make one side ring longer, shape the decay at five pitches, or load a room from a WAV
 impulse response (mono, stereo or first-order ambisonic).
 
-Master, reached from the Console or the loudness reading, has snapshots A to D, which hold whole
-mixes (tap to keep or recall, hold to replace), the reverb's room, the limiter, loudness, true peak and a
-spectrum. "Render WAV files" makes a binaural and a stereo file, 24-bit at 48 kHz, at matched
-loudness, with the full room even on a device that mixes with the short filters. "Save decision file"
-writes the changes and their reasons as JSON.
+Master, reached from the Console or the loudness reading, shows the level at each ear and how much the
+two share, where the energy comes from, loudness and true peak, and the mix's tone beside the songs you
+add as references. Loudness, Width, Lows and Air act on the whole mix, snapshots A to C hold whole mixes
+(tap to keep or recall, hold to replace), and Room holds the reverb and Make space. Print makes a
+binaural and a stereo file, 24-bit at 48 kHz, at matched loudness, with the full room even on a device
+that mixes with the short filters. Decisions writes the changes and their reasons as JSON.
+
+Last Bus Stop, the final limiter, sits on the whole mix: push, a slow and a quick stage, a ceiling held
+between samples, and Clear, Warm or Loud. It is opened from Master or the Console.
 
 On a keyboard, space plays, R records, Z undoes, L loops and 1 to 4 change screen.
 

@@ -19,7 +19,7 @@ struct Scene {
   int sounds, channels;
   bool moving, inserts, reverb;
   Renderer renderer;
-  bool contour = false, danfo = false, lagoon = false, harmattan = false;
+  bool contour = false, danfo = false, lagoon = false, harmattan = false, pushed = false;
 };
 
 FxSlot slot(Fx type, std::initializer_list<float> p) {
@@ -71,6 +71,17 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
     engine->setSpace(1, room, 1);
   }
 
+  // The whole mix pushed hard into Last Bus Stop, rounding, with the tone controls up.
+  if (scene.pushed) {
+    Engine::Master master;
+    master.limit.pushDb = 18;
+    master.limit.style = LastBusStop::Warm;
+    master.width = 1.3f;
+    master.lowsDb = 2;
+    master.airDb = -2;
+    engine->setMaster(master);
+  }
+
   Noise noise;
   std::vector<float> signal(48000);
   for (float& v : signal) v = 0.01f * noise.next();
@@ -120,6 +131,7 @@ int main(int argc, char** argv) {
       {"32 mono, Danfo at work", 32, 1, false, false, false, Renderer::Heads, false, true},
       {"32 mono, Lagoon at work", 32, 1, false, false, false, Renderer::Heads, false, false, true},
       {"32 mono, three Harmattans", 32, 1, false, false, false, Renderer::Heads, false, false, false, true},
+      {"32 mono, hard into Last Bus Stop", 32, 1, false, false, false, Renderer::Heads, false, false, false, false, true},
   };
   for (const Scene& scene : scenes) run(scene, filters, head, blocks);
 }

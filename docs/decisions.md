@@ -74,9 +74,8 @@ sound is split into two copies with different all-pass filters, at half power ea
 degrees up.
 
 ## Safety limiter
-Look-ahead of 5 ms, peaks between samples estimated at 4x with 48 taps per phase, internal ceiling
--1.25 dBTP. Against a much finer meter it stays under -1 dBTP for material with little energy near
-24 kHz, and under -0.8 dBTP for flat noise. It adds 263 samples of delay.
+The last stage, always on. Look-ahead of 2 ms, peaks between samples estimated at 8x with 128 taps,
+aiming 0.2 dB under the ceiling. It adds 159 samples of delay; Last Bus Stop in front of it adds 543.
 
 ## Stored audio
 Imports are converted once to 32-bit float at 48 kHz and read back in two-second pieces. The
@@ -282,8 +281,8 @@ the app says so instead of adding the effect. Either way the audio thread never 
 Delay and reverb are sends after it. There are eight delay lines, so eight sounds can echo at once.
 One reverb serves the song and each sound has its own send.
 
-The limiter is the safety limiter, with a push into it and a lower ceiling if wanted. A limiter per
-sound would need 5 ms of look-ahead on that sound alone and pull it out of step with the rest.
+Limiting is on the whole mix only, by Last Bus Stop and the guard behind it. A limiter per sound would
+need look-ahead on that sound alone and pull it out of step with the rest.
 
 ## Contour's filters are fitted
 Each band is designed by a short iterative fit to its analogue curve rather than by a closed form,
@@ -385,6 +384,12 @@ are there to be compared with it. The dip is a wide bell at 2 kHz, where consona
 It applies in Space only, so Stereo stays the plain comparison. Loudness matching measures the whole
 song with it on.
 
+## The whole-mix controls come after the loudness match
+The two sides of Stereo | Space are matched as mixes, before Loudness, Width, Lows, Air and Last Bus
+Stop, and both then go through them: matched afterwards, the louder side would be turned down and
+Loudness would undo itself. A stereo mix of the producer's own gets the same push and limiter, so
+the two stay level, but its tone and width are not touched.
+
 The demo song and its speech-like voice are computed from sines and seeded noise, so the repository
 holds no audio and nothing needs a licence.
 
@@ -437,3 +442,24 @@ beats. It is offered, never applied by itself. Without a tempo the grid and snap
 
 ## Interface: Svelte 5, TypeScript, Vite
 Small download and little code between a touch and the screen.
+
+## The ceiling is held on a finer meter than the one shown
+Last Bus Stop and the guard behind it look for peaks at eight points per sample with a long
+filter, and aim a few tenths of a dB under the ceiling asked for. The meter on screen is the
+usual BS.1770 one, so it can read a little lower than the guard did. The ceiling runs from -6 to
+-1 dBTP; a song saved with a lower one opens at -6.
+
+## The limiter's delay does not follow Look ahead
+It is always the delay of the longest look-ahead, so turning the knob never moves the song. Last
+Bus Stop has no Freeze: it sits on the finished mix, and there is nothing after it to save.
+
+## The Master screen's readings
+"Both ears share" is how alike the two ears' signals are at the same instant, over the last
+400 ms: a sound straight ahead reads near 100%, one to a side less. The energy map is drawn from
+each sound's level and direction after its distance; the room is left out, as it comes from all
+round. A reference song is kept only as its average level in each third of an octave, and the
+screen only suggests what Lows and Air would need to move; nothing changes until Match is tapped.
+
+## "Streaming" is a preset, not a loudness promise
+How loud a push comes out depends on the song, so no preset names a figure. The screen shows the
+loudness as it is.

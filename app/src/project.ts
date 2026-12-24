@@ -4,7 +4,7 @@ import { copy } from './copy.ts';
 import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
 import type { Decision } from './decisions.ts';
-import { HARMATTAN, isSend, MASTER, newEffect, REVERB, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
+import { HARMATTAN, isSend, limitOf, MASTER, newEffect, REVERB, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
 import { NO_SPACE, spaceSettings, type MakeSpace, type SpaceSettings } from './make-space.ts';
 import type { MotionPoint } from './motion.ts';
 import { movementOf, travelOf, type Movement } from './movement.ts';
@@ -200,6 +200,8 @@ export interface Project {
   loop: { on: boolean; from: number; to: number };
   /** The producer's own stereo mix, if one was added. */
   reference: AudioRef | null;
+  /** Songs to compare the tone with, each kept only as its average spectrum. */
+  tones?: { name: string; bands: number[] }[];
   layout: Layout;
   /** Whole mixes kept under A, B, C and D. */
   snapshots: (Mix | null)[];
@@ -527,7 +529,9 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
       spaceOf(p, 1)?.space?.room ?? null,
       ownSpace(p)?.effects.find((e) => e.type === 'harmattan')!.room ?? null,
     ],
-    master: space ? p.master : MASTER,
+    // Both sides get the whole-mix controls, so they stay level. A stereo mix of the producer's
+    // own is pushed and limited like the rest, but its tone and width are left as they are.
+    master: space || !p.reference ? p.master : { ...MASTER, ...limitOf(p.master), on: p.master.on },
     space: spaceSettings(space ? p.makeSpace : NO_SPACE, p.sounds.map((s) => s.id)),
     moves,
   };

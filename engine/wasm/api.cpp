@@ -169,8 +169,19 @@ int SL_EXPORT(sl_room_begin)(int space, int frames, int channels) { return engin
 int SL_EXPORT(sl_room_part_start)(int space, int part) { return engine->room(space).partStart(part); }
 float* SL_EXPORT(sl_room_staging)(int space) { return engine->room(space).staging(); }
 void SL_EXPORT(sl_room_take)(int space, int part) { engine->room(space).take(part); }
-void SL_EXPORT(sl_set_master)(float pushDb, float ceilingDb, float releaseMs) {
-  engine->setMaster(pushDb, ceilingDb, releaseMs);
+void SL_EXPORT(sl_set_master)(float pushDb, float ceilingDb, float releaseMs, float lookMs, float punch,
+                              float widthKept, int style, int on, float width, float lowsDb, float airDb) {
+  Engine::Master m;
+  m.limit = {pushDb, ceilingDb, releaseMs, lookMs, punch, widthKept, style, on != 0};
+  m.width = width;
+  m.lowsDb = lowsDb;
+  m.airDb = airDb;
+  engine->setMaster(m);
+}
+const float* SL_EXPORT(sl_take_readings)() {
+  static float readings[Engine::kReadings];
+  engine->takeReadings(readings);
+  return readings;
 }
 void SL_EXPORT(sl_set_make_space)(int mode, int voice, float downDb, float dipDb, float radians) {
   if (mode < 0 || mode > int(Space::DipAndAside)) return;

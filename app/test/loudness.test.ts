@@ -66,4 +66,9 @@ test('trimming by the measurement matches the two sides within 0.5 LU', async ()
   const db = (v: number) => 10 ** (v / 20);
   const [s2, t2] = (await run(space(db(trim.space)), stereo(db(trim.stereo)))) as [number, number];
   assert.ok(Math.abs(s2 - t2) < 0.1, `after trimming they differ by ${(s2 - t2).toFixed(3)} LU`);
+
+  // Loudness on the master is no part of the match, or the match would take it away again.
+  const loud = { ...space(1), master: { ...MASTER, pushDb: 18 } };
+  const [s3, t3] = (await run(loud, stereo(1))) as [number, number];
+  assert.deepEqual([s3, t3], [s, t]);
 });

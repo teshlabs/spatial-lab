@@ -5,6 +5,7 @@
   import { barAt } from '../session/view.ts';
   import { app, close, dearest, edit, freezeSound, length, player, record, SCREENS, seconds, toggle, undo } from '../state.svelte.ts';
   import Console from './Console.svelte';
+  import LastBusStop from './faces/LastBusStop.svelte';
   import Mark from './Mark.svelte';
   import Master from './Master.svelte';
   import Loudness from './Loudness.svelte';
@@ -60,7 +61,7 @@
 <svelte:window onkeydown={keys} onclick={letGo} />
 
 {#if app.project}
-  <div class={['shell', { desk: app.screen === 'console' || app.screen === 'motion' }]} {@attach undoTap(undo)}>
+  <div class={['shell', { desk: ['console', 'motion', 'master'].includes(app.screen) }]} {@attach undoTap(undo)}>
     <div class="wood">
       <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
       <nav aria-label="Screens">
@@ -71,6 +72,7 @@
               app.screen = screen;
               app.face = null;
               app.space = null;
+              app.limiter = false;
             }}
           >
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -91,8 +93,8 @@
       </nav>
     </div>
 
-    <!-- The console and Motion have their own bars, and the whole height. -->
-    {#if app.screen !== 'console' && app.screen !== 'motion'}
+    <!-- The console, Motion and Master have their own bars, and the whole height. -->
+    {#if !['console', 'motion', 'master'].includes(app.screen)}
       <header class="bar">
         <div class="title">
           <input
@@ -143,6 +145,7 @@
       {:else}<Master />{/if}
     </main>
 
+    {#if app.limiter}<LastBusStop />{/if}
     {#if timing}<TempoDialog onclose={() => (timing = false)} />{/if}
 
     <div class="warnings" role="status">

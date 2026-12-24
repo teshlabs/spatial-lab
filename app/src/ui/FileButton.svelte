@@ -1,10 +1,11 @@
 <script lang="ts">
   import { app } from '../state.svelte.ts';
 
-  let { label, multiple = false, primary = false, testid, onfiles }: {
+  let { label, multiple = false, primary = false, accept = '.wav,audio/wav,audio/x-wav', testid, onfiles }: {
     label: string;
     multiple?: boolean;
     primary?: boolean;
+    accept?: string;
     testid: string;
     onfiles: (files: File[]) => void;
   } = $props();
@@ -14,7 +15,7 @@
   {label}
   <input
     type="file"
-    accept=".wav,audio/wav,audio/x-wav"
+    {accept}
     {multiple}
     disabled={!!app.busy}
     data-testid={testid}

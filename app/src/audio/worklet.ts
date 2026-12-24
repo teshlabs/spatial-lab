@@ -5,7 +5,7 @@ import { Automator } from '../automation.ts';
 import { CHUNK, endOf, fillInputs, type Chunk, type Loop } from './chunks.ts';
 import { BlockTimer } from './block-timer.ts';
 import { summarise } from '../check/stats.ts';
-import { BLOCK, Engine, LEVEL_SLOTS, MAX_SOURCES } from './engine.ts';
+import { BLOCK, Engine, LEVEL_SLOTS, READINGS, MAX_SOURCES } from './engine.ts';
 import { WINDOW_BLOCKS } from './governor.ts';
 import { LateReader } from './late.ts';
 import type { FilterSet } from './filters.ts';
@@ -49,6 +49,7 @@ class EngineProcessor extends AudioWorkletProcessor {
   private waiting = false;
   private blocks = 0;
   private readonly levels = new Float32Array(LEVEL_SLOTS);
+  private readonly readings = new Float32Array(READINGS);
   private readonly find = (index: number): Chunk | null => {
     for (const slot of this.slots) if (slot.index === index) return slot.data;
     return null;
@@ -328,6 +329,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     if (++this.blocks >= 16) {
       this.blocks = 0;
       this.engine.takeLevels(this.levels);
+      this.engine.takeReadings(this.readings);
       this.port.postMessage({
         type: 'position',
         frame: this.seekTo >= 0 ? this.seekTo : this.position,
@@ -338,6 +340,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         truePeak: this.engine.takeTruePeak(),
         overflow: this.engine.overflow,
         levels: this.levels,
+        readings: this.readings,
         lateMisses: this.late?.misses ?? -1,
       } satisfies FromWorklet);
     }

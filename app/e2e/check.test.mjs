@@ -9,7 +9,7 @@ export default async function ({ page, url, shot }) {
     return page.getByTestId('numbers').innerText();
   };
 
-  await page.goto(`${url}?checkSeconds=5`);
+  await page.goto(`${url}?checkSeconds=9`);
   await page.evaluate(() => navigator.serviceWorker.ready);
   const coarse = await run();
   assert.match(coarse, /needs the fine clock/);

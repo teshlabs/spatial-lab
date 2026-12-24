@@ -11,6 +11,7 @@ import {
   applyMix, captureMix, cleanName, COLOURS, emptyProject, newSound, render, sameMix, songFrames, tracks, type Track,
 } from '../src/project.ts';
 import { upgrade } from '../src/upgrade.ts';
+import { MASTER } from '../src/effects.ts';
 
 /** A song as version 1 saved it. */
 function old() {
@@ -41,6 +42,11 @@ function old() {
 test('a song of version 1 opens with the same settings', () => {
   const p = upgrade(old());
   assert.equal(p.version, 2);
+  // The limiter's newer controls come at rest, and the old ceiling stays where it was.
+  assert.deepEqual(p.master, { ...MASTER, pushDb: 3, ceilingDb: -2, releaseMs: 200 });
+  const low = old();
+  low.master = { pushDb: 0, ceilingDb: -12, releaseMs: 100 };
+  assert.equal(upgrade(low).master.ceilingDb, -6, 'a ceiling below the range comes up to it');
   const [vox, pad, fx] = p.sounds;
   // Near had no room, and a width did nothing to a mono sound that was not Wide.
   assert.deepEqual([vox!.mode, vox!.room, vox!.width], ['near', 0, 0]);

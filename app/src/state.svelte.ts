@@ -13,6 +13,7 @@ import { keepClose, valueAt } from './curve.ts';
 import { History } from './history.ts';
 import { movementOf, newMovement, travelFrom, type Movement, type Shape } from './movement.ts';
 import { songLevels } from './session/levels.ts';
+import { analyse } from './tone.ts';
 import { PEAK_BLOCK } from './session/peaks.ts';
 import type { AutoMode } from './write.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
@@ -82,6 +83,8 @@ export const app = $state({
   face: null as FxType | null,
   /** The space return whose face the rack has up. */
   space: null as SpaceSlot | null,
+  /** Whether Last Bus Stop's face is up, over whichever screen asked for it. */
+  limiter: false,
   /** The sound the screens are about. */
   selected: 0,
   /** Armed to record a movement: the next drag on the stage is written as the song plays. */
@@ -487,6 +490,7 @@ async function show(project: Project) {
   app.timeline = newTimeline();
   app.face = null;
   app.space = null;
+  app.limiter = false;
   app.selected = 0;
   app.recording = false;
   app.writing = [];
@@ -762,6 +766,25 @@ async function makeDemo() {
   project.makeSpace = { mode: 'dipAndAside', voice: project.sounds[0]!.id, amount: 1 };
   await saveProject(project);
   await show(project);
+}
+
+/** Adds songs to compare the tone with. Only their average spectrum is kept. */
+export async function addTones(files: File[]) {
+  app.problems = [];
+  const context = new OfflineAudioContext(2, 1, RATE);
+  for (const file of files) {
+    app.busy = `Listening to ${file.name}`;
+    try {
+      const audio = await context.decodeAudioData(await file.arrayBuffer());
+      const bands = analyse(Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c)), audio.sampleRate);
+      if (!bands) throw new Error('is silent');
+      edit((p) => (p.tones = [...(p.tones ?? []), { name: file.name.replace(/\.[^.]+$/, ''), bands }]));
+    } catch (error) {
+      const why = (error as Error).message;
+      app.problems.push(`${file.name} ${why === 'is silent' ? why : 'could not be read as audio'}`);
+    }
+  }
+  app.busy = '';
 }
 
 export async function setReference(files: File[]) {

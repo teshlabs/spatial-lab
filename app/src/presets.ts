@@ -1,6 +1,6 @@
 // Settings to start from, by plugin.
 import { BELL, HIGH_SHELF, LOW_CUT, LOW_SHELF, numbers, TILT, type Band } from './contour.ts';
-import { HARMATTAN, type Effect, type FxType } from './effects.ts';
+import { HARMATTAN, LIMIT_KEYS, type Effect, type FxType, type Limit, type Master } from './effects.ts';
 
 export interface Preset {
   name: string;
@@ -99,4 +99,22 @@ const same = (a: readonly number[], b: readonly number[]) => a.length === b.leng
 export function presetOf(effect: Effect): { at: string | undefined; changed: boolean } {
   const exact = PRESETS[effect.type]?.find((preset) => same(fromPreset(effect, preset), effect.p));
   return exact ? { at: exact.name, changed: false } : { at: effect.preset, changed: true };
+}
+
+/** Last Bus Stop's presets. */
+export const LIMIT_PRESETS: (Limit & { name: string })[] = [
+  { name: 'Left as it is', pushDb: 0, ceilingDb: -1, releaseMs: 100, lookMs: 5, punch: 0.5, widthKept: 1, style: 0 },
+  { name: 'Streaming', pushDb: 5.4, ceilingDb: -1, releaseMs: 80, lookMs: 5, punch: 0.55, widthKept: 0.9, style: 1 },
+  { name: 'Owambe loud', pushDb: 9, ceilingDb: -1, releaseMs: 0, lookMs: 5, punch: 0.4, widthKept: 0.9, style: 2 },
+  { name: 'Club till morning', pushDb: 7, ceilingDb: -1, releaseMs: 60, lookMs: 3, punch: 0.7, widthKept: 1, style: 2 },
+  { name: 'Radio in the danfo', pushDb: 8, ceilingDb: -2, releaseMs: 200, lookMs: 6, punch: 0.2, widthKept: 0.6, style: 1 },
+  { name: 'Soft Sunday', pushDb: 2, ceilingDb: -1, releaseMs: 0, lookMs: 8, punch: 0.8, widthKept: 1, style: 0 },
+  { name: 'Talk at the park', pushDb: 6, ceilingDb: -2, releaseMs: 0, lookMs: 10, punch: 0.2, widthKept: 1, style: 0 },
+  { name: 'Gangan snap', pushDb: 4, ceilingDb: -1, releaseMs: 120, lookMs: 2, punch: 1, widthKept: 1, style: 0 },
+];
+
+/** The preset the limiter is set to, or was last set from, and whether it differs from it. */
+export function limitPresetOf(m: Master): { at: string | undefined; changed: boolean } {
+  const exact = LIMIT_PRESETS.find((p) => LIMIT_KEYS.every((k) => p[k] === m[k]));
+  return exact ? { at: exact.name, changed: false } : { at: m.preset, changed: true };
 }

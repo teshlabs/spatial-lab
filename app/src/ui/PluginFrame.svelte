@@ -4,7 +4,7 @@
   import type { Snippet } from 'svelte';
   import Mark from './Mark.svelte';
 
-  let { title, number, name, colour, side, frozen, on, onback, onswap, onfreeze, onon, presets, bare = false, children }: {
+  let { title, number, name, colour, side, frozen, on, onback, onswap, onfreeze, onon, presets, bare = false, way = 'Back to the rack', children }: {
     title: string;
     number: number | string;
     name: string;
@@ -25,6 +25,8 @@
     presets?: { names: string[]; at: string | undefined; changed: boolean; choose: (name: string) => void };
     /** The face paints right to the edges. */
     bare?: boolean;
+    /** Where the way back leads, for those who cannot see the screen. */
+    way?: string;
     children: Snippet;
   } = $props();
 
@@ -37,7 +39,7 @@
 
 <section class="face" aria-label="{title} on {name}">
   <header>
-    <button class="back" aria-label="Back to the rack" onclick={onback}><Mark width={28} /></button>
+    <button class="back" aria-label={way} onclick={onback}><Mark width={28} /></button>
     <span class="number" style:background={colour}>{number}</span>
     <span class="name">{name}</span>
     {#if presets}

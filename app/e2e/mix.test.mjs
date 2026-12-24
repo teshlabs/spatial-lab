@@ -117,7 +117,7 @@ export default async function ({ page, size, shot }) {
   assert.equal(records.findLast((r) => r.sound === 'Vox').gain_db, -9);
 
   // Render both files and save them.
-  await page.getByRole('button', { name: 'Render WAV files' }).click();
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
   await page.getByRole('button', { name: 'Save binaural' }).waitFor({ timeout: 120000 });
   for (const kind of ['binaural', 'stereo']) {
     const saving = page.waitForEvent('download');

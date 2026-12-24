@@ -18,6 +18,12 @@ export const MAX_SOURCES = MAX_SOUNDS + 1;
 export const RETURN_LEVEL = MAX_SOURCES;
 export const SPACE_LEVEL = MAX_SOURCES + 1;
 export const LEVEL_SLOTS = MAX_SOURCES + 4;
+/**
+ * The master readings: what the limiter held back in dB, how much both ears share (0 to 1, or
+ * -1 in silence), then the energy from each of SECTORS directions, anticlockwise from ahead.
+ */
+export const SECTORS = 36;
+export const READINGS = 2 + SECTORS;
 
 export const MODES = ['dry', 'near', 'room', 'far'] as const;
 export type Mode = (typeof MODES)[number];
@@ -107,7 +113,11 @@ export interface Exports {
   sl_room_take(space: number, part: number): void;
   sl_set_space(slot: number, gain: number): void;
   sl_remove_space(slot: number): void;
-  sl_set_master(pushDb: number, ceilingDb: number, releaseMs: number): void;
+  sl_set_master(
+    pushDb: number, ceilingDb: number, releaseMs: number, lookMs: number, punch: number, widthKept: number,
+    style: number, on: number, width: number, lowsDb: number, airDb: number,
+  ): void;
+  sl_take_readings(): number;
   sl_set_high_quality(on: number): void;
   sl_set_make_space(mode: number, voice: number, downDb: number, dipDb: number, radians: number): void;
   sl_momentary_lufs(): number;
@@ -170,6 +180,7 @@ export class Engine {
   private tapped = -1;
   private readonly pathBuffer: Float32Array;
   private readonly levels: Float32Array;
+  private readonly readings: Float32Array;
   private readonly effectBuffer: Float32Array;
   private readonly meterView: Float32Array;
   private readonly spaceView: Float32Array;
@@ -209,6 +220,7 @@ export class Engine {
     );
     this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
     this.levels = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_levels(), LEVEL_SLOTS);
+    this.readings = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_readings(), READINGS);
     this.contourValues = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_contour_read(), CONTOUR_VALUES);
   }
 
@@ -343,7 +355,16 @@ export class Engine {
   }
 
   setMaster(m: Master): void {
-    this.wasm.sl_set_master(m.pushDb, m.ceilingDb, m.releaseMs);
+    this.wasm.sl_set_master(
+      m.pushDb, m.ceilingDb, m.releaseMs, m.lookMs, m.punch, m.widthKept, m.style, m.on ? 1 : 0,
+      m.width, m.lowsDb, m.airDb,
+    );
+  }
+
+  /** The master screen's readings: see `Readings` in messages. */
+  takeReadings(into: Float32Array): void {
+    this.wasm.sl_take_readings();
+    into.set(this.readings);
   }
 
   /** Each sound's highest sample since the last call, as a gain, then the reverb's. */

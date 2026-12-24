@@ -6,7 +6,11 @@
   import { app, keepSnapshot, recallSnapshot } from '../state.svelte.ts';
 
   const HOLD_MS = 600;
-  const letters = ['A', 'B', 'C', 'D'];
+  let { count = 4 }: {
+    /** How many letters to offer. */
+    count?: number;
+  } = $props();
+  const letters = $derived(['A', 'B', 'C', 'D'].slice(0, count));
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let held = false;

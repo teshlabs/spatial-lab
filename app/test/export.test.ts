@@ -90,7 +90,8 @@ function song(): Project {
     { target: '1', control: 'room', points: points(1, 0.2) },
     { target: 'g', control: 'gain', points: points(0, -3) },
   ];
-  p.master.pushDb = 6;
+  // Hard into Last Bus Stop, rounding and releasing by the sound, with the tone controls up.
+  Object.assign(p.master, { pushDb: 14, style: 1, releaseMs: 0, punch: 0.7, widthKept: 0.6, width: 1.3, lowsDb: 2, airDb: -3 });
   p.makeSpace = { mode: 'dipAndAside', voice: p.sounds[0]!.id, amount: 1 };
   // A send to a return with a loaded room, and a Harmattan of one sound's own.
   const send = newEffect('harmattan');
@@ -165,7 +166,7 @@ test('the export is what playback plays', async () => {
 
   // Only the limiter's look-ahead: the saturator's delay is made up by reading its sound early.
   const late = new Engine(new WebAssembly.Module(wasm), filters).latency;
-  assert.equal(late, 263);
+  assert.equal(late, 702);
   let worst = 0;
   let loudest = 0;
   for (let position = 0; position < frames; position += BLOCK) {

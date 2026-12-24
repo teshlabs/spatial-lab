@@ -24,6 +24,8 @@ export interface Transport {
    * and at `RETURN_LEVEL` what the reverb gave back.
    */
   levels: Float32Array;
+  /** The master readings, laid out as READINGS says. */
+  readings: Float32Array;
   /** Times the room's late tail was not ready, or -1 while the audio thread does it all itself. */
   lateMisses: number;
   /** Highest output sample since the last report, in dB. */
@@ -38,7 +40,11 @@ export interface Transport {
 export const STOPPED: Transport = {
   frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, lateMisses: -1,
   peakDb: -120, ears: [-120, -120], lufs: -Infinity, truePeak: -120, levels: new Float32Array(),
+  readings: new Float32Array(),
 };
+
+/** Bins in the spectrum of what is playing, up to half the sample rate. */
+export const SPECTRUM = 4096;
 
 export class Player {
   private context: AudioContext | null = null;
@@ -96,7 +102,7 @@ export class Player {
       }
       this.reader.postMessage({ type: 'port', port: channel.port2 } satisfies ToReader, [channel.port2]);
       const analyser = context.createAnalyser();
-      analyser.fftSize = this.samples.length;
+      analyser.fftSize = SPECTRUM * 2;
       // The headphones' own level and mono come last, so that meters and exports never see them.
       const monitor = context.createGain();
       monitor.channelCountMode = 'explicit';

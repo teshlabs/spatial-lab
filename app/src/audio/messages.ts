@@ -39,7 +39,7 @@ export type ToWorklet =
   | { type: 'listen'; index: number; band: number };
 
 export type FromWorklet =
-  | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number; lufs: number; truePeak: number; overflow: number; levels: Float32Array; lateMisses: number }
+  | { type: 'position'; frame: number; playing: boolean; waiting: boolean; stalls: number; lufs: number; truePeak: number; overflow: number; levels: Float32Array; readings: Float32Array; lateMisses: number }
   | { type: 'ended' }
   | { type: 'drawn'; index: number; fx: FxType; buffer: Float32Array }
   /** How long blocks took over the last ten seconds of playing. */

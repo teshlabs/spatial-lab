@@ -25,6 +25,13 @@ static std::unique_ptr<Engine> makeEngine() {
   return e;
 }
 
+static void setMaster(Engine& e, float pushDb, float ceilingDb) {
+  Engine::Master m;
+  m.limit.pushDb = pushDb;
+  m.limit.ceilingDb = ceilingDb;
+  e.setMaster(m);
+}
+
 static FxSlot fx(Fx type, std::initializer_list<float> p, bool on = true) {
   FxSlot s;
   s.type = int(type);
@@ -84,6 +91,67 @@ static double worstDifference(const std::vector<float>& a, const std::vector<flo
   double worst = 0;
   for (int i = shift; i < int(b.size()); ++i) worst = std::max(worst, double(std::fabs(a[i - shift] - b[i])));
   return worst;
+}
+
+// Lows, Air and Width, and what the master screen reads.
+static void masterScreen(Engine& e) {
+  const auto level = [&](float hz, float lowsDb, float airDb) {
+    std::vector<float> x(24000);
+    for (int i = 0; i < 24000; ++i) x[i] = 0.1f * float(std::sin(2 * 3.141592653589793 * hz * i / 48000));
+    const Ears out = render(e, x, dry(), {}, 24000, [&](Engine& g) {
+      Engine::Master m;
+      m.lowsDb = lowsDb;
+      m.airDb = airDb;
+      g.setMaster(m);
+    });
+    return energy(out.l, 12000);
+  };
+  near("Lows at +6 dB raises 40 Hz", db(level(40, 6, 0), level(40, 0, 0)), 6, 0.3);
+  near("and leaves 2 kHz", db(level(2000, 6, 0), level(2000, 0, 0)), 0, 0.1);
+  near("Air at -6 dB lowers 16 kHz", db(level(16000, 0, -6), level(16000, 0, 0)), -6, 0.3);
+  near("and leaves 1 kHz", db(level(1000, 0, -6), level(1000, 0, 0)), 0, 0.1);
+
+  const auto x = noise(48000, 0.1f);
+  SourceParams left = dry();
+  left.mode = Mode::Room;
+  left.azimuth = kPi / 2;
+  const auto placed = [&](float width) {
+    return render(e, x, left, {}, 24000, [&](Engine& g) {
+      Engine::Master m;
+      m.width = width;
+      g.setMaster(m);
+    });
+  };
+  const Ears narrow = placed(0);
+  expect(narrow.l == narrow.r, "Width at 0 gives both ears the same");
+  const Ears full = placed(1), wide = placed(2);
+  double side = 0, sideWide = 0;
+  for (int i = 12000; i < 24000; ++i) {
+    side += std::pow(full.l[i] - full.r[i], 2);
+    sideWide += std::pow(wide.l[i] - wide.r[i], 2);
+  }
+  near("Width at 200% doubles what differs between them", db(sideWide, side), 6.02, 0.2);
+
+  float readings[Engine::kReadings];
+  e.takeReadings(readings);
+  placed(1);
+  e.takeReadings(readings);
+  const int loudest = int(std::max_element(readings + 2, readings + Engine::kReadings) - (readings + 2));
+  near("the energy map puts a sound on the left there", loudest, Engine::kSectors / 4, 0);
+  expect(readings[1] >= 0 && readings[1] < 0.8f, "the ears share less of a sound on one side");
+  SourceParams both = dry();
+  render(e, x, both, {}, 24000);
+  e.takeReadings(readings);
+  near("and all of a sound straight to both", readings[1], 1, 1e-3);
+  near("nothing is held back below the ceiling", readings[0], 0, 1e-6);
+  render(e, x, both, {}, 24000, [](Engine& g) { setMaster(g, 24, -6); });
+  e.takeReadings(readings);
+  expect(readings[0] < -6, "the reading shows what the limiter holds back");
+  setMaster(e, 0, -1);
+  render(e, std::vector<float>(48000), both, {}, 48000);
+  render(e, std::vector<float>(48000), both, {}, 48000);
+  e.takeReadings(readings);
+  expect(readings[1] == -1, "silence has no share");
 }
 
 int main() {
@@ -161,14 +229,14 @@ int main() {
   expect(std::fabs(db(energy(wet.l, 4800, 48000), energy(wet.r, 4800, 48000))) < 3, "and surrounds both ears");
 
   // Master.
-  const Ears pushed = render(*e, x, dry(), {}, 9600, [](Engine& g) { g.setMaster(6, -1.25f, 100); });
+  const Ears pushed = render(*e, x, dry(), {}, 9600, [](Engine& g) { setMaster(g, 6, -1); });
   near("push raises the level into the limiter, dB", db(energy(pushed.l), energy(plain.l)), 6, 0.01);
-  const Ears held = render(*e, noise(4800, 0.9f), dry(), {}, 9600, [](Engine& g) { g.setMaster(12, -6, 100); });
+  const Ears held = render(*e, noise(4800, 0.9f), dry(), {}, 9600, [](Engine& g) { setMaster(g, 12, -6); });
   float peak = 0;
   for (float v : held.l) peak = std::max(peak, std::fabs(v));
   expect(peak <= dbToGain(-5.5f), "the ceiling holds");
   expect(e->takeTruePeak() > 0.3f && e->takeTruePeak() == 0, "the true peak meter reads and resets");
-  e->setMaster(0, -1.25f, 100);
+  setMaster(*e, 0, -1);
 
   // Everything at once, on a stereo sound, without taking memory.
   const FxSlot all[] = {fx(Fx::Eq, {3, -3, 700, 2, 120, 1, 8000, -2, 3000, 2}), fx(Fx::Cut, {80, 14000, 24}),
@@ -183,12 +251,23 @@ int main() {
   const long before = allocations;
   e->setEffects(0, all, 6);
   double total = 0;
+  Engine::Master mixed;
+  mixed.limit.pushDb = 12;
+  mixed.limit.style = LastBusStop::Warm;
+  mixed.limit.releaseMs = 0;
+  mixed.width = 1.4f;
+  mixed.lowsDb = 3;
+  mixed.airDb = -3;
+  float readings[Engine::kReadings];
   for (int b = 0; b < 400; ++b) {
+    if (b == 100) e->setMaster(mixed);
     for (int c = 0; c < 2; ++c)
       for (int i = 0; i < kBlock; ++i) e->input(0, c)[i] = x[(b * kBlock + i + c * 100) % x.size()];
     e->process(l, r);
+    e->takeReadings(readings);
     for (int i = 0; i < kBlock; ++i) total += double(l[i]) * l[i];
   }
+  setMaster(*e, 0, -1);
   near("allocations with every effect on", double(allocations - before), 0, 0);
   expect(std::isfinite(total) && total > 1, "and it sounds");
 
@@ -198,5 +277,6 @@ int main() {
   std::copy(odd, odd + kFxParams, broken.p);
   const Ears safe = render(*e, x, dry(), {broken});
   expect(std::isfinite(energy(safe.l)), "numbers that are not numbers are ignored");
+  masterScreen(*e);
   return result();
 }

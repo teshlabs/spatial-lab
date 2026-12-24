@@ -1,193 +1,530 @@
 <script lang="ts">
-  // What applies to the whole song: making space for speech, the reverb's room, the limiter,
-  // the meters and the files to print.
+  // What the whole song comes to: both ears, where the energy is, its tone beside the songs it
+  // is compared with, four controls on the whole mix, and the files to print.
   import { onMount } from 'svelte';
-  import { MASTER, REVERB, type Control } from '../effects.ts';
-  import { NO_SPACE, SPACE_MODES, SPACE_NAMES, type SpaceMode } from '../make-space.ts';
-  import { app, downloadDecisions, edit, exportSong, player, saveExport } from '../state.svelte.ts';
+  import { MASTER, type Control, type Master } from '../effects.ts';
+  import { SPECTRUM } from '../audio/player.ts';
+  import { RATE, SECTORS } from '../audio/engine.ts';
+  import { app, addTones, downloadDecisions, edit, exportSong, player, saveExport } from '../state.svelte.ts';
+  import { addBands, BANDS, centre, shape, suggest, together } from '../tone.ts';
+  import FileButton from './FileButton.svelte';
   import Knob from './Knob.svelte';
   import Snapshots from './Snapshots.svelte';
+  import SongRoom from './SongRoom.svelte';
+  import Transport from './Transport.svelte';
 
-  const seconds = (v: number) => `${v.toFixed(1)} s`;
-  const room: [keyof typeof REVERB, Control][] = [
-    ['seconds', { label: 'Time', min: 0.2, max: 6, step: 0.1, initial: REVERB.seconds, format: seconds }],
-    ['damping', { label: 'Damping', min: 0, max: 0.9, step: 0.01, initial: REVERB.damping, shown: 100, format: (v) => `${Math.round(v * 100)}%` }],
-    ['predelayMs', { label: 'Pre-delay', min: 0, max: 100, step: 1, initial: REVERB.predelayMs, format: (v) => `${v} ms` }],
+  const master = $derived(app.project!.master);
+  const set = <K extends keyof Master>(key: K, to: Master[K]) => edit((p) => (p.master[key] = to), `master:${key}`);
+  const signed = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
+  const KNOBS: { key: 'pushDb' | 'width' | 'lowsDb' | 'airDb'; control: Control }[] = [
+    { key: 'pushDb', control: { label: 'Loudness', min: 0, max: 24, step: 0.1, initial: MASTER.pushDb, format: signed } },
+    { key: 'width', control: { label: 'Width', min: 0, max: 2, step: 0.01, initial: 1, shown: 100, format: (v) => `${Math.round(v * 100)}%` } },
+    { key: 'lowsDb', control: { label: 'Lows', min: -6, max: 6, step: 0.5, initial: 0, format: signed } },
+    { key: 'airDb', control: { label: 'Air', min: -6, max: 6, step: 0.5, initial: 0, format: signed } },
   ];
-  const limiter: [keyof typeof MASTER, Control][] = [
-    ['pushDb', { label: 'Push', min: 0, max: 12, step: 0.5, initial: MASTER.pushDb, format: (v) => `+${v.toFixed(1)} dB` }],
-    ['ceilingDb', { label: 'Ceiling', min: -12, max: -1.25, step: 0.25, initial: MASTER.ceilingDb, format: (v) => `${v.toFixed(2)} dB` }],
-    ['releaseMs', { label: 'Release', min: 20, max: 500, step: 10, initial: MASTER.releaseMs, format: (v) => `${v} ms` }],
-  ];
 
-  const amount: Control = {
-    label: 'Amount', min: 0.25, max: 1.5, step: 0.05, initial: NO_SPACE.amount, shown: 100, format: (v) => `${Math.round(v * 100)}%`,
-  };
+  let rooms = $state(false);
 
-  // Choosing a way of making space picks the likely voice if none is chosen yet.
-  function setMode(mode: SpaceMode) {
-    edit((p) => {
-      p.makeSpace.mode = mode;
-      if (!p.sounds.some((s) => s.id === p.makeSpace.voice)) {
-        p.makeSpace.voice = (p.sounds.find((s) => s.role === 'spotlight') ?? p.sounds[0])?.id ?? null;
-      }
-    });
+  // Readings, gathered a frame at a time while the song plays.
+  let ears = $state([-120, -120]);
+  let share = $state(-1);
+  let truePeak = $state(-120);
+  let energy = $state(new Array<number>(SECTORS).fill(0));
+  let widest = $state(new Array<number>(SECTORS).fill(0));
+  /** The mix's average tone since playing began or a control was last turned. */
+  let mix = $state<number[] | null>(null);
+
+  const heard = new Float64Array(BANDS);
+  let spectra = 0;
+
+  /** Forgets the average, so that it speaks for the mix as it now is. */
+  function listenAfresh() {
+    heard.fill(0);
+    spectra = 0;
+    mix = null;
   }
-
-  let canvas = $state<HTMLCanvasElement>();
-  let held = $state(-120);
+  // A change to the whole-mix controls, or another kept version, is another mix.
+  const settings = $derived(JSON.stringify(master));
+  $effect(() => {
+    void settings;
+    listenAfresh();
+  });
 
   onMount(() => {
-    const data = new Float32Array(1024);
+    const data = new Float32Array(SPECTRUM);
+    const power = new Float64Array(SPECTRUM);
     let frame = 0;
-    const draw = () => {
-      frame = requestAnimationFrame(draw);
-      held = app.transport.playing ? Math.max(held, app.transport.truePeak) : held;
-      const g = canvas?.getContext('2d');
-      if (!canvas || !g || !player.spectrum(data)) return;
-      const { width, height } = canvas;
-      g.clearRect(0, 0, width, height);
-      g.fillStyle = '#e8a33d';
-      // One bar for each sixth of an octave from 30 Hz to 18 kHz.
-      const bars = 56;
-      for (let b = 0; b < bars; b++) {
-        const hz = (i: number) => 30 * 600 ** (i / bars);
-        const from = Math.floor((hz(b) / 24000) * data.length);
-        const to = Math.max(from + 1, Math.floor((hz(b + 1) / 24000) * data.length));
-        let top = -120;
-        for (let i = from; i < to; i++) top = Math.max(top, data[i]!);
-        const tall = Math.max(0, Math.min(1, (top + 90) / 80)) * height;
-        g.fillRect((b * width) / bars, height - tall, width / bars - 1, tall);
+    let seen = app.transport;
+    let listened = 0;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const t = app.transport;
+      if (t === seen || !t.playing) return;
+      seen = t;
+      ears = t.ears.map((v) => Math.max(v, -120));
+      share = t.readings[1] ?? -1;
+      truePeak = Math.max(truePeak, t.truePeak);
+      if (t.readings.length) {
+        for (let i = 0; i < SECTORS; i++) {
+          energy[i] = energy[i]! + 0.25 * (t.readings[2 + i]! - energy[i]!);
+          widest[i] = Math.max(energy[i]!, widest[i]! * 0.995);
+        }
       }
+      // A spectrum about eight times a second is plenty for an average.
+      if (now - listened < 120 || !player.spectrum(data) || t.peakDb < -60) return;
+      listened = now;
+      for (let k = 0; k < SPECTRUM; k++) power[k] = 10 ** (data[k]! / 10);
+      addBands(heard, power, RATE / (2 * SPECTRUM));
+      if (++spectra >= 8) mix = shape(heard);
     };
-    draw();
+    frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   });
 
-  const level = (v: number) => (v > -100 ? v.toFixed(1) : '—');
+  // The two rings and what they share.
+  const RING = 2 * Math.PI * 62;
+  const fill = (db: number) => Math.max(0, Math.min(1, (db + 48) / 48)) * RING;
+
+  // The energy map: straight ahead at the top, the left on the left.
+  const MAP = { x: 135, y: 136, r: 96 };
+  /** A sector's energy spread over its neighbours, as a distance from the head. */
+  function outline(sectors: number[], loudest: number): string {
+    if (loudest <= 0) return '';
+    const spread = sectors.map((_, i) => {
+      let sum = 0;
+      for (let by = -4; by <= 4; by++) sum += sectors[(i + by + SECTORS) % SECTORS]! * (1 + Math.cos((Math.PI * by) / 5));
+      return sum / 10;
+    });
+    return spread
+      .map((v, i) => {
+        // 30 dB from the rim to the head.
+        const r = MAP.r * Math.max(0.04, Math.min(1, 1 + (10 * Math.log10(v / loudest + 1e-12)) / 30));
+        const a = (i / SECTORS) * 2 * Math.PI;
+        return `${i ? 'L' : 'M'}${(MAP.x - r * Math.sin(a)).toFixed(1)} ${(MAP.y - r * Math.cos(a)).toFixed(1)}`;
+      })
+      .join('') + 'Z';
+  }
+  const loudest = $derived(Math.max(0, ...widest));
+
+  // Tone: 30 dB either side of the middle.
+  const PLOT = { left: 14, right: 260, top: 76, bottom: 228 };
+  const across = (i: number) => PLOT.left + ((PLOT.right - PLOT.left) * i) / (BANDS - 1);
+  const down = (db: number) => {
+    const middle = (PLOT.top + PLOT.bottom) / 2;
+    return Math.max(PLOT.top, Math.min(PLOT.bottom, middle - (db / 30) * (PLOT.bottom - PLOT.top) * 0.5));
+  };
+  const line = (values: number[]) => values.map((v, i) => `${i ? 'L' : 'M'}${across(i).toFixed(1)} ${down(v).toFixed(1)}`).join('');
+  const references = $derived(app.project!.tones ?? []);
+  const reference = $derived(references.length ? together(references.map((r) => r.bands)) : null);
+  const corridor = $derived.by(() => {
+    if (!reference) return '';
+    const { mean, spread } = reference;
+    const back = mean.map((m, i) => ({ x: across(i), y: down(m - spread[i]!) })).reverse();
+    return `${line(mean.map((m, i) => m + spread[i]!))}${back.map((p) => `L${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')}Z`;
+  });
+  const advice = $derived(mix && reference ? suggest(mix, reference.mean) : null);
+  const moves = $derived(!!advice && (advice.lows !== 0 || advice.air !== 0));
+
+  function match() {
+    const { lows, air } = advice!;
+    const within = (v: number) => Math.max(-6, Math.min(6, v));
+    edit((p) => {
+      p.master.lowsDb = within(p.master.lowsDb + lows);
+      p.master.airDb = within(p.master.airDb + air);
+    });
+  }
+
+  // Printing. A file asked for before there is one is saved as soon as it is made.
+  const busy = $derived(!!app.export && app.export.done < 1);
+  const file = (kind: string) => app.export?.files.find((f) => f.kind === kind)?.file;
+  let wanted = $state<string | null>(null);
+  function save(kind: 'binaural' | 'stereo') {
+    const made = file(kind);
+    if (made) return saveExport(made, kind);
+    wanted = kind;
+    if (!busy) void exportSong();
+  }
+  $effect(() => {
+    const made = wanted && file(wanted);
+    if (made) {
+      saveExport(made, wanted!);
+      wanted = null;
+    } else if (!app.export) wanted = null;
+  });
+
+  const level = (v: number) => (v > -100 ? v.toFixed(1) : '--');
+  const version = $derived(master.side === 'B' ? ', limiter B' : '');
 </script>
 
-{#if app.project}
-  <div class="master">
+<div class="master">
+  <div class="stage">
     <header>
-      <button onclick={() => (app.screen = 'console')}>Console</button>
       <h1>Master</h1>
-      <span class="muted">{app.project.name}</span>
-      <Snapshots />
+      <span class="song">{app.project!.name}{version}</span>
+      <button onclick={() => (app.limiter = true)}>Last Bus Stop</button>
+      <button aria-label="Room and speech" onclick={() => (rooms = true)}>Room</button>
+      <div class="mark"><Transport compact /></div>
+      <Snapshots count={3} />
+      <button
+        aria-label={moves ? `Match: Lows ${signed(advice!.lows)}, Air ${signed(advice!.air)}` : 'Match the references'}
+        disabled={!moves}
+        onclick={match}>Match</button
+      >
+      <button class="primary print" disabled={busy} onclick={() => void exportSong()}
+        >{busy ? `${Math.floor(app.export!.done * 100)}%` : 'Print'}</button
+      >
     </header>
-  <section class="card" aria-label="Make space">
-    <h3>Make space for speech</h3>
-    <label class="pick">
-      <span>While it talks</span>
-      <select value={app.project.makeSpace.mode} onchange={(e) => setMode(e.currentTarget.value as SpaceMode)}>
-        {#each SPACE_MODES as mode}<option value={mode}>{SPACE_NAMES[mode]}</option>{/each}
-      </select>
-    </label>
-    {#if app.project.makeSpace.mode !== 'off'}
-      <label class="pick">
-        <span>Speech is</span>
-        <select value={app.project.makeSpace.voice} onchange={(e) => edit((p) => (p.makeSpace.voice = e.currentTarget.value))}>
-          {#each app.project.sounds as sound (sound.id)}<option value={sound.id}>{sound.name}</option>{/each}
-        </select>
-      </label>
-      <div class="knobs">
-        <Knob control={amount} value={app.project.makeSpace.amount} onchange={(v) => edit((p) => (p.makeSpace.amount = v), 'space')} />
+
+    <section class="panel ears" aria-label="Meters">
+      <span class="left">Left ear</span><span class="right">Right ear</span>
+      <svg viewBox="0 0 262 252" aria-hidden="true">
+        {#each [101, 161] as x, ear}
+          <circle cx={x} cy="96" r="62" class="track" />
+          <circle cx={x} cy="96" r="62" class="level" stroke-dasharray="{fill(ears[ear]!)} {RING}" transform="rotate(90 {x} 96)" />
+        {/each}
+        <path d="M131 42A62 62 0 0 1 131 150A62 62 0 0 1 131 42Z" class="lens" style:fill-opacity={Math.max(0.08, share)} />
+      </svg>
+      <p class="share">{share < 0 ? 'Both ears share --' : `Both ears share ${Math.round(share * 100)}%`}</p>
+      <p class="numbers">
+        <b data-testid="lufs">{level(app.transport.lufs)}</b> LUFS
+        <button class="plain" aria-label="Highest true peak, {level(truePeak)} dB. Start again" onclick={() => (truePeak = -120)}
+          ><b data-testid="true-peak">{level(truePeak)}</b> dBTP</button
+        >
+      </p>
+    </section>
+
+    <section class="panel map" aria-label="Where the energy is">
+      <h2>Where the energy is</h2>
+      <svg viewBox="0 0 270 252" aria-hidden="true">
+        {#each [96, 64, 32] as r}<circle cx={MAP.x} cy={MAP.y} {r} class="ring" />{/each}
+        <path d={outline(widest, loudest)} class="widest" />
+        <path d={outline(energy, loudest)} class="now" />
+        <path d="M{MAP.x} {MAP.y - 16}c6 8 9 11 9 16a9 9 0 0 1 -18 0c0 -5 3 -8 9 -16Z" class="head" />
+        <text x={MAP.x} y="42">front</text>
+        <text x={MAP.x} y="246">behind</text>
+      </svg>
+    </section>
+
+    <section class="panel tone" aria-label="Tone against your references">
+      <h2>Tone against your references</h2>
+      <svg viewBox="0 0 275 252" aria-hidden="true">
+        {#if reference}<path d={corridor} class="corridor" />{/if}
+        {#if mix}<path d={line(mix)} class="mine" />{/if}
+        {#each [{ at: 0, name: '40' }, { at: 13, name: '800' }, { at: 26, name: '16k' }] as mark}
+          <text x={across(mark.at)} y="246">{mark.name}</text>
+        {/each}
+      </svg>
+      {#if !mix}<p class="wait">Play the song to draw its tone.</p>{:else if !reference}<p class="wait">Add a song you like to compare.</p>{/if}
+      <div class="refs">
+        {#if references.length}
+          <button aria-label="Remove the references" onclick={() => edit((p) => delete p.tones)}
+            >{references.length === 1 ? references[0]!.name : `${references.length} songs`} ✕</button
+          >
+        {/if}
+        <FileButton label="Add reference" testid="add-reference" accept="audio/*" multiple onfiles={addTones} />
       </div>
-    {/if}
-  </section>
-  <section class="card" aria-label="Reverb room">
-    <h3>Reverb room</h3>
+      <p class="advice" role="status">
+        {#if advice}{moves ? `Try Lows ${signed(advice.lows)}, Air ${signed(advice.air)}` : 'Lows and Air sit with them'}{/if}
+      </p>
+    </section>
+
     <div class="knobs">
-      {#each room as [key, control]}
-        <Knob {control} value={app.project.returns[0]!.reverb![key]} onchange={(v) => edit((p) => (p.returns[0]!.reverb![key] = v), `room:${key}`)} />
+      {#each KNOBS as knob}
+        <Knob control={knob.control} arc value={master[knob.key]} onchange={(v) => set(knob.key, v)} />
       {/each}
     </div>
-  </section>
-  <section class="card" aria-label="Limiter">
-    <h3>Limiter</h3>
-    <div class="knobs">
-      {#each limiter as [key, control]}
-        <Knob {control} value={app.project.master[key]} onchange={(v) => edit((p) => (p.master[key] = v), `master:${key}`)} />
-      {/each}
-    </div>
-    <p class="muted">The last thing before your ears, and always on. Push and ceiling apply to Space.</p>
-  </section>
-  <section class="card" aria-label="Meters">
-    <h3>Meters</h3>
-    <div class="readings">
-      <span>Loudness <b data-testid="lufs">{level(app.transport.lufs)}</b> LUFS</span>
-      <button class="plain" onclick={() => (held = -120)}>True peak <b data-testid="true-peak">{level(held)}</b> dBTP</button>
-    </div>
-    <canvas bind:this={canvas} width="640" height="160" aria-label="Spectrum"></canvas>
-  </section>
-  <section class="card" aria-label="Print">
-    <h3>Print</h3>
-    <div class="row">
-      <button class="primary" disabled={!!app.export && app.export.done < 1} onclick={exportSong}>
-        {app.export && app.export.done < 1 ? `Rendering ${Math.floor(app.export.done * 100)}%` : 'Render WAV files'}
-      </button>
-      {#each app.export?.files ?? [] as { kind, file }}
-        <button class="primary" onclick={() => saveExport(file, kind)}>Save {kind}</button>
-      {/each}
-      <button onclick={downloadDecisions}>Save decision file</button>
-    </div>
-    <p class="muted">24-bit, 48 kHz, with the full room, at matched loudness. The same song gives the same file every time.</p>
-  </section>
+
+    <section class="panel print-box" aria-label="Print">
+      <h2>Print</h2>
+      <p>Same song, same file, every time</p>
+      <div>
+        {#each [['binaural', 'Binaural'], ['stereo', 'Stereo']] as const as [kind, name]}
+          <button class="file" aria-label={file(kind) ? `Save ${kind}` : `${name}, 24-bit WAV`} disabled={busy && wanted !== null} onclick={() => save(kind)}
+            ><b>{name}</b><span>{file(kind) ? 'Save' : wanted === kind ? 'Printing' : '24-bit WAV'}</span></button
+          >
+        {/each}
+        <button class="file" aria-label="Save decision file" onclick={downloadDecisions}><b>Decisions</b><span>JSON</span></button>
+      </div>
+    </section>
   </div>
-{/if}
+</div>
+
+{#if rooms}<SongRoom onclose={() => (rooms = false)} />{/if}
 
 <style>
   .master {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-content: start;
-    gap: 6px;
-    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: center;
     height: 100%;
-    padding: 6px 10px 10px;
-    overflow-y: auto;
+    overflow: auto;
+    background: #15120f url('../assets/baked/brushed.webp') center / cover;
+  }
+  .stage {
+    position: relative;
+    flex: none;
+    width: 859px;
+    height: 412px;
   }
   header {
-    grid-column: 1 / -1;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 6px;
+    height: 48px;
+    padding: 0 10px 0 16px;
+    background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
+    box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
   }
-  .pick {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    margin-bottom: 6px;
-    font-size: 14px;
+  h1 {
+    margin: 0;
+    font-size: 20px;
   }
-  .pick span {
-    width: 9ch;
-  }
-  .pick select {
+  .song {
     flex: 1;
     min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  header button {
+    min-width: 40px;
+    padding: 0 10px;
+  }
+  .print {
+    width: 62px;
+  }
+  /* The transport hangs from the top of the bar. */
+  .mark {
+    align-self: flex-start;
+    height: 48px;
+  }
+  .panel {
+    position: absolute;
+    box-sizing: border-box;
+    background: #0d0a07;
+    border-radius: 9px;
+    box-shadow: inset 0 0 0 1px #2e2820, 0 2px 5px #000;
+  }
+  .panel h2 {
+    position: absolute;
+    top: 8px;
+    left: 14px;
+    margin: 0;
+    font-size: 15px;
+  }
+  .panel svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .ears,
+  .map,
+  .tone {
+    top: 58px;
+    height: 252px;
+  }
+  .ears {
+    left: 14px;
+    width: 262px;
+  }
+  .map {
+    left: 288px;
+    width: 270px;
+  }
+  .tone {
+    left: 570px;
+    width: 275px;
+  }
+  .ears > span {
+    position: absolute;
+    top: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .left {
+    left: 12px;
+  }
+  .right {
+    right: 12px;
+  }
+  .track,
+  .level {
+    fill: none;
+    stroke-width: 16;
+  }
+  .track {
+    stroke: #3a3630;
+  }
+  .level {
+    stroke: #e8e6e1;
+  }
+  .lens {
+    fill: #ffb000;
+    stroke: #ffc96b;
+    stroke-width: 8;
+  }
+  .share {
+    position: absolute;
+    top: 176px;
+    width: 100%;
+    margin: 0;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffc46b;
+  }
+  .numbers {
+    position: absolute;
+    bottom: 8px;
+    left: 12px;
+    right: 8px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .numbers b {
+    font-size: 23px;
+    color: #ffb000;
+  }
+  .numbers .plain {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-height: 40px;
+    margin-left: auto;
+    padding: 0 4px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .ring {
+    fill: none;
+    stroke: #3a3226;
+  }
+  .widest {
+    fill: #ffb00033;
+  }
+  .now {
+    fill: #ffb00099;
+    stroke: #ffd580;
+    stroke-width: 2;
+  }
+  .head {
+    fill: #fbf1dc;
+  }
+  .map text,
+  .tone text {
+    fill: var(--muted);
+    font-size: 12px;
+    text-anchor: middle;
+  }
+  .corridor {
+    fill: #f3eadb22;
+  }
+  .mine {
+    fill: none;
+    stroke: #ffb000;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+  .wait {
+    position: absolute;
+    top: 214px;
+    width: 100%;
+    margin: 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .refs {
+    position: absolute;
+    top: 31px;
+    left: 14px;
+    right: 8px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .refs :global(.button),
+  .refs button {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 40px;
+    max-width: 150px;
+    padding: 0 10px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+  }
+  .advice {
+    position: absolute;
+    top: 212px;
+    left: 14px;
+    right: 14px;
+    margin: 0;
+    text-align: center;
+    font-size: 13px;
+    color: #ffc46b;
+    text-shadow: 0 0 3px #0d0a07, 0 0 3px #0d0a07, 0 0 3px #0d0a07;
+    pointer-events: none;
   }
   .knobs {
+    position: absolute;
+    top: 318px;
+    left: 14px;
     display: flex;
-    justify-content: space-around;
-    --knob-width: 84px;
+    width: 296px;
+    --knob-width: 74px;
+    --knob-size: 58px;
+    --knob-value-hit: -6px 0 -6px;
   }
-  .readings {
+  .knobs :global(.value) {
+    height: 18px;
+    min-height: 18px;
+  }
+  .print-box {
+    top: 320px;
+    left: 322px;
+    width: 523px;
+    height: 84px;
+  }
+  .print-box p {
+    position: absolute;
+    top: 9px;
+    right: 14px;
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .print-box > div {
+    position: absolute;
+    top: 30px;
+    left: 12px;
     display: flex;
-    justify-content: space-between;
+    gap: 6px;
+  }
+  .file {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    flex-wrap: wrap;
-    font-size: 14px;
+    justify-content: center;
+    width: 96px;
+    height: 46px;
+    padding: 0;
+    line-height: 16px;
+    color: #17110a;
+    background: #ffb000;
   }
-  .readings button {
-    gap: 4px;
-  }
-  canvas {
-    width: 100%;
-    height: 80px;
-  }
-  p {
-    margin: 6px 0 0;
+  .file span {
+    font-size: 12px;
   }
 </style>

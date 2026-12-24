@@ -281,11 +281,52 @@ export interface Reverb {
   predelayMs: number;
 }
 
+/** What applies to the whole mix: Width, Lows and Air, then Last Bus Stop. */
 export interface Master {
   pushDb: number;
   ceilingDb: number;
+  /** 0 sets the release by the sound. */
   releaseMs: number;
+  lookMs: number;
+  /** How much of a hit gets through before the slower stage acts, 0 to 1. */
+  punch: number;
+  /** How much of the difference between the ears the limiter leaves alone: 1 is one gain for both. */
+  widthKept: number;
+  /** One of LIMIT_STYLES. */
+  style: number;
+  on: boolean;
+  /** 1 leaves the two ears as they are, 0 makes them the same, 2 doubles what differs. */
+  width: number;
+  lowsDb: number;
+  airDb: number;
+  /** Which of Last Bus Stop's two settings is in use; A when left out. */
+  side?: 'B';
+  /** The other one. */
+  other?: Limit;
+  preset?: string;
+  otherPreset?: string;
 }
 
+/** What Last Bus Stop's own controls and presets set. */
+export const LIMIT_KEYS = ['pushDb', 'ceilingDb', 'releaseMs', 'lookMs', 'punch', 'widthKept', 'style'] as const;
+export type Limit = Pick<Master, (typeof LIMIT_KEYS)[number]>;
+
+export const limitOf = (m: Limit): Limit => Object.fromEntries(LIMIT_KEYS.map((k) => [k, m[k]])) as Limit;
+
+/** Changes between A and B. The first change to B starts it as a copy of A. */
+export function swapLimit(m: Master): void {
+  const other = m.other ?? limitOf(m);
+  m.other = limitOf(m);
+  Object.assign(m, other);
+  [m.preset, m.otherPreset] = [m.otherPreset ?? m.preset, m.preset];
+  if (m.side) delete m.side;
+  else m.side = 'B';
+}
+
+export const LIMIT_STYLES = ['Clear', 'Warm', 'Loud'] as const;
+
 export const REVERB: Reverb = { seconds: 1.6, damping: 0.35, predelayMs: 10 };
-export const MASTER: Master = { pushDb: 0, ceilingDb: -1.25, releaseMs: 100 };
+export const MASTER: Master = {
+  pushDb: 0, ceilingDb: -1, releaseMs: 100, lookMs: 5, punch: 0.5, widthKept: 1, style: 0, on: true,
+  width: 1, lowsDb: 0, airDb: 0,
+};

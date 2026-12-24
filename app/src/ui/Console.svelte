@@ -243,9 +243,10 @@
 
     <section class="strip phones" aria-label="Headphones">
       <div class="top">
-        <button class="master" aria-label="Master: room, limiter, meters and export" onclick={() => (app.screen = 'master')}>Master</button>
+        <button class="master" aria-label="Master: meters, tone and export" onclick={() => (app.screen = 'master')}>Master</button>
         <AutoMode />
       </div>
+      <button class="limit" onclick={() => (app.limiter = true)}>Last Bus Stop</button>
       <div class="side"><Switch /></div>
       <div class="mark"><Transport compact /></div>
       {@render channel('out', {
@@ -513,6 +514,17 @@
     min-width: 0;
     padding: 0;
     font-size: 14px;
+  }
+  .limit {
+    flex: none;
+    height: 40px;
+    min-height: 40px;
+    margin: 0 3px 3px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--amber);
+    background: #14100c;
   }
   .side {
     display: flex;

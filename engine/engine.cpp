@@ -206,11 +206,68 @@ void Engine::setReverb(float seconds, float damping, float predelayMs) {
   predelaySamples_ = int(std::min(150.f, std::max(0.f, predelayMs)) * kRate / 1000);
 }
 
-void Engine::setMaster(float pushDb, float ceilingDb, float releaseMs) {
-  if (!std::isfinite(pushDb + ceilingDb + releaseMs)) return;
-  push_ = dbToGain(std::min(24.f, std::max(0.f, pushDb)));
-  limiter_.setCeilingDb(std::min(-1.25f, std::max(-24.f, ceilingDb)));
-  limiter_.setReleaseMs(std::min(1000.f, std::max(10.f, releaseMs)));
+void Engine::setMaster(const Master& m) {
+  const LastBusStop::Settings& in = m.limit;
+  if (!std::isfinite(in.pushDb + in.ceilingDb + in.releaseMs + in.lookMs + in.punch + in.width +
+                     m.width + m.lowsDb + m.airDb))
+    return;
+  LastBusStop::Settings s = in;
+  s.pushDb = std::min(24.f, std::max(0.f, in.pushDb));
+  s.ceilingDb = std::min(-1.f, std::max(-24.f, in.ceilingDb));
+  s.releaseMs = in.releaseMs <= 0 ? 0.f : std::min(1000.f, std::max(10.f, in.releaseMs));
+  s.lookMs = std::min(10.f, std::max(1.f, in.lookMs));
+  s.punch = std::min(1.f, std::max(0.f, in.punch));
+  s.width = std::min(1.f, std::max(0.f, in.width));
+  s.style = std::min(int(LastBusStop::kStyles) - 1, std::max(0, in.style));
+  bus_.set(s);
+  limiter_.setCeilingDb(s.ceilingDb);
+  width_ = std::min(2.f, std::max(0.f, m.width));
+  lowsDb_ = std::min(6.f, std::max(-6.f, m.lowsDb));
+  airDb_ = std::min(6.f, std::max(-6.f, m.airDb));
+}
+
+void Engine::tone(float* left, float* right) {
+  if (!toneRuns_ && width_ == 1 && lowsDb_ == 0 && airDb_ == 0) return;
+  // A block at a time, small steps: nothing to hear in the change of the filters.
+  const auto ease = [](float& now, float to) {
+    now += 0.2f * (to - now);
+    if (std::fabs(to - now) < 0.01f) now = to;
+  };
+  const float widthBefore = widthNow_;
+  ease(lowsNow_, lowsDb_);
+  ease(airNow_, airDb_);
+  ease(widthNow_, width_);
+  float* out[2] = {left, right};
+  for (int ear = 0; ear < 2; ++ear) {
+    lows_[ear].set(kRate, 120.f, lowsNow_, false);
+    air_[ear].set(kRate, 8000.f, airNow_, true);
+    for (int i = 0; i < kBlock; ++i) out[ear][i] = air_[ear].tick(lows_[ear].tick(out[ear][i] + 1e-18f));
+  }
+  for (int i = 0; i < kBlock; ++i) {
+    const float w = widthBefore + (widthNow_ - widthBefore) * float(i + 1) / kBlock;
+    const float mid = 0.5f * (left[i] + right[i]), side = 0.5f * w * (left[i] - right[i]);
+    left[i] = mid + side;
+    right[i] = mid - side;
+  }
+  toneRuns_ = lowsNow_ != 0 || airNow_ != 0 || widthNow_ != 1;
+  if (!toneRuns_)
+    for (int ear = 0; ear < 2; ++ear) lows_[ear].s1 = lows_[ear].s2 = air_[ear].s1 = air_[ear].s2 = 0;
+}
+
+void Engine::heard(float azimuth, float energy) {
+  const int at = int(std::floor(azimuth * (kSectors / (2 * kPi)) + 0.5f)) % kSectors;
+  sectors_[(at + kSectors) % kSectors] += energy;
+}
+
+void Engine::takeReadings(float* out) {
+  out[0] = bus_.takeReduction();
+  const double power = std::sqrt(ears_[1] * ears_[2]);
+  out[1] = power > 1e-9 ? float(std::max(0.0, std::min(1.0, ears_[0] / power))) : -1.f;
+  for (int i = 0; i < kSectors; ++i) {
+    out[2 + i] = heardBlocks_ ? sectors_[i] / float(heardBlocks_ * kBlock) : 0.f;
+    sectors_[i] = 0;
+  }
+  heardBlocks_ = 0;
 }
 
 void Engine::setMakeSpace(const MakeSpace& space) {
@@ -287,7 +344,16 @@ void Engine::reset() {
   overflow_ = 0;
   std::fill(levels_, levels_ + kLevels, 0.f);
   for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) speakerQuiet_[i] = Head::kParts + 1;
+  bus_.reset();
   limiter_.reset();
+  for (int ear = 0; ear < 2; ++ear) lows_[ear].s1 = lows_[ear].s2 = air_[ear].s1 = air_[ear].s2 = 0;
+  lowsNow_ = lowsDb_;
+  airNow_ = airDb_;
+  widthNow_ = width_;
+  toneRuns_ = lowsDb_ != 0 || airDb_ != 0 || width_ != 1;
+  std::fill(sectors_, sectors_ + kSectors, 0.f);
+  heardBlocks_ = 0;
+  ears_[0] = ears_[1] = ears_[2] = 0;
   dryDelay_[0].clear();
   dryDelay_[1].clear();
   reverb_.clear();
@@ -300,7 +366,6 @@ void Engine::reset() {
   live_.restart();
   peakLeft_ = TruePeak();
   peakRight_ = TruePeak();
-  pushNow_ = push_;
   resetPending_ = true;
 }
 
@@ -421,6 +486,7 @@ void Engine::render(Source& s, int index) {
         to.room[point][h] = g[h] * roomGain;
       }
       to.head[point] = voiced ? directGain : 0.f;
+      to.seen[point] = directGain;
       if (speakers) {
         panner_.speakers(layout_, azimuth + offset, elevation, to.speaker[point]);
         for (float& share : to.speaker[point]) share *= directGain;
@@ -517,9 +583,21 @@ void Engine::render(Source& s, int index) {
       addGlide(direct[v], level, target, speakerBus_[k]);
     }
     overflow_ += s.points[v].field;
+    if (to.seen[v] != 0) {
+      float energy = 0;
+      for (int i = 0; i < kBlock; ++i) energy += direct[v][i] * direct[v][i];
+      heard(now.at[v], energy * to.seen[v] * to.seen[v]);
+    }
   }
   for (int c = 0; c < s.channels; ++c)
-    for (int ear = 0; ear < 2; ++ear) addGlide(signal[c], s.now.dry[c][ear], to.dry[c][ear], dryBus_[ear]);
+    for (int ear = 0; ear < 2; ++ear) {
+      addGlide(signal[c], s.now.dry[c][ear], to.dry[c][ear], dryBus_[ear]);
+      if (to.dry[c][ear] != 0) {                             // a dry sound is heard at the ears
+        float energy = 0;
+        for (int i = 0; i < kBlock; ++i) energy += signal[c][i] * signal[c][i];
+        heard(ear ? -kPi / 2 : kPi / 2, energy * to.dry[c][ear] * to.dry[c][ear]);
+      }
+    }
   float loudest = 0;
   for (int c = 0; c < s.channels; ++c)
     for (int i = 0; i < kBlock; ++i) loudest = std::max(loudest, std::fabs(signal[c][i]));
@@ -754,6 +832,7 @@ void Engine::process(float* left, float* right) {
   }
   for (int i = 0; i < kMaxSources; ++i)
     if (sources_[i].active) render(sources_[i], i);
+  const bool starting = resetPending_;
   resetPending_ = false;
   runReverb();
   runSpaces();
@@ -777,16 +856,25 @@ void Engine::process(float* left, float* right) {
       dryDelay_[ear].push(dryBus_[ear][i]);
       out[ear][i] = dryDelay_[ear].read(delay) + level * filtered[ear][i] + (late ? lateIn_[ear][i] : 0.f);
     }
-  if (push_ != 1 || pushNow_ != 1) {
-    const float step = (push_ - pushNow_) / kBlock;
-    for (int i = 0; i < kBlock; ++i) {
-      const float g = pushNow_ + step * float(i + 1);
-      left[i] *= g;
-      right[i] *= g;
-    }
-    pushNow_ = push_;
+  if (starting) {                                            // a render begins at its settings
+    bus_.snap();
+    lowsNow_ = lowsDb_;
+    airNow_ = airDb_;
+    widthNow_ = width_;
+    toneRuns_ = lowsDb_ != 0 || airDb_ != 0 || width_ != 1;
   }
+  tone(left, right);
+  bus_.process(left, right, kBlock);
   limiter_.process(left, right, kBlock);
+  // What both ears share is taken over about 400 ms.
+  double sums[3] = {};
+  for (int i = 0; i < kBlock; ++i) {
+    sums[0] += double(left[i]) * right[i];
+    sums[1] += double(left[i]) * left[i];
+    sums[2] += double(right[i]) * right[i];
+  }
+  for (int k = 0; k < 3; ++k) ears_[k] += (kBlock / 19200.0) * (sums[k] - ears_[k]);
+  ++heardBlocks_;
   live_.push(left, right, kBlock);
   peakLeft_.push(left, kBlock);
   peakRight_.push(right, kBlock);

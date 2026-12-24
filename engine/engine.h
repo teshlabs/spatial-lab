@@ -9,6 +9,8 @@
 #include "effects/harmattan/reflections.h"
 #include "effects/chain.h"
 #include "effects/delay/spatial_delay.h"
+#include "effects/eq/eq.h"
+#include "effects/lastbus/lastbus.h"
 #include "effects/make_space/make_space.h"
 #include "effects/meters/loudness.h"
 #include "effects/meters/true_peak.h"
@@ -120,8 +122,20 @@ class Engine {
   // The reverb all sends feed.
   void setReverb(float seconds, float damping, float predelayMs);
 
-  // Level into the safety limiter, and how it behaves. The ceiling never goes above -1.25 dB.
-  void setMaster(float pushDb, float ceilingDb, float releaseMs);
+  // What applies to the whole mix: the tone and width controls, then Last Bus Stop. The safety
+  // limiter after them holds the same ceiling, which is never above -1 dBTP.
+  struct Master {
+    LastBusStop::Settings limit;
+    float width = 1, lowsDb = 0, airDb = 0;
+  };
+  void setMaster(const Master& master);
+
+  // The master screen's readings: the gain reduction since the last call in dB, how much of the
+  // two ears is the same (0 to 1, or -1 in silence), then the energy that came from each
+  // direction, kSectors of them counted anticlockwise from straight ahead.
+  static constexpr int kSectors = 36;
+  static constexpr int kReadings = 2 + kSectors;
+  void takeReadings(float* out);
 
   // Keeps room for a voice among the other sounds.
   void setMakeSpace(const MakeSpace& space);
@@ -162,7 +176,7 @@ class Engine {
   void setHighQuality(bool on) { factor_ = on ? 4 : 2; }
 
   // Samples by which the output trails the song time.
-  static constexpr int latency() { return Limiter::kLatency; }
+  static constexpr int latency() { return LastBusStop::kLatency + Limiter::kLatency; }
 
   // Of the output: loudness over the last 400 ms, and the highest true peak since last asked.
   // Each sound's highest sample since last asked, after its inserts and level and before it is
@@ -214,6 +228,7 @@ class Engine {
     float direct[kPoints][kField];   // into the field
     float room[kPoints][kField];
     float head[kPoints];             // into the point's own voice
+    float seen[kPoints];             // how loud the point is at the head, for the energy map
     float speaker[kPoints][SpeakerPanner::kSpeakers];   // into the virtual speakers' voices
     float dry[2][2];                 // [channel][ear]
     float reflection;
@@ -289,7 +304,18 @@ class Engine {
   bool speakerFed_[SpeakerPanner::kSpeakers] = {};
   int speakerQuiet_[SpeakerPanner::kSpeakers] = {};
   int speakerDirection_[SpeakerPanner::kSpeakers] = {};
+  // Lows, Air and Width, eased towards their settings a block at a time.
+  void tone(float* left, float* right);
+  void heard(float azimuth, float energy);
+
+  LastBusStop bus_;
   Limiter limiter_;
+  Shelf lows_[2], air_[2];
+  float lowsDb_ = 0, lowsNow_ = 0, airDb_ = 0, airNow_ = 0, width_ = 1, widthNow_ = 1;
+  bool toneRuns_ = false;
+  float sectors_[kSectors] = {};
+  int heardBlocks_ = 0;
+  double ears_[3] = {};                                     // left x right, left, right
   SpeakerPanner panner_;
   contour::Tap tap_;
   int tapped_ = -1;
@@ -328,7 +354,7 @@ class Engine {
   float reverbBus_[kBlock] = {};
   float reverbField_[RoomReverb::kLines][kField] = {};
   int quietReverb_ = 1 << 30;
-  float push_ = 1, pushNow_ = 1;
+
   MakeSpace space_;
   SpeechDetector speech_;
   LoudnessMeter live_{true};

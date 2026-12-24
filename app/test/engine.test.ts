@@ -9,7 +9,7 @@ const file = (path: string) => readFileSync(new URL(`../public/${path}`, import.
 const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
 const module = new WebAssembly.Module(file('engine.wasm'));
 
-const LIMITER_DELAY = 263;
+const LIMITER_DELAY = 702;
 const FIELD_GAIN = 1.059254;
 
 function render(renderer: Renderer, azimuth: number, input: Float32Array) {

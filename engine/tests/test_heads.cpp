@@ -17,7 +17,7 @@ void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 static const Filters filters;
-static constexpr int kLate = Limiter::kLatency;
+static constexpr int kLate = Engine::latency();
 static constexpr double kTwoPi = 2 * 3.141592653589793;
 
 static std::unique_ptr<Engine> makeEngine(const HeadData& head) {
@@ -144,7 +144,7 @@ static void exactDirections(Engine& e, const HeadData& head, const char* name) {
   double worst = -200, low = 1e9, high = 0;
   for (const auto& place : places) {
     const SourceParams p = at(place[0], place[1]);
-    const Ears got = render(e, x, p, 16 * kBlock);
+    const Ears got = render(e, x, p, 12 * kBlock + kLate);
     const int16_t* taps = measured(head, p.azimuth, p.elevation);
     for (int ear = 0; ear < 2; ++ear) {
       double gain;

@@ -3,6 +3,7 @@
 import type { Chunk } from '../audio/chunks.ts';
 import { BLOCK, RATE, type Engine } from '../audio/engine.ts';
 import { renderBlocks } from '../audio/offline.ts';
+import { MASTER } from '../effects.ts';
 import type { Render } from '../project.ts';
 
 const PIECE = 10 * RATE;
@@ -21,6 +22,10 @@ export function spread(count: number): number[] {
   return out;
 }
 
+// Mixes are compared as they are before the whole-mix controls, which both sides then get.
+// Measured after them, the match would turn down whatever Loudness had added.
+const unmastered = (r: Render): Render => ({ ...r, master: MASTER });
+
 /**
  * Renders the song once through each engine, ten seconds at a time, and reports the loudness
  * of each after every piece. `engines[i]` plays `renders[i]`.
@@ -34,13 +39,14 @@ export async function measure(
   report: (done: number, lufs: number[]) => void,
 ): Promise<number[]> {
   const meters = engines.map((e) => e.meter());
+  const plain = renders.map(unmastered);
   const order = spread(Math.ceil(length / PIECE));
   let lufs = meters.map(() => -Infinity);
 
   for (const [n, piece] of order.entries()) {
     const start = piece * PIECE;
     for (const meter of meters) meter.restart();
-    await renderBlocks(engines, renders, channels, length, load, Math.max(0, start - RUN_UP), Math.min(length, start + PIECE), (position) => {
+    await renderBlocks(engines, plain, channels, length, load, Math.max(0, start - RUN_UP), Math.min(length, start + PIECE), (position) => {
       if (position >= start) for (const meter of meters) meter.add();
     });
     lufs = meters.map((m) => m.lufs());

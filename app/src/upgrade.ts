@@ -69,6 +69,11 @@ function fromVersion1(p: Old): void {
 
 export function upgrade(p: Old): Project {
   if (p.version === 1) fromVersion1(p);
+  // The limiter has grown since the first songs: they keep their push and release, and a ceiling
+  // lower than its range comes up to the bottom of it.
+  const master = (m: Old) => ({ ...MASTER, ...m, ceilingDb: Math.min(-1, Math.max(-6, m.ceilingDb ?? MASTER.ceilingDb)) });
+  p.master = master(p.master ?? {});
+  for (const mix of (p.snapshots ?? []) as (Old | null)[]) if (mix) mix.master = master(mix.master ?? {});
   // Songs saved before the loop was kept went round whole.
   p.loop ??= { ...WHOLE_SONG };
   // Songs and kept mixes from before sounds could travel together.

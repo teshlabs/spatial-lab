@@ -17,7 +17,7 @@ void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 static const Filters filters;
 static const HeadData head("D1");
-static constexpr int kLate = Limiter::kLatency;
+static constexpr int kLate = Engine::latency();
 // Set for the runs with the head filters; the field renderer is what is left without a head.
 static bool withHead = false;
 
@@ -337,11 +337,12 @@ static void shortFiltersHaveNoTail(Engine& e) {
   e.setShortFilters(true);
   const Ears ears = render(e, click(), at(0, 0, Mode::Room), 8192);
   double late = 0;
-  for (size_t i = 2000; i < ears.l.size(); ++i) late += double(ears.l[i]) * ears.l[i];
+  const size_t after = size_t(kLate) + 1750;              // past the direct sound and the reflections
+  for (size_t i = after; i < ears.l.size(); ++i) late += double(ears.l[i]) * ears.l[i];
   e.setShortFilters(false);
   const Ears full = render(e, click(), at(0, 0, Mode::Room), 8192);
   double lateFull = 0;
-  for (size_t i = 2000; i < full.l.size(); ++i) lateFull += double(full.l[i]) * full.l[i];
+  for (size_t i = after; i < full.l.size(); ++i) lateFull += double(full.l[i]) * full.l[i];
   expect(late < 1e-12 && lateFull > 1e-5, "the short filters drop the room and only the room");
 }
 
