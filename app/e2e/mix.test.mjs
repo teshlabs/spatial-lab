@@ -127,9 +127,9 @@ export default async function ({ page, size, shot }) {
     const bytes = await (await import('node:fs/promises')).readFile(await wavFile.path());
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
     // 12 s of song and half a second of tail, 24-bit stereo at 48 kHz.
-    assert.deepEqual([bytes.readUInt32LE(24), bytes.readUInt16LE(34), bytes.length], [48000, 24, 44 + 48000 * 12.5 * 6]);
+    assert.deepEqual([bytes.readUInt32LE(24), bytes.readUInt16LE(34), bytes.readUInt32LE(40)], [48000, 24, 48000 * 12.5 * 6]);
     let peak = 0;
-    for (let at = 44; at < bytes.length; at += 3) peak = Math.max(peak, Math.abs(bytes.readIntLE(at, 3)) / 8388608);
+    for (let at = 44; at < 44 + 48000 * 12.5 * 6; at += 3) peak = Math.max(peak, Math.abs(bytes.readIntLE(at, 3)) / 8388608);
     assert.ok(peak > 0.01 && peak < 0.87, `${kind} peaks at ${peak}`);
   }
   await shot('export');
