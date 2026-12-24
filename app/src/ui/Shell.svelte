@@ -30,6 +30,12 @@
 
   const costly = $derived(app.level >= 3 && app.project ? dearest(app.project).slice(0, 2) : []);
 
+  // Notices lie over the screen, so each can be put away. The one about struggling returns if
+  // playback has to step down further.
+  let closedLevel = $state(0);
+  let closedLate = $state(false);
+  let closedOverflow = $state(false);
+
   async function freezeCostly() {
     for (const index of costly.slice()) await freezeSound(index);
   }
@@ -162,9 +168,13 @@
     {#if app.limiter}<LastBusStop />{/if}
     {#if timing}<TempoDialog onclose={() => (timing = false)} />{/if}
 
+    {#snippet closer(put: () => void)}
+      <button class="close" aria-label="Close this notice" onclick={put}>✕</button>
+    {/snippet}
+
     <div class="warnings" role="status">
       {#if app.hint}<p>{app.hint}</p>{/if}
-      {#if app.level > 0}
+      {#if app.level > closedLevel}
         <p>
           This device is struggling, so it is playing with shorter head filters{app.level > 1 ? ' and a shorter room tail' : ''}.
           Export is not affected.
@@ -173,16 +183,21 @@
               Freeze {costly.map((i) => app.project!.sounds[i]!.name).join(' and ')}
             </button>
           {/if}
+          {@render closer(() => (closedLevel = app.level))}
         </p>
       {/if}
       <!-- One or two late pieces, such as at a start, pass unnoticed. -->
-      {#if app.transport.lateMisses > 2}
-        <p>The end of the room's tail has been late {app.transport.lateMisses} times and was faded out.</p>
+      {#if app.transport.lateMisses > 2 && !closedLate}
+        <p>
+          The end of the room's tail has been late {app.transport.lateMisses} times and was faded out.
+          {@render closer(() => (closedLate = true))}
+        </p>
       {/if}
-      {#if app.transport.overflow > 0}
+      {#if app.transport.overflow > 0 && !closedOverflow}
         <p>
           {app.transport.overflow === 1 ? '1 point is' : `${app.transport.overflow} points are`} past the voice pool and placed
           less sharply.
+          {@render closer(() => (closedOverflow = true))}
         </p>
       {/if}
     </div>
@@ -361,5 +376,10 @@
     background: var(--raised);
     border: 1px solid var(--line);
     border-radius: 8px;
+  }
+  .warnings .close {
+    min-width: 40px;
+    min-height: 34px;
+    margin-left: 6px;
   }
 </style>
