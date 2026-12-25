@@ -81,9 +81,10 @@
   svg {
     position: absolute;
     right: 4px;
-    top: 0;
+    top: 4px;
     width: 62%;
-    height: 100%;
+    /* Above the two lines of text, however long the name. */
+    height: max(24px, calc(100% - 48px));
     overflow: visible;
     pointer-events: none;
   }

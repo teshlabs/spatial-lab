@@ -348,6 +348,7 @@
     padding: 11px 14px;
   }
   .tile {
+    container-type: inline-size;
     position: relative;
     min-width: 0;
     min-height: 0;
@@ -379,7 +380,8 @@
   }
   .title {
     bottom: 24px;
-    font-size: 21px;
+    /* The longest names still fit a narrow tile. */
+    font-size: min(21px, 9cqi);
     font-weight: 700;
     line-height: 22px;
   }
