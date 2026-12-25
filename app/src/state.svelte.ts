@@ -196,11 +196,10 @@ export function save() {
 }
 
 const history = new History<Project>();
-/**
- * Set until a song's first full measurement is heard, and when the switch is tapped before a later
- * one has finished. While it is set the trims are taken as they arrive.
- */
-let waitingForMatch = true;
+/** Set when the switch was tapped before the mix had been fully measured. */
+let waitingForMatch = false;
+/** Set until the open song's first full measurement is heard. */
+let unmatched = true;
 
 const current = () => copy(app.project) as Project;
 
@@ -236,8 +235,10 @@ function takeTrim() {
 const matcher = new Matcher(
   (match) => {
     app.match = match;
-    if (waitingForMatch || app.side === 'stereo') takeTrim();
-    if (match.done === 1) waitingForMatch = false;
+    // A song's first measurement is taken once it is whole: each change of level is work for the
+    // engine, and in the Android app the song's movement is sent again with it.
+    if (waitingForMatch || (unmatched && match.done === 1)) takeTrim();
+    if (match.done === 1) waitingForMatch = unmatched = false;
   },
   (reason) => app.problems.push(reason),
 );
@@ -834,7 +835,8 @@ async function show(project: Project) {
   app.writing = [];
   app.side = 'space';
   app.trim = { space: 0, stereo: 0 };
-  waitingForMatch = true;
+  waitingForMatch = false;
+  unmatched = true;
   app.project = project;
   app.transport = { ...STOPPED };
   await loadAudio(app.project);
