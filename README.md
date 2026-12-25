@@ -1,159 +1,123 @@
-# Spatial Lab
+<p align="center">
+  <img src="app/public/icons/icon.svg" width="96" alt="Spatial Lab">
+</p>
 
-A tool from Tesh Labs for mixing stems in three dimensions on headphones.
+<h1 align="center">Spatial Lab</h1>
 
-The sound engine is C++17 with no outside libraries, compiled to WebAssembly for the browser.
-The head filters are made from the SADIE II measurements (`third_party/sadie`, Apache 2.0) and the
-room from Google's Open Binaural Renderer (`third_party/obr`, with its licences). The listener on the
-Stage is posed from the MakeHuman body (`third_party/makehuman`, CC0).
+<p align="center">
+  An immersive audio workstation for the phone and the desktop.<br>
+  Place stems around, above and below the listener, mix them, and render for headphones, speakers or delivery.
+</p>
 
-What works today: the engine places up to 128 sounds in one of ten environments, from a car to a cathedral, each through the measured filters for the
-direction it is in. Reflections and reverb share a third-order sound field filtered to two
-ears by partitioned convolution. A dry stereo path is kept in time with both, and the mix ends in a
-true-peak limiter. In the browser you can import WAV, FLAC, MP3 and M4A (AAC or Apple Lossless) stems and play the song. Stems stay in
-the browser's private storage on the device and are read two seconds at a time.
+<p align="center">
+  <a href="https://teshlabs.github.io/spatial-lab/"><b>Open in the browser</b></a> ·
+  <a href="https://teshlabs.github.io/spatial-lab/android.html"><b>Get the Android app</b></a> ·
+  <a href="docs/guide.md">User guide</a>
+</p>
 
-"Engine check" runs thirty-two moving sounds for ten minutes and reports the time per block and any gaps
-in the sound, to show whether a device can mix with the full room.
+<p align="center">
+  <a href="https://github.com/teshlabs/spatial-lab/actions/workflows/ci.yml"><img src="https://github.com/teshlabs/spatial-lab/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build status"></a>
+</p>
 
-The app is made for a phone held sideways and also works in a desktop browser. Import stems takes a WAV, FLAC, MP3 or M4A
-file for each sound, all starting together, and Load stems lists them to be named, coloured and given
-a type before the song opens. Every sound starts in front at one metre.
+![The Stage: every sound placed in a room around the listener](docs/images/stage.jpg)
 
-The transport is one pill: back to the start, play or pause, and record a movement.
+| Session | Console |
+|---|---|
+| ![The timeline, with sections, clips and movement](docs/images/session.jpg) | ![The desk, with a strip for each sound and group](docs/images/console.jpg) |
+| **Rack** | **Render** |
+| ![The effect rack](docs/images/rack.jpg) | ![The files a song can be rendered to](docs/images/render.jpg) |
 
-Session is the song in time: its sounds down the side and their clips across, with named sections, a
-loop, and Move, Cut and Draw tools. Loop part marks a passage to go round, fitted by two grips on the ruler. Clips can be moved, trimmed, cut, copied and deleted without
-changing the recording. One sound at a time can open a lane, where Level, Angle, Height, Distance,
-Width, Room or an effect's control is drawn over the song. Set the tempo by typing it, tapping it or
-taking the one heard in the drums: it draws the bars and steps the snap, and never moves audio. Pinch
-to zoom each way.
+## What it does
 
-Stage shows the sounds round your head, in a room seen from behind you or in a plan from above, with
-the speakers of the chosen setup, and its subwoofer, where ITU-R BS.2051 puts them. The listener
-sits in the middle, wearing headphones when that is the setup. Drag
-a sound to place it, set its height, choose Dry, Near, Room or Far, set a width, and record its
-movement while the song plays. The ring round a sound is its level, and the shape on the floor shows
-where the energy is coming from. You can also listen through virtual 5.1, 7.1 or 7.1.4 speakers. Double tap a sound to put it at an exact place, or to send it to chosen
-speakers by percentage and to the subwoofer.
-The controls stand along the top and side, clear of the room. Drag empty space to turn it any way, like a globe, and twist it with two fingers; two taps
-there put the view back. Lock holds the room still while sounds are moved. Pinch, the + and − buttons or a mouse wheel zoom in, up to eight times. Tap
-the chosen sound's name for its controls, where Centre puts it straight ahead and a tap on its angle,
-height or distance types it. Sounds opens the list of them.
+- **Imports** WAV, FLAC, MP3 and M4A (AAC or Apple Lossless) stems, up to 128 sounds in a song.
+- **Places** each sound in three dimensions, by dragging it or choosing an exact position, with its
+  distance, width and height.
+- **Moves** sounds along ready pans, shapes, drawn paths or live recordings, in time with the song.
+- **Sends** a sound to chosen speakers by percentage, and to the subwoofer.
+- **Edits** clips without altering the recordings: trim, cut, fade, reverse, pitch, stretch and takes.
+- **Mixes** on a desk with groups, returns, automation, a patch bay and a true-peak limiter.
+- **Simulates** ten rooms, from a car and a bedroom to a concert hall and a cathedral.
+- **Checks** the mix by loudness-matched stereo comparison, reference tracks and blind tests.
 
-Hold a finger on a sound, or tap it twice, for its menu: its volume, ready pans (front to back, side
-to side, diagonals, a circle, a spiral, up overhead, closer) timed in bars from the playhead, fades,
-and recording of both movement and volume while the song plays.
+## Render formats
 
-Console is a desk: a strip for each sound, group and return, swiped along sideways, with its effects,
-position, headphone mode, fader, meter, mute and solo. Tap a name to rename it or put it in a group,
-tap the effects to add, order, replace or copy them, and drag round the dial to turn a sound about
-your head. The Headphones strip holds the transport, Stereo | Space, and a headphone level, Dim and
-Mono that no export ever hears.
+All audio is rendered at 48 kHz, 24-bit.
 
-The Stereo | Space switch compares the mix with your own stereo mix at matched loudness. Without one,
-Stereo plays the sounds with nothing placed. Undo, or two fingers tapped together, takes back the last
-change. Everything saves by itself.
+| Render | File | For |
+|---|---|---|
+| Binaural | WAV, 2 channels | Headphones |
+| Stereo | WAV, 2 channels | Ordinary release |
+| ADM BWF | WAV with ADM metadata (ITU-R BS.2076), 7.1.2 bed and up to 118 object channels | Immersive delivery through a distributor |
+| Speakers | WAV, one channel per speaker | Studios and speaker systems |
+| Stems | ZIP of WAVs, each with its effects | Any DAW |
+| Session | `.spatiallab` | Backup, or moving a song between devices |
+| Decisions | JSON | A record of the mix |
 
-Motion, from the Stage, sends sounds round a shape: circle, figure 8, spiral, pendulum, swarm,
-square, rise or one you draw. Any number of them share the path, evenly spaced. They go round in time
-with the song, faster and slower with their own loudness, or where your finger leads them, and six
-knobs set the size, height, tilt, stretch, spacing and wander.
+Each audio render reports integrated loudness (ITU-R BS.1770) and true peak. The ADM file is held to
+-18 LUFS and -1 dBTP, measured on a 5.1 version of the mix.
 
-Edit, with a clip picked, opens it close up: drag its edges and fades, cut it at its hits, take out
-its gaps, turn it round, change its pitch, length or throat, and choose which take plays each part.
-The recordings are never changed.
+## Speaker setups
 
-The Read button (Touch and Latch on further taps) sets what moving a level, knob or place does while
-the song plays. Touch writes the lane while you hold it; Latch goes on writing until you stop.
+Headphones, stereo, quad, 5.1, 5.1.2, 5.1.4, 7.1, 7.1.2, 7.1.4, 9.1.4, 9.1.6, Auro-3D 9.1,
+Auro-3D 11.1 and 22.2. Speakers and subwoofer are drawn where ITU-R BS.2051 puts them, where it has
+the layout.
 
-After a change, one tap records why: Clearer, Wider, Softer, Space for vox or Fun, with an optional
-note. On the Console the question mark on a strip asks.
+## Effects
 
-Rack shows the sixteen plugins. Choose a sound, a group or a space return and tap one to add it
-and open its face; a lit corner marks those already there. Contour is a sixteen-band equaliser with
-cuts, shelves, tilt and bands that move with the level, Danfo a FET-style compressor, Lagoon an
-optical leveller, Èkó a delay whose echoes move round the head, and Harmattan a reverb that can ring
-longer one way than another. The list of a sound's effects, at the top, switches them, drags its
-inserts into any order (up to six), replaces and copies them, freezes the sound, and holds the send
-to the room reverb and the older EQ, cut, compressor and saturation. On a face, drag a knob up or
-right to raise it (or turn a mouse wheel), use a second finger for finer steps, tap twice to reset,
-tap the number to type one. A|B holds two settings to compare. Each effect has a short note beside
-its code in `engine/effects`.
+| Kind | Effects |
+|---|---|
+| Equalisers | Parametric EQ (16 bands, dynamic), Tube EQ, Tone EQ, Low and high cut |
+| Dynamics | FET, optical and bus compressors, Compressor, Transient shaper, Ducking, Limiter |
+| Colour | Tape, Multiband saturator, Saturation |
+| Space | Directional reverb, Room reverb, Delay, Pitch spreader, Chorus and rotary |
+| Time and pitch | Stutter, Pitch correction |
 
-The patch bay, reached from the rack or a face, moves controls by themselves: two waves, the
-loudness of any sound, a sixteen-step pattern, a slow random drift, four macro knobs and the tip of
-the phone. Pull a cable from one to a sound's level or place, a plugin's knob or a space's, and set
-how much; up to 32 cables. A cable adds to where the control is set, or to its lane. Export and
-freeze hear the same as playing, except for tilt, which they take as level.
+## Using it
 
-Ears helps with the listening end. Its check plays short noise bursts through four measured heads
-and asks where each one was, then says which head placed them best. It takes headphone correction
-(three trims, and a parametric EQ file as AutoEq writes it) and can imitate a car, a phone speaker,
-a church hall and other places at the same loudness. These are for playing only and are never in an
-export.
+1. Open the [app](https://teshlabs.github.io/spatial-lab/) and choose **Play the demo**, or **Import stems**.
+2. On the **Stage**, drag sounds into place. Double tap one for exact positions, pans and speaker sends.
+3. Balance on the **Console** and add effects from the **Rack**.
+4. Press **Render**.
 
-Master prints the two-ear and stereo files, and three for elsewhere: every sound's stem with its
-plugins, a 7.1.4 WAV for loudspeakers, and an ADM file in the shape of the
-Dolby Atmos master profile (a 7.1.2 bed and moving objects), which the EBU ADM Renderer reads. Each render
-shows its loudness and true peak, and the ADM file is turned down to -18 LUFS and -1 dBTP if it
-is over. No
-Dolby tool or distributor has been tried with it.
+It works offline after the first visit. The [user guide](docs/guide.md) covers each screen.
 
-Contour's face is its curve over a live spectrum, before and after. Drag a band, pinch for its
-width, tap twice for a new one, hold a button to hear the band alone, and start from a preset.
-Danfo's is the yellow bus: drive into a fixed threshold, five ratios, and a needle that shows what
-is really being taken off. Lagoon's is hammered green paint round a lamp that glows with the
-reduction, over a bar showing how much its light cell remembers.
+The Android app needs a 64-bit Arm phone with Android 10 or later. It works with no network, asks for
+no permissions and updates itself.
 
-Harmattan runs as one of two returns that sounds send to, or as one sound's own. Pull the handles on
-its compass to make one side ring longer, shape the decay at five pitches, or load a room from a WAV
-impulse response (mono, stereo or first-order ambisonic).
+## How it works
 
-Master, reached from the Console or the loudness reading, shows the level at each ear and how much the
-two share, where the energy comes from, loudness and true peak, and the mix's tone beside the songs you
-add as references. Loudness, Width, Lows and Air act on the whole mix, snapshots A to C hold whole mixes
-(tap to keep or recall, hold to replace), and Room holds the reverb and the
-mix's Give Way. Print makes a
-binaural and a stereo file, 24-bit at 48 kHz, at matched loudness, with the full room even on a device
-that mixes with the short filters. Decisions writes the changes and their reasons as JSON.
+The engine is C++17 with no outside libraries. The browser runs it as WebAssembly in an AudioWorklet;
+the Android app runs it natively through [Oboe](https://github.com/google/oboe). Playback and export
+use the same code.
 
-Notes is the notebook: every change with what was done, why, and how far it is to be trusted. "Check by
-ear" plays a change both ways without saying which is which. A blind test does the same for other
-listeners, at matched loudness, with identical pairs mixed in; the names stay hidden until all have
-answered, then it shows counts with exact intervals and saves them as JSON or CSV.
+```mermaid
+flowchart LR
+  A[Stems] --> B[Clips and inserts]
+  B --> C{Placement}
+  C -->|headphones| D[Measured head filters<br>and third-order ambisonic room]
+  C -->|speakers| E[Speaker panner]
+  C -->|delivery| F[ADM bed and objects]
+  D --> G[Master and limiter]
+  E --> H[Multichannel WAV]
+  F --> I[ADM BWF]
+  G --> J[Binaural and stereo WAV]
+```
 
-Last Bus Stop, the final limiter, sits on the whole mix: push, a slow and a quick stage, a ceiling held
-between samples, and Clear, Warm or Loud. It is opened from Master or the Console.
+## Testing
 
-On a keyboard, space plays, R records, Z undoes, L loops and 1 to 6 change screen.
+Every change is built with two compilers and run through engine tests, app tests, browser tests at
+phone and desktop sizes, and the Android app in an emulator. They check, among other things, that
+sounds arrive at the correct ear and speaker, that an export matches playback, that rendering twice
+gives the same bytes, and that the audio thread does not allocate.
 
-Give Way makes room for one sound, the lead: while the lead is heard, other sounds are turned down,
-dipped where speech is understood and moved aside, each by its own knob, starting just before the
-lead does. It goes on one sound, on a group, or on the whole mix. "Play the demo" on the first
-screen opens a song of thirty-two sounds made in code, placed and moving, with this switched on, so
-there is something to try without importing anything.
+## Limits
 
-Third Mainland is one compressor over a group: a single detector hears its sounds together and one
-gain turns each down where it stands, so the group keeps its balance and its places. Both are added
-from the group's name on the Console.
-
-Suya is saturation in three bands, with a heat for each, four curves and a second harmonic to add.
-Palmwine is a passive valve equaliser, its circuit solved as a wave digital filter. Gangan shapes
-the strike and the ring of drums. Owambe spreads a sound by pitch, each band either side of it. Keke adds three moving copies of
-a sound, each from its own place beside it. Festac is a tape machine, its magnetisation
-solved sample by sample. Go Slow is sixteen steps that play the song on, at half speed, winding
-down, backwards or ahead of itself, in time with its tempo. Oriki corrects pitch towards the notes of
-the song's key and draws the phrase as sung and as heard.
-
-After one visit the app opens and works without a network, and Chrome can install it from its menu
-("Add to Home screen" on Android). Songs are kept by the browser on the device.
-
-## Android
-
-The [Android app](https://teshlabs.github.io/spatial-lab/android.html) is the same screens over the
-same engine, run natively through [Oboe](https://github.com/google/oboe) (Apache 2.0). It needs a
-64-bit Arm phone with Android 10 or later, works with no network and asks for no permissions.
+- It has not been measured across a range of phones. **Engine check** in the app shows what a device can do.
+- The ADM file is read by the EBU ADM Renderer. It has not been tried with Dolby's tools or a
+  distributor, and another renderer may measure its loudness a little differently.
+- Speaker renders have been checked by their channels, not by ear on a speaker system.
+- There is no MP3, FLAC, IAMF or ambisonic export yet, and immersive masters cannot be opened.
+- A single WAV file is limited to 4 GB.
 
 ## Build and test
 
@@ -167,13 +131,22 @@ Then this runs everything CI runs:
 
 The Android app is built from the web build, with the Android SDK (platform 36 and NDK
 29.0.14206865), JDK 21 and Gradle 8.14: `npm run build` in `app`, then `gradle -p android
-assembleDebug`. CI runs it in an emulator, where the demo is played and its native render compared
-with the app's export.
+assembleDebug`.
 
-## Layout
+| Folder | Contents |
+|---|---|
+| `engine/` | The sound engine and its tests |
+| `app/` | The interface |
+| `android/` | The Android app around the engine and the interface |
+| `docs/` | The user guide, decisions taken and work left for later |
+| `third_party/` | Head and room filters, the listener figure, and their licences |
 
-    engine/       sound engine and its tests
-    app/          the interface
-    android/      the Android app around the engine and the interface
-    docs/         decisions taken and work left for later
-    third_party/  head and room filters, the figure the listener is made from, and their licences
+## Credits
+
+- Head filters are made from the [SADIE II](third_party/sadie) measurements, Apache 2.0.
+- The measured room comes from Google's [Open Binaural Renderer](third_party/obr), with its licences.
+- The listener on the Stage is posed from the [MakeHuman](third_party/makehuman) body, CC0.
+- The Android app plays through Google's [Oboe](https://github.com/google/oboe), Apache 2.0.
+
+A Tesh Labs project. Dolby, Dolby Atmos, Auro-3D and Android are trademarks of their owners; this
+project is not affiliated with or endorsed by them.
