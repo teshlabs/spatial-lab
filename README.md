@@ -29,7 +29,8 @@ taking the one heard in the drums: it draws the bars and steps the snap, and nev
 to zoom each way.
 
 Stage shows the sounds round your head, in a room seen from behind you or in a plan from above, with
-the speakers of the chosen setup, and its subwoofer, where ITU-R BS.2051 puts them. Drag
+the speakers of the chosen setup, and its subwoofer, where ITU-R BS.2051 puts them. The listener
+sits in the middle, wearing headphones when that is the setup. Drag
 a sound to place it, set its height, choose Dry, Near, Room or Far, set a width, and record its
 movement while the song plays. The ring round a sound is its level, and the shape on the floor shows
 where the energy is coming from. You can also listen through virtual 5.1, 7.1 or 7.1.4 speakers.
