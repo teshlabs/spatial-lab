@@ -54,6 +54,8 @@ public class DemoTest {
         until("document.querySelector('[data-testid=match]')?.dataset.done === '1'", 600);
         Thread.sleep(3000);
         byte[] loaded = Bridge.log.toByteArray();
+        // Played from the Session screen: the Console's meters are too much for the emulator's graphics.
+        js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Session').click()");
         stage("loaded the demo, " + loaded.length + " bytes of records");
 
         js("document.querySelector('[aria-label=Play]').click()");
