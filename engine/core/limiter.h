@@ -34,7 +34,7 @@ class Limiter {
   void process(float* left, float* right, int n) {
     for (int i = 0; i < n; ++i) {
       const float l = clean(left[i]), r = clean(right[i]);
-      const float peak = std::max(peak_[0].push(l), peak_[1].push(r));
+      const float peak = std::max(peak_[0].over(l, ceiling_), peak_[1].over(r, ceiling_));
       const float want = peak > ceiling_ ? ceiling_ / peak : 1.f;
 
       // Smallest wanted gain over the last kLook + 1 samples, kept in a queue of rising values.

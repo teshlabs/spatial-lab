@@ -102,7 +102,14 @@ function copy(
     const input = inputs[ch]!;
     let index = -1;
     let data: Float32Array | null = null;
-    for (let i = 0; i < count; i++) {
+    let i = 0;
+    // Nearly every block lies within one piece with no join near it, and is copied straight.
+    const start = from % CHUNK;
+    if (!loop && from + count <= end && start + count <= CHUNK) {
+      const piece = find((from / CHUNK) | 0)![sound]!;
+      for (let j = ch * CHUNK + start; i < count; i++, j++) input[i] = piece[j]!;
+    }
+    for (; i < count; i++) {
       let at = from + i;
       let gain = 1;
       if (loop) {

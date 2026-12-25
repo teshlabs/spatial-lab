@@ -115,7 +115,7 @@ class LastBusStop {
       float need[2], want[2];
       for (int e = 0; e < 2; ++e) {
         ears_[e].out[time_ & kMask] = y[e];
-        const float peak = ears_[e].peak.push(y[e]);
+        const float peak = ears_[e].peak.over(y[e], ceiling_);
         need[e] = peak > ceiling_ ? ceiling_ / peak : 1.f;
       }
       const float both = std::min(need[0], need[1]);
