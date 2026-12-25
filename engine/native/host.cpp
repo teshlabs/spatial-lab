@@ -7,6 +7,7 @@
 #include "../wasm/api.cpp"
 #include "monitor.h"
 #include "protocol.h"
+#include "workers.h"
 
 namespace native {
 static_assert(kSources == Engine::kMaxSources && kLevels == Engine::kLevels, "host.h has these by itself");
@@ -103,6 +104,7 @@ double fadeAt(const Clip& c, double frame) {
 struct Host::Impl {
   explicit Impl(std::string folder) : audio(std::move(folder)) {
     sl_create();
+    engine->setHelpers(workers.helpers());
     reader = std::thread([this] { read(); });
   }
 
@@ -133,6 +135,8 @@ struct Host::Impl {
   std::atomic_flag atWork = ATOMIC_FLAG_INIT;
   std::atomic<Song*> published{nullptr};
   std::atomic<bool> quit{false};
+  // The engine shares each block's sounds with these.
+  Workers workers{Workers::spare()};
   std::thread reader;
 
   void collect() {

@@ -174,12 +174,12 @@ void Engine::placeEnvironment() {
     // A second reflection has met two surfaces, and loses the treble twice.
     for (int order = 0; order < 2; ++order) {
       const int bus = order * kDirections + k;
-      if (!earlyUsed_[bus] && std::fabs(dull_[bus]) < 1e-9f) continue;
+      if (!mix().earlyUsed[bus] && std::fabs(dull_[bus]) < 1e-9f) continue;
       used = true;
       const float share = std::min(1.f, order ? high * high : high);
       float low = dull_[bus];
       for (int i = 0; i < kBlock; ++i) {
-        const float x = earlyBus_[bus][i];
+        const float x = mix().earlyBus[bus][i];
         low += step * (x - low) + 1e-20f;
         sum[i] += share * x + (1 - share) * low;
       }
@@ -197,8 +197,8 @@ void Engine::placeEnvironment() {
     panner_.speakers(placedIn(), std::atan2(d[1], d[0]), std::asin(d[2]), share);
     for (int n = 0; n < SpeakerPanner::kSpeakers; ++n) {
       if (share[n] == 0) continue;
-      speakerFed_[n] = true;
-      for (int i = 0; i < kBlock; ++i) speakerBus_[n][i] += share[n] * sum[i];
+      mix().speakerFed[n] = true;
+      for (int i = 0; i < kBlock; ++i) mix().speakerBus[n][i] += share[n] * sum[i];
     }
   }
 }
@@ -353,17 +353,17 @@ bool Engine::claim(Placed<N>& placed, const PlaceGains<N>& to) {
 // One block of point `i`, gliding to where it was aimed.
 template <int N>
 void Engine::soundPoint(Placed<N>& placed, int i, const float* signal, const PlaceGains<N>& to) {
-  addField(signal, placed.now.direct[i], to.direct[i], directBus_);
+  addField(signal, placed.now.direct[i], to.direct[i], mix().directBus);
   renderVoice(placed.points[i], signal, placed.now.head[i], to.head[i], to.azimuth[i], to.elevation[i]);
   placed.now.head[i] = to.head[i];
   for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) {
     float& level = placed.now.speaker[i][k];
     const float target = to.speaker[i][k];
     if (level == 0 && target == 0) continue;
-    speakerFed_[k] = true;
-    addGlide(signal, level, target, speakerBus_[k]);
+    mix().speakerFed[k] = true;
+    addGlide(signal, level, target, mix().speakerBus[k]);
   }
-  overflow_ += placed.points[i].field;
+  mix().overflow += placed.points[i].field;
   if (to.seen[i] != 0) {
     float energy = 0;
     for (int n = 0; n < kBlock; ++n) energy += signal[n] * signal[n];
@@ -585,7 +585,7 @@ void Engine::tone(float* left, float* right) {
 
 void Engine::heard(float azimuth, float energy) {
   const int at = int(std::floor(azimuth * (kSectors / (2 * kPi)) + 0.5f)) % kSectors;
-  sectors_[(at + kSectors) % kSectors] += energy;
+  mix().sectors[(at + kSectors) % kSectors] += energy;
 }
 
 void Engine::takeReadings(float* out) {
@@ -593,8 +593,8 @@ void Engine::takeReadings(float* out) {
   const double power = std::sqrt(ears_[1] * ears_[2]);
   out[1] = power > 1e-9 ? float(std::max(0.0, std::min(1.0, ears_[0] / power))) : -1.f;
   for (int i = 0; i < kSectors; ++i) {
-    out[2 + i] = heardBlocks_ ? sectors_[i] / float(heardBlocks_ * kBlock) : 0.f;
-    sectors_[i] = 0;
+    out[2 + i] = heardBlocks_ ? mix().sectors[i] / float(heardBlocks_ * kBlock) : 0.f;
+    mix().sectors[i] = 0;
   }
   heardBlocks_ = 0;
 }
@@ -778,7 +778,7 @@ void Engine::reset() {
   voices_.reset();
   for (auto& unit : echoPoints_)
     for (auto& e : unit) e = {};
-  overflow_ = 0;
+  mix().overflow = 0;
   for (auto& key : keys_) key.clear();
   for (auto& group : groups_) group.clear();
   std::fill(levels_, levels_ + kLevels, 0.f);
@@ -790,7 +790,7 @@ void Engine::reset() {
   airNow_ = airDb_;
   widthNow_ = width_;
   toneRuns_ = lowsDb_ != 0 || airDb_ != 0 || width_ != 1;
-  std::fill(sectors_, sectors_ + kSectors, 0.f);
+  std::fill(mix().sectors, mix().sectors + kSectors, 0.f);
   heardBlocks_ = 0;
   ears_[0] = ears_[1] = ears_[2] = 0;
   dryDelay_[0].clear();
@@ -1095,8 +1095,8 @@ void Engine::render(Source& s, int index) {
 
   for (int v = 0; v < kPoints; ++v) {
     // Points that are silent now and were silent before have no signal written and are skipped.
-    addField(direct[v], s.now.direct[v], to.direct[v], directBus_);
-    addField(signal[v], s.now.room[v], to.room[v], roomBus_);
+    addField(direct[v], s.now.direct[v], to.direct[v], mix().directBus);
+    addField(signal[v], s.now.room[v], to.room[v], mix().roomBus);
     renderVoice(s.points[v], direct[v], s.now.head[v], to.head[v], now.at[v], elevation);
     s.now.head[v] = to.head[v];
     // An object is taken by itself, so the bed does not have it too.
@@ -1114,10 +1114,10 @@ void Engine::render(Source& s, int index) {
       float& level = s.now.speaker[v][k];
       const float target = to.speaker[v][k];
       if (level == 0 && target == 0) continue;
-      speakerFed_[k] = true;
-      addGlide(direct[v], level, target, speakerBus_[k]);
+      mix().speakerFed[k] = true;
+      addGlide(direct[v], level, target, mix().speakerBus[k]);
     }
-    overflow_ += s.points[v].field;
+    mix().overflow += s.points[v].field;
     if (to.seen[v] != 0) {
       float energy = 0;
       for (int i = 0; i < kBlock; ++i) energy += direct[v][i] * direct[v][i];
@@ -1131,12 +1131,12 @@ void Engine::render(Source& s, int index) {
   }
   for (int v = 0; trio && v < keke::kVoices; ++v) {
     soundPoint(trio->placed, v, moving[v], now.trio);
-    for (int ear = 0; ear < 2; ++ear) addGlide(moving[v], trio->ears[v][ear], now.ears[v][ear], dryBus_[ear]);
+    for (int ear = 0; ear < 2; ++ear) addGlide(moving[v], trio->ears[v][ear], now.ears[v][ear], mix().dryBus[ear]);
   }
   if (trio && !trioSlot && !trio->dsp.blended() && quiet(trio->placed)) releaseTrio(s);
   for (int c = 0; c < s.channels; ++c)
     for (int ear = 0; ear < 2; ++ear) {
-      addGlide(dry[c], s.now.dry[c][ear], to.dry[c][ear], dryBus_[ear]);
+      addGlide(dry[c], s.now.dry[c][ear], to.dry[c][ear], mix().dryBus[ear]);
       if (to.dry[c][ear] != 0) {                             // a dry sound is heard at the ears
         float energy = 0;
         for (int i = 0; i < kBlock; ++i) energy += dry[c][i] * dry[c][i];
@@ -1170,9 +1170,9 @@ void Engine::render(Source& s, int index) {
   if (s.now.reflection != 0 || to.reflection != 0) {
     for (int r = 0; r < 2; ++r) {
       float level = s.now.reflection;
-      addGlide(reflected[r], level, to.reflection, wallBus_[r]);
+      addGlide(reflected[r], level, to.reflection, mix().wallBus[r]);
     }
-    walls_ = true;
+    mix().walls = true;
   }
   s.now.reflection = to.reflection;
   if (placed) {
@@ -1189,8 +1189,8 @@ void Engine::render(Source& s, int index) {
       early.begin(space_, s.pos, send);
     }
     early.aim(space_, s.pos, level);
-    early.process(mono, earlyBus_, earlyUsed_);
-    addGlide(mono, send, level, tailIn_);
+    early.process(mono, mix().earlyBus, mix().earlyUsed);
+    addGlide(mono, send, level, mix().tailIn);
     s.tailSend = level;
   }
   sends(s, signal, now.azimuth, elevation, distance, now.fader, starting ? before.fader : -1);
@@ -1228,14 +1228,14 @@ void Engine::renderVoice(Point& point, const float* signal, float now, float tar
 // Feeds the voices of the virtual speakers with what the sounds gave them.
 void Engine::renderSpeakers() {
   for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) {
-    if (speakerFed_[k]) {
+    if (mix().speakerFed[k]) {
       if (speakerQuiet_[k] > Head::kParts) voices_.silence(VoicePool::fixed(k));
       speakerQuiet_[k] = 0;
     } else if (speakerQuiet_[k] <= Head::kParts) {
       ++speakerQuiet_[k];
     }
     if (speakerQuiet_[k] <= Head::kParts)
-      voices_.add(fft_, head_, VoicePool::fixed(k), speakerBus_[k], speakerDirection_[k]);
+      voices_.add(fft_, head_, VoicePool::fixed(k), mix().speakerBus[k], speakerDirection_[k]);
   }
 }
 
@@ -1254,7 +1254,7 @@ void Engine::sends(Source& s, const float signal[][kBlock], float azimuth, float
     const float share = reverb->on ? dbToGain(std::min(6.f, std::max(-60.f, reverb->p[0]))) : 0.f;
     const float level = fader * share;
     if (s.fresh) s.send = startFader < 0 ? level : startFader * share;
-    addGlide(mono, s.send, level, reverbBus_);
+    addGlide(mono, s.send, level, mix().reverbBus);
   }
 }
 
@@ -1320,9 +1320,9 @@ void Engine::echoes(Source& s, const FxSlot& delay, const float* mono, float azi
       panner_.encode(placedIn(), az, el, to);
       for (float& g : to) g *= gain;
     }
-    addField(out[k], s.echo[k], to, directBus_);
+    addField(out[k], s.echo[k], to, mix().directBus);
     if (point.field) {
-      overflow_ += 1;
+      mix().overflow += 1;
       if (gain == 0 && std::all_of(s.echo[k], s.echo[k] + kField, [](float v) { return v == 0; })) point.field = false;
     }
     if (gain != 0) {
@@ -1334,20 +1334,20 @@ void Engine::echoes(Source& s, const FxSlot& delay, const float* mono, float azi
 }
 
 void Engine::runReverb() {
-  const bool silent = std::all_of(reverbBus_, reverbBus_ + kBlock, [](float v) { return std::fabs(v) < 1e-9f; });
+  const bool silent = std::all_of(mix().reverbBus, mix().reverbBus + kBlock, [](float v) { return std::fabs(v) < 1e-9f; });
   // Runs while something is sent and until the tail is well below hearing.
   const int tail = int(reverbSeconds_ * 1.5f * kRate / kBlock) + 64;
   quietReverb_ = silent ? std::min(quietReverb_ + 1, 1 << 30) : 0;
   if (quietReverb_ > tail) return;
   for (int i = 0; i < kBlock; ++i) {
-    predelay_.push(reverbBus_[i]);
+    predelay_.push(mix().reverbBus[i]);
     float out[RoomReverb::kLines];
     reverb_.tick(0.25f * predelay_.read(predelaySamples_), out);
     float energy = 0;
     for (float line : out) energy += line * line;
     levels_[kMaxSources] = std::max(levels_[kMaxSources], std::sqrt(energy));
     for (int line = 0; line < RoomReverb::kLines; ++line)
-      for (int h = 0; h < kField; ++h) directBus_[h][i] += out[line] * reverbField_[line][h];
+      for (int h = 0; h < kField; ++h) mix().directBus[h][i] += out[line] * reverbField_[line][h];
   }
 }
 
@@ -1378,7 +1378,7 @@ void Engine::space(Source& s, int index, const float signal[][kBlock], float fad
   if (to >= 0) {
     const float target = fader * share;
     if (s.spaceSlot != to) s.spaceSend = s.fresh ? (startFader < 0 ? target : startFader * share) : 0.f;
-    addGlide(mono, s.spaceSend, target, spaceBus_[to]);
+    addGlide(mono, s.spaceSend, target, mix().spaceBus[to]);
     s.spaceSlot = to;
   }
   for (int k = 0; k < kSpaces; ++k) {
@@ -1386,7 +1386,7 @@ void Engine::space(Source& s, int index, const float signal[][kBlock], float fad
     float half[3] = {1, 1, 1}, ahead = 0;
     if (spaceOn_[k]) spaces_[size_t(k)].box(half, ahead);
     if (k == to && spaceOn_[k]) early = fader * share * level * spaces_[size_t(k)].earlyLevel() * spaceGain_[k];
-    s.reflectors[k].run(line, s.pos, half, ahead, early, echoBus_[k]);
+    s.reflectors[k].run(line, s.pos, half, ahead, early, mix().echoBus[k]);
   }
 }
 
@@ -1395,8 +1395,8 @@ void Engine::runSpaces() {
     if (spaceOn_[k]) {
       harmattan::Harmattan& room = spaces_[size_t(k)];
       float in[kBlock] = {};
-      addGlide(spaceBus_[k], spaceGainNow_[k], spaceGain_[k], in);
-      room.process(in, directBus_);
+      addGlide(mix().spaceBus[k], spaceGainNow_[k], spaceGain_[k], in);
+      room.process(in, mix().directBus);
       levels_[kMaxSources + 1 + k] = std::max(levels_[kMaxSources + 1 + k], room.level());
       // The walls take the same treble from the reflections as from the tail.
       const float pole = room.tone();
@@ -1405,14 +1405,14 @@ void Engine::runSpaces() {
         float heard[kBlock];
         float any = std::fabs(y);
         for (int i = 0; i < kBlock; ++i) {
-          y += pole * (echoBus_[k][d][i] - y);
+          y += pole * (mix().echoBus[k][d][i] - y);
           heard[i] = y;
-          any = std::max(any, std::fabs(echoBus_[k][d][i]));
+          any = std::max(any, std::fabs(mix().echoBus[k][d][i]));
         }
         echoTone_[k][d] = std::fabs(y) > 1e-9f ? y : 0.f;
         if (any <= 1e-9f) continue;
         for (int h = 0; h < kField; ++h)
-          for (int i = 0; i < kBlock; ++i) directBus_[h][i] += heard[i] * echoGains_[d][h];
+          for (int i = 0; i < kBlock; ++i) mix().directBus[h][i] += heard[i] * echoGains_[d][h];
       }
     }
   }
@@ -1448,14 +1448,14 @@ void Engine::mixFeed() {
       std::fill(out, out + kBlock, 0.f);
       continue;
     }
-    std::copy_n(speakerBus_[point], kBlock, out);
+    std::copy_n(mix().speakerBus[point], kBlock, out);
     for (int h = 0; h < kField; ++h) {
       const float g = decoder_.at(c, h);
-      for (int i = 0; i < kBlock; ++i) out[i] += g * directBus_[h][i];
+      for (int i = 0; i < kBlock; ++i) out[i] += g * mix().directBus[h][i];
     }
     for (int side = 0; side < 2; ++side)
       if (c == frontPair(side))
-        for (int i = 0; i < kBlock; ++i) out[i] += dryBus_[side][i];
+        for (int i = 0; i < kBlock; ++i) out[i] += mix().dryBus[side][i];
   }
 }
 
@@ -1463,52 +1463,117 @@ void Engine::placeWalls() {
   for (int r = 0; r < 2; ++r)
     for (int h = 0; h < kField; ++h) {
       const float gain = reflectionGains_[r][h];
-      float* __restrict to = directBus_[h];
-      for (int i = 0; i < kBlock; ++i) to[i] += gain * wallBus_[r][i];
+      float* __restrict to = mix().directBus[h];
+      for (int i = 0; i < kBlock; ++i) to[i] += gain * mix().wallBus[r][i];
     }
 }
 
-void Engine::process(float* left, float* right) {
-  std::fill(&directBus_[0][0], &directBus_[0][0] + kField * kBlock, 0.f);
-  std::fill(&roomBus_[0][0], &roomBus_[0][0] + kField * kBlock, 0.f);
-  std::fill(&dryBus_[0][0], &dryBus_[0][0] + 2 * kBlock, 0.f);
-  std::fill(reverbBus_, reverbBus_ + kBlock, 0.f);
-  std::fill(&wallBus_[0][0], &wallBus_[0][0] + 2 * kBlock, 0.f);
-  walls_ = false;
-  if (inEnvironment()) {
-    std::fill(&earlyBus_[0][0], &earlyBus_[0][0] + 2 * environment::kDirections * kBlock, 0.f);
-    std::fill(earlyUsed_, earlyUsed_ + 2 * environment::kDirections, false);
-    std::fill(tailIn_, tailIn_ + kBlock, 0.f);
-  }
-  std::fill(&spaceBus_[0][0], &spaceBus_[0][0] + kSpaces * kBlock, 0.f);
-  std::fill(&echoBus_[0][0][0], &echoBus_[0][0][0] + kSpaces * harmattan::kDirections * kBlock, 0.f);
+// Runs a stage for every lane, on the helpers' threads where there are any.
+void Engine::shareOut(void (Engine::*stage)(int)) {
+  if (lanes_ == 1) return (this->*stage)(0);
+  struct Job {
+    Engine* engine;
+    void (Engine::*stage)(int);
+  } job{this, stage};
+  helpers_.run(helpers_.with, [](void* arg, int lane) {
+    const Job& j = *static_cast<Job*>(arg);
+    const int before = tlsLane;
+    tlsLane = lane;
+    (j.engine->*j.stage)(lane);
+    tlsLane = before;
+  }, &job);
+}
 
-  voices_.begin();
-  overflow_ = 0;
-  std::fill(&speakerBus_[0][0], &speakerBus_[0][0] + SpeakerPanner::kSpeakers * kBlock, 0.f);
+void Engine::insertLane(int lane) {
+  for (int i = lane; i < kMaxSources; i += lanes_)
+    if (sources_[i].active) runInsertChain(sources_[i], i);
+}
+
+// Echo lines share their memory, and a sound that steps aside reads where its lead has got to.
+bool Engine::alone(const Source& s) const {
+  return s.delayUnit >= 0 || (s.effects.find(Fx::GiveWay) && s.giveWay[giveway::kAside] > 0);
+}
+
+void Engine::renderLane(int lane) {
+  for (int i = lane; i < kMaxSources; i += lanes_)
+    if (sources_[i].active && (lanes_ == 1 || !alone(sources_[i]))) render(sources_[i], i);
+}
+
+void Engine::clearMix(Mix& m) {
+  std::fill(&m.directBus[0][0], &m.directBus[0][0] + kField * kBlock, 0.f);
+  std::fill(&m.roomBus[0][0], &m.roomBus[0][0] + kField * kBlock, 0.f);
+  std::fill(&m.dryBus[0][0], &m.dryBus[0][0] + 2 * kBlock, 0.f);
+  std::fill(m.reverbBus, m.reverbBus + kBlock, 0.f);
+  std::fill(&m.wallBus[0][0], &m.wallBus[0][0] + 2 * kBlock, 0.f);
+  m.walls = false;
+  if (inEnvironment()) {
+    std::fill(&m.earlyBus[0][0], &m.earlyBus[0][0] + 2 * environment::kDirections * kBlock, 0.f);
+    std::fill(m.earlyUsed, m.earlyUsed + 2 * environment::kDirections, false);
+    std::fill(m.tailIn, m.tailIn + kBlock, 0.f);
+  }
+  std::fill(&m.spaceBus[0][0], &m.spaceBus[0][0] + kSpaces * kBlock, 0.f);
+  std::fill(&m.echoBus[0][0][0], &m.echoBus[0][0][0] + kSpaces * harmattan::kDirections * kBlock, 0.f);
+  std::fill(&m.speakerBus[0][0], &m.speakerBus[0][0] + SpeakerPanner::kSpeakers * kBlock, 0.f);
+  std::fill(m.speakerFed, m.speakerFed + SpeakerPanner::kSpeakers, false);
+  m.overflow = 0;
+}
+
+void Engine::sumLanes(int lanes) {
+  const auto add = [](float* to, const float* from, int count) {
+    for (int i = 0; i < count; ++i) to[i] += from[i];
+  };
+  Mix& all = mixes_[0];
+  for (int l = 1; l < lanes; ++l) {
+    Mix& m = mixes_[l];
+    add(&all.directBus[0][0], &m.directBus[0][0], kField * kBlock);
+    add(&all.roomBus[0][0], &m.roomBus[0][0], kField * kBlock);
+    add(&all.dryBus[0][0], &m.dryBus[0][0], 2 * kBlock);
+    add(all.reverbBus, m.reverbBus, kBlock);
+    add(&all.wallBus[0][0], &m.wallBus[0][0], 2 * kBlock);
+    all.walls = all.walls || m.walls;
+    if (inEnvironment()) {
+      add(&all.earlyBus[0][0], &m.earlyBus[0][0], 2 * environment::kDirections * kBlock);
+      for (int d = 0; d < 2 * environment::kDirections; ++d) all.earlyUsed[d] = all.earlyUsed[d] || m.earlyUsed[d];
+      add(all.tailIn, m.tailIn, kBlock);
+    }
+    add(&all.spaceBus[0][0], &m.spaceBus[0][0], kSpaces * kBlock);
+    add(&all.echoBus[0][0][0], &m.echoBus[0][0][0], kSpaces * harmattan::kDirections * kBlock);
+    add(&all.speakerBus[0][0], &m.speakerBus[0][0], SpeakerPanner::kSpeakers * kBlock);
+    for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) all.speakerFed[k] = all.speakerFed[k] || m.speakerFed[k];
+    all.overflow += m.overflow;
+    // What was heard from each side builds up until it is read.
+    for (int k = 0; k < kSectors; ++k) all.sectors[k] += m.sectors[k], m.sectors[k] = 0;
+  }
+}
+
+void Engine::process(float* left, float* right) {
+  // A file of objects is made on one thread, so that it is the same bytes every time.
+  lanes_ = helpers_.run && feed_ == Feed::None ? std::min(kLanes, std::max(1, helpers_.lanes)) : 1;
+  for (int l = 0; l < lanes_; ++l) clearMix(mixes_[l]);
+  voices_.begin(lanes_);
   if (feed_ == Feed::Objects) std::fill(&objectOut_[0][0][0], &objectOut_[0][0][0] + kMaxSources * 2 * kBlock, 0.f);
-  std::fill(speakerFed_, speakerFed_ + SpeakerPanner::kSpeakers, false);
   // The leads are listened to before anything is rendered, so the others answer in this block.
   for (int i = 0; i < kMaxSources; ++i)
     if (keyBlocks_[i] >= 0) pushKey(i);
   // Every sound's inserts run before any is placed, so that a group can be heard together.
-  for (int i = 0; i < kMaxSources; ++i)
-    if (sources_[i].active) runInsertChain(sources_[i], i);
+  shareOut(&Engine::insertLane);
   hearGroups();
-  for (int i = 0; i < kMaxSources; ++i)
-    if (sources_[i].active) render(sources_[i], i);
+  shareOut(&Engine::renderLane);
+  sumLanes(lanes_);
+  for (int i = 0; lanes_ > 1 && i < kMaxSources; ++i)
+    if (sources_[i].active && alone(sources_[i])) render(sources_[i], i);
   const bool starting = resetPending_;
   resetPending_ = false;
-  if (walls_) placeWalls();
+  if (mix().walls) placeWalls();
   if (inEnvironment()) {
     placeEnvironment();
-    if (feed_ == Feed::None) tail_.process(tailIn_, dryBus_[0], dryBus_[1]);
+    if (feed_ == Feed::None) tail_.process(mix().tailIn, mix().dryBus[0], mix().dryBus[1]);
   }
   runReverb();
   runSpaces();
   if (feed_ != Feed::None) {
     mixFeed();
-    if (inEnvironment()) tail_.process(tailIn_, feedOut_[frontPair(0)], feedOut_[frontPair(1)]);
+    if (inEnvironment()) tail_.process(mix().tailIn, feedOut_[frontPair(0)], feedOut_[frontPair(1)]);
     std::fill(left, left + kBlock, 0.f);
     std::fill(right, right + kBlock, 0.f);
     ++heardBlocks_;
@@ -1518,11 +1583,11 @@ void Engine::process(float* left, float* right) {
 
   const int bank = int(heads() ? Renderer::Heads : Renderer::Field);
   float spectrum[2][2 * kPadded] = {};
-  if (convolve(direct_, fft_, directBus_, quietDirect_)) direct_.accumulate(bank, spectrum, direct_.partitions());
+  if (convolve(direct_, fft_, mix().directBus, quietDirect_)) direct_.accumulate(bank, spectrum, direct_.partitions());
   const bool late = late_ && heads();
   const int roomBank = heads() && shortTail_ ? kShortBank : bank;
   const int roomParts = late ? LateRoom::kStart / kBlock : roomBank == kShortBank ? kShortTail / kBlock : room_.partitions();
-  if (convolve(room_, fft_, roomBus_, quietRoom_)) room_.accumulate(roomBank, spectrum, roomParts);
+  if (convolve(room_, fft_, mix().roomBus, quietRoom_)) room_.accumulate(roomBank, spectrum, roomParts);
   float filtered[2][kBlock];
   voices_.finish(fft_, spectrum, filtered[0], filtered[1]);
   // The head's filters are stored at their level; the field's are raised here.
@@ -1531,7 +1596,7 @@ void Engine::process(float* left, float* right) {
   float* out[2] = {left, right};
   for (int ear = 0; ear < 2; ++ear)
     for (int i = 0; i < kBlock; ++i) {
-      dryDelay_[ear].push(dryBus_[ear][i]);
+      dryDelay_[ear].push(mix().dryBus[ear][i]);
       out[ear][i] = dryDelay_[ear].read(delay) + level * filtered[ear][i] + (late ? lateIn_[ear][i] : 0.f);
     }
   if (starting) {                                            // a render begins at its settings

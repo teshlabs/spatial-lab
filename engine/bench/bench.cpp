@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "../engine.h"
+#include "../native/workers.h"
 #include "../tests/filters.h"
 
 namespace {
@@ -42,8 +43,9 @@ FxSlot contourSlot() {
   return s;
 }
 
-void run(const Scene& scene, const Filters& filters, const HeadData& head, int blocks) {
+void run(const Scene& scene, const Filters& filters, const HeadData& head, int blocks, Workers& workers) {
   auto engine = std::make_unique<Engine>();
+  engine->setHelpers(workers.helpers());
   engine->setFilters(filters.directL.data(), filters.directR.data(), filters.ambientL.data(), filters.ambientR.data());
   engine->setHead(head.directions.data(), head.count, head.taps.data(), head.scale, head.field.data());
   engine->setRenderer(scene.renderer);
@@ -157,6 +159,7 @@ void run(const Scene& scene, const Filters& filters, const HeadData& head, int b
 
 int main(int argc, char** argv) {
   const int blocks = argc > 1 ? std::stoi(argv[1]) : 4000;
+  Workers workers(argc > 2 ? std::stoi(argv[2]) : 0);   // helper threads, as the Android app lends
   const Filters filters;
   const HeadData head("D1");
   const Scene scenes[] = {
@@ -198,5 +201,5 @@ int main(int argc, char** argv) {
   {"32 mono, 8 of them in Oriki", 32, 1, false, false, false, Renderer::Heads,
        false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true},
   };
-  for (const Scene& scene : scenes) run(scene, filters, head, blocks);
+  for (const Scene& scene : scenes) run(scene, filters, head, blocks, workers);
 }

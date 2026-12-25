@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include "core/lanes.h"
 #include "core/allpass.h"
 #include "core/delay.h"
 #include "core/fft.h"
@@ -112,7 +113,7 @@ class Engine {
   void setRenderer(Renderer renderer);
 
   // How many points are going through the field because every voice is taken.
-  int overflow() const { return overflow_; }
+  int overflow() const { return mixes_[0].overflow; }
 
   void setSource(int index, int channels, const SourceParams& params);
   void removeSource(int index);
@@ -246,6 +247,8 @@ class Engine {
 
   // What playback gives up on a device that cannot keep up: the second half of each head
   // filter, then most of the room's tail. Export never does.
+  // Lends the engine threads to share the sounds between; see core/lanes.h. Not while processing.
+  void setHelpers(const Helpers& helpers) { helpers_ = helpers; }
   void setHeadTaps(int taps) { voices_.setParts(taps / kBlock); }
   void setShortTail(bool on) { shortTail_ = on; }
 
@@ -253,7 +256,7 @@ class Engine {
   // then passes roomBus() of each block on, and fills late(ear) before the block in which that
   // part of the tail is due. Only the head renderer does this.
   void setLate(bool on) { late_ = on; }
-  const float* roomBus() const { return &roomBus_[0][0]; }
+  const float* roomBus() const { return &mixes_[0].roomBus[0][0]; }
   float* late(int ear) { return lateIn_[ear]; }
 
   // Clears all tails. The next block starts exactly at the current settings, without gliding.
@@ -419,15 +422,44 @@ class Engine {
   static void addGlide(const float* signal, float& now, float target, float* out);
   static bool convolve(FieldConvolver& filter, RealFft& fft, const float bus[kField][kBlock], int& quiet);
 
+  // Everything the sounds add into as they are placed. Each lane has its own.
+  struct Mix {
+    float directBus[kField][kBlock] = {};
+    float roomBus[kField][kBlock] = {};
+    float dryBus[2][kBlock] = {};
+    float reverbBus[kBlock] = {};
+    float wallBus[2][kBlock] = {};   // what each wall reflects this block
+    bool walls = false;
+    float speakerBus[SpeakerPanner::kSpeakers][kBlock] = {};
+    bool speakerFed[SpeakerPanner::kSpeakers] = {};
+    float earlyBus[2 * environment::kDirections][kBlock] = {};
+    bool earlyUsed[2 * environment::kDirections] = {};
+    float tailIn[kBlock] = {};
+    float spaceBus[kSpaces][kBlock] = {};
+    float echoBus[kSpaces][harmattan::kDirections][kBlock] = {};
+    int overflow = 0;
+    float sectors[kSectors] = {};
+  };
+  Mix& mix() { return mixes_[tlsLane]; }
+  // Adds what lanes 1 and up made into lane 0's buses.
+  void sumLanes(int lanes);
+  void clearMix(Mix& mix);
+  void shareOut(void (Engine::*stage)(int));
+  void insertLane(int lane);
+  void renderLane(int lane);
+  // A sound that writes where others do is left for the audio thread.
+  bool alone(const Source& source) const;
+  Helpers helpers_;
+  int lanes_ = 1;
+  std::array<Mix, kLanes> mixes_;
+
   RealFft fft_;
   FieldConvolver direct_{kDirectTaps};
   FieldConvolver room_{kAmbientTaps};
   Head head_;
   VoicePool voices_;
   Renderer renderer_ = Renderer::Heads;
-  int overflow_ = 0;
   // A speaker layout heard through the head: what each speaker plays this block.
-  float speakerBus_[SpeakerPanner::kSpeakers][kBlock] = {};
   // The layout sounds are placed in: an export for speakers has its own.
   // A file for speakers takes the song's layout, 7.1.4 if the song is for headphones; an object
   // file's bed is 7.1.4.
@@ -443,7 +475,6 @@ class Engine {
   float feedOut_[speakers::kChannels][kBlock] = {};
   float objectOut_[kMaxSources][2][kBlock] = {};
   float objectAt_[kMaxSources][2][2] = {};
-  bool speakerFed_[SpeakerPanner::kSpeakers] = {};
   int speakerQuiet_[SpeakerPanner::kSpeakers] = {};
   int speakerDirection_[SpeakerPanner::kSpeakers] = {};
   // Lows, Air and Width, eased towards their settings a block at a time.
@@ -455,7 +486,6 @@ class Engine {
   Shelf lows_[2], air_[2];
   float lowsDb_ = 0, lowsNow_ = 0, airDb_ = 0, airNow_ = 0, width_ = 1, widthNow_ = 1;
   bool toneRuns_ = false;
-  float sectors_[kSectors] = {};
   int heardBlocks_ = 0;
   double ears_[3] = {};                                     // left x right, left, right
   SpeakerPanner panner_;
@@ -466,27 +496,19 @@ class Engine {
   double time_ = 0;
   std::array<Source, kMaxSources> sources_;
   float levels_[kLevels] = {};
-  float directBus_[kField][kBlock] = {};
-  float roomBus_[kField][kBlock] = {};
   float lateIn_[2][kBlock] = {};
   bool late_ = false;
   bool shortTail_ = false;
-  float dryBus_[2][kBlock] = {};
   DelayLine<256> dryDelay_[2];
   float reflectionGains_[2][kField] = {};
-  float wallBus_[2][kBlock] = {};   // what each wall reflects this block
   bool environment_ = false;
   environment::Space space_;
   float given_[kEnvironment] = {};
   environment::Late tail_;
   std::vector<environment::Early> early_;   // one for each sound
-  float earlyBus_[2 * environment::kDirections][kBlock] = {};
-  bool earlyUsed_[2 * environment::kDirections] = {};
   float dull_[2 * environment::kDirections] = {};   // what a surface keeps of the treble, filtering
   int earlyQuiet_[environment::kDirections] = {};
   int earlyDirection_[environment::kDirections] = {};
-  float tailIn_[kBlock] = {};
-  bool walls_ = false;
   bool shortFilters_ = false;
   bool resetPending_ = true;
   int quietDirect_ = 0, quietRoom_ = 0;
@@ -512,14 +534,11 @@ class Engine {
   bool spaceOn_[kSpaces] = {};
   int ownSpace_ = -1;       // the sound whose own Harmattan is in the third
   float spaceGain_[kSpaces] = {0, 0, 1}, spaceGainNow_[kSpaces] = {0, 0, 1};
-  float spaceBus_[kSpaces][kBlock] = {};
-  float echoBus_[kSpaces][harmattan::kDirections][kBlock] = {};
   float echoTone_[kSpaces][harmattan::kDirections] = {};
   float echoGains_[harmattan::kDirections][kField] = {};
   DelayLine<8192> predelay_;
   int predelaySamples_ = 480;
   float reverbSeconds_ = 1.6f;
-  float reverbBus_[kBlock] = {};
   float reverbField_[RoomReverb::kLines][kField] = {};
   int quietReverb_ = 1 << 30;
 

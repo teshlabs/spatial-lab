@@ -766,6 +766,16 @@ engine updates with the screens. This takes the internet permission, which the f
 out; the app still works without a connection, and the page inside it is never given the network.
 The signing key belongs in the repository secret `ANDROID_KEYSTORE_BASE64`.
 
+## Sounds are shared between cores in the Android app
+Most of a block's time goes on work done sound by sound: its inserts, then placing it. The native
+host lends the engine up to three threads, and each lane adds into its own buses, which are summed
+when all have finished (`engine/core/lanes.h`). Echo lines share their memory, and a sound that steps
+aside reads where its lead has got to, so those stay on the audio thread. The audio thread takes a
+lane itself and then any a helper has not claimed, so a helper the system has not woken delays
+nothing. With 100 stereo sounds and inserts on the development machine, four threads took 58% of a
+block where one took 121%. Phones have not been measured. The browser build has no threads to lend,
+and exports stay on one, so that a file of objects is the same bytes every time.
+
 ## Session files
 A song is saved to one `.spatiallab` file: a ZIP, entries stored as they are, of `project.json` and
 every recording, each with its checksum. Opening one adds it beside the songs already there, never
