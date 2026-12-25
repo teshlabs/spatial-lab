@@ -45,7 +45,8 @@ test('Stereo plays the stereo mix alone, or the sounds with nothing placed', () 
   assert.equal(stems.layout, 'free');
   assert.deepEqual(stems.paths, [null, null]);
   assert.deepEqual(stems.settings.map((s) => [s.azimuth, s.mode]), [[0, 'dry'], [0, 'dry']]);
-  assert.ok(Math.abs(stems.settings[1]!.gain - 10 ** (-26 / 20)) < 1e-9);
+  // A mono file is at its own level in both channels, not shared out between them.
+  assert.ok(Math.abs(stems.settings[1]!.gain - 10 ** (-26 / 20) * Math.SQRT2) < 1e-9);
 
   p.reference = { id: 'mix', channels: 2, frames: 48000 };
   assert.deepEqual(render(p, 'stereo').settings.map((s) => s.gain), [0, 0, 1]);

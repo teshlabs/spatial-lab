@@ -571,7 +571,8 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
             lockLevel: s.lockLevel,
             room: s.room,
           }
-        : { ...PLAIN, gain },
+        : // A mono file sits in both channels at its own level, as it did in the mix it was exported from.
+          { ...PLAIN, gain: s.channels === 1 ? gain * Math.SQRT2 : gain },
     );
     if (space) Object.assign(settings.at(-1)!, sent(s, p.layout));
     // A frozen sound's inserts are already in its audio. A send's level includes its return's.

@@ -829,3 +829,8 @@ eight channels.
 Third order, AmbiX (ACN order, SN3D weights), since that is what 360 video tools and game engines
 take. Sounds are encoded from their own positions, the room and unplaced sounds from the directions
 of a 7.1.2 bed. Rendered from the same feed as the ADM file, so the two hold the same mix.
+
+## Stereo is the mix as it arrived
+Stems come in already mixed, so the Stereo side plays them as they are, a mono file at its own level
+in both channels, and it is never turned down to meet the Space side. Space is raised or lowered to
+match it, by up to 12 dB; the limiter holds the ceiling. The ADM file still keeps to -18 LUFS.
