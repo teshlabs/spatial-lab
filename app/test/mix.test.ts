@@ -62,7 +62,7 @@ test('Stereo plays the stereo mix alone, or the sounds with nothing placed', () 
 
 test('a render given the trim afterwards is the render made with it, automated sounds and all', () => {
   const p = song();
-  setPoints(p, p.sounds[0]!.id, 'gain', [{ t: 0, v: -6 }, { t: 48000, v: 0 }]);
+  setPoints(p, p.sounds[0]!.id, 'gain', [{ t: 0, v: -6, join: 'line' }, { t: 48000, v: 0, join: 'line' }]);
   const after = trimmed(render(p, 'space'), 4);
   const made = render(p, 'space', 4);
   assert.ok(made.moves.length > 0);
