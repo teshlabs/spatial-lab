@@ -829,3 +829,9 @@ eight channels.
 Third order, AmbiX (ACN order, SN3D weights), since that is what 360 video tools and game engines
 take. Sounds are encoded from their own positions, the room and unplaced sounds from the directions
 of a 7.1.2 bed. Rendered from the same feed as the ADM file, so the two hold the same mix.
+
+## Session files
+The extension is .spatiallab: a ZIP of project.json and the recordings. Recordings were stored as
+the 32-bit floats they are worked on in, 23 MB a minute in stereo. They are now FLAC at 24 bits,
+exact for 16 and 24-bit stems; finer material is rounded to 24 bits, and a recording past full
+scale stays as floats. Older session files still open.

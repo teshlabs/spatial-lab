@@ -1,14 +1,16 @@
 // A session file holds a whole song, to keep or to move to another device: a ZIP, entries stored
-// as they are, of project.json and every recording the song has. The recordings are read a
-// piece at a time, and the ZIP is made of the stored files themselves, so a long song costs
-// next to no memory.
+// as they are, of project.json and every recording the song has, packed as FLAC (pack.ts). The
+// recordings are read and written a piece at a time.
 import { crc32, header } from '../export/zip.ts';
 import { VERSION, type Project } from '../project.ts';
 import { audioFile, audioHandle, deleteProject, listAudio, loadProject, saveProject } from '../storage/opfs.ts';
 import { upgrade } from '../upgrade.ts';
+import { pack, unpack } from './pack.ts';
 
 export const SESSION_TYPE = 'spatiallab';
-const AUDIO = /^audio\/([A-Za-z0-9_-][A-Za-z0-9._-]*)\.f32$/;
+const AUDIO = /^audio\/([A-Za-z0-9_-][A-Za-z0-9._-]*)\.(f32|flac)$/;
+/** One more than the song's own version marks packed recordings, which older apps cannot read. */
+const PACKED = VERSION + 1;
 const PIECE = 1 << 20;
 const WRONG = 'not a Spatial Lab session file, or a damaged one';
 
@@ -35,7 +37,8 @@ export async function zipOf(files: readonly [name: string, file: Blob][]): Promi
   end.setUint16(10, files.length, true);
   end.setUint32(12, directory.reduce((n, d) => n + d.length, 0), true);
   end.setUint32(16, at, true);
-  return new Blob([...parts, ...directory, end.buffer], { type: 'application/zip' });
+  // Not application/zip: a phone's browser then adds .zip to the name, and offers to unpack it.
+  return new Blob([...parts, ...directory, end.buffer], { type: 'application/octet-stream' });
 }
 
 export async function unzip(zip: Blob): Promise<Map<string, Blob>> {
@@ -64,10 +67,27 @@ export async function unzip(zip: Blob): Promise<Map<string, Blob>> {
   return found;
 }
 
-export async function sessionFile(project: Project): Promise<Blob> {
-  const files: [string, Blob][] = [['project.json', new Blob([JSON.stringify(project)])]];
-  for (const id of (await listAudio(project.id)).sort()) files.push([`audio/${id}.f32`, await audioFile(project.id, id)]);
-  return zipOf(files);
+/** The channels of each recording the song names; a frozen one has its sound's. */
+function channelsOf(project: Project): (id: string) => number | undefined {
+  const known = new Map<string, number>();
+  for (const s of project.sounds) for (const take of s.takes) known.set(take.id, take.channels);
+  if (project.reference) known.set(project.reference.id, project.reference.channels);
+  return (id) => known.get(id);
+}
+
+export async function sessionFile(project: Project, progress: (done: number) => void = () => {}): Promise<Blob> {
+  const channels = channelsOf(project);
+  const ids = (await listAudio(project.id)).sort();
+  const files: [string, Blob][] = [];
+  for (const [n, id] of ids.entries()) {
+    progress(n / ids.length);
+    const audio = await audioFile(project.id, id);
+    const count = channels(id);
+    const packed = count ? await pack(audio, count) : null;
+    files.push(packed ? [`audio/${id}.flac`, packed] : [`audio/${id}.f32`, audio]);
+  }
+  const version = files.some(([name]) => name.endsWith('.flac')) ? PACKED : project.version;
+  return zipOf([['project.json', new Blob([JSON.stringify({ ...project, version })])], ...files]);
 }
 
 /** Adds the song in a session file beside the ones already here, and returns its id. */
@@ -75,16 +95,17 @@ export async function addSession(file: Blob): Promise<string> {
   const entries = await unzip(file);
   const text = entries.get('project.json');
   if (!text) throw new Error(WRONG);
-  const saved = JSON.parse(await text.text()) as Project;
-  if (saved.version > VERSION) throw new Error('this session was saved by a newer version of Spatial Lab: update first');
-  const project = upgrade(saved);
+  const saved = JSON.parse(await text.text()) as Omit<Project, 'version'> & { version: number };
+  if (saved.version > PACKED) throw new Error('this session was saved by a newer version of Spatial Lab: update first');
+  const project = upgrade({ ...saved, version: saved.version === PACKED ? VERSION : saved.version } as Project);
   project.id = crypto.randomUUID();
   try {
     for (const [name, audio] of entries) {
-      const id = AUDIO.exec(name)?.[1];
+      const [, id, kind] = AUDIO.exec(name) ?? [];
       if (!id) continue;
       const out = await (await audioHandle(project.id, id, true)).createWritable();
-      await out.write(audio);
+      if (kind === 'flac') await unpack(audio, (piece) => out.write(piece));
+      else await out.write(audio);
       await out.close();
     }
     // Last, so that a song cut short is not listed.

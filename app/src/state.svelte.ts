@@ -1045,9 +1045,12 @@ export async function saveSession(): Promise<void> {
   try {
     await flush();
     const project = current();
-    download(await sessionFile(project), `${project.name}.${SESSION_TYPE}`);
+    const file = await sessionFile(project, (done) => (app.busy = `Packing ${Math.floor(done * 100)}%`));
+    download(file, `${project.name}.${SESSION_TYPE}`);
   } catch (error) {
     app.problems.push(`no session file was made: ${(error as Error).message}`);
+  } finally {
+    app.busy = '';
   }
 }
 

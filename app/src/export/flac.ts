@@ -64,60 +64,66 @@ interface Coded {
 /** Signed residuals as the unsigned numbers Rice coding takes. */
 const fold = (v: number) => (v >= 0 ? 2 * v : -2 * v - 1);
 
-/** The best Rice parameter for a partition, and the bits it takes. */
-function rice(folded: Uint32Array, from: number, to: number): [k: number, bits: number] {
-  let sum = 0;
-  for (let i = from; i < to; i++) sum += folded[i]!;
-  const mean = sum / Math.max(1, to - from);
-  const near = mean > 1 ? Math.floor(Math.log2(mean)) : 0;
-  let best: [number, number] = [0, Infinity];
-  for (let k = Math.max(0, near - 1); k <= Math.min(30, near + 1); k++) {
-    let bits = (to - from) * (k + 1);
-    for (let i = from; i < to; i++) bits += Math.floor(folded[i]! / 2 ** k);
-    if (bits < best[1]) best = [k, bits];
+/** The fixed predictor whose residual is smallest, and that residual's size; one pass for all five. */
+function predictor(x: Int32Array): [order: number, size: number] {
+  const sums = [0, 0, 0, 0, 0];
+  // Each order's residual is the difference of the one below it.
+  let a = x[3]!, b = x[3]! - x[2]!, c = b - (x[2]! - x[1]!), d = c - (x[2]! - 2 * x[1]! + x[0]!);
+  for (let i = 4; i < x.length; i++) {
+    const e0 = x[i]!, e1 = e0 - a, e2 = e1 - b, e3 = e2 - c, e4 = e3 - d;
+    sums[0]! += e0 < 0 ? -e0 : e0;
+    sums[1]! += e1 < 0 ? -e1 : e1;
+    sums[2]! += e2 < 0 ? -e2 : e2;
+    sums[3]! += e3 < 0 ? -e3 : e3;
+    sums[4]! += e4 < 0 ? -e4 : e4;
+    (a = e0), (b = e1), (c = e2), (d = e3);
   }
-  return best;
+  let order = 0;
+  const most = Math.min(4, x.length - 1);
+  for (let o = 1; o <= most; o++) if (sums[o]! < sums[order]!) order = o;
+  return [order, sums[order]!];
 }
 
 function channel(x: Int32Array, bps: number): Coded {
   const n = x.length;
-  if (x.every((v) => v === x[0])) {
-    return { bits: 8 + bps, write: (out) => (out.put(0, 8), out.put(x[0]!, bps)) };
-  }
-  // The fixed predictor whose residual is smallest: each order is the difference of the last.
-  let difference: Int32Array = x;
-  let best = x;
-  let order = 0;
-  let least = Infinity;
-  for (let o = 0; o <= 4 && o < n; o++) {
-    if (o) {
-      const next = Int32Array.from(difference);
-      for (let i = n - 1; i >= o; i--) next[i] = difference[i]! - difference[i - 1]!;
-      difference = next;
-    }
-    let sum = 0;
-    for (let i = 4; i < n; i++) sum += Math.abs(difference[i]!);
-    if (sum < least) {
-      least = sum;
-      best = difference;
-      order = o;
-    }
-  }
+  const first = x[0]!;
+  let flat = true;
+  for (let i = 1; flat && i < n; i++) flat = x[i] === first;
+  if (flat) return { bits: 8 + bps, write: (out) => (out.put(0, 8), out.put(first, bps)) };
+  const [order] = predictor(x);
+  const best = Int32Array.from(x);
+  for (let o = 1; o <= order; o++) for (let i = n - 1; i >= o; i--) best[i]! -= best[i - 1]!;
   const folded = new Uint32Array(n);
   for (let i = order; i < n; i++) folded[i] = fold(best[i]!);
-  // The number of equal partitions that codes it shortest.
+
+  // The number of equal partitions that codes it shortest. The sums of the finest are added in
+  // pairs for each coarser one, and a partition's length in bits is worked out from its sum.
+  let most = 0;
+  while (most < 6 && n % (2 << most) === 0 && n >> (most + 1) > order) most++;
+  const sums = new Float64Array(1 << most);
+  for (let p = 0, i = order; p < sums.length; p++) {
+    for (const end = (p + 1) * (n >> most); i < end; i++) sums[p]! += folded[i]!;
+  }
   let chosen: { po: number; ks: number[]; bits: number } | null = null;
-  for (let po = 0; po <= 6; po++) {
+  for (let po = most; po >= 0; po--) {
     const size = n >> po;
-    if (n % (1 << po) || size <= order) break;
     const ks: number[] = [];
     let bits = 0;
     for (let p = 0; p < 1 << po; p++) {
-      const [k, b] = rice(folded, p ? p * size : order, (p + 1) * size);
+      const count = p ? size : size - order;
+      const sum = sums[p]!;
+      const near = sum > count ? Math.floor(Math.log2(sum / count)) : 0;
+      let k = 0;
+      let least = Infinity;
+      for (let t = Math.max(0, near - 1); t <= Math.min(30, near + 1); t++) {
+        const length = count * (t + 1) + Math.floor(sum / 2 ** t);
+        if (length < least) (least = length), (k = t);
+      }
       ks.push(k);
-      bits += b + 5;
+      bits += least + 5;
     }
     if (!chosen || bits < chosen.bits) chosen = { po, ks, bits };
+    for (let p = 0; p < 1 << po >> 1; p++) sums[p] = sums[2 * p]! + sums[2 * p + 1]!;
   }
   const { po, ks, bits } = chosen!;
   const total = 8 + order * bps + 6 + bits;
@@ -135,9 +141,11 @@ function channel(x: Int32Array, bps: number): Coded {
       const size = n >> po;
       ks.forEach((k, p) => {
         out.put(k, 5);
+        const low = 2 ** k;
         for (let i = p ? p * size : order; i < (p + 1) * size; i++) {
-          out.unary(Math.floor(folded[i]! / 2 ** k));
-          if (k) out.put(folded[i]!, k);
+          const v = folded[i]!;
+          out.unary((v / low) | 0);
+          if (k) out.put(v, k);
         }
       });
     },
@@ -156,22 +164,25 @@ function numbered(out: Bits, v: number): void {
 function frame(channels: Int32Array[], bps: number, number: number): Uint8Array {
   const n = channels[0]!.length;
   let assignment = channels.length - 1;
-  let coded = channels.map((c) => channel(c, bps));
-  if (channels.length === 2) {
+  let coded: Coded[];
+  if (channels.length === 2 && n > 4) {
     // Left and right share most of what they hold, so one of them or both may go as a difference.
+    // Which is judged by the size of the residuals, and only the two chosen are coded.
     const [l, r] = channels as [Int32Array, Int32Array];
-    const side = channel(l.map((v, i) => v - r[i]!), bps + 1);
-    const mid = channel(l.map((v, i) => (v + r[i]!) >> 1), bps);
-    const [left, right] = coded as [Coded, Coded];
-    const ways: [number, Coded, Coded][] = [
-      [1, left, right],
-      [8, left, side],
-      [9, side, right],
-      [10, mid, side],
+    const side = l.map((v, i) => v - r[i]!);
+    const mid = l.map((v, i) => (v + r[i]!) >> 1);
+    const size = [l, r, mid, side].map((x) => predictor(x)[1]);
+    const ways: [number, Int32Array, Int32Array, number][] = [
+      [1, l, r, size[0]! + size[1]!],
+      [8, l, side, size[0]! + size[3]!],
+      [9, side, r, size[3]! + size[1]!],
+      [10, mid, side, size[2]! + size[3]!],
     ];
-    const [a, x, y] = ways.reduce((best, way) => (way[1].bits + way[2].bits < best[1].bits + best[2].bits ? way : best));
-    assignment = a;
-    coded = [x, y];
+    const [chosen, x, y] = ways.reduce((best, way) => (way[3] < best[3] ? way : best));
+    assignment = chosen;
+    coded = [channel(x, chosen === 9 ? bps + 1 : bps), channel(y, chosen === 8 || chosen === 10 ? bps + 1 : bps)];
+  } else {
+    coded = channels.map((c) => channel(c, bps));
   }
   const out = new Bits();
   out.put(0xfff8, 16);
