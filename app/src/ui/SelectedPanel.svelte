@@ -6,6 +6,7 @@
   import { EFFECTS, type FxType } from '../effects.ts';
   import { describe } from '../motion.ts';
   import type { Sound } from '../project.ts';
+  import { RECORDING } from './tiles.ts';
   import { addable, addEffect, app, openFace, player } from '../state.svelte.ts';
   import { screen } from './screen.svelte.ts';
 
@@ -137,7 +138,7 @@
   });
 
   const where = $derived(sound ? describe(spotAt(app.project!, sound, 0)) : '');
-  const missing = $derived(sound ? addable(app.project!, sound) : []);
+  const missing = $derived(sound ? addable(app.project!, sound).filter((t) => !RECORDING.includes(t)) : []);
   const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 </script>
 

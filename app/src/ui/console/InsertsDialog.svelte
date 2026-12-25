@@ -3,6 +3,7 @@
   // take it off.
   import { EFFECTS, isInsert, isSend, OLDER, ordered, type Effect, type FxType } from '../../effects.ts';
   import { inserts, isFrozen, settleSpaces } from '../../project.ts';
+  import { RECORDING } from '../tiles.ts';
   import { addable, addEffect, app, edit, freezeSound, newEffectOn, openFace, unfreezeSound } from '../../state.svelte.ts';
 
   let { index, onclose }: { index: number; onclose: () => void } = $props();
@@ -11,7 +12,7 @@
   const frozen = $derived(isFrozen(app.project!, sound));
   // A frozen sound's inserts are in its audio, so they cannot be changed until it is unfrozen.
   const fixed = (type: FxType) => frozen && isInsert(type);
-  const free = $derived(addable(app.project!, sound));
+  const free = $derived(addable(app.project!, sound).filter((t) => !RECORDING.includes(t)));
   const newer = $derived(free.filter((t) => !OLDER.includes(t)));
   const older = $derived(free.filter((t) => OLDER.includes(t)));
   // Where an effect can be copied: any other sound that could take it.

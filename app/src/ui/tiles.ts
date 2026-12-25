@@ -4,6 +4,9 @@ import type { FxType } from '../effects.ts';
 /** The limiter is the whole mix's, not one of a sound's effects. */
 export type Tile = FxType | 'limiter';
 
+/** Made for shaping a voice as it is recorded, so kept out of the way of finished stems. */
+export const RECORDING: readonly FxType[] = ['oriki', 'goslow', 'keke'];
+
 export const TILES: { type: Tile; name: string; kind: string }[] = [
   { type: 'danfo', name: 'FET compressor', kind: 'Fast and forward' },
   { type: 'lagoon', name: 'Optical compressor', kind: 'Smooth levelling' },

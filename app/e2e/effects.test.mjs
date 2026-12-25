@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import { chain, done, newSong, pick, saved, screen, tile, transport } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
+/** Brings out the recording effects, which are kept out of the way until asked for. */
+const more = async (page) => {
+  const button = page.getByRole('button', { name: /^More/ });
+  if (await button.count()) await button.click();
+};
+
 export default async function ({ page, size, shot }) {
   await newSong(page, [file('vox.wav', wav({ frames: 48000 * 12, sample: tone(440, 0.2) }))]);
   await screen(page, 'Console');
@@ -18,8 +24,8 @@ export default async function ({ page, size, shot }) {
   for (const type of ['reverb', 'eq', 'compressor', 'delay', 'cut', 'saturator']) await add.selectOption(type);
   assert.deepEqual(
     await add.locator('option').evaluateAll((all) => all.map((o) => o.value)),
-    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow', 'oriki'],
-    'one of each at most',
+    ['', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'suya', 'palmwine', 'gangan', 'owambe', 'festac'],
+    'one of each at most, and none made for recording voices',
   );
   const vox = async () => (await saved(page)).sounds.find((s) => s.name === 'Vox');
   const order = async () => (await vox()).effects.map((e) => e.type);
@@ -206,6 +212,7 @@ export default async function ({ page, size, shot }) {
 
   // Keke stands three moving voices round the sound. Rotary, pressed again, turns fast; its
   // wheels go round while the song plays.
+  await more(page);
   await tile(page, 'Chorus and rotary');
   await shot('keke');
   const kinds = page.getByRole('group', { name: 'Kind of movement' });
@@ -244,6 +251,7 @@ export default async function ({ page, size, shot }) {
 
   // Go Slow, on the noise too. A car is tapped, the steps are made longer, and while it plays
   // the car being passed lights and a dot runs along the curve.
+  await more(page);
   await tile(page, 'Stutter');
   await page.getByRole('button', { name: 'Step 1: Go' }).click();
   await page.getByRole('combobox', { name: 'Step length' }).selectOption('2');
