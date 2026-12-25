@@ -125,6 +125,9 @@ void SL_EXPORT(sl_set_layout)(int layout) {
 void SL_EXPORT(sl_set_feed)(int feed) {
   if (feed >= 0 && feed <= int(Engine::Feed::Objects)) engine->setFeed(static_cast<Engine::Feed>(feed));
 }
+void SL_EXPORT(sl_set_bedded)(int index) {
+  if (index >= 0 && index < Engine::kMaxSources) engine->setBedded(index);
+}
 const float* SL_EXPORT(sl_feed)(int channel) {
   return engine->feed(channel >= 0 && channel < speakers::kChannels ? channel : 0);
 }

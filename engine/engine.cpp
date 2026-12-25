@@ -1100,7 +1100,7 @@ void Engine::render(Source& s, int index) {
     renderVoice(s.points[v], direct[v], s.now.head[v], to.head[v], now.at[v], elevation);
     s.now.head[v] = to.head[v];
     // An object is taken by itself, so the bed does not have it too.
-    const bool object = feed_ == Feed::Objects && v < s.channels;
+    const bool object = feed_ == Feed::Objects && v < s.channels && !bedded_[index];
     if (object) {
       const float target = to.seen[v];
       const float from = s.fresh ? target : s.objectLevel[v];

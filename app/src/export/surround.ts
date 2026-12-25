@@ -5,7 +5,7 @@ import { BLOCK, type Engine } from '../audio/engine.ts';
 import { renderBlocks } from '../audio/offline.ts';
 import type { Render } from '../project.ts';
 import type { Setup } from '../setups.ts';
-import { adm, BED_CHANNELS, type AdmObject, type Block } from './adm.ts';
+import { adm, BED_CHANNELS, MOST_OBJECTS, type AdmObject, type Block } from './adm.ts';
 import { TAIL } from './render.ts';
 import { putSample, waveParts } from './wave.ts';
 
@@ -34,9 +34,28 @@ interface Held {
   objects: { source: number; blocks: Block[][] }[];
 }
 
+/**
+ * The sounds an ADM file has no room to take as objects, which go into its bed. Those that move
+ * are the last to go, since the bed cannot say where a sound is, and then the later ones in the
+ * song. A silent sound takes no room.
+ */
+export function bedded(channels: number[], render: Render, most = MOST_OBJECTS): number[] {
+  const sounding = channels.map((_, i) => i).filter((i) => (render.settings[i]?.gain ?? 0) > 0);
+  const moving = (i: number) => (render.paths[i]?.length ? 1 : 0);
+  let taken = 0;
+  return sounding
+    .sort((a, b) => moving(b) - moving(a) || a - b)
+    .filter((i) => {
+      if (taken + channels[i]! > most) return true;
+      taken += channels[i]!;
+      return false;
+    });
+}
+
 async function pass(engine: Engine, job: Surround, objects: boolean, each: (at: number) => void, progress: (done: number) => void) {
   const frames = job.length + TAIL;
   engine.setFeed(objects ? 'objects' : 'speakers');
+  if (objects) for (const i of bedded(job.channels, job.render)) engine.setBedded(i);
   await renderBlocks([engine], [job.render], job.channels, job.length, job.load, 0, frames, (position) => {
     each(position);
     if (position % 48000 < BLOCK) progress(position / frames);

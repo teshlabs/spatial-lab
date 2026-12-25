@@ -147,6 +147,7 @@ export interface Exports {
   sl_set_time(seconds: number): void;
   sl_set_layout(layout: number): void;
   sl_set_feed(feed: number): void;
+  sl_set_bedded(index: number): void;
   sl_feed(channel: number): number;
   sl_object(index: number, channel: number): number;
   sl_object_place(index: number, channel: number): number;
@@ -330,6 +331,11 @@ export class Engine {
   }
 
   /** What an export for loudspeakers takes in place of the two ears; see Engine::Feed. */
+  /** After `setFeed('objects')`: this sound is mixed into the bed. */
+  setBedded(index: number): void {
+    this.wasm.sl_set_bedded(index);
+  }
+
   setFeed(feed: Feed): void {
     this.wasm.sl_set_feed(FEEDS.indexOf(feed));
   }

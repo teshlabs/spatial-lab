@@ -694,6 +694,11 @@ Distributors' tools read ADM as Dolby shapes it: one 7.1.2 bed, at most 118 obje
 each, cartesian positions converted as BS.2127 section 10 converts them, 48 kHz and 24 bits. A
 stereo sound is two objects. A moving object's place is written twenty times a second. Dry sounds,
 the widened copies of a mono sound and everything sent to a space are in the bed.
+A song with more sounds than that mixes the rest into the bed: moving ones are kept as objects first,
+then in the song's order.
+
+The binaural and stereo files are rendered at once, each by its own worker, and so are the two
+loudness measurements before them, which is what a phone's spare cores are for.
 
 Dolby's profile document is not public without an account. The names and identifiers were taken from
 an open-source writer of the profile, tsln-lab/libear-max, and the file is read without complaint by
