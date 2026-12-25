@@ -23,6 +23,8 @@ export async function exportWav(
   write: (file: number, bytes: Uint8Array<ArrayBuffer>) => void,
   progress: (done: number) => void,
   tails: Tail[] = [],
+  /** Sees each block as it is made, to measure the file. */
+  heard?: () => void,
 ): Promise<void> {
   const frames = length + TAIL;
   // The limiter looks ahead, so the output runs behind.
@@ -45,6 +47,7 @@ export async function exportWav(
         }
       }
     });
+    heard?.();
     if (position % RATE < BLOCK) progress(Math.min(1, position / frames));
   }, tails);
   engines.forEach((_, e) => {

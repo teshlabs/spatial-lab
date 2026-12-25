@@ -4,6 +4,7 @@
 #include "../core/resampler.h"
 #include "../effects/generator/generator.h"
 #include "../effects/meters/loudness.h"
+#include "../effects/meters/delivery.h"
 #include "../engine.h"
 
 #ifdef __wasm__
@@ -130,7 +131,7 @@ void SL_EXPORT(sl_set_layout)(int layout) {
 
 // For exports for loudspeakers: see Engine::Feed. 0 is the two ears as usual.
 void SL_EXPORT(sl_set_feed)(int feed) {
-  if (feed >= 0 && feed <= int(Engine::Feed::Objects)) engine->setFeed(static_cast<Engine::Feed>(feed));
+  if (feed >= 0 && feed <= int(Engine::Feed::Check)) engine->setFeed(static_cast<Engine::Feed>(feed));
 }
 void SL_EXPORT(sl_set_bedded)(int index) {
   if (index >= 0 && index < Engine::kMaxSources) engine->setBedded(index);
@@ -246,6 +247,18 @@ void SL_EXPORT(sl_meter_delete)(LoudnessMeter* m) { delete m; }
 void SL_EXPORT(sl_meter_add_output)(LoudnessMeter* m) { m->push(output[0], output[1], kBlock); }
 void SL_EXPORT(sl_meter_restart)(LoudnessMeter* m) { m->restart(); }
 double SL_EXPORT(sl_meter_lufs)(LoudnessMeter* m) { return m->integrated(); }
+
+DeliveryMeter* SL_EXPORT(sl_check_new)() { return new DeliveryMeter(); }
+void SL_EXPORT(sl_check_delete)(DeliveryMeter* m) { delete m; }
+// The last block: of the two output channels, or of a 5.1 feed.
+void SL_EXPORT(sl_check_add)(DeliveryMeter* m, int surround) {
+  const float* channels[6] = {output[0], output[1]};
+  if (surround)
+    for (int c = 0; c < 6; ++c) channels[c] = engine->feed(c);
+  m->push(channels, surround ? 6 : 2, kBlock);
+}
+double SL_EXPORT(sl_check_lufs)(DeliveryMeter* m) { return m->loudness(); }
+double SL_EXPORT(sl_check_peak)(DeliveryMeter* m) { return m->peak(); }
 
 // Rate conversion for import, one per channel. push and finish return how many samples
 // are waiting at sl_resampler_output.

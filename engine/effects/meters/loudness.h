@@ -2,7 +2,7 @@
 #include <cmath>
 #include <vector>
 
-// Integrated loudness of a stereo signal at 48 kHz, ITU-R BS.1770: K-weighting, 400 ms
+// Integrated loudness at 48 kHz, ITU-R BS.1770: K-weighting, 400 ms
 // windows every 100 ms, then an absolute and a relative gate. Not for the audio thread.
 class LoudnessMeter {
  public:
@@ -13,9 +13,18 @@ class LoudnessMeter {
   double momentary() const { return lufs(last_); }
 
   void push(const float* left, const float* right, int n) {
+    static constexpr double kEven[] = {1, 1};
+    const float* const channels[] = {left, right};
+    push(channels, kEven, 2, n);
+  }
+
+  // As above for up to six channels, each counted by its weight.
+  void push(const float* const* channels, const double* weights, int count, int n) {
     for (int i = 0; i < n; ++i) {
-      const double l = weigh(0, left[i]), r = weigh(1, right[i]);
-      sum_ += l * l + r * r;
+      for (int c = 0; c < count; ++c) {
+        const double v = weigh(c, channels[c][i]);
+        sum_ += weights[c] * v * v;
+      }
       if (++count_ == kStep) {
         steps_[step_++ % 4] = sum_ / kStep;
         sum_ = 0;
@@ -72,7 +81,7 @@ class LoudnessMeter {
     return z;
   }
 
-  double state_[2][4] = {}, steps_[4] = {}, sum_ = 0;
+  double state_[6][4] = {}, steps_[4] = {}, sum_ = 0;
   int count_ = 0, step_ = 0;
   std::vector<double> windows_;
   double last_ = 0;

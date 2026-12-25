@@ -2,6 +2,7 @@
   // Every file the song can be turned into, said plainly, each made and saved with one press.
   import { fileSetup } from '../setups.ts';
   import { app, downloadDecisions, exportMore, exportSong, saveExport, saveMore, saveSession } from '../state.svelte.ts';
+  import { lines, type Report } from '../export/report.ts';
   import type { More } from '../export/more.worker.ts';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -19,7 +20,8 @@
 
   const printing = $derived(!!app.export && app.export.done < 1);
   const making = $derived(!!app.more && app.more.done < 1);
-  const file = (kind: string) => app.export?.files.find((f) => f.kind === kind)?.file;
+  const printed = (kind: string) => app.export?.files.find((f) => f.kind === kind);
+  const file = (kind: string) => printed(kind)?.file;
   let wanted = $state<string | null>(null);
 
   function ears(kind: 'binaural' | 'stereo') {
@@ -41,6 +43,18 @@
   }
 </script>
 
+{#snippet check(name: string, report: Report | undefined, adm: boolean)}
+  {#if report}
+    <ul class="check" aria-label="Delivery check, {name}">
+      {#each lines(report, adm) as line}
+        <li class={{ good: line.passes === true, bad: line.passes === false }}>
+          {line.passes === true ? '✓ ' : line.passes === false ? '✗ ' : ''}{line.text}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
+
 <dialog {@attach open} {onclose} aria-label="Render">
   <header>
     <h2>Render</h2>
@@ -48,8 +62,9 @@
   </header>
   <ul>
     {#each EARS as [kind, name, what]}
+      {const report = $derived(printed(kind)?.report)}
       <li>
-        <div><b>{name}</b><span>{what}</span></div>
+        <div><b>{name}</b><span>{what}</span>{@render check(name, report, false)}</div>
         <button class="primary" aria-label="Render {name}" disabled={printing && wanted !== null} onclick={() => ears(kind)}>
           {file(kind) ? 'Save' : wanted === kind ? `${Math.floor((app.export?.done ?? 0) * 100)}%` : 'Render'}
         </button>
@@ -58,7 +73,7 @@
     {#each OTHERS as [kind, name, what]}
       {const made = $derived(app.more?.kind === kind ? app.more : null)}
       <li>
-        <div><b>{name}</b><span>{what}</span></div>
+        <div><b>{name}</b><span>{what}</span>{@render check(name, made?.report, kind === 'adm')}</div>
         <button class="primary" aria-label="Render {name}" disabled={making} onclick={() => (made?.file ? saveMore() : void exportMore(kind))}>
           {made?.file ? 'Save' : made ? `${Math.floor(made.done * 100)}%` : 'Render'}
         </button>
@@ -114,5 +129,19 @@
   li button {
     width: 92px;
     flex: none;
+  }
+  .check {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 11px;
+  }
+  .check li {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .good {
+    color: #9fd38a;
   }
 </style>

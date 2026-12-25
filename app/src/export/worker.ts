@@ -8,6 +8,7 @@ import { storedChunks } from '../audio/stored.ts';
 import { dbToGain, type Render, type Track } from '../project.ts';
 import { exportHandle } from '../storage/opfs.ts';
 import { exportWav } from './render.ts';
+import type { Report } from './report.ts';
 
 export const FILES = ['binaural', 'stereo'] as const;
 
@@ -25,7 +26,7 @@ export interface ExportRequest {
 
 export type ExportReply =
   | { type: 'progress'; done: number }
-  | { type: 'done' }
+  | { type: 'done'; report: Report }
   | { type: 'failed'; reason: string };
 
 const reply = (message: ExportReply) => self.postMessage(message);
@@ -47,6 +48,7 @@ self.onmessage = async (event: MessageEvent<ExportRequest>) => {
     access.truncate(0);
     engine.setHighQuality(true);
     let at = 0;
+    const meter = engine.delivery();
     await exportWav(
       [engine],
       [trimmed(render, trim)],
@@ -60,9 +62,10 @@ self.onmessage = async (event: MessageEvent<ExportRequest>) => {
       (done) => reply({ type: 'progress', done }),
       // Where playback has shared memory it works the tail out this way, so the file does too.
       self.crossOriginIsolated ? [inStep(engine, module, filters)] : [],
+      () => meter.add(false),
     );
     access.close();
-    reply({ type: 'done' });
+    reply({ type: 'done', report: { lufs: meter.lufs(), peak: meter.peak(), turned: 0, channels: 2 } });
   } catch (error) {
     access?.close();
     const full = error instanceof DOMException && error.name === 'QuotaExceededError';

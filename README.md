@@ -95,7 +95,9 @@ export.
 
 Master prints the two-ear and stereo files, and three for elsewhere: every sound's stem with its
 plugins, a 7.1.4 WAV for loudspeakers, and an ADM file in the shape of the
-Dolby Atmos master profile (a 7.1.2 bed and moving objects), which the EBU ADM Renderer reads. No
+Dolby Atmos master profile (a 7.1.2 bed and moving objects), which the EBU ADM Renderer reads. Each render
+shows its loudness and true peak, and the ADM file is turned down to -18 LUFS and -1 dBTP if it
+is over. No
 Dolby tool or distributor has been tried with it.
 
 Contour's face is its curve over a live spectrum, before and after. Drag a band, pinch for its

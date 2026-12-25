@@ -48,6 +48,13 @@ export default async function ({ page, shot }) {
   const phones = await make('Render Binaural');
   assert.deepEqual(phones.bytes, stereo.bytes);
 
+  // Each render says what it measures, and the ADM file whether it may be delivered.
+  const delivery = page.getByRole('list', { name: 'Delivery check, ADM BWF' });
+  assert.match(await delivery.innerText(), /✓ Loudness -[\d.]+ LUFS, limit -18\s+✓ True peak -?[\d.]+ dBTP, limit -1/);
+  assert.match(await page.getByRole('list', { name: 'Delivery check, Binaural' }).innerText(), /Loudness -[\d.]+ LUFS/);
+  await delivery.scrollIntoViewIfNeeded();
+  await shot('delivery');
+
   // The whole song to one file, and back from it beside the first.
   const session = await make('Save session file');
   assert.match(session.name, /\.spatiallab$/);

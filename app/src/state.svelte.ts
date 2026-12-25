@@ -1,3 +1,4 @@
+import type { Report } from './export/report.ts';
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
 import { turnOf } from './stage/room.ts';
@@ -103,7 +104,7 @@ export const app = $state({
   /** The head, the check's answers and the headphone correction, kept on this device. */
   ears: loadEars(),
   /** Stems, 7.1.4 or ADM being made, or made last. */
-  more: null as { kind: More; done: number; file: File | null } | null,
+  more: null as { kind: More; done: number; file: File | null; report?: Report } | null,
   /** The place the mix is being heard in, by its id. */
   place: null as string | null,
   /** How the Stage shows the song. */
@@ -154,7 +155,7 @@ export const app = $state({
   /** The name of the sound being frozen, or nothing. */
   freezing: '',
   /** A render under way, or the files it made. Any change to the song discards both. */
-  export: null as null | { done: number; files: { kind: string; file: File }[] },
+  export: null as null | { done: number; files: { kind: string; file: File; report: Report }[] },
 });
 
 /** Told of every report from the audio thread, before the screens see it. */
@@ -652,6 +653,7 @@ async function renderSong(trim: typeof app.trim | null) {
     if (exporting[0] !== job) return;
   }
   const done = FILES.map(() => 0);
+  const reports: Report[] = [];
   const workers = FILES.map(() => new Worker(new URL('./export/worker.ts', import.meta.url), { type: 'module' }));
   const jobs = workers.map((w) => ({ stop: () => w.terminate() }));
   exporting = jobs;
@@ -664,7 +666,7 @@ async function renderSong(trim: typeof app.trim | null) {
           worker.onmessage = (event: MessageEvent<ExportReply>) => {
             const reply = event.data;
             if (reply.type === 'failed') return reject(new Error(reply.reason));
-            if (reply.type === 'done') return resolve();
+            if (reply.type === 'done') return resolve(void (reports[i] = reply.report));
             done[i] = reply.done;
             app.export = { done: measuring + Math.min(0.99, (done[0]! + done[1]!) / 2) * (1 - measuring), files: [] };
           };
@@ -674,7 +676,7 @@ async function renderSong(trim: typeof app.trim | null) {
     ),
   );
   const files = await Promise.all(
-    FILES.map(async (kind) => ({ kind, file: await (await exportHandle(work.projectId, kind)).getFile() })),
+    FILES.map(async (kind, i) => ({ kind, file: await (await exportHandle(work.projectId, kind)).getFile(), report: reports[i]! })),
   );
   if (exporting !== jobs) return;
   for (const job of jobs) job.stop();
@@ -749,7 +751,7 @@ export async function exportMore(kind: More): Promise<void> {
       if (making !== worker) return;
       worker.terminate();
       making = null;
-      app.more = { kind, done: 1, file };
+      app.more = { kind, done: 1, file, report: reply.report };
       saveMore();
     };
     const length = work.length + (kind === 'stems' ? FROZEN_TAIL : 0);

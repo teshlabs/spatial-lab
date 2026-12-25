@@ -1,18 +1,22 @@
 // The mix for loudspeakers: a WAV for the song’s speaker setup, or an ADM file whose bed is what belongs to the room
 // and whose objects are the sounds. Each is rendered twice, first to see what it holds.
 import type { Chunk } from '../audio/chunks.ts';
-import { BLOCK, type Engine } from '../audio/engine.ts';
+import { BLOCK, type Engine, type Feed } from '../audio/engine.ts';
 import { renderBlocks } from '../audio/offline.ts';
 import type { Render } from '../project.ts';
 import type { Setup } from '../setups.ts';
 import { adm, BED_CHANNELS, MOST_OBJECTS, type AdmObject, type Block } from './adm.ts';
 import { TAIL } from './render.ts';
+import type { Report } from './report.ts';
 import { putSample, waveParts } from './wave.ts';
 
 /** For each channel of an ADM bed, which has the sides before the backs, the engine's 7.1.2 one. */
 const AS_BED = [0, 1, 2, 3, 6, 7, 4, 5, 8, 9];
 /** A file is turned down as far as this needs, since no limiter stands before it. */
 const CEILING = 10 ** (-1 / 20);
+/** What an immersive delivery may not exceed, and a little under it for the file to be turned to. */
+export const DELIVERY = { lufs: -18, peak: -1 };
+const MARGIN = 0.05;
 /** How often an object's place is written down. */
 const STEP = 2400;
 
@@ -52,15 +56,22 @@ export function bedded(channels: number[], render: Render, most = MOST_OBJECTS):
     });
 }
 
-async function pass(engine: Engine, job: Surround, objects: boolean, each: (at: number) => void, progress: (done: number) => void) {
+async function pass(engine: Engine, job: Surround, feed: Feed, each: (at: number) => void, progress: (done: number) => void) {
   const frames = job.length + TAIL;
-  engine.setFeed(objects ? 'objects' : 'speakers');
-  if (objects) for (const i of bedded(job.channels, job.render)) engine.setBedded(i);
+  engine.setFeed(feed);
+  if (feed === 'objects') for (const i of bedded(job.channels, job.render)) engine.setBedded(i);
   await renderBlocks([engine], [job.render], job.channels, job.length, job.load, 0, frames, (position) => {
     each(position);
     if (position % 48000 < BLOCK) progress(position / frames);
   });
   engine.setFeed('ears');
+}
+
+/** The loudness and true peak of the song as 5.1, which is what a delivery is measured on. */
+async function measured(engine: Engine, job: Surround, progress: (done: number) => void) {
+  const meter = engine.delivery();
+  await pass(engine, job, 'check', () => meter.add(true), progress);
+  return { lufs: meter.lufs(), peak: meter.peak() };
 }
 
 /** Adds where a channel is from `frame` on, when that is somewhere new. */
@@ -76,7 +87,7 @@ async function look(engine: Engine, job: Surround, objects: boolean, progress: (
   const heard = new Array<boolean>(count).fill(false);
   const blocks = Array.from({ length: count }, (_, i) => Array.from({ length: job.channels[i]! }, () => [] as Block[]));
   const loudest = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  await pass(engine, job, objects, (position) => {
+  await pass(engine, job, objects ? 'objects' : 'speakers', (position) => {
     for (let c = 0; c < (objects ? BED_CHANNELS : job.setup.channels); c++) peak = Math.max(peak, loudest(engine.feed(c)));
     for (let i = 0; objects && i < count; i++) {
       for (let c = 0; c < job.channels[i]!; c++) {
@@ -93,18 +104,26 @@ async function look(engine: Engine, job: Surround, objects: boolean, progress: (
   return { peak, objects: blocks.flatMap((b, source) => (heard[source] ? [{ source, blocks: b }] : [])) };
 }
 
-/** Writes the file through `write`, in order. Returns the gain it was written with. */
+/**
+ * Writes the file through `write`, in order, and returns what it came to. An ADM file over the
+ * delivery's loudness or true peak is turned down to it; nothing is ever turned up.
+ */
 export async function exportSurround(
   engine: Engine,
   job: Surround,
   kind: 'speakers' | 'adm',
   write: (bytes: Uint8Array<ArrayBuffer>) => void,
   progress: (done: number) => void,
-): Promise<number> {
+): Promise<Report> {
   const objects = kind === 'adm';
   engine.setHighQuality(true);
-  const held = await look(engine, job, objects, (done) => progress(done / 2));
-  const gain = held.peak > CEILING ? CEILING / held.peak : 1;
+  const found = await measured(engine, job, (done) => progress(done / 3));
+  const held = await look(engine, job, objects, (done) => progress((1 + done) / 3));
+  let gain = held.peak > CEILING ? CEILING / held.peak : 1;
+  if (objects) {
+    const over = Math.max(found.lufs - DELIVERY.lufs, found.peak - DELIVERY.peak);
+    if (over > -MARGIN) gain = Math.min(gain, 10 ** (-(over + MARGIN) / 20));
+  }
   const frames = job.length + TAIL;
   const placed: AdmObject[] = held.objects.map(({ source, blocks }) => ({
     name: job.names[source]!,
@@ -122,7 +141,7 @@ export async function exportSurround(
     if (filled) write(buffer.slice(0, filled));
     filled = 0;
   };
-  await pass(engine, job, objects, (position) => {
+  await pass(engine, job, objects ? 'objects' : 'speakers', (position) => {
     const sources = [
       ...(objects ? AS_BED.map((c) => engine.feed(c)) : Array.from({ length: job.setup.channels }, (_, c) => engine.feed(c))),
       ...held.objects.flatMap(({ source }) => Array.from({ length: job.channels[source]! }, (_, c) => engine.object(source, c))),
@@ -130,9 +149,16 @@ export async function exportSurround(
     const count = Math.min(BLOCK, frames - position);
     if (filled + count * channels * 3 > buffer.length) flush();
     for (let i = 0; i < count; i++) for (const x of sources) filled = putSample(buffer, filled, x[i]! * gain);
-  }, (done) => progress(0.5 + done / 2));
+  }, (done) => progress((2 + done) / 3));
   flush();
   write(tail);
   progress(1);
-  return gain;
+  const turned = 20 * Math.log10(gain);
+  return {
+    lufs: found.lufs + turned,
+    peak: found.peak + turned,
+    turned,
+    channels,
+    ...(objects ? { objects: channels - BED_CHANNELS, bedded: bedded(job.channels, job.render).length } : {}),
+  };
 }

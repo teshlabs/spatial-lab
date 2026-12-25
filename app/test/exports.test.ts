@@ -8,6 +8,7 @@ import { Engine } from '../src/audio/engine.ts';
 import { readFilters } from '../src/audio/filters.ts';
 import { readWavHeader } from '../src/audio/wav.ts';
 import { newEffect } from '../src/effects.ts';
+import { lines } from '../src/export/report.ts';
 import { exportStems, stemName } from '../src/export/stems.ts';
 import { exportSurround } from '../src/export/surround.ts';
 import { SETUPS } from '../src/setups.ts';
@@ -63,18 +64,18 @@ const AUDIO = [tone(220, 2), tone(330, 2), tone(440, 2)];
 
 async function surround(kind: 'speakers' | 'adm') {
   const parts: Uint8Array[] = [];
-  const gain = await exportSurround(
+  const report = await exportSurround(
     new Engine(module, filters),
     { setup: SETUPS['7.1.4'], render: render(song(), 'space'), channels: [1, 1, 1], length: 2 * RATE, load: async () => AUDIO, names: ['left', 'up', 'dry'], song: song().name },
     kind,
     (bytes) => parts.push(bytes.slice()),
     () => {},
   );
-  return { bytes: new Uint8Array(Buffer.concat(parts)), gain };
+  return { bytes: new Uint8Array(Buffer.concat(parts)), report };
 }
 
 test('the 7.1.4 file has twelve channels with their mask, each sound where it was put', async () => {
-  const { bytes, gain } = await surround('speakers');
+  const { bytes, report } = await surround('speakers');
   const found = chunks(bytes);
   const fmt = new DataView(found.get('fmt ')!.slice().buffer);
   assert.equal(fmt.getUint16(0, true), 0xfffe);
@@ -82,7 +83,7 @@ test('the 7.1.4 file has twelve channels with their mask, each sound where it wa
   assert.equal(fmt.getUint32(20, true), SETUPS['7.1.4'].mask);
   assert.ok(new TextDecoder().decode(found.get('LIST')!).includes('Spatial Lab by Tesh Labs'));
   assert.equal((await readWavHeader(new Blob([bytes]))).frames, 2.5 * RATE);
-  assert.ok(gain > 0 && gain <= 1);
+  assert.ok(report.turned <= 0);
   const [fl, fr, fc, lfe, bl, br, sl, sr, tfl, tfr, tbl, tbr] = energies(found.get('data')!, 12);
   assert.equal(lfe, 0);
   assert.ok(sl! + fl! > 10 * (sr! + tbl!), 'the left sound is at the left front and side');
@@ -115,6 +116,24 @@ test('the ADM file has a bed and an object for each placed sound, moving as it d
   const e = energies(found.get('data')!, 12);
   assert.ok(e[10]! > 100 && e[11]! > 100, 'the objects carry their sounds');
   assert.ok(e[0]! > 1 && e[1]! > 1, 'the bed has the dry sound');
+});
+
+test('an ADM file over the delivery limits is turned down to them, and the report says so', async () => {
+  const p = song();
+  for (const sound of p.sounds) sound.gainDb = 6;
+  const parts: Uint8Array[] = [];
+  const report = await exportSurround(
+    new Engine(module, filters),
+    { setup: SETUPS['7.1.4'], render: render(p, 'space'), channels: [1, 1, 1], length: 2 * RATE, load: async () => AUDIO, names: ['left', 'up', 'dry'], song: p.name },
+    'adm',
+    (bytes) => parts.push(bytes.slice()),
+    () => {},
+  );
+  assert.ok(report.turned < -1, `turned ${report.turned}`);
+  assert.ok(report.lufs <= -18 && report.peak <= -1, `${report.lufs} LUFS, ${report.peak} dBTP`);
+  assert.ok(Math.max(report.lufs + 18, report.peak + 1) > -0.1, 'and no further than needed');
+  assert.ok(lines(report, true).every((l) => l.passes !== false));
+  assert.deepEqual([report.channels, report.objects, report.bedded], [12, 2, 0]);
 });
 
 test('a direction becomes the point of the cube that BS.2127 gives it', () => {

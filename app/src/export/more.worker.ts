@@ -8,6 +8,7 @@ import { storedChunks } from '../audio/stored.ts';
 import { dbToGain, type Render, type Track } from '../project.ts';
 import { exportHandle } from '../storage/opfs.ts';
 import { exportStems, type Stem } from './stems.ts';
+import type { Report } from './report.ts';
 import { exportSurround } from './surround.ts';
 
 export const MORE = { stems: 'zip', speakers: 'wav', adm: 'wav' } as const;
@@ -29,7 +30,7 @@ export interface MoreRequest {
   stems: (Stem & { track: Track })[];
 }
 
-export type MoreReply = { type: 'progress'; done: number } | { type: 'done' } | { type: 'failed'; reason: string };
+export type MoreReply = { type: 'progress'; done: number } | { type: 'done'; report?: Report } | { type: 'failed'; reason: string };
 
 const reply = (message: MoreReply) => self.postMessage(message);
 const progress = (done: number) => reply({ type: 'progress', done });
@@ -40,6 +41,7 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
   try {
     const module = new WebAssembly.Module(wasm);
     const engine = new Engine(module, filters);
+    let report: Report | undefined;
     access = await (await exportHandle(projectId, kind, MORE[kind])).createSyncAccessHandle();
     access.truncate(0);
     const write = (bytes: Uint8Array<ArrayBuffer>, at: number) => {
@@ -57,7 +59,7 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
       const gain = dbToGain(trim!.space);
       const trimmed = { ...space, settings: space.settings.map((s) => ({ ...s, gain: s.gain * gain })) };
       let at = 0;
-      await exportSurround(
+      report = await exportSurround(
         engine,
         { setup: fileSetup(space.layout), render: trimmed, channels, length, load, names: stems.map((s) => s.name), song },
         kind,
@@ -69,7 +71,7 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
       );
     }
     access.close();
-    reply({ type: 'done' });
+    reply({ type: 'done', report });
   } catch (error) {
     access?.close();
     const full = error instanceof DOMException && error.name === 'QuotaExceededError';

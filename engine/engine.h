@@ -216,7 +216,8 @@ class Engine {
   // What an export for loudspeakers takes in place of the two ears. Speakers gives a 4+7+0 mix
   // from feed(). Objects leaves each placed sound out of it, to be taken by itself with where it
   // is. The room made for headphones and the two ears' master stage are in neither.
-  enum class Feed { None, Speakers, Objects };
+  // Check is the 5.1 version a delivery is measured on.
+  enum class Feed { None, Speakers, Objects, Check };
   void setFeed(Feed feed) {
     feed_ = feed;
     std::fill(bedded_, bedded_ + kMaxSources, false);
@@ -481,6 +482,7 @@ class Engine {
   Layout placedIn() const {
     if (feed_ == Feed::None) return layout_;
     if (feed_ == Feed::Objects) return Layout::Immersive712;  // an ADM bed
+    if (feed_ == Feed::Check) return Layout::Surround51;
     return layout_ == Layout::Free ? Layout::Immersive714 : layout_;
   }
   // Whether placed sounds are shared between speakers: a feed needs no head for that.

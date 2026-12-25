@@ -1,6 +1,6 @@
 // The loudness meter against levels BS.1770 defines.
 #include <vector>
-#include "../effects/meters/loudness.h"
+#include "../effects/meters/delivery.h"
 #include "check.h"
 
 static std::vector<float> sine(double db, double seconds) {
@@ -39,5 +39,21 @@ int main() {
   const auto piece = sine(-23, 0.3);
   for (int i = 0; i < 4; ++i) { push(split, piece, piece); split.restart(); }
   expect(std::isinf(split.integrated()), "no window spans a restart");
+  // 5.1: a surround counts 1.5 dB over the front, and the LFE not at all.
+  DeliveryMeter front, side, low;
+  const auto put = [&](DeliveryMeter& m, int where) {
+    for (size_t at = 0; at + 128 <= quiet.size(); at += 128) {
+      const float* channels[6];
+      for (int c = 0; c < 6; ++c) channels[c] = (c == where ? quiet.data() : silence.data()) + at;
+      m.push(channels, 6, 128);
+    }
+  };
+  put(front, 0);
+  put(side, 4);
+  put(low, 3);
+  near("a -23 dBFS sine in the left speaker is -26.01 LUFS", front.loudness(), -26.01, 0.02);
+  near("in a surround it is 1.49 dB louder", side.loudness() - front.loudness(), 1.49, 0.01);
+  near("and its true peak is its level", front.peak(), -23, 0.05);
+  expect(std::isinf(low.loudness()), "the LFE adds nothing to loudness");
   return result();
 }

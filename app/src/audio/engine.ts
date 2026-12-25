@@ -30,7 +30,7 @@ export const MODES = ['dry', 'near', 'room', 'far'] as const;
 export type Mode = (typeof MODES)[number];
 
 /** As the engine counts them. */
-export const FEEDS = ['ears', 'speakers', 'objects'] as const;
+export const FEEDS = ['ears', 'speakers', 'objects', 'check'] as const;
 export type Feed = (typeof FEEDS)[number];
 
 export const SIGNALS = ['sine', 'sweep', 'pink noise', 'clicks'] as const;
@@ -67,6 +67,15 @@ export interface SourceSettings extends Placement {
   sends?: readonly number[];
   /** The level at which it also goes to the low channel. */
   bass?: number;
+}
+
+export interface Delivery {
+  /** Takes the last block: the two output channels, or the 5.1 feed. */
+  add(surround: boolean): void;
+  /** Integrated, in LUFS; -infinity for silence. */
+  lufs(): number;
+  /** The highest true peak, in dBTP. */
+  peak(): number;
 }
 
 /** As many as the largest layout has. */
@@ -165,6 +174,11 @@ export interface Exports {
   sl_meter_add_output(meter: number): void;
   sl_meter_restart(meter: number): void;
   sl_meter_lufs(meter: number): number;
+  sl_check_new(): number;
+  sl_check_delete(check: number): void;
+  sl_check_add(check: number, surround: number): void;
+  sl_check_lufs(check: number): number;
+  sl_check_peak(check: number): number;
   sl_reset(): void;
   sl_process(): void;
   sl_resampler_new(inRate: number): number;
@@ -518,6 +532,16 @@ export class Engine {
   }
 
   /** A loudness meter fed from this engine's output, one processed block at a time. */
+  /** Measures what a file is judged by: see engine/effects/meters/delivery.h. */
+  delivery(): Delivery {
+    const check = this.wasm.sl_check_new();
+    return {
+      add: (surround) => this.wasm.sl_check_add(check, surround ? 1 : 0),
+      lufs: () => this.wasm.sl_check_lufs(check),
+      peak: () => this.wasm.sl_check_peak(check),
+    };
+  }
+
   meter(): Meter {
     const meter = this.wasm.sl_meter_new();
     return {

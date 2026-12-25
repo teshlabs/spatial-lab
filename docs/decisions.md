@@ -810,3 +810,10 @@ room plays that channel (ITU-R BS.775). A stereo fold-down leaves the low channe
 ## The transport
 Back to the start, play or pause, and record are three plain buttons in one pill, the same on every
 screen. It replaced the mark drawn as a transport, which read as decoration.
+
+## The delivery check
+Every render reports its integrated loudness (BS.1770) and true peak. An ADM file is also held to
+-18 LUFS and -1 dBTP, the limits published for immersive music delivery, and turned down to them if
+it is over. It is never turned up. The figures come from a 5.1 version made by this engine, since
+the limits are stated for a 5.1 re-render; Dolby's renderer may fold the objects a little
+differently. The stereo, binaural and speaker files have no limit of their own to hold them to.
