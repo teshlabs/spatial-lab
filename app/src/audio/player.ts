@@ -71,6 +71,11 @@ export class Player {
   private idle: ReturnType<typeof setTimeout> | undefined;
   private loading: Promise<void> = Promise.resolve();
   private wanted = false;
+  /**
+   * The press the audio thread has not caught up with. A report it sent just before a press
+   * arrives just after, and would undo what the screen shows. `since` is when it was told.
+   */
+  private pressed: { playing: boolean; since: number } | null = null;
   private level = 0;
   private clock: SharedArrayBuffer | null = null;
   private clockWorker: Worker | null = null;
@@ -284,8 +289,11 @@ export class Player {
       return 20 * Math.log10(Math.max(peak, 1e-6));
     }) as [number, number];
     this.lastFrame = { frame: message.frame, at: performance.now(), running: message.playing && !message.waiting };
+    const press = this.pressed;
+    if (press && (message.playing === press.playing || performance.now() - press.since > 500)) this.pressed = null;
     this.onTransport({
       ...message,
+      playing: this.pressed ? this.pressed.playing : message.playing,
       peakDb: Math.max(...ears),
       ears,
       truePeak: 20 * Math.log10(Math.max(message.truePeak, 1e-6)),
@@ -414,17 +422,20 @@ export class Player {
   /** Starts once the song that is loading has reached the audio thread. */
   async play(): Promise<void> {
     this.wanted = true;
+    this.pressed = { playing: true, since: Infinity };
     clearTimeout(this.idle);
     await this.loading.catch(() => {});
     if (!this.wanted) return;
     await this.context?.resume();
     // Paused while the context was waking: the pause stands.
     if (!this.wanted) return this.rest();
+    this.pressed = { playing: true, since: performance.now() };
     this.send({ type: 'play' });
   }
 
   pause(): void {
     this.wanted = false;
+    this.pressed = { playing: false, since: performance.now() };
     this.setLevel(0);
     this.send({ type: 'pause' });
     this.rest();
