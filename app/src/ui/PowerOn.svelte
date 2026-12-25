@@ -21,6 +21,12 @@
 
   let confirming = $state('');
 
+  // A page just opened, and not yet touched, takes a newer version by itself, so that a refresh
+  // shows it. Once touched, something may be under way, and the button is left to be pressed.
+  $effect(() => {
+    if (update.ready && !lit && !bridge() && !app.busy && !update.others) useUpdate();
+  });
+
   function power() {
     if (lit) return;
     lit = true;

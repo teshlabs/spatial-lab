@@ -1,5 +1,5 @@
-// A newer build is offered on the first screen, takes over when asked, and keeps the songs.
-// With a second copy open it waits and says why.
+// A newer build takes over on the first screen: by itself on a page not yet touched, so that a
+// refresh shows it, and keeping the songs. With a second copy open it waits and says why.
 import assert from 'node:assert/strict';
 import { newSong } from './app.mjs';
 import { serve } from './serve.mjs';
@@ -23,19 +23,25 @@ export default async function ({ page, context, shot }) {
     const second = await context.newPage();
     await second.goto(server.url);
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-    await notice.waitFor();
-    await shot('update');
-    await page.getByRole('button', { name: 'Update now' }).click();
     await page.getByText('Close the other copies of Spatial Lab first.').waitFor();
+    await shot('update');
     await second.close();
 
-    const loaded = page.waitForEvent('load');
+    let loaded = page.waitForEvent('load');
     await page.getByRole('button', { name: 'Update now' }).click();
     await loaded;
     await page.getByRole('button', { name: /^Song 1/ }).waitFor();
     assert.notDeepEqual(await versions(), before);
     assert.deepEqual(await versions(), ['spatial-lab-next']);
     assert.equal(await notice.count(), 0);
+
+    // A refresh is all it takes when no other copy is open.
+    server.deploy((path, body) => (path === '/sw.js' ? body.toString().replace(/const VERSION = '[^']*'/, "const VERSION = 'third'") : body));
+    loaded = page.waitForEvent('load');
+    await page.reload();
+    await loaded;
+    await page.waitForFunction(async () => (await caches.keys()).join() === 'spatial-lab-third');
+    await page.getByRole('button', { name: /^Song 1/ }).waitFor();
   } finally {
     server.close();
   }
