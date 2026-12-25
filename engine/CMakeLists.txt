@@ -23,15 +23,17 @@ foreach(src ${tests})
   add_test(NAME ${name} COMMAND ${name})
 endforeach()
 
+find_package(Threads REQUIRED)
+target_link_libraries(test_lanes PRIVATE Threads::Threads)
+
 # Measures cost; see bench/bench.cpp.
 add_executable(bench bench/bench.cpp)
-target_link_libraries(bench PRIVATE engine)
+target_link_libraries(bench PRIVATE engine Threads::Threads)
 target_include_directories(bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(bench PRIVATE
   FILTER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/obr"
   HEAD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/sadie")
 
 # The Android app's host, built and tried here too; see native/render_tool.cpp.
-find_package(Threads REQUIRED)
 add_executable(render_native native/render_tool.cpp native/host.cpp)
 target_link_libraries(render_native PRIVATE engine Threads::Threads)

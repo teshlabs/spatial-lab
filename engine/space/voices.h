@@ -3,8 +3,10 @@
 // block and multiplied into shared output spectra: one for voices that stay where they are, one
 // for the filters being left and one for the filters being moved to. The last two are turned
 // into sound and cross-faded, so the whole pool needs four inverse FFTs however many move.
+#include <atomic>
 #include <algorithm>
 #include <vector>
+#include "../core/lanes.h"
 #include "convolver.h"
 #include "head.h"
 
@@ -14,50 +16,56 @@ class VoicePool {
   static constexpr int kVoices = 256;
   static constexpr int kFixed = 50;   // virtual speakers, then an environment's directions
 
-  VoicePool() : voices_(kVoices + kFixed) { reset(); }
+  VoicePool() : voices_(kVoices + kFixed), taken_(kVoices) { reset(); }
 
   // The voice of fixed point `i`, which is always its own.
   static int fixed(int i) { return kVoices + i; }
 
   void reset() {
     for (auto& v : voices_) v = {};
+    for (auto& flag : taken_) flag.store(false, std::memory_order_relaxed);
     used_ = 0;
   }
 
-  int used() const { return used_; }
+  int used() const { return used_.load(std::memory_order_relaxed); }
 
   // How many blocks of each head filter are used: 2 for all 256 taps, 1 for the first 128,
   // which saves half the work of a moving voice.
   void setParts(int parts) { parts_ = std::min(Head::kParts, std::max(1, parts)); }
 
-  // A free voice, or -1 when all are sounding.
+  // A free voice, or -1 when all are sounding. Lanes may take and give at the same time.
   int take() {
-    for (int i = 0; i < kVoices; ++i)
-      if (!voices_[size_t(i)].used) {
-        voices_[size_t(i)] = {};
-        voices_[size_t(i)].used = true;
-        ++used_;
-        return i;
-      }
+    for (int i = 0; i < kVoices; ++i) {
+      bool free = false;
+      if (taken_[size_t(i)].load(std::memory_order_relaxed) ||
+          !taken_[size_t(i)].compare_exchange_strong(free, true, std::memory_order_acquire))
+        continue;
+      voices_[size_t(i)] = {};
+      used_.fetch_add(1, std::memory_order_relaxed);
+      return i;
+    }
     return -1;
   }
 
   void give(int index) {
-    if (voices_[size_t(index)].used) --used_;
-    voices_[size_t(index)].used = false;
+    if (taken_[size_t(index)].exchange(false, std::memory_order_release))
+      used_.fetch_sub(1, std::memory_order_relaxed);
   }
 
-  void begin() {
-    for (auto* sum : {&steady_, &from_, &to_})
-      for (auto& ear : *sum) std::fill(ear, ear + Head::kStride, 0.f);
-    moving_ = false;
+  // Clears the sums of the first `lanes` lanes for a new block.
+  void begin(int lanes = 1) {
+    lanes_ = lanes;
+    for (int l = 0; l < lanes; ++l) {
+      Sums& sums = sums_[l];
+      for (auto* sum : {&sums.steady, &sums.from, &sums.to})
+        for (auto& ear : *sum) std::fill(ear, ear + Head::kStride, 0.f);
+      sums.moving = false;
+    }
   }
 
   // Empties a voice's history, so that it next starts from silence.
   void silence(int index) {
-    const bool used = voices_[size_t(index)].used;
     voices_[size_t(index)] = {};
-    voices_[size_t(index)].used = used;
   }
 
   // One block of one voice, heard from the measured direction `direction`.
@@ -71,12 +79,13 @@ class VoicePool {
     float* x = v.history[v.newest];
     fft.forward(block, x, x + kPadded);
 
+    Sums& sums = sums_[tlsLane];
     if (v.direction < 0 || v.direction == direction) {
-      multiply(v, head, direction, parts_, steady_);
+      multiply(v, head, direction, parts_, sums.steady);
     } else {
-      multiply(v, head, v.direction, parts_, from_);
-      multiply(v, head, direction, parts_, to_);
-      moving_ = true;
+      multiply(v, head, v.direction, parts_, sums.from);
+      multiply(v, head, direction, parts_, sums.to);
+      sums.moving = true;
     }
     v.direction = direction;
   }
@@ -103,19 +112,31 @@ class VoicePool {
   // Adds the voices to `spectrum`, which may already hold the field, and writes both ears.
   void finish(const RealFft& fft, float spectrum[2][Head::kStride], float* left, float* right) {
     float* out[2] = {left, right};
+    // The other lanes' sums go into the first.
+    Sums& all = sums_[0];
+    for (int l = 1; l < lanes_; ++l) {
+      const Sums& one = sums_[l];
+      for (int ear = 0; ear < 2; ++ear)
+        for (int k = 0; k < Head::kStride; ++k) {
+          all.steady[ear][k] += one.steady[ear][k];
+          all.from[ear][k] += one.from[ear][k];
+          all.to[ear][k] += one.to[ear][k];
+        }
+      all.moving = all.moving || one.moving;
+    }
     for (int ear = 0; ear < 2; ++ear) {
       float* sum = spectrum[ear];
-      for (int k = 0; k < Head::kStride; ++k) sum[k] += steady_[ear][k];
+      for (int k = 0; k < Head::kStride; ++k) sum[k] += all.steady[ear][k];
       float time[kFftSize];
-      if (!moving_) {
+      if (!all.moving) {
         fft.inverse(sum, sum + kPadded, time);
         std::copy(time + kBlock, time + kFftSize, out[ear]);
         continue;
       }
       float a[Head::kStride], b[Head::kStride], next[kFftSize];
       for (int k = 0; k < Head::kStride; ++k) {
-        a[k] = sum[k] + from_[ear][k];
-        b[k] = sum[k] + to_[ear][k];
+        a[k] = sum[k] + all.from[ear][k];
+        b[k] = sum[k] + all.to[ear][k];
       }
       fft.inverse(a, a + kPadded, time);
       fft.inverse(b, b + kPadded, next);
@@ -132,7 +153,12 @@ class VoicePool {
     float last[kBlock] = {};
     int newest = 0;
     int direction = -1;   // where it was last block; -1 before its first
-    bool used = false;
+  };
+
+  // What a lane's voices give each ear this block, as spectra.
+  struct Sums {
+    float steady[2][Head::kStride] = {}, from[2][Head::kStride] = {}, to[2][Head::kStride] = {};
+    bool moving = false;
   };
 
   static void multiply(const Voice& v, const Head& head, int direction, int parts, float out[2][Head::kStride]) {
@@ -153,8 +179,9 @@ class VoicePool {
   }
 
   std::vector<Voice> voices_;
-  int used_ = 0;
+  std::vector<std::atomic<bool>> taken_;
+  std::atomic<int> used_{0};
   int parts_ = Head::kParts;
-  bool moving_ = false;
-  float steady_[2][Head::kStride] = {}, from_[2][Head::kStride] = {}, to_[2][Head::kStride] = {};
+  int lanes_ = 1;
+  Sums sums_[kLanes];
 };
