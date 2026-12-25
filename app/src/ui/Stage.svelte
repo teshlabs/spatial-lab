@@ -39,6 +39,15 @@
   const sound = $derived(sounds[index]);
   const view = $derived(app.stage.view);
   const above = $derived(app.stage.mode === 'above');
+  // Looking level, from behind and from the right, a finger moves a sound across and up and down.
+  const ANGLES = turnOf();
+  const FROM_BEHIND = turnOf(0, 0);
+  const FROM_SIDE = turnOf(-Math.PI / 2, 0);
+  const looking = (turn: readonly number[]) => turn.every((v, i) => Math.abs(v - app.stage.turn[i]!) < 1e-6);
+  function look(turn: readonly number[]) {
+    app.stage.mode = 'room';
+    app.stage.turn = turn;
+  }
   const layout = $derived(app.project?.layout ?? 'free');
   const speakers = $derived(speakersOf(layout));
 
@@ -603,8 +612,10 @@
       {#if app.stage.list}<div class="drawer list"><ObjectList /></div>{/if}
       <div class="corner right">
         <div class="pair" role="group" aria-label="View">
-          <button aria-pressed={!above} onclick={() => (app.stage.mode = 'room')}>Room</button>
+          <button aria-pressed={!above && looking(ANGLES)} onclick={() => look(ANGLES)}>Room</button>
           <button aria-pressed={above} onclick={() => (app.stage.mode = 'above')}>Above</button>
+          <button aria-pressed={!above && looking(FROM_BEHIND)} onclick={() => look(FROM_BEHIND)}>Front</button>
+          <button aria-pressed={!above && looking(FROM_SIDE)} onclick={() => look(FROM_SIDE)}>Side</button>
         </div>
         <button aria-expanded={app.stage.options} onclick={() => (app.stage.options = !app.stage.options)}>Space</button>
         {#if app.stage.options}

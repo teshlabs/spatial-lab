@@ -1,4 +1,4 @@
-// The space round the listener: a dome over rings on the floor, all of it on screen at any size,
+// The space round the listener: a box of a room with rings on its floor, all of it on screen at any size,
 // and turned whichever way the listener likes, over the top and upside down too. Places are in room units with the ears
 // at the origin: x to the front, y to the left, z up.
 
@@ -81,13 +81,13 @@ export function onDome(around: number, up: number): Vec {
 function edgesAt(turn: Turn) {
   let [left, right, top, bottom] = [0, 0, 0, 0];
   const lens = { focal: 1, x: 0, y: 0, turn };
-  for (let k = 0; k < 96; k++) {
-    const a = (k / 96) * 2 * Math.PI;
-    const floor: Vec = [DOME * Math.cos(a), DOME * Math.sin(a), ROOM.floor];
-    const points = [floor, ...Array.from({ length: 13 }, (_, i) => onDome(a, (i / 12) * (Math.PI / 2)))];
-    for (const p of points) {
-      const seen = project(lens, p);
-      [left, right, top, bottom] = [Math.min(left, seen.x), Math.max(right, seen.x), Math.min(top, seen.y), Math.max(bottom, seen.y)];
+  // The corners of the room's box, which holds everything else.
+  for (const x of [-DOME, DOME]) {
+    for (const y of [-DOME, DOME]) {
+      for (const z of [ROOM.floor, ROOM.ceiling]) {
+        const seen = project(lens, [x, y, z]);
+        [left, right, top, bottom] = [Math.min(left, seen.x), Math.max(right, seen.x), Math.min(top, seen.y), Math.max(bottom, seen.y)];
+      }
     }
   }
   return { left, right, top, bottom };
