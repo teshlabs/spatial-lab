@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
@@ -54,6 +55,8 @@ public class DemoTest {
         until("document.querySelector('[data-testid=match]')?.dataset.done === '1'", 600);
         Thread.sleep(3000);
         byte[] loaded = Bridge.log.toByteArray();
+        // What follows is not needed, and the test's heap is small.
+        Bridge.log = null;
         // Played from the Session screen: the Console's meters are too much for the emulator's graphics.
         js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Session').click()");
         stage("loaded the demo, " + loaded.length + " bytes of records");
@@ -73,12 +76,12 @@ public class DemoTest {
 
         // The records that loaded the song, then play.
         ByteBuffer play = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(PLAY).putInt(0);
-        ByteArrayOutputStream records = new ByteArrayOutputStream();
-        records.write(loaded);
-        records.write(play.array());
+        byte[] records = Arrays.copyOf(loaded, loaded.length + 8);
+        System.arraycopy(play.array(), 0, records, loaded.length, 8);
+        loaded = null;
         int frames = Math.min(web.length / 2, 57 * RATE);
         File audio = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(), "audio");
-        float[] here = Native.offline(audio.getAbsolutePath(), records.toByteArray(), frames + LATENCY);
+        float[] here = Native.offline(audio.getAbsolutePath(), records, frames + LATENCY);
 
         stage("rendered in the native engine");
         double signal = 0, difference = 0;
