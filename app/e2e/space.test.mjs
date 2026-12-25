@@ -160,17 +160,20 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Room' }).click();
   const from = { x: full.x + full.width * 0.2, y: full.y + full.height * 0.4 };
   await drag(from, { x: from.x + 170, y: from.y + 90 }, 5);
-  const [yaw, pitch] = [+(await space.getAttribute('data-yaw')), +(await space.getAttribute('data-pitch'))];
-  assert.ok(yaw > 0.5 && pitch > 0.9, `turned to ${yaw}, ${pitch}`);
-  await drag(from, { x: from.x, y: from.y - 320 }, 5);
-  assert.ok(+(await space.getAttribute('data-pitch')) < -0.5, 'and round underneath');
-  await shot('space-under');
+  const turn = async () => (await space.getAttribute('data-turn')).split(' ').map(Number);
+  const asSeen = await turn();
+  await drag(from, { x: from.x + 170, y: from.y + 90 }, 5);
+  assert.notDeepEqual(await turn(), asSeen);
+  // On and on downwards goes right over the top, until the space is upside down.
+  for (let i = 0; i < 2; i++) await drag(from, { x: from.x, y: from.y + 190 }, 5);
+  assert.ok((await turn())[8] < 0, `upside down: ${await turn()}`);
+  await shot('space-over');
   assert.equal(JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.elevation, s.distance])), before);
   // Two taps on empty room put the view back.
   await page.waitForTimeout(400);
   await page.mouse.click(from.x, from.y);
   await page.mouse.click(from.x, from.y);
-  assert.equal(await space.getAttribute('data-pitch'), '0.66');
+  assert.deepEqual(await turn(), [0.79, 0, -0.61, 0, 1, 0, 0.61, 0, 0.79]);
   await screen(page, 'Session');
   await screen(page, 'Stage');
   await details(page);

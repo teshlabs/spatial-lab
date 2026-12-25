@@ -1,5 +1,6 @@
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
+import { turnOf } from './stage/room.ts';
 import { addSession, SESSION_TYPE, sessionFile } from './session/file.ts';
 import { asWav } from './import/decode.ts';
 import { fileSetup } from './setups.ts';
@@ -107,7 +108,7 @@ export const app = $state({
   place: null as string | null,
   /** How the Stage shows the song. */
   stage: {
-    mode: 'room' as 'room' | 'above', view: 3, heat: true, yaw: 0, pitch: 0.66, zoom: 1, panX: 0, panY: 0,
+    mode: 'room' as 'room' | 'above', view: 3, heat: true, turn: turnOf() as readonly number[], zoom: 1, panX: 0, panY: 0,
     /** What lies over the space while it is asked for. */
     list: false, details: false, options: false,
   },
