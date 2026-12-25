@@ -391,6 +391,16 @@ struct Host::Impl {
         sl_set_source(index, channels, azimuth, elevation, distance, width, gain, mode, lock, r.f());
         break;
       }
+      case wire::kSends: {
+        const int index = r.i();
+        const float bass = r.f();
+        const int count = std::min(std::max(r.i(), 0), int32_t(SpeakerPanner::kChannels));
+        const float* levels = r.span<float>(size_t(count));
+        if (!levels) return;
+        std::copy_n(levels, count, sl_sends_buffer());
+        sl_set_sends(index, bass, count);
+        break;
+      }
       case wire::kRemoveSource:
         sl_remove_source(r.i());
         break;

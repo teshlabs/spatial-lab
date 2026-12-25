@@ -50,6 +50,7 @@ float levelFor(const int16_t* taps, float scale) {
 }  // namespace
 
 Engine::Engine() {
+  bassSplit_.set(120);
   std::fill_n(keyBlocks_, kMaxSources, -1);
   early_.resize(kMaxSources);
   for (int i = 0; i < kMaxDelays; ++i) delays_[i].attach(&echoMemory_);
@@ -221,9 +222,60 @@ void Engine::setSource(int index, int channels, const SourceParams& params) {
   if (began) findLeads();
 }
 
+void Engine::setSends(int index, float bass, const float* levels, int count) {
+  Source& s = sources_[index];
+  const auto level = [](float v) { return std::isfinite(v) ? std::min(1.f, std::max(0.f, v)) : 0.f; };
+  s.sendCount = std::min(std::max(count, 0), SpeakerPanner::kChannels);
+  for (int c = 0; c < s.sendCount; ++c) s.toSpeakers[c] = level(levels[c]);
+  s.bass = level(bass);
+}
+
+void Engine::sendTo(const Source& s, int channel, float gain, float out[SpeakerPanner::kSpeakers]) const {
+  const SpeakerPanner::Set& from = SpeakerPanner::set(layout_);
+  const SpeakerPanner::Set& to = SpeakerPanner::set(placedIn());
+  std::fill(out, out + SpeakerPanner::kSpeakers, 0.f);
+  for (int c = 0; c < std::min(s.sendCount, from.count); ++c) {
+    const int point = from.point[c];
+    if (point < 0 || s.toSpeakers[c] == 0) continue;
+    const float azimuth = SpeakerPanner::speakerAzimuth(point), elevation = SpeakerPanner::speakerElevation(point);
+    // Each side of a stereo sound goes to the speakers on its side, and half of each to those
+    // on the middle line.
+    float side = 1;
+    if (s.channels == 2) {
+      const float left = std::sin(azimuth) * std::cos(elevation);
+      side = std::fabs(left) < 1e-3f ? 0.5f : (left > 0) == (channel == 0) ? 1.f : 0.f;
+    }
+    const float level = gain * s.toSpeakers[c] * side;
+    if (level == 0) continue;
+    if (std::find(to.point, to.point + to.count, point) != to.point + to.count) {
+      out[point] += level;
+    } else {
+      // A speaker the file being made does not have: it is stood in for.
+      float share[SpeakerPanner::kSpeakers];
+      panner_.speakers(placedIn(), azimuth, elevation, share);
+      for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) out[k] += level * share[k];
+    }
+  }
+}
+
+bool Engine::filterBass() {
+  Mix& m = mixes_[0];
+  // The filter rings on for a moment after its input stops.
+  bassQuiet_ = m.bassFed ? 0 : std::min(bassQuiet_ + 1, 64);
+  if (bassQuiet_ == 64) return false;
+  for (int i = 0; i < kBlock; ++i) {
+    float x = m.bassBus[i] + 1e-18f;
+    for (auto& section : bassSections_) x = section.tick(bassSplit_.a1, bassSplit_.a2, bassSplit_.a3, x).low;
+    bass_[i] = x;
+  }
+  return true;
+}
+
 void Engine::removeSource(int index) {
   Source& s = sources_[index];
   s.active = false;
+  s.sendCount = 0;
+  s.bass = s.bassNow = 0;
   s.pathCount = 0;
   release(s);
   releaseFan(s);
@@ -808,6 +860,8 @@ void Engine::reset() {
   live_.restart();
   peakLeft_ = TruePeak();
   peakRight_ = TruePeak();
+  for (auto& section : bassSections_) section = {};
+  bassQuiet_ = 64;
   resetPending_ = true;
 }
 
@@ -933,6 +987,7 @@ void Engine::render(Source& s, int index) {
     if (!trioSlot || !trioSlot->on) p[keke::kBlend] = 0;
     trio->dsp.set(p);
   }
+  const bool sent = speakers && s.sendCount > 0 && layout_ != Layout::Free;
   auto aimFor = [&](float amount) {
     Aim aim;
     Gains& to = aim.gains;
@@ -975,7 +1030,7 @@ void Engine::render(Source& s, int index) {
     const float tail = roomLevel * roomShare * tailShare;
     // With Owambe on, the direct sound is heard from its points instead. The room still hears
     // the sound from where it is.
-    const float plain = fanned ? 0.f : directGain;
+    const float plain = fanned && !sent ? 0.f : directGain;
     if (stereo) {
       place(0, 0.5f * spread, plain, tail);
       place(1, -0.5f * spread, plain, tail);
@@ -989,6 +1044,15 @@ void Engine::render(Source& s, int index) {
       const float theta = (1.f - side) * kPi / 4;
       to.dry[0][0] = level * dryMix * std::cos(theta);
       to.dry[0][1] = level * dryMix * std::sin(theta);
+    }
+    if (sent) {
+      // It comes from the speakers chosen and nowhere else; the room still hears where it stands.
+      for (int point = 0; point < kPoints; ++point) {
+        if (point < s.channels) sendTo(s, point, gain * blended, to.speaker[point]);
+        else std::fill_n(to.speaker[point], SpeakerPanner::kSpeakers, 0.f);
+        to.seen[point] = point < s.channels ? gain * blended : 0.f;
+      }
+      std::fill_n(&to.dry[0][0], 4, 0.f);
     }
     to.reflection = placed ? 0.f : roomLevel * roomShare * kReflectionLevel;
     for (int p = 0; fan && p < owambe::kPoints; ++p) {
@@ -1010,7 +1074,7 @@ void Engine::render(Source& s, int index) {
       aim.ears[v][0] = level * dryMix * std::cos(theta);
       aim.ears[v][1] = level * dryMix * std::sin(theta);
     }
-    aim.whole = fanned ? directGain : 0.f;
+    aim.whole = fanned && !sent ? directGain : 0.f;
     return aim;
   };
   Aim now = aimFor(yield);
@@ -1100,7 +1164,8 @@ void Engine::render(Source& s, int index) {
     renderVoice(s.points[v], direct[v], s.now.head[v], to.head[v], now.at[v], elevation);
     s.now.head[v] = to.head[v];
     // An object is taken by itself, so the bed does not have it too.
-    const bool object = feed_ == Feed::Objects && v < s.channels && !bedded_[index];
+    // A sent sound belongs to its speakers, so a file of objects has it in the bed.
+    const bool object = feed_ == Feed::Objects && v < s.channels && !bedded_[index] && !sent;
     if (object) {
       const float target = to.seen[v];
       const float from = s.fresh ? target : s.objectLevel[v];
@@ -1123,6 +1188,17 @@ void Engine::render(Source& s, int index) {
       for (int i = 0; i < kBlock; ++i) energy += direct[v][i] * direct[v][i];
       heard(now.at[v], energy * to.seen[v] * to.seen[v]);
     }
+  }
+  const float bass = bySpeakers() && layout_ != Layout::Free ? s.bass * aimFor(yield).fader : 0.f;
+  const float bassFrom = s.fresh ? bass : s.bassNow;
+  s.bassNow = bass;
+  if (bass != 0 || bassFrom != 0) {
+    const float each = stereo ? 0.5f : 1.f;
+    for (int i = 0; i < kBlock; ++i) {
+      const float x = (signal[0][i] + (stereo ? signal[1][i] : 0.f)) * each;
+      mix().bassBus[i] += x * (bassFrom + (bass - bassFrom) * float(i + 1) / kBlock);
+    }
+    mix().bassFed = true;
   }
   if (fan) {
     renderFan(s, *fan, direct, now.fan, now.whole, now.azimuth);
@@ -1441,11 +1517,15 @@ int Engine::frontPair(int side) const {
 void Engine::mixFeed() {
   const SpeakerPanner::Set& set = SpeakerPanner::set(placedIn());
   decoder_.set(placedIn());
+  const bool bass = filterBass();
+  bool placed = false;
   for (int c = 0; c < speakers::kChannels; ++c) {
     float* out = feedOut_[c];
     const int point = c < set.count ? set.point[c] : SpeakerPanner::kLfe;
     if (point < 0) {
-      std::fill(out, out + kBlock, 0.f);
+      // 22.2 has two low channels; the first carries it.
+      if (bass && c < set.count && !placed) std::copy_n(bass_, kBlock, out), placed = true;
+      else std::fill(out, out + kBlock, 0.f);
       continue;
     }
     std::copy_n(mix().speakerBus[point], kBlock, out);
@@ -1513,6 +1593,8 @@ void Engine::clearMix(Mix& m) {
   }
   std::fill(&m.spaceBus[0][0], &m.spaceBus[0][0] + kSpaces * kBlock, 0.f);
   std::fill(&m.echoBus[0][0][0], &m.echoBus[0][0][0] + kSpaces * harmattan::kDirections * kBlock, 0.f);
+  std::fill(m.bassBus, m.bassBus + kBlock, 0.f);
+  m.bassFed = false;
   std::fill(&m.speakerBus[0][0], &m.speakerBus[0][0] + SpeakerPanner::kSpeakers * kBlock, 0.f);
   std::fill(m.speakerFed, m.speakerFed + SpeakerPanner::kSpeakers, false);
   m.overflow = 0;
@@ -1538,6 +1620,8 @@ void Engine::sumLanes(int lanes) {
     }
     add(&all.spaceBus[0][0], &m.spaceBus[0][0], kSpaces * kBlock);
     add(&all.echoBus[0][0][0], &m.echoBus[0][0][0], kSpaces * harmattan::kDirections * kBlock);
+    add(all.bassBus, m.bassBus, kBlock);
+    all.bassFed = all.bassFed || m.bassFed;
     add(&all.speakerBus[0][0], &m.speakerBus[0][0], SpeakerPanner::kSpeakers * kBlock);
     for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) all.speakerFed[k] = all.speakerFed[k] || m.speakerFed[k];
     all.overflow += m.overflow;
@@ -1580,6 +1664,16 @@ void Engine::process(float* left, float* right) {
     return;
   }
   if (heads()) renderSpeakers();
+  const SpeakerPanner::Set& set = SpeakerPanner::set(layout_);
+  const bool subwoofer = std::find(set.point, set.point + set.count, SpeakerPanner::kLfe) != set.point + set.count;
+  if (filterBass() && subwoofer) {
+    // A room plays its low channel 10 dB up (ITU-R BS.775), shared here between the ears.
+    constexpr float kRoomGain = 2.2361f;
+    for (int i = 0; i < kBlock; ++i) {
+      mix().dryBus[0][i] += kRoomGain * bass_[i];
+      mix().dryBus[1][i] += kRoomGain * bass_[i];
+    }
+  }
 
   const int bank = int(heads() ? Renderer::Heads : Renderer::Field);
   float spectrum[2][2 * kPadded] = {};

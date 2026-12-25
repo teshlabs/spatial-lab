@@ -22,4 +22,4 @@ export const PLACES_EXACT = [
 
 /** Where and how a sound stood when it was first loaded. */
 export const fresh = (s: Pick<Sound, 'channels'>) =>
-  ({ azimuth: 0, elevation: 0, distance: 1, width: s.channels === 2 ? 60 : 0, mode: 'near', motion: null }) as const;
+  ({ azimuth: 0, elevation: 0, distance: 1, width: s.channels === 2 ? 60 : 0, mode: 'near', motion: null, sends: undefined, lfe: undefined }) as const;

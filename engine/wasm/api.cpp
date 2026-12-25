@@ -17,6 +17,7 @@ Engine* engine;
 float output[2][kBlock];
 PathPoint pathScratch[Engine::kMaxPathPoints];
 float environmentScratch[Engine::kEnvironment];
+float sendScratch[SpeakerPanner::kChannels];
 float effectScratch[kFxTypes * (2 + kFxParams)];
 float tapScratch[Engine::kTapValues];
 
@@ -105,6 +106,12 @@ void SL_EXPORT(sl_set_source)(int index, int channels, float azimuth, float elev
   p.lockLevel = lockLevel != 0;
   p.room = room;
   engine->setSource(index, channels == 2 ? 2 : 1, p);
+}
+
+// Fill sl_sends_buffer with a level for each channel of the layout, then call sl_set_sends.
+float* SL_EXPORT(sl_sends_buffer)() { return sendScratch; }
+void SL_EXPORT(sl_set_sends)(int index, float bass, int count) {
+  if (index >= 0 && index < Engine::kMaxSources) engine->setSends(index, bass, sendScratch, count);
 }
 
 void SL_EXPORT(sl_remove_source)(int index) {

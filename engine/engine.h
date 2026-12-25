@@ -6,6 +6,7 @@
 #include "core/fft.h"
 #include "core/limiter.h"
 #include "core/pool.h"
+#include "core/split.h"
 #include "effects/harmattan/harmattan.h"
 #include "effects/harmattan/reflections.h"
 #include "effects/chain.h"
@@ -118,6 +119,11 @@ class Engine {
   void setSource(int index, int channels, const SourceParams& params);
   void removeSource(int index);
   float* input(int index, int channel) { return sources_[index].in[channel]; }
+
+  // Sends a sound to chosen speakers in place of where it stands: a level for each channel of
+  // the song's layout in file order, or none to place it again. `bass` is what also goes to the
+  // low channel. Neither means anything on headphones with no speaker layout.
+  void setSends(int index, float bass, const float* levels, int count);
 
   // The sound's effects. The order of the inserts is the order they run in.
   void setEffects(int index, const FxSlot* slots, int count);
@@ -296,6 +302,9 @@ class Engine {
     bool fresh = true;        // no earlier block to glide from
     float objectLevel[2] = {};
     int channels = 1;
+    float toSpeakers[SpeakerPanner::kChannels] = {};
+    int sendCount = 0;        // above 0, the sound is sent to speakers and not placed
+    float bass = 0, bassNow = 0;
     SourceParams params;
     float pos[3] = {1, 0, 0};
     float mix[4] = {0, 1, 0, 0};   // how much of each mode is in force
@@ -434,6 +443,8 @@ class Engine {
     float reverbBus[kBlock] = {};
     float wallBus[2][kBlock] = {};   // what each wall reflects this block
     bool walls = false;
+    float bassBus[kBlock] = {};
+    bool bassFed = false;
     float speakerBus[SpeakerPanner::kSpeakers][kBlock] = {};
     bool speakerFed[SpeakerPanner::kSpeakers] = {};
     float earlyBus[2 * environment::kDirections][kBlock] = {};
@@ -475,6 +486,10 @@ class Engine {
   // Whether placed sounds are shared between speakers: a feed needs no head for that.
   bool bySpeakers() const { return feed_ != Feed::None || (heads() && layout_ != Layout::Free); }
   void mixFeed();
+  // How much of each channel of a sent sound each speaker of the layout in use plays.
+  void sendTo(const Source& s, int channel, float gain, float out[SpeakerPanner::kSpeakers]) const;
+  // Takes the low channel's signal below 120 Hz. False while it is silent.
+  bool filterBass();
   Feed feed_ = Feed::None;
   bool bedded_[kMaxSources] = {};
   float feedOut_[speakers::kChannels][kBlock] = {};
@@ -494,6 +509,10 @@ class Engine {
   int heardBlocks_ = 0;
   double ears_[3] = {};                                     // left x right, left, right
   SpeakerPanner panner_;
+  Split bassSplit_;
+  Section bassSections_[2];
+  float bass_[kBlock] = {};
+  int bassQuiet_ = 64;   // blocks since the low channel was last fed, up to 64
   speakers::Decoder decoder_{panner_, Layout::Immersive714};
   contour::Tap tap_;
   int tapped_ = -1;

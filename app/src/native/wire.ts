@@ -6,7 +6,7 @@ import { ENVIRONMENT, type Exports } from '../audio/engine.ts';
 
 export const OP = {
   filters: 1, head: 2, source: 3, removeSource: 4, effects: 5, path: 6, layout: 7, reverb: 8, space: 9,
-  removeSpace: 10, master: 11, room: 12, shortFilters: 13, contourListen: 14, environment: 15,
+  removeSpace: 10, master: 11, room: 12, shortFilters: 13, contourListen: 14, environment: 15, sends: 16,
   load: 32, clips: 33, play: 34, pause: 35, seek: 36, loop: 37, level: 38, timeline: 39,
   monitor: 64, hearing: 65, once: 66, draw: 67,
 } as const;
@@ -84,7 +84,7 @@ const BLOCK = 128;
 
 export class Calls {
   readonly memory = { buffer: new ArrayBuffer(16 << 20) } as WebAssembly.Memory;
-  private readonly regions: Record<'spare' | 'effects' | 'path' | 'space' | 'environment', number>;
+  private readonly regions: Record<'spare' | 'effects' | 'path' | 'space' | 'environment' | 'sends', number>;
   private next = 0;
   private bottom = 0;
   private readonly sizes = new Map<number, number>();
@@ -100,7 +100,7 @@ export class Calls {
       this.bottom += 4 * floats;
       return at;
     };
-    this.regions = { spare: region(16 * BLOCK + 8192 + 64), effects: region(FX.length * (2 + PARAMS)), path: region(1024), space: region(HARMATTAN.engine), environment: region(ENVIRONMENT) };
+    this.regions = { spare: region(16 * BLOCK + 8192 + 64), effects: region(FX.length * (2 + PARAMS)), path: region(1024), space: region(HARMATTAN.engine), environment: region(ENVIRONMENT), sends: region(24) };
     this.next = this.bottom;
   }
 
@@ -157,6 +157,9 @@ export class Calls {
           this.out.int(index).int(channels).float(azimuth).float(elevation).float(distance).float(width).float(gain);
           this.out.int(mode).int(lock).float(room);
         }),
+      sl_sends_buffer: () => this.regions.sends,
+      sl_set_sends: (index, bass, count) =>
+        this.call(OP.sends, () => this.out.int(index).float(bass).int(count).raw(this.floats(this.regions.sends, count))),
       sl_remove_source: (index) => this.call(OP.removeSource, () => this.out.int(index)),
       sl_effects_buffer: () => this.regions.effects,
       sl_set_effects: (index, count) =>

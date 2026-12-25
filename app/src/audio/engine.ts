@@ -63,7 +63,14 @@ export interface SourceSettings extends Placement {
   lockLevel: boolean;
   /** Multiplies the mode's share of the room. */
   room: number;
+  /** A level for each channel of the layout, when the sound is sent to speakers and not placed. */
+  sends?: readonly number[];
+  /** The level at which it also goes to the low channel. */
+  bass?: number;
 }
+
+/** As many as the largest layout has. */
+const MOST_CHANNELS = 24;
 
 export function instantiate(module: WebAssembly.Module): Exports {
   // The C++ library imports a few file functions for its crash message. Nothing calls them
@@ -109,6 +116,8 @@ export interface Exports {
     index: number, channels: number, azimuth: number, elevation: number,
     distance: number, width: number, gain: number, mode: number, lockLevel: number, room: number,
   ): void;
+  sl_sends_buffer(): number;
+  sl_set_sends(index: number, bass: number, count: number): void;
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
   sl_latency(): number;
@@ -203,6 +212,7 @@ export class Engine {
   private readonly levels: Float32Array;
   private readonly readings: Float32Array;
   private readonly effectBuffer: Float32Array;
+  private readonly sendBuffer: Float32Array;
   private readonly meterView: Float32Array;
   private readonly environmentView: Float32Array;
   private readonly spaceView: Float32Array;
@@ -244,6 +254,7 @@ export class Engine {
       (space) => new Float32Array(this.wasm.memory.buffer, this.wasm.sl_room_staging(space), 4 * ROOM_CHUNK),
     );
     this.effectBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_effects_buffer(), FX.length * (2 + PARAMS));
+    this.sendBuffer = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_sends_buffer(), MOST_CHANNELS);
     this.levels = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_levels(), LEVEL_SLOTS);
     this.readings = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_take_readings(), READINGS);
     this.contourValues = new Float32Array(this.wasm.memory.buffer, this.wasm.sl_contour_read(), CONTOUR_VALUES);
@@ -364,6 +375,9 @@ export class Engine {
       index, channels, s.azimuth * RADIANS, s.elevation * RADIANS, s.distance,
       s.width * RADIANS, s.gain, MODES.indexOf(s.mode), s.lockLevel ? 1 : 0, s.room,
     );
+    const count = s.sends?.length ?? 0;
+    for (let i = 0; i < count; i++) this.sendBuffer[i] = s.sends![i]!;
+    this.wasm.sl_set_sends(index, s.bass ?? 0, count);
   }
 
   removeSource(index: number): void {

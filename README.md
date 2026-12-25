@@ -34,7 +34,8 @@ the speakers of the chosen setup, and its subwoofer, where ITU-R BS.2051 puts th
 sits in the middle, wearing headphones when that is the setup. Drag
 a sound to place it, set its height, choose Dry, Near, Room or Far, set a width, and record its
 movement while the song plays. The ring round a sound is its level, and the shape on the floor shows
-where the energy is coming from. You can also listen through virtual 5.1, 7.1 or 7.1.4 speakers.
+where the energy is coming from. You can also listen through virtual 5.1, 7.1 or 7.1.4 speakers. Double tap a sound to put it at an exact place, or to send it to chosen
+speakers by percentage and to the subwoofer.
 The room has the whole window. Drag empty space to turn it any way, like a globe, and twist it with two fingers; two taps
 there put the view back. Pinch, the + and − buttons or a mouse wheel zoom in, up to eight times. Tap
 the chosen sound's name for its controls, where Centre puts it straight ahead and a tap on its angle,

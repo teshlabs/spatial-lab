@@ -7,6 +7,8 @@
   import { MOVES, movePath, ride, startOf, type Move } from '../moves.ts';
   import { fresh, PLACES_EXACT } from '../places.ts';
   import { laneOf, setPoints } from '../session/view.ts';
+  import { SETUPS } from '../setups.ts';
+  import { speakersOf } from '../speakers.ts';
   import { app, edit, toggle } from '../state.svelte.ts';
   import { hint, letGo, shown, steer, whereAt } from '../steer.svelte.ts';
 
@@ -17,7 +19,12 @@
   const level = $derived(shown(app.project!, sound.id, 'gain', app.transport.frame));
   const beats = $derived(app.project!.tempo.beats);
   let bars = $state(2);
-  let tab = $state<'place' | 'move'>('place');
+  let tab = $state<'place' | 'move' | 'speakers'>('place');
+  const layout = $derived(app.project!.layout);
+  const speakers = $derived(speakersOf(layout));
+  const sends = $derived(sound.sends ?? {});
+  const sent = $derived(speakers.filter((s) => s.at && sends[s.name]).map((s) => s.name));
+  let chosen = $state<string | null>(null);
   /** How long a move takes, in seconds: whole bars at the song's tempo. */
   const length = $derived((bars * beats * 60) / (app.project!.tempo.bpm ?? 120));
 
@@ -60,8 +67,23 @@
 
   /** Puts the sound exactly there, 1 m out. A recorded movement is taken off. */
   function put(azimuth: number, elevation: number) {
-    edit((p) => Object.assign(p.sounds[index]!, { azimuth, elevation, distance: 1, motion: null }));
+    edit((p) => Object.assign(p.sounds[index]!, { azimuth, elevation, distance: 1, motion: null, sends: undefined }));
     onclose();
+  }
+
+  /** A speaker at nothing is taken off the list, and the last one gone places the sound again. */
+  function send(name: string, percent: number) {
+    edit((p) => {
+      const s = p.sounds[index]!;
+      const next = { ...s.sends, [name]: percent };
+      if (!percent) delete next[name];
+      s.sends = Object.keys(next).length ? next : undefined;
+    });
+  }
+
+  function tap(name: string) {
+    chosen = name;
+    if (!sends[name]) send(name, 100);
   }
 
   /** Latch: what is moved while the song plays stays written until it stops. */
@@ -89,12 +111,13 @@
 >
   <div class="side">
     <h3><i style:background={sound.colour}></i>{sound.name}</h3>
-    <p>{describe(spot)}</p>
+    <p>{sent.length ? `From ${sent.join(', ')}` : describe(spot)}</p>
     <p>{sound.effects.length ? sound.effects.map((e) => EFFECTS[e.type].name + (e.on ? '' : ' (off)')).join(', ') : 'No effects'}</p>
     <label class="level">
       Volume <output>{level.toFixed(1)} dB</output>
       <input
         type="range"
+        aria-label="Volume of {sound.name}"
         min="-60"
         max="12"
         step="0.1"
@@ -115,6 +138,7 @@
     <div class="tabs" role="group" aria-label="What to do">
       <button aria-pressed={tab === 'place'} onclick={() => (tab = 'place')}>Place</button>
       <button aria-pressed={tab === 'move'} onclick={() => (tab = 'move')}>Move and fade</button>
+      <button aria-pressed={tab === 'speakers'} onclick={() => (tab = 'speakers')}>Speakers</button>
     </div>
     {#if tab === 'place'}
       <h4>Put it exactly</h4>
@@ -136,6 +160,37 @@
           onclose();
         }}>Reset to how it loaded</button
       >
+    {:else if tab === 'speakers'}
+      {#if speakers.length}
+        <h4>Play it from chosen speakers, {SETUPS[layout].name}</h4>
+        <div class="three">
+          {#each speakers.filter((s) => s.at) as { name } (name)}
+            <button aria-pressed={!!sends[name]} class={{ chosen: chosen === name }} onclick={() => tap(name)}>
+              {name}{sends[name] ? ` ${sends[name]}%` : ''}
+            </button>
+          {/each}
+        </div>
+        {#if chosen}
+          <label class="level">
+            Level in {chosen} <output>{sends[chosen] ?? 0}%</output>
+            <input type="range" aria-label="Level in {chosen}" min="0" max="100" step="5" value={sends[chosen] ?? 0} onchange={(e) => send(chosen!, +e.currentTarget.value)} />
+          </label>
+        {/if}
+        {#if speakers.some((s) => !s.at)}
+          <label class="level">
+            Subwoofer <output>{sound.lfe ?? 0}%</output>
+            <input type="range" aria-label="Subwoofer" min="0" max="100" step="5" value={sound.lfe ?? 0} onchange={(e) => edit((p) => (p.sounds[index]!.lfe = +e.currentTarget.value || undefined))} />
+          </label>
+        {/if}
+        <button disabled={!sent.length} onclick={() => edit((p) => (p.sounds[index]!.sends = undefined))}>Back to its place in the room</button>
+      {:else}
+        <p>Choose a speaker setup to send sounds to speakers.</p>
+        <div class="three">
+          {#each ['stereo', '5.1', '7.1', '7.1.4', '9.1.6', '22.2'] as const as choice (choice)}
+            <button onclick={() => edit((p) => (p.layout = choice))}>{SETUPS[choice].name}</button>
+          {/each}
+        </div>
+      {/if}
     {:else}
       <div class="bars" role="group" aria-label="Length of a move">
         {#each [1, 2, 4, 8] as n}
@@ -230,8 +285,12 @@
     grid-template-columns: 1fr 1fr;
     gap: 4px;
   }
-  .three {
+  .three,
+  .tabs {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .chosen {
+    outline: 2px solid var(--accent, #ffb300);
   }
   .bars {
     grid-template-columns: repeat(4, 1fr);

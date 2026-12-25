@@ -798,3 +798,11 @@ A song is saved to one `.spatiallab` file: a ZIP, entries stored as they are, of
 every recording, each with its checksum. Opening one adds it beside the songs already there, never
 over one. It is the way to back a song up and to move it between the browser and the Android app,
 which keep separate storage. Other DAWs cannot read it; they take the stems and the ADM file.
+
+## Speaker sends and the low channel
+With a speaker setup chosen, a sound can be sent to named speakers at a level each, in place of where
+it stands. The levels are gains as set, not shared out to keep power: two speakers at 100% are 3 dB
+louder than one, as on a desk's sends. A stereo sound keeps its sides. In an ADM file a sent sound is
+mixed into the bed, since an object has a place and not a list of speakers. The subwoofer send is
+low-passed at 120 Hz (fourth order) into the LFE channel. On headphones it is heard 10 dB up, as a
+room plays that channel (ITU-R BS.775). A stereo fold-down leaves the low channel out.

@@ -67,11 +67,63 @@ int main() {
       expect(leftSide > 10 * rightSide, "and hardly on the right");
     } else {
       expect(object > 0.1, "the object carries the sound");
-      expect(object > 0.1, "the object carries the sound");
       // Reflections stay in the bed; the direct sound is in one or the other, not both.
       near("bed and object against the speaker mix", (leftSide + rightSide + object) / whole, 1, 0.1);
       near("object azimuth", engine->objectPlace(0, 0)[0], 90, 1e-3);
     }
+  }
+
+  // A sent sound comes from the speakers chosen, at the levels chosen, and its bass from the
+  // low channel. A file of objects keeps it in the bed.
+  for (auto kind : {Engine::Feed::Speakers, Engine::Feed::Objects}) {
+    auto engine = std::make_unique<Engine>();
+    SourceParams p;
+    p.azimuth = 90 * kPi / 180;
+    p.room = 0;
+    engine->setLayout(Layout::Immersive714);
+    engine->setSource(0, 1, p);
+    float levels[12] = {};
+    levels[2] = 0.5f;   // centre
+    levels[7] = 1;      // right side
+    engine->setSends(0, 1, levels, 12);
+    engine->setFeed(kind);
+    Noise noise;
+    double channel[12] = {}, object = 0;
+    // The bed has the sides before the backs, as the speaker mix does not.
+    const int count = kind == Engine::Feed::Objects ? 10 : 12;
+    for (int block = 0; block < 200; ++block) {
+      float left[kBlock], right[kBlock];
+      for (int i = 0; i < kBlock; ++i) engine->input(0, 0)[i] = 0.1f * noise.next();
+      engine->process(left, right);
+      for (int i = 0; i < kBlock; ++i) {
+        for (int c = 0; c < count; ++c) channel[c] += double(engine->feed(c)[i]) * engine->feed(c)[i];
+        object += double(engine->object(0, 0)[i]) * engine->object(0, 0)[i];
+      }
+    }
+    near("centre against right side, dB", 10 * std::log10(channel[2] / channel[7]), -6.02, 0.1);
+    expect(channel[0] == 0 && channel[1] == 0 && channel[6] == 0, "nothing from speakers not chosen");
+    expect(object == 0, "a sent sound is no object");
+    // Noise up to 24 kHz through 120 Hz keeps about one part in two hundred.
+    const double share = 10 * std::log10(channel[3] / channel[7]);
+    expect(share < -20 && share > -26, "the low channel has the bass alone");
+  }
+
+  // On headphones with no speaker layout there is nowhere to send to.
+  {
+    auto plain = std::make_unique<Engine>(), sent = std::make_unique<Engine>();
+    const float levels[2] = {0, 1};
+    for (Engine* engine : {plain.get(), sent.get()}) engine->setSource(0, 1, SourceParams{});
+    sent->setSends(0, 1, levels, 2);
+    Noise noise;
+    bool same = true;
+    for (int block = 0; block < 50; ++block) {
+      float a[2][kBlock], b[2][kBlock];
+      for (int i = 0; i < kBlock; ++i) plain->input(0, 0)[i] = sent->input(0, 0)[i] = 0.1f * noise.next();
+      plain->process(a[0], a[1]);
+      sent->process(b[0], b[1]);
+      same = same && std::equal(&a[0][0], &a[0][0] + 2 * kBlock, &b[0][0]);
+    }
+    expect(same, "sends change nothing with no speakers");
   }
 
   // Every layout: a sound on a speaker is that speaker alone, power is held wherever a sound is,

@@ -4,6 +4,7 @@ import { spaceOfEnvironment, type EnvironmentId } from './environments.ts';
 import { copy } from './copy.ts';
 import type { Lane, Moves } from './automation.ts';
 import { RATE, type Layout, type Mode, type SourceSettings } from './audio/engine.ts';
+import { SETUPS } from './setups.ts';
 import type { BlindTest } from './blind/test.ts';
 import type { Decision } from './decisions.ts';
 import { EKO, GOSLOW, HARMATTAN, isInsert, isSend, KEKE, keyNotes, limitOf, MASTER, noteMs, newEffect, ORIKI, REVERB, stepSamples, turnHz, type Effect, type Master, type Reverb, type RoomRef } from './effects.ts';
@@ -109,6 +110,10 @@ export interface Sound {
   /** Multiplies the mode's share of the room. */
   room: number;
   lockLevel: boolean;
+  /** Speakers it comes from in place of where it stands: a percentage for each, by name. */
+  sends?: Record<string, number>;
+  /** Percentage of it that also goes to the subwoofer. */
+  lfe?: number;
   mute: boolean;
   solo: boolean;
   /** Recorded movement. While present it decides where the sound is. */
@@ -254,7 +259,7 @@ export interface Mix {
 
 const MIXED = [
   'group', 'azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'room', 'lockLevel', 'mute', 'solo',
-  'motion', 'through', 'effects',
+  'motion', 'through', 'effects', 'sends', 'lfe',
 ] as const;
 
 export const WHOLE_SONG = { on: true, from: 0, to: 0 };
@@ -527,6 +532,13 @@ export interface SpaceRender {
 
 const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lockLevel: true, room: 1 } as const;
 
+/** What a sound's speaker levels come to in this layout, for the engine. */
+function sent(s: Sound, layout: Layout): Pick<SourceSettings, 'sends' | 'bass'> {
+  if (layout === 'free') return {};
+  const sends = SETUPS[layout].order.split(' ').map((name) => (s.sends?.[name] ?? 0) / 100);
+  return { sends: sends.some((v) => v > 0) ? sends : undefined, bass: s.lfe ? s.lfe / 100 : undefined };
+}
+
 /**
  * Space is the mix as placed. Stereo is the producer's own stereo mix or, without one, the
  * sounds at their levels with their inserts but nothing placed: no delay, reverb, master push
@@ -561,6 +573,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
           }
         : { ...PLAIN, gain },
     );
+    if (space) Object.assign(settings.at(-1)!, sent(s, p.layout));
     // A frozen sound's inserts are already in its audio. A send's level includes its return's.
     const frozen = isFrozen(p, s);
     effects.push(

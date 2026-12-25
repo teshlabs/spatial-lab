@@ -156,6 +156,25 @@ export default async function ({ page, size, shot }) {
   vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.deepEqual([vox.azimuth, vox.elevation, vox.distance], [0, 0, 1]);
 
+  // A sound can be sent to chosen speakers, and part of it to the subwoofer.
+  await openMenu();
+  await menu.getByRole('button', { name: 'Speakers', exact: true }).click();
+  const setup = menu.getByRole('button', { name: '7.1.4', exact: true });
+  let edits = 0;
+  if (await setup.isVisible()) {
+    await setup.click();
+    edits++;
+  }
+  await menu.getByRole('button', { name: 'Rss' }).click();
+  await menu.getByRole('slider', { name: /Subwoofer/ }).press('ArrowRight');
+  await shot('speaker-sends');
+  vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
+  assert.deepEqual([vox.sends, vox.lfe], [{ Rss: 100 }, 5]);
+  await menu.getByRole('button', { name: 'Back to its place in the room' }).click();
+  assert.equal((await saved(page)).sounds.find((s) => s.name === 'Vox').sends, undefined);
+  await page.keyboard.press('Escape');
+  for (let i = 0; i < edits + 3; i++) await page.getByRole('button', { name: 'Undo' }).click();
+
   // Held upright the app asks to be turned, and carries on once it is.
   if (size.mouse) return;
   // A window that has taken the whole screen cannot be resized by the test.
