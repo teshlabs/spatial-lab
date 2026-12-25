@@ -14,7 +14,8 @@ export const saved = (page) =>
 /** Starts a song from the files, goes through Load stems and on to the stage. */
 export async function newSong(page, files) {
   await page.getByTestId('new-song').setInputFiles(files);
-  await page.getByRole('button', { name: 'Open session' }).click();
+  // The home screen has an "Open session" of its own, so the new song's screen is waited for.
+  await page.locator('.load button.open').click();
   await page.getByTestId('timeline').waitFor();
   await screen(page, 'Stage');
 }

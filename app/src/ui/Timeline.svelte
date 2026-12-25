@@ -359,15 +359,36 @@
 
   // ---- Drawing
 
-  /** The height of what a sound plays at a pixel: its clips' peaks, at their levels and fades. */
-  function level(s: Sound, clip: Clip, px: number): number {
-    const peaks = peaksOf(project.id, s.takes.find((t) => t.id === clip.audio)!);
-    if (!peaks) return 0;
-    const from = Math.max(0, frameAt(px) - clip.start);
-    const to = Math.min(clip.length, frameAt(px + 1) - clip.start);
-    if (to <= from) return 0;
-    const fade = fadeAt(clip, Math.min(clip.length - 1, from));
-    return peaks.height(clip.offset + from, clip.offset + to) * Math.sqrt(dbToGain(clip.gainDb) * fade);
+  // Waveforms worked out at this zoom, a column a pixel from the clip's start, so that scrolling
+  // over them again costs next to nothing.
+  const columns = new Map<string, Float32Array>();
+  let columnsAt = 0;
+
+  /**
+   * The height of what a clip plays at each pixel along it: its peaks, at its level and fades.
+   * Columns not yet worked out hold -1.
+   */
+  function heightsOf(s: Sound, clip: Clip, zoom: number): (px: number) => number {
+    const take = s.takes.find((t) => t.id === clip.audio)!;
+    const peaks = peaksOf(project.id, take);
+    if (!peaks) return () => 0;
+    const { start, offset, length: long } = clip;
+    const key = `${clip.audio} ${offset} ${long} ${clip.gainDb} ${clip.fadeIn} ${clip.fadeOut}`;
+    let known = columns.get(key);
+    if (!known) columns.set(key, (known = new Float32Array(Math.ceil(long / zoom) + 1).fill(-1)));
+    const plain = { length: long, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut };
+    const gain = dbToGain(clip.gainDb);
+    const first = view.left;
+    return (px) => {
+      const k = Math.floor((first + px * zoom - start) / zoom);
+      if (k < 0 || k >= known.length) return 0;
+      if (known[k]! < 0) {
+        const to = Math.min(long, (k + 1) * zoom);
+        const from = k * zoom;
+        known[k] = to <= from ? 0 : peaks.height(offset + from, offset + to) * Math.sqrt(gain * fadeAt(plain, Math.min(long - 1, from)));
+      }
+      return known[k]!;
+    };
   }
 
   function box(g: CanvasRenderingContext2D, from: number, to: number, y: number, h: number, colour: string, picked: boolean) {
@@ -408,7 +429,7 @@
       const to = x(clip.start + clip.length);
       if (to < 0 || from > width) continue;
       box(g, from, to, y + 3, h - 6, s.colour, view.clip === clip.id);
-      wave(g, from, to, y + h / 2, h / 2 - 6, s.colour, (px) => level(s, clip, px));
+      wave(g, from, to, y + h / 2, h / 2 - 6, s.colour, heightsOf(s, clip, perPx));
       if (isMoving(s)) movement(g, s, from, to, y, h);
     }
   }
@@ -435,9 +456,13 @@
     if (to < 0 || from > width || to <= from) return;
     const colour = sounds[0]!.colour;
     box(g, from, to, y + 3, view.row - 6, colour, false);
-    wave(g, from, to, y + view.row / 2, view.row / 2 - 6, colour, (px) =>
-      Math.max(0, ...sounds.flatMap((s) => s.clips.map((c) => level(s, c, px)))),
-    );
+    const zoom = perPx;
+    const parts = sounds.flatMap((s) => s.clips.map((c) => heightsOf(s, c, zoom)));
+    wave(g, from, to, y + view.row / 2, view.row / 2 - 6, colour, (px) => {
+      let highest = 0;
+      for (const at of parts) highest = Math.max(highest, at(px));
+      return highest;
+    });
   }
 
   function drawLane(g: CanvasRenderingContext2D, row: number, index: number) {
@@ -563,6 +588,10 @@
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
+    }
+    if (columnsAt !== perPx) {
+      columns.clear();
+      columnsAt = perPx;
     }
     const g = canvas.getContext('2d')!;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);

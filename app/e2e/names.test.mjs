@@ -7,7 +7,8 @@ export const sizes = [{ width: 915, height: 412 }];
 export default async function ({ page }) {
   const make = async () => {
     await page.getByTestId('new-song').setInputFiles([file('vox.wav', wav({ frames: 4800, sample: tone(220, 0.2) }))]);
-    await page.getByRole('button', { name: 'Open session' }).click();
+    // Not the home screen's "Open session", which is there until the new song's screen is.
+    await page.locator('.load button.open').click();
     await page.getByTestId('timeline').waitFor();
     await page.waitForTimeout(500);
     await page.reload();

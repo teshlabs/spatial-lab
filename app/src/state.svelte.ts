@@ -170,12 +170,13 @@ export async function flush() {
   clearTimeout(saveTimer);
   const project = unsaved;
   unsaved = null;
-  if (project) await saveProject(project);
+  if (project) await saveProject(copy(project) as Project);
 }
 
 export function save() {
   if (!app.project) return;
-  unsaved = copy(app.project) as Project;
+  // Copied when written, not at every step of a drag.
+  unsaved = app.project;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => flush().catch((e: Error) => app.problems.push(`not saved: ${e.message}`)), 300);
 }
@@ -1204,11 +1205,19 @@ async function makeDemo() {
   const project = emptyProject('Demo');
   await saveProject(project);
   const ids: string[] = [];
-  for (const [i, part] of DEMO_PARTS.entries()) {
-    app.busy = `Making the demo: ${part.name}, ${i + 1} of ${DEMO_PARTS.length}`;
-    // A breath between parts, so that the line above is seen.
-    await new Promise((done) => setTimeout(done));
-    ids.push((await storeAudio(project.id, [part.render()])).id);
+  const worker = new Worker(new URL('./demo/worker.ts', import.meta.url), { type: 'module' });
+  try {
+    for (const [i, part] of DEMO_PARTS.entries()) {
+      app.busy = `Making the demo: ${part.name}, ${i + 1} of ${DEMO_PARTS.length}`;
+      const loop = await new Promise<Float32Array<ArrayBuffer>>((done, failed) => {
+        worker.onmessage = (event) => done(event.data);
+        worker.onerror = (event) => failed(new Error(event.message));
+        worker.postMessage(i);
+      });
+      ids.push((await storeAudio(project.id, [loop])).id);
+    }
+  } finally {
+    worker.terminate();
   }
   setOut(project, ids);
   await saveProject(project);

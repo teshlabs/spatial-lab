@@ -7,7 +7,7 @@ import type { FilterSet } from '../audio/filters.ts';
 import type { ToWorklet } from '../audio/messages.ts';
 import { FX } from '../effects.ts';
 import type { Track } from '../project.ts';
-import { bake, type Automated } from './bake.ts';
+import { bake, bakeKey, type Automated, type BakeJob } from './bake.ts';
 import { Calls, OP, Writer } from './wire.ts';
 
 export class Encoder {
@@ -21,13 +21,24 @@ export class Encoder {
   private generation = 0;
   /** Set when something a lane reads or writes has changed. */
   private stale = false;
+  /** What the engine's timeline was last made from, and the making of a newer one. */
+  private baked = '';
+  private baking = 0;
+  private jobs = 0;
+  /** Play, held back until the timeline it needs has arrived. */
+  private playing = false;
+  /** The last of each setting sent that is often sent again unchanged. */
+  private readonly same = new Map<string, string>();
 
   private readonly filters: FilterSet;
   private readonly send: (bytes: Uint8Array<ArrayBuffer>) => void;
+  /** Makes a timeline elsewhere and calls back once it has been sent. */
+  private readonly baker: ((job: BakeJob, done: () => void) => void) | undefined;
 
-  constructor(filters: FilterSet, send: (bytes: Uint8Array<ArrayBuffer>) => void) {
+  constructor(filters: FilterSet, send: (bytes: Uint8Array<ArrayBuffer>) => void, baker?: (job: BakeJob, done: () => void) => void) {
     this.filters = filters;
     this.send = send;
+    this.baker = baker;
     this.engine = new Engine(new Calls(this.out).exports(), filters);
     this.flush();
   }
@@ -39,6 +50,14 @@ export class Encoder {
 
   post(message: ToWorklet): void {
     const { engine, out, state } = this;
+    if (message.type === 'load' || message.type === 'clips') {
+      this.same.clear();
+      this.baked = '';
+    } else if (message.type === 'layout' || message.type === 'environment' || message.type === 'master') {
+      const text = JSON.stringify(message);
+      if (this.same.get(message.type) === text) return;
+      this.same.set(message.type, text);
+    }
     switch (message.type) {
       case 'load':
         this.sources = 0;
@@ -109,9 +128,11 @@ export class Encoder {
         engine.contourListen(message.index, message.band);
         break;
       case 'play':
-        out.record(OP.play);
+        if (this.baking) this.playing = true;
+        else out.record(OP.play);
         break;
       case 'pause':
+        this.playing = false;
         out.record(OP.pause);
         break;
       case 'seek':
@@ -173,8 +194,20 @@ export class Encoder {
   settle(): void {
     if (!this.stale) return;
     this.stale = false;
-    const channels = this.tracks.map((t) => t.channels);
-    this.send(bake(this.state, channels, this.length, this.filters, this.tilt));
+    const job: BakeJob = { state: this.state, channels: this.tracks.map((t) => t.channels), length: this.length, tilt: this.tilt };
+    const key = bakeKey(job);
+    if (key === this.baked) return;
+    this.baked = key;
+    if (!this.baker) return this.send(bake(job.state, job.channels, job.length, this.filters, job.tilt));
+    const id = (this.baking = ++this.jobs);
+    this.baker(job, () => {
+      // A newer one is on its way, and play waits for that.
+      if (id !== this.baking) return;
+      this.baking = 0;
+      if (this.playing) this.out.record(OP.play);
+      this.playing = false;
+      this.flush();
+    });
   }
 
   private writeSong(): void {

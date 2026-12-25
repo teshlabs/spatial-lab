@@ -18,6 +18,24 @@ export interface Automated {
 /** Ten minutes of timed calls at the most. */
 const MOST = 10 * 60 * 48000;
 
+/** Everything a timeline is made from. */
+export interface BakeJob {
+  state: Automated;
+  channels: number[];
+  length: number;
+  tilt: number;
+}
+
+/**
+ * What of the job a timeline depends on: only sounds with something that moves are ever set by
+ * it, so a change to any other leaves it as it was.
+ */
+export function bakeKey({ state, channels, length, tilt }: BakeJob): string {
+  const moved = state.moves.map((m) => [m.source, channels[m.source], state.settings[m.source], state.effects[m.source]]);
+  const spaces = state.spaces.map((s) => (s && (s.lanes.length || s.wires?.length) ? s : null));
+  return JSON.stringify([state.moves, moved, spaces, length, tilt]);
+}
+
 /** A timeline record for the whole song. */
 export function bake(state: Automated, channels: readonly number[], length: number, filters: FilterSet, tilt = 0): Uint8Array<ArrayBuffer> {
   const calls = new Writer();
