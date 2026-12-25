@@ -1,0 +1,1 @@
+const e=performance.now();let t;self.onmessage=n=>{let{memory:r,onMs:i,offMs:a}=n.data,o=new Int32Array(r);clearTimeout(t);let s=()=>{let n=performance.now()+i,r=performance.now();for(Atomics.store(o,1,(r-e)*1e3|0),Atomics.store(o,0,1);(r=performance.now())<n;)Atomics.store(o,1,(r-e)*1e3|0);Atomics.store(o,0,0),a&&(t=setTimeout(s,a))};s()};
