@@ -39,6 +39,10 @@ there put the view back. Pinch, the + and − buttons or a mouse wheel zoom in, 
 the chosen sound's name for its controls, where Centre puts it straight ahead and a tap on its angle,
 height or distance types it. Sounds opens the list of them.
 
+Hold a finger on a sound, or tap it twice, for its menu: its volume, ready pans (front to back, side
+to side, diagonals, a circle, a spiral, up overhead, closer) timed in bars from the playhead, fades,
+and recording of both movement and volume while the song plays.
+
 Console is a desk: a strip for each sound, group and return, swiped along sideways, with its effects,
 position, headphone mode, fader, meter, mute and solo. Tap a name to rename it or put it in a group,
 tap the effects to add, order, replace or copy them, and drag round the dial to turn a sound about
