@@ -60,6 +60,33 @@ export function cartesian(azimuth: number, elevation: number): [number, number, 
   return [clamp(reach * (lx + (rx - lx) * p)), clamp(reach * (ly + (ry - ly) * p)), clamp(z)];
 }
 
+/** A point of the cube as a direction and a distance: `cartesian` the other way. */
+export function polar(x: number, y: number, z: number): { azimuth: number; elevation: number; distance: number } {
+  const clockwise = (from: number, to: number) => (((from - to) % 360) + 360) % 360;
+  let azimuth = 0;
+  // How far out towards the walls the point is, 1 on them.
+  let reach = 0;
+  for (let i = 0; i < FLOOR.length; i++) {
+    const [left, lx, ly] = FLOOR[i]!;
+    const [right, rx, ry] = FLOOR[(i + 1) % FLOOR.length]!;
+    const det = lx * ry - rx * ly;
+    const a = (x * ry - rx * y) / det;
+    const b = (lx * y - x * ly) / det;
+    if (a < -1e-9 || b < -1e-9 || a + b < 1e-9) continue;
+    const p = Math.max(0, b / (a + b));
+    const share = Math.sin((p * Math.PI) / 2) / (Math.sin((p * Math.PI) / 2) + Math.cos((p * Math.PI) / 2));
+    const half = clockwise(left, right) / 2;
+    const off = (Math.atan((2 * share - 1) * Math.tan(rad(half))) * 180) / Math.PI;
+    azimuth = ((((right + half - off + 180) % 360) + 360) % 360) - 180;
+    reach = a + b;
+    break;
+  }
+  const up = (Math.atan2(Math.abs(z), reach) * 180) / Math.PI;
+  const elevation = Math.sign(z) * (up <= 45 ? up / 1.5 : 30 + ((up - 45) * 60) / 45);
+  // The cube has no distance of its own: the walls, floor and ceiling are a metre away.
+  return { azimuth: Math.round(azimuth * 1000) / 1000, elevation: Math.round(elevation * 1000) / 1000, distance: Math.max(reach, Math.abs(z)) || 1 };
+}
+
 const hex = (n: number, digits: number) => n.toString(16).padStart(digits, '0');
 const escape = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

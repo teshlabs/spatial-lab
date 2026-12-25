@@ -79,4 +79,23 @@ export default async function ({ page, shot }) {
   await page.getByTestId('timeline').waitFor();
   await page.getByRole('button', { name: 'Render', exact: true }).click();
   assert.deepEqual((await make('Render ADM BWF')).bytes, adm.bytes, 'the reopened song renders the same');
+
+  // The master itself opens as a song, a sound for each channel that holds any.
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Back to songs' }).click();
+  await page.getByTestId('new-song').setInputFiles({ name: master.name, mimeType: 'audio/wav', buffer: master.bytes });
+  await page.locator('.load button.open').click();
+  await page.getByTestId('timeline').waitFor();
+  // The newest of the songs kept.
+  const names = await page.evaluate(async () => {
+    await new Promise((r) => setTimeout(r, 700));
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('projects');
+    let newest = null;
+    for await (const [, dir] of root.entries()) {
+      const file = await (await dir.getFileHandle('project.json')).getFile();
+      if (!newest || file.lastModified > newest.lastModified) newest = file;
+    }
+    return JSON.parse(await newest.text()).sounds.map((s) => s.name.toLowerCase());
+  });
+  assert.ok(names.includes('vox') && names.some((n) => n.startsWith('keys')), `opened ${names}`);
 }

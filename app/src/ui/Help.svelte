@@ -35,6 +35,9 @@
       'Choose a speaker setup with the Space button on the Stage.',
       'In the sound’s menu under Speakers, tap a speaker to add the sound to it, and tap it again to take it off. Set how much with its slider.',
     ]],
+    ['Open a master', [
+      'Press Import stems and choose one ADM BWF file. Each of its sounds comes back with its position and movement.',
+    ]],
     ['Loop a part', [
       'On Session, press Loop part. Drag the two round grips to fit it, and press ✕ Part to clear it.',
     ]],

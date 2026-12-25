@@ -1,7 +1,7 @@
 // Stems, 7.1.4 and ADM: the files are well formed, the channels hold what their names say, and
 // the same song gives the same bytes.
 import assert from 'node:assert/strict';
-import { cartesian } from '../src/export/adm.ts';
+import { cartesian, polar } from '../src/export/adm.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Engine } from '../src/audio/engine.ts';
@@ -9,6 +9,8 @@ import { readFilters } from '../src/audio/filters.ts';
 import { readWavHeader } from '../src/audio/wav.ts';
 import { newEffect } from '../src/effects.ts';
 import { lines } from '../src/export/report.ts';
+import { readAdm, split } from '../src/export/adm-read.ts';
+import { fromXyz } from '../src/motion.ts';
 import { harmonics } from '../src/export/ambisonics.ts';
 import { exportStems, stemName } from '../src/export/stems.ts';
 import { exportSurround } from '../src/export/surround.ts';
@@ -180,6 +182,38 @@ test('the ambisonic file has sixteen channels, and a sound on the left leans lef
   }
   assert.ok(w > 1, 'it is heard');
   assert.ok(wy / w > 0.97 && Math.abs(wx / w) < 0.05, `left ${wy / w}, ahead ${wx / w}`);
+});
+
+test('a point of the cube gives back the direction that made it', () => {
+  for (let azimuth = -175; azimuth <= 180; azimuth += 12.5) {
+    for (const elevation of [-70, -30, -10, 0, 20, 30, 55, 80]) {
+      const back = polar(...cartesian(azimuth, elevation));
+      assert.ok(Math.abs(back.azimuth - azimuth) < 0.01 && Math.abs(back.elevation - elevation) < 0.01, `${azimuth}, ${elevation}: ${JSON.stringify(back)}`);
+    }
+  }
+});
+
+test('an ADM file opens again with its sounds, their audio, places and movement', async () => {
+  const { bytes } = await surround('adm');
+  const file = new Blob([bytes]);
+  const found = (await readAdm(file))!;
+  assert.equal(found.name, 'Test & <song>');
+  assert.equal(found.tracks.length, 12);
+  const parts = await split(file, found);
+  const objects = parts.filter((p) => !p.track.bed);
+  assert.deepEqual(objects.map((p) => p.track.name), ['left', 'up']);
+  // The silent channels of the bed are left behind, and the dry sound's two are kept.
+  assert.ok(parts.length >= 4 && parts.length < 12);
+  const [left, up] = objects;
+  assert.ok(Math.abs(up!.track.spot.azimuth + 135) < 0.5 && Math.abs(up!.track.spot.elevation - 45) < 0.5, JSON.stringify(up!.track.spot));
+  assert.equal(up!.track.path, null);
+  const path = left!.track.path!;
+  assert.ok(path.length > 20);
+  assert.ok(Math.abs(fromXyz(path[0]!.x, path[0]!.y, path[0]!.z).azimuth - 90) < 0.5);
+  assert.ok(Math.abs(fromXyz(path.at(-1)!.x, path.at(-1)!.y, path.at(-1)!.z).azimuth - 30) < 2);
+  const header = await readWavHeader(left!.wav);
+  assert.deepEqual([header.channels, header.bits, header.frames], [1, 24, 2.5 * RATE]);
+  assert.equal(await readAdm(new Blob([(await surround('speakers')).bytes])), null, 'a plain WAV is not one');
 });
 
 test('a direction becomes the point of the cube that BS.2127 gives it', () => {

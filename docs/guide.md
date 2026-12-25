@@ -11,6 +11,9 @@ a type before the song opens. Every sound starts in front at one metre.
 After one visit the app opens and works without a network, and Chrome can install it from its menu
 ("Add to Home screen" on Android). Songs are kept by the browser on the device.
 
+To open an immersive master, choose its ADM BWF file with Import stems. Each channel that holds sound
+comes in as a sound, standing and moving as the file says.
+
 ## Session
 
 Session is the song in time: its sounds down the side and their clips across, with named sections, a

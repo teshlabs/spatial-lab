@@ -1,5 +1,6 @@
 import type { Format } from './export/compressed.ts';
 import type { EncodeReply, EncodeRequest } from './export/compressed.worker.ts';
+import { readAdm, split, type AdmFile } from './export/adm-read.ts';
 import type { Report } from './export/report.ts';
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
@@ -1203,7 +1204,48 @@ export async function createSong(files: File[]) {
   matcher.stop();
   app.project = project;
   app.transport = { ...STOPPED };
-  await bring(files);
+  const master = files.length === 1 && /\.(wav|bwf)$/i.test(files[0]!.name) ? await readAdm(files[0]!).catch(() => null) : null;
+  if (master) await bringMaster(files[0]!, master);
+  else await bring(files);
+}
+
+/** An immersive master comes in as a sound for each channel, standing and moving as it says. */
+async function bringMaster(file: File, master: AdmFile) {
+  const project = app.project!;
+  app.problems = [];
+  app.stems = [];
+  app.busy = 'Loading';
+  let parts: Awaited<ReturnType<typeof split>>;
+  try {
+    parts = await split(file, master);
+  } catch (error) {
+    app.problems.push(`not opened: ${(error as Error).message}`);
+    app.busy = '';
+    return;
+  }
+  // Names are how each sound is matched to its channel again, so no two may be alike.
+  const taken = new Set<string>();
+  const named = parts.map(({ track, wav }) => {
+    let name = track.name.replace(/[/\\:]/g, ' ') || `Track ${track.channel + 1}`;
+    while (taken.has(name)) name += ` ${track.channel + 1}`;
+    taken.add(name);
+    return { track, file: new File([wav], `${name}.wav`, { type: 'audio/wav' }) };
+  });
+  await bring(named.map((n) => n.file));
+  if (app.project?.id !== project.id) return;
+  for (const { track, file } of named) {
+    const sound = app.project.sounds.find((s) => s.file === file.name);
+    if (!sound) continue;
+    Object.assign(sound, track.spot);
+    sound.gainDb = track.gainDb;
+    sound.motion = track.path;
+    sound.width = 0;
+    // The master already holds the room it was mixed in.
+    sound.room = 0;
+    sound.mode = track.lfe ? 'dry' : 'near';
+  }
+  if (master.name) app.project.name = master.name;
+  save();
 }
 
 export async function addSounds(files: File[]) {

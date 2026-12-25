@@ -30,6 +30,7 @@
 ## What it does
 
 - **Imports** WAV, FLAC, MP3 and M4A (AAC or Apple Lossless) stems, up to 128 sounds in a song.
+- **Opens** ADM BWF masters, with each object's position and movement.
 - **Places** each sound in three dimensions, by dragging it or choosing an exact position, with its
   distance, width and height.
 - **Moves** sounds along ready pans, shapes, drawn paths or live recordings, in time with the song.
@@ -118,7 +119,7 @@ gives the same bytes, and that the audio thread does not allocate.
 - The ADM file is read by the EBU ADM Renderer. It has not been tried with Dolby's tools or a
   distributor, and another renderer may measure its loudness a little differently.
 - Speaker renders have been checked by their channels, not by ear on a speaker system.
-- There is no IAMF export yet, and immersive masters cannot be opened.
+- There is no IAMF export yet. ADM masters are opened at 48 kHz and 24-bit; other immersive formats are not.
 - A single WAV file is limited to 4 GB.
 
 ## Build and test
