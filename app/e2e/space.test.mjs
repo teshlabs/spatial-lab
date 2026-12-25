@@ -70,9 +70,9 @@ export default async function ({ page, size, shot }) {
 
   await page.getByLabel('Height of Vox').fill('30');
   await page.getByRole('group', { name: 'Headphone mode' }).getByRole('button', { name: 'Room' }).click();
-  await page.getByRole('button', { name: 'Space', exact: true }).click();
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
   await page.getByLabel('Speaker setup').selectOption('7.1');
-  await page.getByRole('button', { name: 'Space', exact: true }).click();
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
   let project = await saved(page);
   vox = project.sounds.find((s) => s.name === 'Vox');
   assert.equal(vox.elevation, 30);

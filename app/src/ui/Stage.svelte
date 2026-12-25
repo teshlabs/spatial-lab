@@ -10,7 +10,7 @@
   import { MODES, RATE, type Layout, type Mode } from '../audio/engine.ts';
   import { describe, FARTHEST, fromXyz, NEAREST, pathAt, shift, simplify, smooth, stretch, toXyz, type MotionPoint, type Spot } from '../motion.ts';
   import type { Sound } from '../project.ts';
-  import { place as placeNames } from '../stage/labels.ts';
+  import { place as placeNames, type Placed } from '../stage/labels.ts';
   import { settings } from '../settings.svelte.ts';
   import { drawBall, drawHeat, drawLabel, drawNames, nameWidth, drawPath, drawPlan, drawRoom, drawSpeakerPlan, drawSpeakers, planReach, type Ball } from '../stage/draw.ts';
   import { energy, Meters, SECTORS } from '../stage/meters.ts';
@@ -21,6 +21,8 @@
   import Pane from './Pane.svelte';
   import ObjectList from './ObjectList.svelte';
   import Reasons from './Reasons.svelte';
+  import RenderDialog from './RenderDialog.svelte';
+  import Switch from './Switch.svelte';
   import SoundMenu from './SoundMenu.svelte';
   import Transport from './Transport.svelte';
   import { screen as device } from './screen.svelte.ts';
@@ -45,6 +47,7 @@
   const view = $derived(app.stage.view);
   const above = $derived(app.stage.mode === 'above');
   let pathOpen = $state(false);
+  let rendering = $state(false);
   // Looking level, from behind and from the right, a finger moves a sound across and up and down.
   const ANGLES = turnOf();
   const FROM_BEHIND = turnOf(0, 0);
@@ -131,6 +134,27 @@
   function putAt(azimuth: number, elevation: number) {
     const distance = fromXyz(...xyzNow(sound!)).distance;
     edit((p) => Object.assign(p.sounds[index]!, { azimuth, elevation, distance, motion: null, sends: undefined }));
+  }
+
+  /** Sounds still where they arrived, straight ahead at a metre. */
+  const piled = $derived(
+    sounds.flatMap((s, i) =>
+      !s.motion && !inMovement(s) && s.mode !== 'dry' && s.azimuth === 0 && s.elevation === 0 && s.distance === 1 ? [i] : [],
+    ),
+  );
+
+  /** Fans them out round the front, then the sides and behind, and a tier higher for each full turn. */
+  function spread() {
+    const round = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180];
+    const which = piled.slice();
+    edit((p) => {
+      which.forEach((i, n) => {
+        const tier = Math.floor(n / round.length) % 3;
+        Object.assign(p.sounds[i]!, { azimuth: round[n % round.length]!, elevation: tier * 30, sends: undefined });
+      });
+    });
+    // At a metre they stand close about the head, so come in to see them apart.
+    if (!app.stage.locked) zoomAt(width / 2, height / 2, Math.max(app.stage.zoom, 2.2));
   }
 
   function centre() {
@@ -239,7 +263,14 @@
     }, key, within);
   }
 
+  /** The sound whose name is under the finger, with a little to spare above and below. */
+  const named = (x: number, y: number) =>
+    plates.find((p) => x >= p.x && x <= p.x + p.width && y >= p.y - 3 && y <= p.y + p.height + 3 && sounds[p.index])?.index;
+
   function hit(x: number, y: number): number {
+    // Sounds piled on one spot can still each be had by name.
+    const byName = named(x, y);
+    if (byName !== undefined) return byName;
     let best = -1;
     let nearest = HIT;
     for (const b of balls()) {
@@ -501,6 +532,8 @@
   }
 
   let drawn = '';
+  /** Where the names are written, so that a sound can be taken by its name. */
+  let plates: Placed[] = [];
   const short = (i: number) => {
     const { name } = sounds[i]!;
     return name.length > 11 ? `${name.slice(0, 10)}…` : name;
@@ -551,7 +584,7 @@
         drawPlan(on, middle(), reach(), view);
         drawSpeakerPlan(on, middle(), reach(), speakers);
       } else {
-        drawRoom(on, camera(), view, width);
+        drawRoom(on, camera(), view, width, speakers);
         const solid = world?.draw(camera(), width, height, r, speakers, layout === 'free');
         if (solid) on.drawImage(solid, 0, 0, width, height);
         drawSpeakers(on, camera(), speakers);
@@ -584,7 +617,8 @@
     }
     // The one in hand is named first, then the nearest.
     const named = [...all].reverse().map((b) => ({ index: b.index, x: b.x, y: b.y, radius: b.radius, across: nameWidth(g, short(b.index)) }));
-    if (settings.names) drawNames(g, placeNames(named, [], width, height), short, index);
+    plates = settings.names ? placeNames(named, [], width, height) : [];
+    drawNames(g, plates, short, index);
     if (dragged) drawLabel(g, dragged, text, width, true);
   }
 
@@ -638,6 +672,7 @@
         onwheel={wheel}
       ></canvas>
       {#if menu && sounds[menu.index]}<SoundMenu {...menu} onclose={() => (menu = null)} />{/if}
+      {#if rendering}<RenderDialog onclose={() => (rendering = false)} />{/if}
       {#if typing}
         <NumberPad control={TYPED[typing]} value={now[typing]} onchange={(v) => typeIn(typing!, v)} onclose={() => (typing = null)} />
       {/if}
@@ -661,7 +696,11 @@
       <Transport />
       {#if app.project.loop.on && app.project.loop.to}
         <button class="soloed" aria-label="Clear loop part" onclick={clearPart}>Part ✕</button>
+      {:else}
+        <button aria-pressed={app.project.loop.on} onclick={() => edit((p) => (p.loop.on = !p.loop.on))}>Loop</button>
       {/if}
+      {#if piled.length > 1}<button onclick={spread}>Spread out</button>{/if}
+      <Switch />
       {#if sounds.some((s) => s.solo)}
         <button
           class="soloed"
@@ -675,7 +714,8 @@
       <button aria-label="Lock room" aria-pressed={app.stage.locked} onclick={() => (app.stage.locked = !app.stage.locked)}>
         {app.stage.locked ? 'Locked' : 'Lock'}
       </button>
-      <button aria-expanded={app.stage.options} onclick={() => (app.stage.options = !app.stage.options)}>Space</button>
+      <button aria-expanded={app.stage.options} onclick={() => (app.stage.options = !app.stage.options)}>Setup</button>
+      <button class="render" onclick={() => (rendering = true)}>Render</button>
       {#if pathOpen && sound.motion && !inMovement(sound) && !app.recording}
         <div class="paths menu" role="group" aria-label="Recorded path">
           <button onclick={() => setPath(smooth)}>Smooth</button>
@@ -686,7 +726,7 @@
         </div>
       {/if}
       {#if app.stage.options}
-        <div class="options menu" role="group" aria-label="Space">
+        <div class="options menu" role="group" aria-label="Setup">
           <select
             aria-label="Environment"
             value={app.project.environment}
@@ -855,6 +895,11 @@
     flex: none;
     min-width: 0;
     padding: 0 8px;
+  }
+  .bar > .render {
+    color: #1c1205;
+    font-weight: 700;
+    background: var(--amber);
   }
   .flat {
     display: grid;

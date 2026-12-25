@@ -24,15 +24,18 @@ export const subSpot = (n: number): Vec => [DOME * 0.62, -DOME * (0.55 + 0.22 * 
 
 /** The names of the setup's speakers, under where each stands. The cabinets are the scene's. */
 export function drawSpeakers(g: CanvasRenderingContext2D, lens: Lens, speakers: readonly Speaker[]): void {
-  let subs = 0;
   g.font = `600 13px ${FONT}`;
   g.textAlign = 'center';
   g.fillStyle = '#ffd9a0';
-  for (const s of speakers) {
-    const [x, y, z] = s.at ? speakerSpot(s.at) : subSpot(subs++);
-    const under = project(lens, [x, y, z]);
-    g.fillText(s.name, under.x, under.y + (lens.focal * (s.at ? 0.3 : 0.32)) / under.depth + 12);
-  }
+  for (const s of speakerNames(lens, speakers)) g.fillText(s.name, s.x, s.y);
+}
+
+function speakerNames(lens: Lens, speakers: readonly Speaker[]): { name: string; x: number; y: number }[] {
+  let subs = 0;
+  return speakers.map((s) => {
+    const under = project(lens, s.at ? speakerSpot(s.at) : subSpot(subs++));
+    return { name: s.name, x: under.x, y: under.y + (lens.focal * (s.at ? 0.3 : 0.32)) / under.depth + 12 };
+  });
 }
 
 /** The same seen from above: each at its angle on the outer ring, the height ones further in. */
@@ -67,7 +70,7 @@ export const planReach = (width: number, height: number) => Math.min(width, heig
 
 const ringStep = (view: number) => (view > 6 ? 2 : 1);
 
-export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, width: number): void {
+export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, width: number, speakers: readonly Speaker[]): void {
   const { floor } = ROOM;
   const line = (a: Vec, b: Vec) => {
     const from = project(lens, a);
@@ -115,20 +118,34 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
   g.font = `14px ${FONT}`;
   g.textAlign = 'left';
   g.strokeStyle = '#f0a24370';
+  // Words on the floor give way to the speakers' names: each takes the first of its places that is free.
+  const names = speakerNames(lens, speakers);
+  const free = (x: number, y: number) => !names.some((n) => Math.abs(n.x - x) < 34 && Math.abs(n.y - y) < 16);
   for (let m = ringStep(view); m <= view; m += ringStep(view)) {
     const r = m * roomUnit(view);
     g.beginPath();
     path(Array.from({ length: 97 }, (_, i) => [r * Math.cos((i / 96) * 2 * Math.PI), r * Math.sin((i / 96) * 2 * Math.PI), floor] as Vec));
     g.stroke();
-    const label = project(lens, [-r * 0.17, -r * 0.985, floor]);
-    g.fillText(`${m} m`, Math.min(label.x + 5, width - 24), label.y - 3);
+    const places = [[-0.17, -0.985], [-0.45, -0.89], [-0.71, -0.71], [0.45, -0.89], [-0.89, -0.45]] as const;
+    const spots = places.map(([x, y]) => {
+      const at = project(lens, [r * x, r * y, floor]);
+      return [Math.min(at.x + 5, width - 24), at.y - 3] as const;
+    });
+    const [x, y] = spots.find(([x, y]) => free(x + 10, y)) ?? spots[0]!;
+    g.fillText(`${m} m`, x, y);
+    names.push({ name: '', x: x + 10, y });
   }
   g.textAlign = 'center';
   g.font = `700 13px ${FONT}`;
   g.fillStyle = '#ffd9a0';
   for (const [name, x, y] of [['FRONT', 1, 0], ['BACK', -1, 0], ['LEFT', 0, 1], ['RIGHT', 0, -1]] as const) {
-    const at = project(lens, [x * DOME, y * DOME, floor]);
-    g.fillText(name, at.x, at.y - 5);
+    // Along its wall, from the middle outwards.
+    const spots = [0, -0.3, 0.3, -0.55, 0.55].map((along) => {
+      const at = project(lens, [(x || along) * DOME, (y || along) * DOME, floor]);
+      return [at.x, at.y - 5] as const;
+    });
+    const spot = spots.find(([x, y]) => free(x, y));
+    if (spot) g.fillText(name, ...spot);
   }
 }
 
@@ -142,12 +159,13 @@ export function drawPlan(g: CanvasRenderingContext2D, [cx, cy]: [number, number]
     g.beginPath();
     g.arc(cx, cy, (m / view) * full, 0, 2 * Math.PI);
     g.stroke();
-    g.fillText(`${m} m`, cx + (m / view) * full * 0.71 + 10, cy + (m / view) * full * 0.71 + 8);
+    // Low on the right, where no setup has a speaker.
+    g.fillText(`${m} m`, cx + (m / view) * full * 0.93, cy + (m / view) * full * 0.37);
   }
-  g.fillText('FRONT', cx, cy - full + 14);
+  g.fillText('FRONT', cx, cy - full + 24);
   g.fillText('BACK', cx, cy + full - 6);
-  g.fillText('LEFT', cx - full + 20, cy - 6);
-  g.fillText('RIGHT', cx + full - 24, cy - 6);
+  g.fillText('LEFT', cx - full + 30, cy - 6);
+  g.fillText('RIGHT', cx + full - 34, cy - 6);
   g.fillStyle = '#fff3dd';
   g.beginPath();
   g.arc(cx, cy, 10, 0, 2 * Math.PI);
