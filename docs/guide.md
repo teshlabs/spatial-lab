@@ -49,6 +49,10 @@ square, rise or one you draw. Any number of them share the path, evenly spaced. 
 with the song, faster and slower with their own loudness, or where your finger leads them, and six
 knobs set the size, height, tilt, stretch, spacing and wander.
 
+On a laptop two flat views stand beside the room. From above, a drag moves a sound across the floor
+without changing its height; from the front, it moves it sideways and up or down. Shift with the mouse
+wheel raises or lowers the sound in hand.
+
 ## Console
 
 Console is a desk: a strip for each sound, group and return, swiped along sideways, with its effects,

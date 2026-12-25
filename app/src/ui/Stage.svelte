@@ -17,6 +17,7 @@
   import { ballRadius, hold, inRoom, lensFor, project, rolled, ROOM, slide, turnOf, twisted, type Lens, type Vec } from '../stage/room.ts';
   import { clearPart, app, edit, player, toggle, undo } from '../state.svelte.ts';
   import NumberPad from './NumberPad.svelte';
+  import Pane from './Pane.svelte';
   import ObjectList from './ObjectList.svelte';
   import Reasons from './Reasons.svelte';
   import SoundMenu from './SoundMenu.svelte';
@@ -33,6 +34,9 @@
   let canvas = $state<HTMLCanvasElement>();
   let width = $state(497);
   let height = $state(412);
+  // A screen with room to spare, as a laptop has, shows two flat views beside the room. The sizes
+  // are the window's own, since every screen is drawn as the phone's and scaled.
+  const panes = $derived(device.width * device.scale >= 1200 && device.height * device.scale >= 640);
 
   const sounds = $derived(app.project?.sounds ?? []);
   const index = $derived(Math.min(app.selected, sounds.length - 1));
@@ -95,6 +99,12 @@
 
   function wheel(event: WheelEvent) {
     event.preventDefault();
+    // With Shift, the wheel raises and lowers the sound in hand.
+    if (event.shiftKey && sound) {
+      const turn = event.deltaY || event.deltaX;
+      const up = fromXyz(...xyzNow(sound)).elevation - Math.sign(turn) * 3;
+      return setElevation(Math.min(90, Math.max(-90, up)));
+    }
     if (app.stage.locked) return;
     const [x, y] = local(event);
     zoomAt(x, y, app.stage.zoom * Math.exp(-event.deltaY * 0.0015));
@@ -408,6 +418,29 @@
     } else lastTap = { index: done.index, at: event.timeStamp };
   }
 
+  // What the flat views show and how they move a sound.
+  const dots = $derived.by(() => {
+    void app.transport.frame;
+    return sounds.flatMap((s, i) => (s.mode !== 'dry' || i === index ? [{ index: i, at: xyzNow(s), colour: s.colour }] : []));
+  });
+  let taken: Drag | null = null;
+  function take(i: number): boolean {
+    const s = sounds[i]!;
+    app.selected = i;
+    if (inMovement(s)) {
+      hint(`${s.name} travels in Motion. Change its path there.`);
+      return false;
+    }
+    gesture++;
+    taken = { start: xyzNow(s), path: s.motion ? copy(s.motion) : null, trail: null } as Drag;
+    return true;
+  }
+  const carry = (i: number, at: Vec) => place(i, at, taken!);
+  function release(i: number) {
+    taken = null;
+    letGo(sounds[i]!.id, 'azimuth', 'elevation', 'distance');
+  }
+
   function setElevation(elevation: number) {
     const s = sound!;
     if (inMovement(s)) return hint(`${s.name} travels in Motion. Change its path there.`);
@@ -669,6 +702,13 @@
       {/if}
     </div>
     {#if app.stage.list}<div class="drawer list"><ObjectList /></div>{/if}
+    {#if panes}
+      <div class="flat">
+        {#each ['above', 'front'] as const as from}
+          <Pane {from} {dots} chosen={index} reach={view} ontake={take} onmove={carry} ondrop={release} />
+        {/each}
+      </div>
+    {/if}
     <div class="corner rail">
       <div class="pair" role="group" aria-label="View">
         <button aria-pressed={!above && looking(ANGLES)} onclick={() => look(ANGLES)}>Room</button>
@@ -761,7 +801,7 @@
   .stage {
     position: relative;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
     grid-template-rows: auto minmax(0, 1fr);
     height: 100%;
     background: #0c0906;
@@ -789,7 +829,7 @@
   }
   .bar {
     position: relative;
-    grid-area: 1 / 1 / 2 / 4;
+    grid-area: 1 / 1 / 2 / 5;
     z-index: 4;
     align-items: center;
     padding: 3px 6px;
@@ -801,8 +841,16 @@
     min-width: 0;
     padding: 0 8px;
   }
-  .rail {
+  .flat {
+    display: grid;
     grid-area: 2 / 3;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    width: 216px;
+    min-height: 0;
+    border-left: 1px solid var(--line);
+  }
+  .rail {
+    grid-area: 2 / 4;
     flex-direction: column;
     justify-content: space-between;
     padding: 3px;
@@ -879,7 +927,7 @@
     min-height: 0;
   }
   .drawer.panel {
-    grid-area: 1 / 4 / 3 / 5;
+    grid-area: 1 / 5 / 3 / 6;
     width: 232px;
   }
   .aids {
