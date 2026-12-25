@@ -100,7 +100,7 @@
     still.height = Math.round(height * ratio);
     const g = still.getContext('2d')!;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawRoom(g, lensFor(width, height), VIEW, width);
+    drawRoom(g, lensFor(width, height), VIEW, width, []);
     const solid = world?.draw(lensFor(width, height), width, height, ratio, [], false);
     if (solid) g.drawImage(solid, 0, 0, width, height);
     if (!movement) return;
