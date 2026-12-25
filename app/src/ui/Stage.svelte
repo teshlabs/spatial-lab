@@ -39,6 +39,7 @@
   const sound = $derived(sounds[index]);
   const view = $derived(app.stage.view);
   const above = $derived(app.stage.mode === 'above');
+  let pathOpen = $state(false);
   // Looking level, from behind and from the right, a finger moves a sound across and up and down.
   const ANGLES = turnOf();
   const FROM_BEHIND = turnOf(0, 0);
@@ -94,6 +95,7 @@
 
   function wheel(event: WheelEvent) {
     event.preventDefault();
+    if (app.stage.locked) return;
     const [x, y] = local(event);
     zoomAt(x, y, app.stage.zoom * Math.exp(-event.deltaY * 0.0015));
   }
@@ -301,6 +303,9 @@
   const SWING = 110;
 
   function startTurn(event: PointerEvent, x: number, y: number) {
+    app.stage.options = false;
+    pathOpen = false;
+    if (app.stage.locked) return;
     if (event.timeStamp - lastEmpty < 350) {
       app.stage.turn = turnOf();
       zoomAt(0, 0, 1);
@@ -308,7 +313,6 @@
     lastEmpty = event.timeStamp;
     const { panX, panY } = app.stage;
     turning = { pointer: event.pointerId, x, y, lastX: x, lastY: y, panX, panY, move: above || event.button === 1 };
-    app.stage.options = false;
   }
 
   function two(): { apart: number; angle: number; x: number; y: number } {
@@ -331,7 +335,7 @@
   function move(event: PointerEvent) {
     if (fingers.has(event.pointerId)) fingers.set(event.pointerId, local(event));
     if (pinch) {
-      if (fingers.size < 2) return;
+      if (fingers.size < 2 || app.stage.locked) return;
       const now = two();
       pan(app.stage.panX + now.x - pinch.x, app.stage.panY + now.y - pinch.y);
       zoomAt(now.x, now.y, app.stage.zoom * (now.apart / pinch.apart));
@@ -462,16 +466,6 @@
     return name.length > 11 ? `${name.slice(0, 10)}…` : name;
   };
 
-  /** The controls lying over the plan, which names keep clear of. */
-  function covered() {
-    const plan = canvas!.parentElement!;
-    return [...plan.querySelectorAll<HTMLElement>('.corner > *, .paths, .hint, .float')].map((e) => ({
-      x: e.offsetLeft + (e.parentElement === plan ? 0 : e.parentElement!.offsetLeft),
-      y: e.offsetTop + (e.parentElement === plan ? 0 : e.parentElement!.offsetTop),
-      width: e.offsetWidth,
-      height: e.offsetHeight,
-    }));
-  }
   let drawnOn: HTMLCanvasElement | undefined;
   /** Counts what has arrived since the first drawing: fonts, and the listener's mesh. */
   let arrived = 0;
@@ -550,7 +544,7 @@
     }
     // The one in hand is named first, then the nearest.
     const named = [...all].reverse().map((b) => ({ index: b.index, x: b.x, y: b.y, radius: b.radius, across: nameWidth(g, short(b.index)) }));
-    if (settings.names) drawNames(g, placeNames(named, covered(), width, height), short, index);
+    if (settings.names) drawNames(g, placeNames(named, [], width, height), short, index);
     if (dragged) drawLabel(g, dragged, text, width, true);
   }
 
@@ -604,69 +598,43 @@
         onwheel={wheel}
       ></canvas>
       {#if menu && sounds[menu.index]}<SoundMenu {...menu} onclose={() => (menu = null)} />{/if}
-      <div class="corner left">
-        <button aria-label="Leave the Stage" onclick={() => (app.screen = 'session')}>‹ Back</button>
-        <button disabled={!app.undoable} onclick={undo}>Undo</button>
-        <button aria-pressed={app.stage.list} onclick={() => (app.stage.list = !app.stage.list)}>Sounds</button>
-      </div>
-      {#if app.stage.list}<div class="drawer list"><ObjectList /></div>{/if}
-      <div class="corner right">
-        <div class="pair" role="group" aria-label="View">
-          <button aria-pressed={!above && looking(ANGLES)} onclick={() => look(ANGLES)}>Room</button>
-          <button aria-pressed={above} onclick={() => (app.stage.mode = 'above')}>Above</button>
-          <button aria-pressed={!above && looking(FROM_BEHIND)} onclick={() => look(FROM_BEHIND)}>Front</button>
-          <button aria-pressed={!above && looking(FROM_SIDE)} onclick={() => look(FROM_SIDE)}>Side</button>
-        </div>
-        <button aria-expanded={app.stage.options} onclick={() => (app.stage.options = !app.stage.options)}>Space</button>
-        {#if app.stage.options}
-          <div class="options" role="group" aria-label="Space">
-            <select
-              aria-label="Environment"
-              value={app.project.environment}
-              onchange={(e) => edit((p) => (p.environment = e.currentTarget.value as EnvironmentId))}
-            >
-              {#each ENVIRONMENTS as place}<option value={place.id}>{place.name}</option>{/each}
-            </select>
-            <select
-              aria-label="Speaker setup"
-              value={app.project.layout}
-              onchange={(e) => edit((p) => (p.layout = e.currentTarget.value as Layout))}
-            >
-              {#each ORDER as layout}<option value={layout}>{SETUPS[layout].name}</option>{/each}
-            </select>
-            <button aria-label="{view} m view" onclick={() => (app.stage.view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>
-              {view} m view
-            </button>
-            <button aria-pressed={app.stage.heat} onclick={() => (app.stage.heat = !app.stage.heat)}>Heat</button>
-          </div>
-        {/if}
-      </div>
-      <div class="corner zoom" role="group" aria-label="Zoom">
-        {#if app.stage.zoom > 1}
-          <button aria-label="Show everything" onclick={() => zoomAt(0, 0, 1)}>{app.stage.zoom.toFixed(1)}×</button>
-        {/if}
-        <button aria-label="Zoom in" disabled={app.stage.zoom >= MOST_ZOOM} onclick={() => zoomBy(1.6)}>+</button>
-        <button aria-label="Zoom out" disabled={app.stage.zoom <= 1} onclick={() => zoomBy(1 / 1.6)}>−</button>
-      </div>
-      <div class="float"><Transport compact /></div>
-      <div class="corner chosen">
+      {#if typing}
+        <NumberPad control={TYPED[typing]} value={now[typing]} onchange={(v) => typeIn(typing!, v)} onclose={() => (typing = null)} />
+      {/if}
+    </div>
+
+    <!-- Every control stands outside the room, so that nothing covers it. -->
+    <div class="corner bar">
+      <button aria-label="Leave the Stage" onclick={() => (app.screen = 'session')}>‹ Back</button>
+      <button disabled={!app.undoable} onclick={undo}>Undo</button>
+      <button aria-pressed={app.stage.list} onclick={() => (app.stage.list = !app.stage.list)}>Sounds</button>
+      <button class="who" aria-pressed={app.stage.details} onclick={() => (app.stage.details = !app.stage.details)}>
+        <b>{sound.name}</b>
         {#if app.recording}
-          <p class="hint">Drag {sound.name} while the song plays.</p>
+          <span class="hint">Drag it while it plays</span>
         {:else if inMovement(sound)}
-          <p class="hint">{sound.name} travels in Motion.</p>
-        {/if}
-        <button class="who" aria-pressed={app.stage.details} onclick={() => (app.stage.details = !app.stage.details)}>
-          <b>{sound.name}</b>
+          <span class="hint">{sound.name} travels in Motion</span>
+        {:else}
           <span>{angle(now)} · {now.elevation}° · {now.distance.toFixed(2).replace(/0$/, '')} m</span>
-        </button>
-      </div>
+        {/if}
+      </button>
+      <div class="float"><Transport compact /></div>
       {#if sounds.some((s) => s.solo)}
-        <button class="soloed" onclick={() => edit((p) => p.sounds.forEach((s) => (s.solo = false)))}>
-          Solo: {sounds.filter((s) => s.solo).map((s) => s.name).join(', ')} ✕
-        </button>
+        <button
+          class="soloed"
+          aria-label="Solo: {sounds.filter((s) => s.solo).map((s) => s.name).join(', ')} ✕"
+          onclick={() => edit((p) => p.sounds.forEach((s) => (s.solo = false)))}>Solo ✕</button
+        >
       {/if}
       {#if sound.motion && !inMovement(sound) && !app.recording}
-        <div class="paths" role="group" aria-label="Recorded path">
+        <button aria-expanded={pathOpen} onclick={() => (pathOpen = !pathOpen)}>Path</button>
+      {/if}
+      <button aria-label="Lock room" aria-pressed={app.stage.locked} onclick={() => (app.stage.locked = !app.stage.locked)}>
+        {app.stage.locked ? 'Locked' : 'Lock'}
+      </button>
+      <button aria-expanded={app.stage.options} onclick={() => (app.stage.options = !app.stage.options)}>Space</button>
+      {#if pathOpen && sound.motion && !inMovement(sound) && !app.recording}
+        <div class="paths menu" role="group" aria-label="Recorded path">
           <button onclick={() => setPath(smooth)}>Smooth</button>
           <button onclick={() => setPath((p) => stretch(p, 2))}>Slower</button>
           <button onclick={() => setPath((p) => stretch(p, 0.5))}>Faster</button>
@@ -674,9 +642,44 @@
           <button class="danger" aria-label="Remove path" onclick={() => setPath(() => null)}>Remove</button>
         </div>
       {/if}
-      {#if typing}
-        <NumberPad control={TYPED[typing]} value={now[typing]} onchange={(v) => typeIn(typing!, v)} onclose={() => (typing = null)} />
+      {#if app.stage.options}
+        <div class="options menu" role="group" aria-label="Space">
+          <select
+            aria-label="Environment"
+            value={app.project.environment}
+            onchange={(e) => edit((p) => (p.environment = e.currentTarget.value as EnvironmentId))}
+          >
+            {#each ENVIRONMENTS as place}<option value={place.id}>{place.name}</option>{/each}
+          </select>
+          <select
+            aria-label="Speaker setup"
+            value={app.project.layout}
+            onchange={(e) => edit((p) => (p.layout = e.currentTarget.value as Layout))}
+          >
+            {#each ORDER as layout}<option value={layout}>{SETUPS[layout].name}</option>{/each}
+          </select>
+          <button aria-label="{view} m view" onclick={() => (app.stage.view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>
+            {view} m view
+          </button>
+          <button aria-pressed={app.stage.heat} onclick={() => (app.stage.heat = !app.stage.heat)}>Heat</button>
+        </div>
       {/if}
+    </div>
+    {#if app.stage.list}<div class="drawer list"><ObjectList /></div>{/if}
+    <div class="corner rail">
+      <div class="pair" role="group" aria-label="View">
+        <button aria-pressed={!above && looking(ANGLES)} onclick={() => look(ANGLES)}>Room</button>
+        <button aria-pressed={above} onclick={() => (app.stage.mode = 'above')}>Above</button>
+        <button aria-pressed={!above && looking(FROM_BEHIND)} onclick={() => look(FROM_BEHIND)}>Front</button>
+        <button aria-pressed={!above && looking(FROM_SIDE)} onclick={() => look(FROM_SIDE)}>Side</button>
+      </div>
+      <div class="pair zoom" role="group" aria-label="Zoom">
+        <button aria-label="Zoom in" disabled={app.stage.zoom >= MOST_ZOOM} onclick={() => zoomBy(1.6)}>+</button>
+        <button aria-label="Zoom out" disabled={app.stage.zoom <= 1} onclick={() => zoomBy(1 / 1.6)}>−</button>
+        {#if app.stage.zoom > 1}
+          <button aria-label="Show everything" onclick={() => zoomAt(0, 0, 1)}>{app.stage.zoom.toFixed(1)}×</button>
+        {/if}
+      </div>
     </div>
 
     {#if app.stage.details}
@@ -751,13 +754,20 @@
 {/if}
 
 <style>
+  /* The controls along the top and down the right; the room has all the rest. */
   .stage {
     position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr);
     height: 100%;
+    background: #0c0906;
   }
   .plan {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    grid-area: 2 / 2;
+    min-width: 0;
+    min-height: 0;
     background: radial-gradient(circle at 50% 55%, #38230f, #0c0906 72%);
   }
   canvas {
@@ -765,54 +775,55 @@
     position: absolute;
     touch-action: none;
   }
-  /* Only the controls take a touch: the space between and beside them is the room's. */
   .corner {
-    position: absolute;
     display: flex;
     gap: 4px;
     font-size: 14px;
-    pointer-events: none;
-  }
-  .corner > * {
-    pointer-events: auto;
   }
   .corner button,
   .corner select {
     font-size: 15px;
   }
-  .corner.left {
-    left: 8px;
-    top: 8px;
+  .bar {
+    position: relative;
+    grid-area: 1 / 1 / 2 / 4;
+    z-index: 4;
+    align-items: center;
+    padding: 3px 6px;
+    min-width: 0;
+    border-bottom: 1px solid var(--line);
   }
-  .corner.right {
-    right: 8px;
-    top: 8px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 60%;
+  .bar > button {
+    flex: none;
+    min-width: 0;
+    padding: 0 8px;
   }
-  .corner.zoom {
-    right: 8px;
-    bottom: 8px;
+  .rail {
+    grid-area: 2 / 3;
     flex-direction: column;
-    align-items: flex-end;
+    justify-content: space-between;
+    padding: 3px;
+    border-left: 1px solid var(--line);
   }
-  .corner.zoom button {
-    min-width: 40px;
-  }
-  .corner.chosen {
-    left: 8px;
-    bottom: 8px;
+  .rail .pair {
     flex-direction: column;
-    align-items: flex-start;
-    max-width: 34%;
   }
-  .who {
+  .rail button {
+    min-width: 52px;
+    min-height: 0;
+    height: 38px;
+    padding: 0 4px;
+  }
+  .zoom button {
+    height: 32px;
+  }
+  .bar > .who {
     display: flex;
+    flex: 1;
     flex-direction: column;
     align-items: flex-start;
-    max-width: 100%;
-    padding: 2px 10px;
+    justify-content: center;
+    padding: 0 8px;
     text-align: left;
   }
   .who b,
@@ -826,86 +837,46 @@
     font-size: 13px;
     color: #ffc46b;
   }
-  .options {
+  /* Opened by their buttons, and gone at the next touch on the room. */
+  .menu {
+    position: absolute;
+    top: 100%;
+    right: 6px;
     display: flex;
     flex-direction: column;
-    flex-basis: 100%;
-    align-items: flex-end;
+    align-items: stretch;
     gap: 4px;
+    padding: 6px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 6px 20px #000c;
   }
   .pair {
     display: flex;
     gap: 3px;
-    padding: 3px;
-    border-radius: 8px;
-    background: #0f0d0bcc;
-  }
-  .pair button {
-    min-width: 50px;
-    padding: 0 6px;
   }
   .soloed {
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    translate: -50% 0;
-    max-width: 30%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
     color: var(--amber);
     border-color: var(--amber);
   }
-  .paths {
-    position: absolute;
-    left: 50%;
-    translate: -50% 0;
-    bottom: 62px;
-    display: flex;
-    gap: 4px;
-  }
-  .paths button {
-    padding: 0 8px;
-    font-size: 14px;
-  }
   .hint {
-    margin: 0;
-    font-size: 14px;
     color: #ffcf8a;
-    pointer-events: none;
-  }
-  /* The buttons on the right stay clear of the panel when it is out. */
-  .detailed .corner.right,
-  .detailed .corner.zoom {
-    right: 240px;
-  }
-  .listed .corner.chosen {
-    left: 178px;
-  }
-  .detailed .paths {
-    left: calc(50% - 116px);
   }
   .who[aria-pressed='true'] span {
     color: inherit;
   }
   .drawer {
     box-sizing: border-box;
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    z-index: 3;
-    box-shadow: 0 0 24px #000a;
   }
-  /* Under the buttons that open and close it. */
   .drawer.list {
-    left: 0;
-    top: 56px;
+    grid-area: 2 / 1;
     width: 170px;
     display: grid;
     min-height: 0;
   }
   .drawer.panel {
-    right: 0;
+    grid-area: 1 / 4 / 3 / 5;
     width: 232px;
   }
   .aids {
@@ -1025,10 +996,8 @@
     padding: 0 16px;
   }
   .float {
-    position: absolute;
-    left: 50%;
-    bottom: 8px;
-    translate: -50% 0;
-    z-index: 2;
+    flex: none;
+    /* The mark drawn to fit the strip. */
+    zoom: 0.82;
   }
 </style>

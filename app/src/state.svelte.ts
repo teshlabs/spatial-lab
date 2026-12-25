@@ -111,6 +111,8 @@ export const app = $state({
     mode: 'room' as 'room' | 'above', view: 3, heat: true, turn: turnOf() as readonly number[], zoom: 1, panX: 0, panY: 0,
     /** What lies over the space while it is asked for. */
     list: false, details: false, options: false,
+    /** Keeps the room still under the fingers; sounds still move. */
+    locked: false,
   },
   /** The effect whose face the rack has up. */
   face: null as FxType | null,

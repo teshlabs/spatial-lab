@@ -100,6 +100,7 @@ export default async function ({ page, size, shot }) {
   assert.ok(vox.motion.every((p, i) => !i || p.t > vox.motion[i - 1].t), 'times rise');
   await shot('recorded');
 
+  await page.getByRole('button', { name: 'Path', exact: true }).click();
   await page.getByRole('button', { name: 'Slower' }).click();
   const slower = (await saved(page)).sounds.find((s) => s.name === 'Vox').motion;
   assert.ok(slower.at(-1).t > vox.motion.at(-1).t + 1);
@@ -190,12 +191,12 @@ export default async function ({ page, size, shot }) {
   await drag(back, spot(-90, 2));
   assert.ok(Math.abs((await saved(page)).sounds.find((s) => s.name === 'Vox').azimuth + 90) <= 2, 'the view still works');
 
-  // The space has the whole window, and a finger on empty room swings it round and over
+  // The space has all the window but the controls and any panel asked for, and a finger on empty room swings it round and over
   // without moving a sound.
   const before = JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.elevation, s.distance]));
   const full = await space.boundingBox();
   const shown = await page.evaluate(() => window.innerWidth);
-  assert.ok(full.width > 0.95 * shown, `the space is ${full.width} of ${shown} wide`);
+  assert.ok(full.width > 0.65 * shown, `the space is ${full.width} of ${shown} wide`);
   assert.ok(!(await page.getByRole('navigation', { name: 'Screens' }).isVisible()));
   await page.getByRole('button', { name: /^(Play|Pause)$/ }).waitFor();
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Room' }).click();
@@ -210,6 +211,24 @@ export default async function ({ page, size, shot }) {
   assert.ok((await turn())[8] < 0, `upside down: ${await turn()}`);
   await shot('space-over');
   assert.equal(JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.elevation, s.distance])), before);
+  // Locked, the room stays as it is under the finger while sounds still move.
+  const lock = page.getByRole('button', { name: 'Lock room' });
+  await lock.click();
+  const stood = await turn();
+  await drag(from, { x: from.x + 120, y: from.y + 60 }, 5);
+  await page.mouse.click(from.x, from.y);
+  await page.mouse.click(from.x, from.y);
+  assert.deepEqual(await turn(), stood);
+  await lock.click();
+  await page.waitForTimeout(400);
+  // Nothing lies over the room: every control is outside it.
+  const shape = await space.boundingBox();
+  for (const control of await page.locator('.stage .corner button').all()) {
+    const at = await control.boundingBox();
+    const over = at && at.x < shape.x + shape.width - 1 && at.x + at.width > shape.x + 1 && at.y < shape.y + shape.height - 1 && at.y + at.height > shape.y + 1;
+    assert.ok(!over, `${await control.textContent()} lies over the room`);
+  }
+
   // Two taps on empty room put the view back.
   await page.waitForTimeout(400);
   await page.mouse.click(from.x, from.y);
