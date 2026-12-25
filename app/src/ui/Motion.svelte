@@ -58,7 +58,7 @@
     !movement ? ''
     : movement.driver === 'finger' ? 'Drag a sound round the path while the song plays'
     : movement.shape === 'drawn' ? 'Drag to draw the path'
-    : app.transport.playing ? '' : 'Tap the lens to run it',
+    : app.transport.playing ? '' : 'Press play to run it',
   );
 
   const spot = new Float64Array(3);

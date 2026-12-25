@@ -134,7 +134,7 @@
     <header>
       <h1>Notebook</h1>
       <span class="sub">Every move, and why.</span>
-      <div class="mark"><Transport compact /></div>
+      <div class="mark"><Transport /></div>
       <button disabled={!rows.length} onclick={downloadDecisions}>Save file</button>
       <button class="primary" onclick={() => { stopCheck(); testing = true; }}>Blind test</button>
     </header>

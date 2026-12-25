@@ -248,7 +248,7 @@
       </div>
       <button class="limit" onclick={() => (app.limiter = true)}>Limiter</button>
       <div class="side"><Switch /></div>
-      <div class="mark"><Transport compact /></div>
+      <div class="mark"><Transport /></div>
       {@render channel('out', {
         db: app.monitor.db,
         label: 'Headphone level',
@@ -532,6 +532,7 @@
     justify-content: center;
   }
   .mark {
+    --transport-cell: 32px;
     display: flex;
     flex: none;
     justify-content: center;

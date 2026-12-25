@@ -618,7 +618,7 @@
           <span>{angle(now)} · {now.elevation}° · {now.distance.toFixed(2).replace(/0$/, '')} m</span>
         {/if}
       </button>
-      <div class="float"><Transport compact /></div>
+      <Transport />
       {#if sounds.some((s) => s.solo)}
         <button
           class="soloed"
@@ -994,10 +994,5 @@
   }
   .empty {
     padding: 0 16px;
-  }
-  .float {
-    flex: none;
-    /* The mark drawn to fit the strip. */
-    zoom: 0.82;
   }
 </style>

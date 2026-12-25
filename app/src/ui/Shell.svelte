@@ -361,11 +361,11 @@
     border: 0;
     box-shadow: none;
   }
-  /* The transport hangs from the top at the middle of the screen. */
+  /* The transport stands in the middle of the bar. */
   .centre {
     position: absolute;
-    top: 0;
-    left: calc(50% - 89px - 28px);
+    top: 4px;
+    left: calc(50% - 67px - 28px);
   }
   .undo {
     margin-left: auto;
@@ -420,7 +420,7 @@
     width: 150px;
   }
   .centre {
-    left: calc(50% - 89px - 58px);
+    left: calc(50% - 67px - 58px);
   }
   .undo,
   .loop {

@@ -806,3 +806,7 @@ louder than one, as on a desk's sends. A stereo sound keeps its sides. In an ADM
 mixed into the bed, since an object has a place and not a list of speakers. The subwoofer send is
 low-passed at 120 Hz (fourth order) into the LFE channel. On headphones it is heard 10 dB up, as a
 room plays that channel (ITU-R BS.775). A stereo fold-down leaves the low channel out.
+
+## The transport
+Back to the start, play or pause, and record are three plain buttons in one pill, the same on every
+screen. It replaced the mark drawn as a transport, which read as decoration.

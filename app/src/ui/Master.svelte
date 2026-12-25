@@ -165,7 +165,7 @@
       <span class="song">{app.project!.name}{version}</span>
       <button onclick={() => (app.limiter = true)}>Limiter</button>
       <button aria-label="Room and voice" onclick={() => (rooms = true)}>Room</button>
-      <div class="mark"><Transport compact /></div>
+      <div class="mark"><Transport /></div>
       <Snapshots count={3} />
       <button
         aria-label={moves ? `Match: Lows ${signed(advice!.lows)}, Air ${signed(advice!.air)}` : 'Match the references'}
