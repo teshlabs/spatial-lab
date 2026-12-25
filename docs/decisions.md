@@ -764,7 +764,7 @@ its own key, and offers it on the home screen. Android asks once; after that the
 installer and replaces itself when put away and silent. The whole APK is replaced, so the native
 engine updates with the screens. This takes the internet permission, which the first design left
 out; the app still works without a connection, and the page inside it is never given the network.
-The signing key belongs in the repository secret `ANDROID_KEYSTORE_BASE64`.
+How the signing key is kept is in `docs/android-signing.md`.
 
 ## Session files
 A song is saved to one `.spatiallab` file: a ZIP, entries stored as they are, of `project.json` and

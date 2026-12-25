@@ -1,0 +1,21 @@
+name: keep the signing key
+
+# GitHub drops a cache that nothing has read for seven days, and with it the key that installed
+# apps were signed with. Reading it every few days keeps it.
+on:
+  schedule:
+    - cron: '17 4 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/cache/restore@v6
+        with:
+          path: signing
+          key: android-signing
+          fail-on-cache-miss: true
