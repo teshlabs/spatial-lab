@@ -835,3 +835,9 @@ The extension is .spatiallab: a ZIP of project.json and the recordings. Recordin
 the 32-bit floats they are worked on in, 23 MB a minute in stereo. They are now FLAC at 24 bits,
 exact for 16 and 24-bit stems; finer material is rounded to 24 bits, and a recording past full
 scale stays as floats. Older session files still open.
+
+## When playback gives something up
+Output is buffered several blocks deep (at least 1024 frames on Android), so the earlier rule, the
+slowest block in a thousand over 60% of its time, fired with nothing to hear. It now takes a mean
+over 70% of the time, or a slowest block in a thousand at one and a half times it. Not yet tried on
+the phone it was reported from.
