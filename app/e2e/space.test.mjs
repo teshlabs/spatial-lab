@@ -13,6 +13,9 @@ export default async function ({ page, size, shot }) {
 
   // The room: drag the voice along the floor from a metre ahead to two metres on the left.
   await pick(page, /Vox/);
+  // The list beside the room has gone and the room has been drawn at its full width again.
+  await page.getByRole('list', { name: 'Objects' }).waitFor({ state: 'hidden' });
+  await page.waitForTimeout(400);
   const inWindow = async (metres) => {
     const box = await space.boundingBox();
     const [width, height] = await space.evaluate((canvas) => [canvas.offsetWidth, canvas.offsetHeight]);
