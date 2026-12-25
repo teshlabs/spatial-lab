@@ -68,8 +68,13 @@ async function pass(engine: Engine, job: Surround, feed: Feed, each: (at: number
   engine.setFeed('ears');
 }
 
+export interface Loudness {
+  lufs: number;
+  peak: number;
+}
+
 /** The loudness and true peak of the song as 5.1, which is what a delivery is measured on. */
-async function measured(engine: Engine, job: Surround, progress: (done: number) => void) {
+export async function measured(engine: Engine, job: Surround, progress: (done: number) => void): Promise<Loudness> {
   const meter = engine.delivery();
   await pass(engine, job, 'check', () => meter.add(true), progress);
   return { lufs: meter.lufs(), peak: meter.peak() };
@@ -114,7 +119,7 @@ async function ambisonics(
   job: Surround,
   write: (bytes: Uint8Array<ArrayBuffer>) => void,
   progress: (done: number) => void,
-  found: { lufs: number; peak: number },
+  loudness: Promise<Loudness>,
 ): Promise<Report> {
   const frames = job.length + TAIL;
   // Every sound stays an object, however many there are.
@@ -125,7 +130,8 @@ async function ambisonics(
   let peak = 0;
   await run((mix) => {
     for (const x of mix) for (const v of x) peak = Math.max(peak, Math.abs(v));
-  }, (done) => progress((1 + done) / 3));
+  }, (done) => progress(done / 2));
+  const found = await loudness;
   const gain = peak > CEILING ? CEILING / peak : 1;
   const { head, tail } = waveParts({ channels: AMBISONIC_CHANNELS, frames, mask: 0 });
   write(head);
@@ -135,7 +141,7 @@ async function ambisonics(
     let at = 0;
     for (let i = 0; i < count; i++) for (const x of mix) at = putSample(bytes, at, x[i]! * gain);
     write(bytes);
-  }, (done) => progress((2 + done) / 3));
+  }, (done) => progress((1 + done) / 2));
   write(tail);
   progress(1);
   const turned = 20 * Math.log10(gain);
@@ -152,12 +158,17 @@ export async function exportSurround(
   kind: 'speakers' | 'adm' | 'ambisonics',
   write: (bytes: Uint8Array<ArrayBuffer>) => void,
   progress: (done: number) => void,
+  /** Measures the song elsewhere while this engine works. Without it, this engine does that first. */
+  elsewhere?: () => Promise<Loudness>,
 ): Promise<Report> {
   const objects = kind === 'adm';
   engine.setHighQuality(true);
-  const found = await measured(engine, job, (done) => progress(done / 3));
-  if (kind === 'ambisonics') return ambisonics(engine, job, write, progress, found);
-  const held = await look(engine, job, objects, (done) => progress((1 + done) / 3));
+  const loudness = elsewhere ? elsewhere() : Promise.resolve(await measured(engine, job, () => {}));
+  // Seen to here, so that a failure while the other work is under way is not left unheard.
+  loudness.catch(() => {});
+  if (kind === 'ambisonics') return ambisonics(engine, job, write, progress, loudness);
+  const held = await look(engine, job, objects, (done) => progress(done / 2));
+  const found = await loudness;
   let gain = held.peak > CEILING ? CEILING / held.peak : 1;
   if (objects) {
     const over = Math.max(found.lufs - DELIVERY.lufs, found.peak - DELIVERY.peak);
@@ -188,7 +199,7 @@ export async function exportSurround(
     const count = Math.min(BLOCK, frames - position);
     if (filled + count * channels * 3 > buffer.length) flush();
     for (let i = 0; i < count; i++) for (const x of sources) filled = putSample(buffer, filled, x[i]! * gain);
-  }, (done) => progress((2 + done) / 3));
+  }, (done) => progress((1 + done) / 2));
   flush();
   write(tail);
   progress(1);

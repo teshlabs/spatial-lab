@@ -9,7 +9,8 @@ import { dbToGain, type Render, type Track } from '../project.ts';
 import { exportHandle } from '../storage/opfs.ts';
 import { exportStems, type Stem } from './stems.ts';
 import type { Report } from './report.ts';
-import { exportSurround } from './surround.ts';
+import type { LoudnessReply, LoudnessRequest } from './loudness.worker.ts';
+import { exportSurround, type Loudness } from './surround.ts';
 
 export const MORE = { stems: 'zip', speakers: 'wav', adm: 'wav', ambisonics: 'wav' } as const;
 export type More = keyof typeof MORE;
@@ -59,15 +60,29 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
       const gain = dbToGain(trim!.space);
       const trimmed = { ...space, settings: space.settings.map((s) => ({ ...s, gain: s.gain * gain })) };
       let at = 0;
+      const job = { setup: fileSetup(space.layout), render: trimmed, channels, length, names: stems.map((s) => s.name), song };
+      const elsewhere = () =>
+        new Promise<Loudness>((resolve, reject) => {
+          const worker = new Worker(new URL('./loudness.worker.ts', import.meta.url), { type: 'module' });
+          worker.onerror = (e) => (worker.terminate(), reject(new Error(e.message)));
+          worker.onmessage = (event: MessageEvent<LoudnessReply>) => {
+            worker.terminate();
+            if (event.data.type === 'failed') reject(new Error(event.data.reason));
+            else resolve(event.data);
+          };
+          worker.postMessage({ projectId, wasm, filters, tracks, job } satisfies LoudnessRequest);
+        });
       report = await exportSurround(
         engine,
-        { setup: fileSetup(space.layout), render: trimmed, channels, length, load, names: stems.map((s) => s.name), song },
+        { ...job, load },
         kind,
         (bytes) => {
           write(bytes, at);
           at += bytes.length;
         },
         progress,
+        // A browser that cannot start a worker from a worker measures here, one after the other.
+        typeof Worker === 'undefined' ? undefined : elsewhere,
       );
     }
     access.close();
