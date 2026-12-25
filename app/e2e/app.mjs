@@ -22,9 +22,24 @@ export async function newSong(page, files) {
 
 /** Session, Stage, Console, Rack, or Master by way of the console. */
 export async function screen(page, name) {
+  // The Stage has the whole window, and one way off it.
+  const leave = page.getByRole('button', { name: 'Leave the Stage' });
+  if (await leave.count()) await leave.click();
   const nav = page.getByRole('navigation', { name: 'Screens' });
   await nav.getByRole('button', { name: name === 'Master' ? 'Console' : name }).click();
   if (name === 'Master') await page.getByRole('button', { name: /^Master/ }).click();
+}
+
+/** Brings up the controls of the sound in hand, on the Stage. */
+export async function details(page) {
+  const who = page.locator('.stage .who');
+  if ((await who.getAttribute('aria-pressed')) !== 'true') await who.click();
+}
+
+/** Brings up the Stage's list of sounds, or puts it away. */
+export async function sounds(page, open = true) {
+  const button = page.getByRole('button', { name: 'Sounds', exact: true });
+  if ((await button.getAttribute('aria-pressed')) !== String(open)) await button.click();
 }
 
 /** Puts a console fader where it reads this level; anything very low is off. */
@@ -33,6 +48,12 @@ export const setLevel = (page, name, db) =>
 
 /** Takes a sound in hand: from the rack's menu, or the list beside the other screens. */
 export async function pick(page, sound) {
+  const onStage = await page.getByRole('button', { name: 'Leave the Stage' }).count();
+  if (onStage) {
+    await sounds(page);
+    await page.getByRole('list', { name: 'Objects' }).getByRole('button', { name: sound }).click();
+    return sounds(page, false);
+  }
   const menu = page.getByRole('combobox', { name: 'Add to' });
   if (!(await menu.count())) return page.getByRole('list', { name: 'Objects' }).getByRole('button', { name: sound }).click();
   const options = await menu.locator('option').evaluateAll((all) => all.map((o) => [o.value, o.textContent]));

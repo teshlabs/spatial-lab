@@ -1,4 +1,5 @@
 // The Stage's picture: the room or the plan, the sounds in it and the energy round the head.
+import type { Speaker } from '../speakers.ts';
 import type { Placed } from './labels.ts';
 import { ballRadius, DOME, onDome, project, ROOM, roomUnit, type Lens, type Vec } from './room.ts';
 
@@ -12,6 +13,76 @@ export interface Ball {
   depth: number;
   /** The floor under it, in the room view. */
   floor: [number, number] | null;
+}
+
+const RAD = Math.PI / 180;
+
+/** Where a speaker is drawn in the room: on the dome, in its direction from the ears. */
+export const speakerSpot = ({ azimuth, elevation }: NonNullable<Speaker['at']>): Vec => onDome(azimuth * RAD, elevation * RAD);
+/** A low channel has no direction; its box stands on the floor, front right, one beside another. */
+const subSpot = (n: number): Vec => [DOME * 0.62, -DOME * (0.55 + 0.22 * n), ROOM.floor + 0.16];
+
+/** A cabinet: a box face turned to the listener, with its cone, and the channel's name. */
+function cabinet(g: CanvasRenderingContext2D, lens: Lens, [x, y, z]: Vec, wide: number, tall: number, name: string) {
+  const flat = Math.hypot(x, y) || 1;
+  // Across the face, level and square to the line from the listener.
+  const [ax, ay] = x || y ? [-y / flat, x / flat] : [0, 1];
+  const corner = (side: number, up: number) => project(lens, [x + ax * side * wide, y + ay * side * wide, z + up * tall]);
+  const points = [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)];
+  g.beginPath();
+  points.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+  g.closePath();
+  g.fillStyle = '#2b2016';
+  g.fill();
+  g.strokeStyle = '#e8b36a';
+  g.lineWidth = 1.5;
+  g.stroke();
+  const middle = project(lens, [x, y, z]);
+  const size = Math.max(2, Math.hypot(points[1]!.x - points[0]!.x, points[1]!.y - points[0]!.y) * 0.28);
+  g.beginPath();
+  g.arc(middle.x, middle.y, size, 0, 2 * Math.PI);
+  g.stroke();
+  g.fillStyle = '#ffd9a0';
+  g.font = `600 13px ${FONT}`;
+  g.textAlign = 'center';
+  g.fillText(name, middle.x, Math.max(...points.map((p) => p.y)) + 13);
+  g.lineWidth = 1;
+}
+
+/** The setup's speakers where they stand, farthest first. */
+export function drawSpeakers(g: CanvasRenderingContext2D, lens: Lens, speakers: readonly Speaker[]): void {
+  let subs = 0;
+  const placed = speakers.map((s) => ({ name: s.name, sub: !s.at, spot: s.at ? speakerSpot(s.at) : subSpot(subs++) }));
+  for (const s of placed.sort((a, b) => project(lens, b.spot).depth - project(lens, a.spot).depth)) {
+    cabinet(g, lens, s.spot, s.sub ? 0.22 : 0.14, s.sub ? 0.16 : 0.2, s.name);
+  }
+}
+
+/** The same seen from above: each at its angle on the outer ring, the height ones further in. */
+export function drawSpeakerPlan(g: CanvasRenderingContext2D, [cx, cy]: [number, number], full: number, speakers: readonly Speaker[]): void {
+  let subs = 0;
+  g.font = `600 12px ${FONT}`;
+  g.textAlign = 'center';
+  for (const s of speakers) {
+    const up = s.at?.elevation ?? 0;
+    const around = (s.at?.azimuth ?? -(35 + 14 * subs++)) * RAD;
+    const out = full * (s.at ? Math.max(0.12, Math.cos(up * RAD)) : 0.82);
+    g.save();
+    g.translate(cx - Math.sin(around) * out, cy - Math.cos(around) * out);
+    g.rotate(-around);
+    g.fillStyle = up > 0 ? '#4a3218' : '#2b2016';
+    g.strokeStyle = '#e8b36a';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.rect(s.at ? -9 : -11, -6, s.at ? 18 : 22, s.at ? 12 : 16);
+    g.fill();
+    g.stroke();
+    g.rotate(around);
+    g.fillStyle = '#ffd9a0';
+    g.fillText(s.name, 0, 4);
+    g.restore();
+  }
+  g.lineWidth = 1;
 }
 
 /** The radius of the farthest ring seen from above. */
@@ -114,8 +185,11 @@ function drawDrop(g: CanvasRenderingContext2D, x: number, y: number, [fx, fy]: [
   g.globalAlpha = alpha;
 }
 
-/** The listener's head in the room, its ears where the sounds are measured from. */
-export function drawHead(g: CanvasRenderingContext2D, lens: Lens): void {
+/**
+ * The listener seated in the room, their ears where the sounds are measured from, wearing
+ * headphones when the song is for them.
+ */
+export function drawHead(g: CanvasRenderingContext2D, lens: Lens, phones = false): void {
   const head = project(lens, [0, 0, 0]);
   const under = project(lens, [0, 0, ROOM.floor]);
   const r = ballRadius(lens, head.depth) * 0.95;
@@ -131,6 +205,27 @@ export function drawHead(g: CanvasRenderingContext2D, lens: Lens): void {
   g.arc(head.x, head.y, r, 0, 2 * Math.PI);
   g.stroke();
   g.fill();
+  // Shoulders under the chin.
+  g.strokeStyle = '#b9b0a0';
+  g.lineWidth = Math.max(3, r * 0.45);
+  g.lineCap = 'round';
+  g.beginPath();
+  g.arc(head.x, head.y + r * 2.5, r * 1.5, Math.PI * 1.18, Math.PI * 1.82);
+  g.stroke();
+  if (phones) {
+    g.strokeStyle = '#ffb000';
+    g.lineWidth = Math.max(2, r * 0.22);
+    g.beginPath();
+    g.arc(head.x, head.y, r * 1.22, Math.PI, 2 * Math.PI);
+    g.stroke();
+    g.fillStyle = '#ffb000';
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(head.x + side * r * 1.14, head.y + r * 0.1, r * 0.3, r * 0.55, 0, 0, 2 * Math.PI);
+      g.fill();
+    }
+  }
+  g.lineCap = 'butt';
   g.lineWidth = 1;
 }
 

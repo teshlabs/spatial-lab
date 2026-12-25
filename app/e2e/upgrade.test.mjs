@@ -1,7 +1,7 @@
 // A song saved by the first version, put straight into storage, opens, plays and is saved in
 // the new form.
 import assert from 'node:assert/strict';
-import { screen } from './app.mjs';
+import { details, screen } from './app.mjs';
 
 export default async function ({ page, shot }) {
   await page.evaluate(async () => {
@@ -32,6 +32,7 @@ export default async function ({ page, shot }) {
   await page.getByTestId('timeline').waitFor();
   await shot('upgraded-session');
   await screen(page, 'Stage');
+  await details(page);
   assert.equal(await page.getByRole('group', { name: 'Headphone mode' }).getByRole('button', { name: 'Room' }).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.getByRole('slider', { name: /Width/ }).inputValue(), '90');
 

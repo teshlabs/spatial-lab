@@ -5,6 +5,7 @@ import { file, tone, wav } from './wav.mjs';
 
 export default async function ({ page, shot }) {
   await newSong(page, [file('vox.wav', wav({ frames: 48000, sample: tone(220, 0.2) }))]);
+  await screen(page, 'Session');
   await page.getByRole('button', { name: 'Settings' }).click();
   await shot('settings');
   await page.getByRole('radio', { name: 'blue' }).click();

@@ -419,8 +419,11 @@ aside: the warm one is preferred.
 
 ## The Stage picture
 A dome over rings on the floor, fitted so that all of it is on screen at any size, which a room drawn
-with walls and a fixed camera was not. It turns under a finger and zooms up to eight times about any
-point, and a sound within 1.5 degrees of straight ahead, behind or a side is held to it. Angle,
+with walls and a fixed camera was not. It has the whole window, with the list and the controls laid
+over it only while asked for. A finger swings the camera any way round the listener, from straight
+below to straight above. Where the camera looks down enough to judge distance, a dragged sound
+slides level; seen from nearly level it moves across and up and down instead. It zooms up to eight
+times about any point, and a sound within 1.5 degrees of straight ahead, behind or a side is held to it. Angle,
 height and distance can also be typed.
 
 ## Fonts

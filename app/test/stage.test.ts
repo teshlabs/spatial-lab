@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ballRadius, DOME, hold, lensFor, onDome, onPlane, project, ROOM, slide, type Vec } from '../src/stage/room.ts';
+import { ballRadius, DOME, hold, lensFor, onDome, onPlane, project, ROOM, slide, slidesLevel, STEEPEST, type Vec } from '../src/stage/room.ts';
 import { energy, Meters, SECTORS } from '../src/stage/meters.ts';
 
 const lens = lensFor(497, 412);
@@ -26,6 +26,35 @@ test('the whole circle and dome are on screen at every size, however it is turne
       }
     }
   }
+});
+
+test('the camera swings from underneath to overhead with everything still on screen', () => {
+  for (const pitch of [-STEEPEST, -0.8, 0, 0.66, 1.2, STEEPEST]) {
+    for (const yaw of [0, 2]) {
+      const swung = lensFor(915, 412, yaw, pitch);
+      for (let k = 0; k < 36; k++) {
+        const a = (k / 36) * 2 * Math.PI;
+        for (const p of [[DOME * Math.cos(a), DOME * Math.sin(a), ROOM.floor], onDome(a, 1)] as Vec[]) {
+          const seen = project(swung, p);
+          assert.ok(seen.x >= 0 && seen.x <= 915 && seen.y >= 0 && seen.y <= 412, `pitch ${pitch}: ${seen.x}, ${seen.y}`);
+        }
+      }
+    }
+  }
+  // Overhead, ahead is up the screen; from underneath, it is down it.
+  assert.ok(project(lensFor(915, 412, 0, STEEPEST), [2, 0, 0]).y < 206);
+  assert.ok(project(lensFor(915, 412, 0, -STEEPEST), [2, 0, 0]).y > 206);
+});
+
+test('seen from level, a finger moves a sound across and up and down', () => {
+  const level = lensFor(915, 412, 0, 0);
+  const from: Vec = [1, 0.5, 0.2];
+  assert.ok(!slidesLevel(level, from, 3));
+  const [x, y] = hold(level, from, 3);
+  const still = slide(level, x, y, from, 3, 0.3);
+  assert.ok(Math.hypot(still[0] - 1, still[1] - 0.5, still[2] - 0.2) < 1e-6, `${still}`);
+  const moved = slide(level, x - 40, y - 40, from, 3, 0.3);
+  assert.ok(Math.abs(moved[0] - 1) < 1e-6 && moved[1] > 0.6 && moved[2] > 0.3, `${moved}`);
 });
 
 test('turned a quarter anticlockwise, what was ahead is seen on the left', () => {

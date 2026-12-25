@@ -5,15 +5,16 @@
   import { movementOf } from '../movement.ts';
   import { onMount } from 'svelte';
   import { ORDER, SETUPS } from '../setups.ts';
+  import { speakersOf } from '../speakers.ts';
   import { MODES, RATE, type Layout, type Mode } from '../audio/engine.ts';
   import { describe, FARTHEST, fromXyz, NEAREST, pathAt, shift, simplify, smooth, stretch, toXyz, type MotionPoint, type Spot } from '../motion.ts';
   import type { Sound } from '../project.ts';
   import { place as placeNames } from '../stage/labels.ts';
   import { settings } from '../settings.svelte.ts';
-  import { drawBall, drawHead, drawHeat, drawLabel, drawNames, nameWidth, drawPath, drawPlan, drawRoom, planReach, type Ball } from '../stage/draw.ts';
+  import { drawBall, drawHead, drawHeat, drawLabel, drawNames, nameWidth, drawPath, drawPlan, drawRoom, drawSpeakerPlan, drawSpeakers, planReach, type Ball } from '../stage/draw.ts';
   import { energy, Meters, SECTORS } from '../stage/meters.ts';
-  import { ballRadius, hold, inRoom, lensFor, project, ROOM, slide, type Lens, type Vec } from '../stage/room.ts';
-  import { app, edit, player, toggle } from '../state.svelte.ts';
+  import { ballRadius, hold, inRoom, lensFor, PITCH, project, ROOM, slide, STEEPEST, type Lens, type Vec } from '../stage/room.ts';
+  import { app, edit, player, toggle, undo } from '../state.svelte.ts';
   import NumberPad from './NumberPad.svelte';
   import ObjectList from './ObjectList.svelte';
   import Reasons from './Reasons.svelte';
@@ -37,7 +38,8 @@
   const sound = $derived(sounds[index]);
   const view = $derived(app.stage.view);
   const above = $derived(app.stage.mode === 'above');
-  const dry = $derived(sounds.filter((s) => s.mode === 'dry').map((s) => s.name));
+  const layout = $derived(app.project?.layout ?? 'free');
+  const speakers = $derived(speakersOf(layout));
 
   const meters = new Meters();
   const heard = new Float32Array(SECTORS);
@@ -54,9 +56,9 @@
   const middle = (): [number, number] => [(width / 2) * app.stage.zoom + app.stage.panX, (height / 2) * app.stage.zoom + app.stage.panY];
   /** The room's camera, zoomed and moved as the person has it. */
   function camera(): Lens {
-    const { zoom, panX, panY, yaw } = app.stage;
-    const lens = lensFor(width, height, yaw);
-    return { yaw, focal: lens.focal * zoom, x: lens.x * zoom + panX, y: lens.y * zoom + panY };
+    const { zoom, panX, panY, yaw, pitch } = app.stage;
+    const lens = lensFor(width, height, yaw, pitch);
+    return { yaw, pitch, focal: lens.focal * zoom, x: lens.x * zoom + panX, y: lens.y * zoom + panY };
   }
 
   /** Zooms so that what is at this point on screen stays there. */
@@ -244,15 +246,15 @@
   }
 
   function down(event: PointerEvent) {
-    // The other buttons open the options.
-    if (event.button > 0) return;
+    // The right button opens the options.
+    if (event.button > 1) return;
     const [x, y] = local(event);
     // Held however it ends, so that no finger is taken to be down after it has gone.
     canvas!.setPointerCapture(event.pointerId);
     fingers.set(event.pointerId, [x, y]);
     if (fingers.size === 2) return startPinch();
     if (drag || pinch) return;
-    const i = hit(x, y);
+    const i = event.button ? -1 : hit(x, y);
     if (i < 0) return startTurn(event, x, y);
     app.selected = i;
     clearTimeout(held);
@@ -277,21 +279,27 @@
   }
 
   /**
-   * A finger on empty space turns the view, or moves it when zoomed; two taps there undo both.
-   * Two fingers zoom and move together.
+   * A finger on empty space swings the room round and over, any way; seen from above, or with
+   * the middle button, it moves the picture. Two taps there undo it all. Two fingers zoom and
+   * move together.
    */
-  let turning: { pointer: number; x: number; y: number; yaw: number; panX: number; panY: number } | null = null;
+  let turning: { pointer: number; x: number; y: number; yaw: number; pitch: number; panX: number; panY: number; move: boolean } | null = null;
   let lastEmpty = 0;
   const fingers = new Map<number, [number, number]>();
   let pinch: { apart: number; x: number; y: number } | null = null;
+  /** How far a finger goes, in pixels, to turn the room one radian. */
+  const SWING = 110;
 
   function startTurn(event: PointerEvent, x: number, y: number) {
     if (event.timeStamp - lastEmpty < 350) {
       app.stage.yaw = 0;
+      app.stage.pitch = PITCH;
       zoomAt(0, 0, 1);
     }
     lastEmpty = event.timeStamp;
-    turning = { pointer: event.pointerId, x, y, yaw: app.stage.yaw, panX: app.stage.panX, panY: app.stage.panY };
+    const { yaw, pitch, panX, panY } = app.stage;
+    turning = { pointer: event.pointerId, x, y, yaw, pitch, panX, panY, move: above || event.button === 1 };
+    app.stage.options = false;
   }
 
   function two(): { apart: number; x: number; y: number } {
@@ -324,8 +332,12 @@
     if (turning?.pointer === event.pointerId) {
       const [x, y] = local(event);
       if (Math.hypot(x - turning.x, y - turning.y) > 4) lastEmpty = 0;
-      if (app.stage.zoom > 1 || above) pan(turning.panX + x - turning.x, turning.panY + y - turning.y);
-      else app.stage.yaw = turning.yaw + (x - turning.x) * 0.01;
+      if (turning.move) pan(turning.panX + x - turning.x, turning.panY + y - turning.y);
+      else {
+        app.stage.yaw = turning.yaw + (x - turning.x) / SWING;
+        // Dragging down brings the camera up and over.
+        app.stage.pitch = Math.max(-STEEPEST, Math.min(STEEPEST, turning.pitch + (y - turning.y) / SWING));
+      }
       return;
     }
     if (!drag || event.pointerId !== drag.pointer) return;
@@ -389,7 +401,8 @@
     place(index, toXyz({ ...now, elevation }), from, `height:${index}`, 1000);
   }
 
-  const ratio = () => Math.min(3, (window.devicePixelRatio || 1) * device.scale);
+  // Twice over is as sharp as the eye can tell here, and a third of the pixels of a phone's own.
+  const ratio = () => Math.min(2, (window.devicePixelRatio || 1) * device.scale);
 
   function sized(c: HTMLCanvasElement, r: number): CanvasRenderingContext2D {
     const wide = Math.round(width * r);
@@ -404,6 +417,7 @@
   // The room or the plan itself, which only changes with its size, the view and its distance.
   const behind = document.createElement('canvas');
   let behindKey = '';
+  let lastRoom = '';
 
   /** The energy round the head as points on screen, on the floor of the room. */
   function heatPoints(): [number, number][] {
@@ -440,7 +454,7 @@
   /** The controls lying over the plan, which names keep clear of. */
   function covered() {
     const plan = canvas!.parentElement!;
-    return [...plan.querySelectorAll<HTMLElement>('.corner > *, .paths, .hint, .dry')].map((e) => ({
+    return [...plan.querySelectorAll<HTMLElement>('.corner > *, .paths, .hint, .float')].map((e) => ({
       x: e.offsetLeft + (e.parentElement === plan ? 0 : e.parentElement!.offsetLeft),
       y: e.offsetTop + (e.parentElement === plan ? 0 : e.parentElement!.offsetTop),
       width: e.offsetWidth,
@@ -469,7 +483,7 @@
     const dragged = drag?.moved ? all.find((b) => b.index === drag!.index) : undefined;
     const text = dragged ? `${sounds[dragged.index]!.name}: ${describe(fromXyz(...xyzNow(sounds[dragged.index]!)))}` : '';
     const r = ratio();
-    const room = `${width},${height},${r},${app.stage.mode},${view},${app.stage.yaw.toFixed(3)},${app.stage.zoom.toFixed(3)},${app.stage.panX.toFixed(1)},${app.stage.panY.toFixed(1)},${fonts}`;
+    const room = `${width},${height},${r},${app.stage.mode},${view},${app.stage.yaw.toFixed(3)},${app.stage.pitch.toFixed(3)},${app.stage.zoom.toFixed(3)},${app.stage.panX.toFixed(1)},${app.stage.panY.toFixed(1)},${layout},${fonts}`;
     const path = sound && !inMovement(sound) ? sound.motion : null;
     const key = [
       room, index, sound?.name, text,
@@ -484,14 +498,28 @@
     drawn = key;
     drawnOn = canvas;
 
-    if (room !== behindKey) {
-      behindKey = room;
-      const b = sized(behind, r);
-      if (above) drawPlan(b, middle(), reach(), view);
-      else drawRoom(b, camera(), view, width);
-    }
     const g = sized(canvas, r);
-    g.drawImage(behind, 0, 0, width, height);
+    const scene = (on: CanvasRenderingContext2D) => {
+      if (above) {
+        drawPlan(on, middle(), reach(), view);
+        drawSpeakerPlan(on, middle(), reach(), speakers);
+      } else {
+        drawRoom(on, camera(), view, width);
+        drawSpeakers(on, camera(), speakers);
+      }
+    };
+    // While the view is swinging the room is drawn straight on; once it is still it is kept,
+    // so that only the sounds are drawn again.
+    if (room !== lastRoom) {
+      lastRoom = room;
+      scene(g);
+    } else {
+      if (room !== behindKey) {
+        behindKey = room;
+        scene(sized(behind, r));
+      }
+      g.drawImage(behind, 0, 0, width, height);
+    }
     if (app.stage.heat) drawHeat(g, heatPoints());
     if (path?.length) drawPath(g, pathPoints(path, sound!.through));
     // In the room your head stands among the sounds: farther ones go behind it.
@@ -500,7 +528,7 @@
     let headDrawn = above;
     for (const b of all) {
       if (!headDrawn && (b.depth < headDepth || b.index === index)) {
-        drawHead(g, lens);
+        drawHead(g, lens, layout === 'free');
         headDrawn = true;
       }
       const sounding = sounds[b.index]!;
@@ -513,7 +541,7 @@
         level: meters.fill(b.index),
       });
     }
-    if (!headDrawn) drawHead(g, lens);
+    if (!headDrawn) drawHead(g, lens, layout === 'free');
     // The one in hand is named first, then the nearest.
     const named = [...all].reverse().map((b) => ({ index: b.index, x: b.x, y: b.y, radius: b.radius, across: nameWidth(g, short(b.index)) }));
     if (settings.names) drawNames(g, placeNames(named, covered(), width, height), short, index);
@@ -553,13 +581,13 @@
 </script>
 
 {#if app.project && sound && now}
-  <div class={['stage', { full: app.stage.full }]}>
-    <ObjectList />
-
+  <div class={['stage', { detailed: app.stage.details, listed: app.stage.list }]}>
     <div class="plan" bind:clientWidth={width} bind:clientHeight={height}>
       <canvas
         bind:this={canvas}
         data-testid="space"
+        data-yaw={app.stage.yaw.toFixed(2)}
+        data-pitch={app.stage.pitch.toFixed(2)}
         aria-label="{above ? 'Seen from above' : 'The room'}. Drag a sound to place it."
         style:width="{width}px"
         style:height="{height}px"
@@ -572,47 +600,57 @@
       ></canvas>
       {#if menu && sounds[menu.index]}<SoundMenu {...menu} onclose={() => (menu = null)} />{/if}
       <div class="corner left">
+        <button aria-label="Leave the Stage" onclick={() => (app.screen = 'session')}>‹ Back</button>
+        <button disabled={!app.undoable} onclick={undo}>Undo</button>
+        <button aria-pressed={app.stage.list} onclick={() => (app.stage.list = !app.stage.list)}>Sounds</button>
+      </div>
+      {#if app.stage.list}<div class="drawer list"><ObjectList /></div>{/if}
+      <div class="corner right">
         <div class="pair" role="group" aria-label="View">
           <button aria-pressed={!above} onclick={() => (app.stage.mode = 'room')}>Room</button>
           <button aria-pressed={above} onclick={() => (app.stage.mode = 'above')}>Above</button>
         </div>
-        <button aria-label="{view} m view" onclick={() => (app.stage.view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>
-          {view} m view
-        </button>
-        <button
-          aria-label="Lock level"
-          aria-pressed={sound.lockLevel}
-          onclick={() => edit((p) => (p.sounds[index]!.lockLevel = !p.sounds[index]!.lockLevel))}>Lock level</button
-        >
-        <div class="pair" role="group" aria-label="Zoom">
-          <button aria-label="Zoom out" disabled={app.stage.zoom <= 1} onclick={() => zoomBy(1 / 1.6)}>−</button>
-          <button aria-label="Zoom in" disabled={app.stage.zoom >= MOST_ZOOM} onclick={() => zoomBy(1.6)}>+</button>
-          {#if app.stage.zoom > 1}
-            <button aria-label="Show everything" onclick={() => zoomAt(0, 0, 1)}>{app.stage.zoom.toFixed(1)}×</button>
-          {/if}
-        </div>
-        <button aria-label="Put straight ahead" onclick={centre}>Centre</button>
+        <button aria-expanded={app.stage.options} onclick={() => (app.stage.options = !app.stage.options)}>Space</button>
+        {#if app.stage.options}
+          <div class="options" role="group" aria-label="Space">
+            <select
+              aria-label="Environment"
+              value={app.project.environment}
+              onchange={(e) => edit((p) => (p.environment = e.currentTarget.value as EnvironmentId))}
+            >
+              {#each ENVIRONMENTS as place}<option value={place.id}>{place.name}</option>{/each}
+            </select>
+            <select
+              aria-label="Speaker setup"
+              value={app.project.layout}
+              onchange={(e) => edit((p) => (p.layout = e.currentTarget.value as Layout))}
+            >
+              {#each ORDER as layout}<option value={layout}>{SETUPS[layout].name}</option>{/each}
+            </select>
+            <button aria-label="{view} m view" onclick={() => (app.stage.view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>
+              {view} m view
+            </button>
+            <button aria-pressed={app.stage.heat} onclick={() => (app.stage.heat = !app.stage.heat)}>Heat</button>
+          </div>
+        {/if}
       </div>
-      <!-- The bar is hidden in full screen, so the transport comes here. -->
-      {#if app.stage.full}<div class="float"><Transport compact /></div>{/if}
-      <div class="corner right">
-        <select
-          aria-label="Environment"
-          value={app.project.environment}
-          onchange={(e) => edit((p) => (p.environment = e.currentTarget.value as EnvironmentId))}
-        >
-          {#each ENVIRONMENTS as place}<option value={place.id}>{place.name}</option>{/each}
-        </select>
-        <select
-          aria-label="Speaker setup"
-          value={app.project.layout}
-          onchange={(e) => edit((p) => (p.layout = e.currentTarget.value as Layout))}
-        >
-          {#each ORDER as layout}<option value={layout}>{SETUPS[layout].name}</option>{/each}
-        </select>
-        <button aria-pressed={app.stage.heat} onclick={() => (app.stage.heat = !app.stage.heat)}>Heat</button>
-        <button aria-pressed={app.stage.full} onclick={() => (app.stage.full = !app.stage.full)}>
-          {app.stage.full ? 'Exit full screen' : 'Full screen'}
+      <div class="corner zoom" role="group" aria-label="Zoom">
+        {#if app.stage.zoom > 1}
+          <button aria-label="Show everything" onclick={() => zoomAt(0, 0, 1)}>{app.stage.zoom.toFixed(1)}×</button>
+        {/if}
+        <button aria-label="Zoom in" disabled={app.stage.zoom >= MOST_ZOOM} onclick={() => zoomBy(1.6)}>+</button>
+        <button aria-label="Zoom out" disabled={app.stage.zoom <= 1} onclick={() => zoomBy(1 / 1.6)}>−</button>
+      </div>
+      <div class="float"><Transport compact /></div>
+      <div class="corner chosen">
+        {#if app.recording}
+          <p class="hint">Drag {sound.name} while the song plays.</p>
+        {:else if inMovement(sound)}
+          <p class="hint">{sound.name} travels in Motion.</p>
+        {/if}
+        <button class="who" aria-pressed={app.stage.details} onclick={() => (app.stage.details = !app.stage.details)}>
+          <b>{sound.name}</b>
+          <span>{angle(now)} · {now.elevation}° · {now.distance.toFixed(2).replace(/0$/, '')} m</span>
         </button>
       </div>
       {#if sounds.some((s) => s.solo)}
@@ -620,12 +658,7 @@
           Solo: {sounds.filter((s) => s.solo).map((s) => s.name).join(', ')} ✕
         </button>
       {/if}
-      {#if dry.length}<p class="dry">Dry: {dry.join(', ')}</p>{/if}
-      {#if app.recording}
-        <p class="hint">Drag {sound.name} while the song plays.</p>
-      {:else if inMovement(sound)}
-        <p class="hint">{sound.name} travels in Motion.</p>
-      {:else if sound.motion}
+      {#if sound.motion && !inMovement(sound) && !app.recording}
         <div class="paths" role="group" aria-label="Recorded path">
           <button onclick={() => setPath(smooth)}>Smooth</button>
           <button onclick={() => setPath((p) => stretch(p, 2))}>Slower</button>
@@ -633,19 +666,28 @@
           <button aria-pressed={sound.through} onclick={() => edit((p) => (p.sounds[index]!.through = !sound.through))}>Through me</button>
           <button class="danger" aria-label="Remove path" onclick={() => setPath(() => null)}>Remove</button>
         </div>
-      {:else if app.side === 'stereo'}
-        <p class="hint">Playing Stereo. Placements are heard in Space.</p>
-      {:else if !app.transport.playing}
-        <p class="hint">Tap the lens to hear it</p>
+      {/if}
+      {#if typing}
+        <NumberPad control={TYPED[typing]} value={now[typing]} onchange={(v) => typeIn(typing!, v)} onclose={() => (typing = null)} />
       {/if}
     </div>
 
-    <section class="panel" aria-label="Selected object">
+    {#if app.stage.details}
+    <section class="drawer panel" aria-label="Selected object">
       <header>
         <h2>{sound.name}</h2>
         <button onclick={() => (app.screen = 'rack')}>Effects</button>
         <button onclick={() => (app.screen = 'motion')}>Motion</button>
+        <button aria-label="Close" onclick={() => (app.stage.details = false)}>✕</button>
       </header>
+      <div class="aids">
+        <button aria-label="Put straight ahead" onclick={centre}>Centre</button>
+        <button
+          aria-label="Lock level"
+          aria-pressed={sound.lockLevel}
+          onclick={() => edit((p) => (p.sounds[index]!.lockLevel = !p.sounds[index]!.lockLevel))}>Lock level</button
+        >
+      </div>
       <div class="place">
         <!-- Each can be typed, for places finer than a finger. -->
         <div class="readings" data-testid="where">
@@ -653,9 +695,6 @@
           <button onclick={() => (typing = 'elevation')}><span>Height</span><b>{now.elevation}°</b></button>
           <button onclick={() => (typing = 'distance')}><span>Distance</span><b>{now.distance.toFixed(2).replace(/0$/, '')} m</b></button>
         </div>
-        {#if typing}
-          <NumberPad control={TYPED[typing]} value={now[typing]} onchange={(v) => typeIn(typing!, v)} onclose={() => (typing = null)} />
-        {/if}
         <label class="up">
           <span>Up</span>
           <input
@@ -698,6 +737,7 @@
       {/if}
       <Reasons />
     </section>
+    {/if}
   </div>
 {:else}
   <p class="empty">This song has no sounds. Add some in the Console.</p>
@@ -705,14 +745,12 @@
 
 <style>
   .stage {
-    display: grid;
-    grid-template-columns: 158px minmax(0, 1fr) 204px;
+    position: relative;
     height: 100%;
   }
   .plan {
-    position: relative;
-    min-width: 0;
-    min-height: 0;
+    position: absolute;
+    inset: 0;
     background: radial-gradient(circle at 50% 55%, #38230f, #0c0906 72%);
   }
   canvas {
@@ -720,16 +758,12 @@
     position: absolute;
     touch-action: none;
   }
-  .corner {
-    position: absolute;
-    top: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 14px;
-  }
   /* Only the controls take a touch: the space between and beside them is the room's. */
   .corner {
+    position: absolute;
+    display: flex;
+    gap: 4px;
+    font-size: 14px;
     pointer-events: none;
   }
   .corner > * {
@@ -741,11 +775,56 @@
   }
   .corner.left {
     left: 8px;
-    align-items: flex-start;
+    top: 8px;
   }
   .corner.right {
     right: 8px;
+    top: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 60%;
+  }
+  .corner.zoom {
+    right: 8px;
+    bottom: 8px;
+    flex-direction: column;
     align-items: flex-end;
+  }
+  .corner.zoom button {
+    min-width: 40px;
+  }
+  .corner.chosen {
+    left: 8px;
+    bottom: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: 34%;
+  }
+  .who {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: 100%;
+    padding: 2px 10px;
+    text-align: left;
+  }
+  .who b,
+  .who span {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .who span {
+    font-size: 13px;
+    color: #ffc46b;
+  }
+  .options {
+    display: flex;
+    flex-direction: column;
+    flex-basis: 100%;
+    align-items: flex-end;
+    gap: 4px;
   }
   .pair {
     display: flex;
@@ -763,7 +842,7 @@
     top: 8px;
     left: 50%;
     translate: -50% 0;
-    max-width: 40%;
+    max-width: 30%;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -772,8 +851,9 @@
   }
   .paths {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
+    left: 50%;
+    translate: -50% 0;
+    bottom: 62px;
     display: flex;
     gap: 4px;
   }
@@ -781,25 +861,53 @@
     padding: 0 8px;
     font-size: 14px;
   }
-  .hint,
-  .dry {
-    position: absolute;
-    bottom: 8px;
+  .hint {
     margin: 0;
     font-size: 14px;
+    color: #ffcf8a;
     pointer-events: none;
   }
-  .hint {
-    right: 12px;
-    color: #ffcf8a;
+  /* The buttons on the right stay clear of the panel when it is out. */
+  .detailed .corner.right,
+  .detailed .corner.zoom {
+    right: 240px;
   }
-  .dry {
-    left: 10px;
-    max-width: 45%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: #d9c199;
+  .listed .corner.chosen {
+    left: 178px;
+  }
+  .detailed .paths {
+    left: calc(50% - 116px);
+  }
+  .who[aria-pressed='true'] span {
+    color: inherit;
+  }
+  .drawer {
+    box-sizing: border-box;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 3;
+    box-shadow: 0 0 24px #000a;
+  }
+  /* Under the buttons that open and close it. */
+  .drawer.list {
+    left: 0;
+    top: 56px;
+    width: 170px;
+    display: grid;
+    min-height: 0;
+  }
+  .drawer.panel {
+    right: 0;
+    width: 232px;
+  }
+  .aids {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
+  .aids button {
+    flex: 1;
   }
   .panel {
     display: flex;
@@ -908,15 +1016,6 @@
   }
   .empty {
     padding: 0 16px;
-  }
-  .stage.full {
-    grid-template-columns: 0 minmax(0, 1fr) 0;
-  }
-  .stage.full > :global(:not(.plan)) {
-    display: none;
-  }
-  .stage.full > .plan {
-    grid-column: 1 / -1;
   }
   .float {
     position: absolute;
