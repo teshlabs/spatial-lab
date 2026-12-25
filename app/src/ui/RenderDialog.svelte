@@ -2,6 +2,7 @@
   // Every file the song can be turned into, said plainly, each made and saved with one press.
   import { fileSetup } from '../setups.ts';
   import { app, downloadDecisions, exportMore, exportSong, saveExport, saveMore, saveSession } from '../state.svelte.ts';
+  import { FORMATS, type Format } from '../export/compressed.ts';
   import { lines, type Report } from '../export/report.ts';
   import type { More } from '../export/more.worker.ts';
 
@@ -9,8 +10,8 @@
 
   const setup = $derived(fileSetup(app.project!.layout));
   const EARS = [
-    ['binaural', 'Binaural', 'The 3D mix for headphones. 24-bit WAV.'],
-    ['stereo', 'Stereo', 'For speakers and ordinary release. 24-bit WAV.'],
+    ['binaural', 'Binaural', 'The 3D mix for headphones.'],
+    ['stereo', 'Stereo', 'For speakers and ordinary release.'],
   ] as const;
   const OTHERS = $derived<[More, string, string][]>([
     ['adm', 'ADM BWF', 'The immersive master: a 7.1.2 bed and moving objects, for delivery through a distributor.'],
@@ -23,17 +24,20 @@
   const printed = (kind: string) => app.export?.files.find((f) => f.kind === kind);
   const file = (kind: string) => printed(kind)?.file;
   let wanted = $state<string | null>(null);
+  let format = $state<Format>('wav');
+  const NAMES = { wav: 'WAV', flac: 'FLAC', mp3: 'MP3' } as const;
+  const ABOUT = { wav: '24-bit, 48 kHz', flac: 'Lossless, smaller than WAV', mp3: '320 kbps, smallest' } as const;
 
   function ears(kind: 'binaural' | 'stereo') {
     const made = file(kind);
-    if (made) return saveExport(made, kind);
+    if (made) return saveExport(made, kind, format);
     wanted = kind;
     if (!printing) void exportSong();
   }
   $effect(() => {
     const made = wanted && file(wanted);
     if (made) {
-      saveExport(made, wanted!);
+      saveExport(made, wanted!, format);
       wanted = null;
     } else if (!app.export) wanted = null;
   });
@@ -60,13 +64,21 @@
     <h2>Render</h2>
     <button onclick={onclose}>Done</button>
   </header>
+  <div class="formats" role="group" aria-label="Format of Binaural and Stereo">
+    {#each FORMATS as each}
+      <button aria-pressed={format === each} onclick={() => (format = each)}>{NAMES[each]}</button>
+    {/each}
+    <span>{ABOUT[format]}</span>
+  </div>
   <ul>
     {#each EARS as [kind, name, what]}
       {const report = $derived(printed(kind)?.report)}
       <li>
         <div><b>{name}</b><span>{what}</span>{@render check(name, report, false)}</div>
-        <button class="primary" aria-label="Render {name}" disabled={printing && wanted !== null} onclick={() => ears(kind)}>
-          {file(kind) ? 'Save' : wanted === kind ? `${Math.floor((app.export?.done ?? 0) * 100)}%` : 'Render'}
+        <button class="primary" aria-label="Render {name}" disabled={(printing && wanted !== null) || !!app.encoding} onclick={() => ears(kind)}>
+          {app.encoding?.kind === kind
+            ? `${Math.floor(app.encoding.done * 100)}%`
+            : file(kind) ? 'Save' : wanted === kind ? `${Math.floor((app.export?.done ?? 0) * 100)}%` : 'Render'}
         </button>
       </li>
     {/each}
@@ -143,5 +155,15 @@
   }
   .good {
     color: #9fd38a;
+  }
+  .formats {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
+  }
+  .formats span {
+    font-size: 12px;
+    opacity: 0.7;
   }
 </style>

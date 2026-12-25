@@ -142,6 +142,9 @@ over, and is never turned up.
 "Play the demo" on the first screen opens a song of thirty-two sounds made in code, placed and moving,
 with ducking on, so there is something to try without importing anything.
 
+Binaural and stereo can also be saved as FLAC, which is the same audio in a smaller file, or as
+320 kbps MP3: choose the format at the top of the Render window.
+
 ## Notes and blind tests
 
 Notes is the notebook: every change with what was done, why, and how far it is to be trusted. "Check by

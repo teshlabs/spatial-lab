@@ -47,6 +47,18 @@ export default async function ({ page, shot }) {
   assert.deepEqual(master.bytes, adm.bytes);
   const phones = await make('Render Binaural');
   assert.deepEqual(phones.bytes, stereo.bytes);
+  // The same mix as FLAC and as MP3.
+  const formats = page.getByRole('group', { name: 'Format of Binaural and Stereo' });
+  await formats.getByRole('button', { name: 'FLAC' }).click();
+  const lossless = await make('Render Binaural');
+  assert.match(lossless.name, /binaural\.flac$/);
+  assert.equal(lossless.bytes.subarray(0, 4).toString(), 'fLaC');
+  assert.ok(lossless.bytes.length < stereo.bytes.length);
+  await formats.getByRole('button', { name: 'MP3' }).click();
+  const small = await make('Render Stereo');
+  assert.match(small.name, /stereo\.mp3$/);
+  assert.equal(small.bytes[0], 0xff);
+  await formats.getByRole('button', { name: 'WAV' }).click();
 
   // Each render says what it measures, and the ADM file whether it may be delivered.
   const delivery = page.getByRole('list', { name: 'Delivery check, ADM BWF' });

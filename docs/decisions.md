@@ -817,3 +817,10 @@ Every render reports its integrated loudness (BS.1770) and true peak. An ADM fil
 it is over. It is never turned up. The figures come from a 5.1 version made by this engine, since
 the limits are stated for a 5.1 re-render; Dolby's renderer may fold the objects a little
 differently. The stereo, binaural and speaker files have no limit of their own to hold them to.
+
+## FLAC and MP3
+Both are made from the finished WAV, so they hold the same mix and need no second render. FLAC is
+written by the app's own encoder and is tested to decode to the very samples. MP3 uses lamejs, an
+unchanged LGPL port of LAME kept in its own file, since writing a good MP3 encoder is a project of
+its own. The speaker, ADM and stem renders stay WAV: they are for further work, and FLAC stops at
+eight channels.

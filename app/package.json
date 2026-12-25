@@ -20,5 +20,8 @@
     "svelte-check": "^4.8.2",
     "typescript": "~5.9",
     "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@breezystack/lamejs": "^1.2.7"
   }
 }

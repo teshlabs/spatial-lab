@@ -1,3 +1,5 @@
+import type { Format } from './export/compressed.ts';
+import type { EncodeReply, EncodeRequest } from './export/compressed.worker.ts';
 import type { Report } from './export/report.ts';
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
@@ -155,6 +157,8 @@ export const app = $state({
   /** The name of the sound being frozen, or nothing. */
   freezing: '',
   /** A render under way, or the files it made. Any change to the song discards both. */
+  /** A render being turned into FLAC or MP3. */
+  encoding: null as null | { kind: string; done: number },
   export: null as null | { done: number; files: { kind: string; file: File; report: Report }[] },
 });
 
@@ -687,7 +691,27 @@ async function renderSong(trim: typeof app.trim | null) {
   app.export = { done: 1, files };
 }
 
-export const saveExport = (file: File, kind: string) => download(file, `${app.project!.name} ${kind}.wav`);
+/** Saves a two-channel render in the chosen format, encoding it first where that is not WAV. */
+export function saveExport(file: File, kind: string, format: Format = 'wav'): void {
+  const name = `${app.project!.name} ${kind}.${format}`;
+  if (format === 'wav') return download(file, name);
+  const worker = new Worker(new URL('./export/compressed.worker.ts', import.meta.url), { type: 'module' });
+  const end = (problem?: string) => {
+    worker.terminate();
+    app.encoding = null;
+    if (problem) app.problems.push(`${name} not saved: ${problem}`);
+  };
+  app.encoding = { kind, done: 0 };
+  worker.onerror = (e) => end(e.message);
+  worker.onmessage = (event: MessageEvent<EncodeReply>) => {
+    const reply = event.data;
+    if (reply.type === 'progress') return void (app.encoding = { kind, done: reply.done });
+    if (reply.type === 'failed') return end(reply.reason);
+    end();
+    download(reply.file, name);
+  };
+  worker.postMessage({ wav: file, format } satisfies EncodeRequest);
+}
 
 let making: Worker | null = null;
 let measuringMore: Measuring | null = null;

@@ -41,12 +41,12 @@
 
 ## Render formats
 
-All audio is rendered at 48 kHz, 24-bit.
+All audio is rendered at 48 kHz. WAV and FLAC are 24-bit.
 
 | Render | File | For |
 |---|---|---|
-| Binaural | WAV, 2 channels | Headphones |
-| Stereo | WAV, 2 channels | Ordinary release |
+| Binaural | WAV, FLAC or 320 kbps MP3, 2 channels | Headphones |
+| Stereo | WAV, FLAC or 320 kbps MP3, 2 channels | Ordinary release |
 | ADM BWF | WAV with ADM metadata (ITU-R BS.2076), 7.1.2 bed and up to 118 object channels | Immersive delivery through a distributor |
 | Speakers | WAV, one channel per speaker | Studios and speaker systems |
 | Stems | ZIP of WAVs, each with its effects | Any DAW |
@@ -116,7 +116,7 @@ gives the same bytes, and that the audio thread does not allocate.
 - The ADM file is read by the EBU ADM Renderer. It has not been tried with Dolby's tools or a
   distributor, and another renderer may measure its loudness a little differently.
 - Speaker renders have been checked by their channels, not by ear on a speaker system.
-- There is no MP3, FLAC, IAMF or ambisonic export yet, and immersive masters cannot be opened.
+- There is no IAMF or ambisonic export yet, and immersive masters cannot be opened.
 - A single WAV file is limited to 4 GB.
 
 ## Build and test
@@ -146,6 +146,7 @@ assembleDebug`.
 - Head filters are made from the [SADIE II](third_party/sadie) measurements, Apache 2.0.
 - The measured room comes from Google's [Open Binaural Renderer](third_party/obr), with its licences.
 - The listener on the Stage is posed from the [MakeHuman](third_party/makehuman) body, CC0.
+- MP3 files are written with [lamejs](third_party/lamejs), LGPL 3.0.
 - The Android app plays through Google's [Oboe](https://github.com/google/oboe), Apache 2.0.
 
 A Tesh Labs project. Copyright Daniel Olumide Omotesho, all rights reserved; the third-party parts keep
