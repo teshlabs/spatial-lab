@@ -148,5 +148,6 @@ assembleDebug`.
 - The listener on the Stage is posed from the [MakeHuman](third_party/makehuman) body, CC0.
 - The Android app plays through Google's [Oboe](https://github.com/google/oboe), Apache 2.0.
 
-A Tesh Labs project. Dolby, Dolby Atmos, Auro-3D and Android are trademarks of their owners; this
+A Tesh Labs project. Copyright Daniel Olumide Omotesho, all rights reserved; the third-party parts keep
+their own licences. Dolby, Dolby Atmos, Auro-3D and Android are trademarks of their owners; this
 project is not affiliated with or endorsed by them.

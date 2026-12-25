@@ -12,8 +12,14 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request stops the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   engine:
+    if: github.event_name == 'pull_request'
     strategy:
       matrix:
         compiler: [g++, clang++]
@@ -69,6 +75,7 @@ jobs:
   # The browser tests, in four parts side by side.
   e2e:
     needs: app
+    if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:

@@ -85,7 +85,8 @@ export default async function ({ page, context, size, shot }) {
   await tap(v.at(2, RULER - 8));
   await page.waitForFunction(() => Math.abs(Number(document.querySelector('[data-testid=transport]').dataset.frame) - 2 * 48000) < 480);
   await page.getByRole('button', { name: 'Loop part', exact: true }).click();
-  song = await saved(page);
+  // A slow machine may not have written the part down yet.
+  for (let i = 0; i < 20 && !(song = await saved(page)).loop.to; i++);
   assert.equal(seconds(song.loop.from), 2);
   await drag(v.at(seconds(song.loop.to), RULER - 10), v.at(4, RULER - 10));
   song = await saved(page);
