@@ -15,7 +15,12 @@ const sizes = [
   { width: 1280, height: 720, mouse: true },
 ];
 const only = process.argv[2];
-const files = (await readdir(here)).filter((f) => f.endsWith('.test.mjs') && (!only || f.includes(only))).sort();
+// PART=2/4 runs every fourth file, starting at the second, so that four machines share the work.
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
+const files = (await readdir(here))
+  .filter((f) => f.endsWith('.test.mjs') && (!only || f.includes(only)))
+  .sort()
+  .filter((_, i) => i % parts === part - 1);
 const server = await serve();
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 let failed = 0;

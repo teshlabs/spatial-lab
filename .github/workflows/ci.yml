@@ -1,5 +1,9 @@
 name: ci
 
+# A merge to main is live within minutes: the site is published once it builds. Nothing reaches main
+# but by fast-forward from a pull request whose every check passed on that same commit, so the slow
+# checks are not waited for a second time.
+
 on:
   push:
     branches: [main]
@@ -57,12 +61,38 @@ jobs:
           npm run check
           npm test
           npm run build
-      - run: npm run e2e
-        working-directory: app
       - uses: actions/upload-artifact@v7
         with:
           name: site
           path: app/dist
+
+  # The browser tests, in four parts side by side.
+  e2e:
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: app/dist
+      - run: npm ci
+        working-directory: app
+      - run: npx playwright install --with-deps chromium
+        working-directory: app
+      - run: npm run e2e
+        working-directory: app
+        env:
+          PART: ${{ matrix.part }}/4
 
   android:
     needs: app
@@ -94,11 +124,13 @@ jobs:
           test -f signing/debug.keystore || (mkdir -p signing && keytool -genkeypair -keystore signing/debug.keystore \
             -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -keysize 3072 -validity 10000)
       - name: Let the emulator use KVM
+        if: github.event_name == 'pull_request'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run the app in an emulator
+        if: github.event_name == 'pull_request'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -129,7 +161,7 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [engine, app, android]
+    needs: [app, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
