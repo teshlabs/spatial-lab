@@ -83,6 +83,7 @@ export default async function ({ page, context, size, shot }) {
   v = await view();
   await apart();
   await tap(v.at(2, RULER - 8));
+  await page.waitForFunction(() => Math.abs(Number(document.querySelector('[data-testid=transport]').dataset.frame) - 2 * 48000) < 480);
   await page.getByRole('button', { name: 'Loop part', exact: true }).click();
   song = await saved(page);
   assert.equal(seconds(song.loop.from), 2);
