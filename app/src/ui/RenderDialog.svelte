@@ -17,6 +17,7 @@
     ['adm', 'ADM BWF', 'The immersive master: a 7.1.2 bed and moving objects, for delivery through a distributor.'],
     ['speakers', `${setup.name} speakers`, `${setup.channels} channels in one 24-bit WAV.`],
     ['ambisonics', 'Ambisonics', 'Third order AmbiX, 16 channels in one 24-bit WAV, for 360 and VR work.'],
+    ['iamf', 'IAMF', 'The open immersive format: 7.1.4, lossless, for players and services that read it.'],
     ['stems', 'Stems', 'Each sound with its effects, as WAVs in a ZIP, to open in any DAW.'],
   ]);
 

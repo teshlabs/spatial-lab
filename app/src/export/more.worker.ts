@@ -8,11 +8,13 @@ import { storedChunks } from '../audio/stored.ts';
 import { trimmed, type Render, type Track } from '../project.ts';
 import { exportHandle } from '../storage/opfs.ts';
 import { exportStems, type Stem } from './stems.ts';
+import { Iamf } from './iamf.ts';
 import type { Report } from './report.ts';
 import type { LoudnessReply, LoudnessRequest } from './loudness.worker.ts';
 import { exportSurround, type Loudness } from './surround.ts';
+import { TAIL } from './render.ts';
 
-export const MORE = { stems: 'zip', speakers: 'wav', adm: 'wav', ambisonics: 'wav' } as const;
+export const MORE = { stems: 'zip', speakers: 'wav', adm: 'wav', ambisonics: 'wav', iamf: 'iamf' } as const;
 export type More = keyof typeof MORE;
 
 export interface MoreRequest {
@@ -71,18 +73,31 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
           };
           worker.postMessage({ projectId, wasm, filters, tracks, job } satisfies LoudnessRequest);
         });
+      // IAMF holds the mix for 7.1.4 speakers: the same samples as that WAV, packed its own way.
+      // The mix is handed over as a WAV is written: its header, the samples, and a closing piece.
+      const iamf = kind === 'iamf' ? new Iamf(song, write) : null;
+      let left = (length + TAIL) * job.setup.channels * 3;
+      let header = true;
       report = await exportSurround(
         engine,
         { ...job, load },
-        kind,
+        kind === 'iamf' ? 'speakers' : kind,
         (bytes) => {
-          write(bytes, at);
-          at += bytes.length;
+          if (!iamf) {
+            write(bytes, at);
+            at += bytes.length;
+          } else if (header) {
+            header = false;
+          } else if (left > 0) {
+            iamf.push(bytes.subarray(0, left));
+            left -= bytes.length;
+          }
         },
         progress,
         // A browser that cannot start a worker from a worker measures here, one after the other.
         typeof Worker === 'undefined' ? undefined : elsewhere,
       );
+      iamf?.finish();
     }
     access.close();
     reply({ type: 'done', report });

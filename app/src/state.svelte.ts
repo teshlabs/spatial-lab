@@ -729,7 +729,7 @@ function forgetMore() {
   app.more = null;
 }
 
-const savedAs = (kind: More) => (kind === 'speakers' ? fileSetup(current().layout).name : kind === 'adm' ? 'ADM' : kind === 'ambisonics' ? 'AmbiX' : 'stems');
+const savedAs = (kind: More) => (kind === 'speakers' ? fileSetup(current().layout).name : kind === 'adm' ? 'ADM' : kind === 'ambisonics' ? 'AmbiX' : kind === 'iamf' ? '7.1.4' : 'stems');
 
 /** Makes stems, a file for the speakers or an ADM file, and saves it once it is whole. */
 export async function exportMore(kind: More): Promise<void> {
@@ -784,7 +784,9 @@ export async function exportMore(kind: More): Promise<void> {
       saveMore();
     };
     const length = work.length + (kind === 'stems' ? FROZEN_TAIL : 0);
-    worker.postMessage({ ...work, length, kind, wasm, filters, trim, song: project.name, stems } satisfies MoreRequest);
+    // An IAMF file always holds 7.1.4, whatever speakers the song is being worked on for.
+    const space = kind === 'iamf' ? workFor({ ...project, layout: '7.1.4' }).space : work.space;
+    worker.postMessage({ ...work, space, length, kind, wasm, filters, trim, song: project.name, stems } satisfies MoreRequest);
   } catch (error) {
     forgetMore();
     app.problems.push(`not exported: ${(error as Error).message}`);

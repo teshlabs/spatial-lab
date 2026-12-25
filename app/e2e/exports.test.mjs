@@ -70,6 +70,13 @@ export default async function ({ page, shot }) {
   assert.match(sphere.name, /AmbiX\.wav$/);
   assert.equal(sphere.bytes.readUInt16LE(22), 16);
 
+  // IAMF holds the samples of the 7.1.4 WAV: its first stream is that file's left and right.
+  const iamf = await make('Render IAMF');
+  assert.match(iamf.name, /7\.1\.4\.iamf$/);
+  assert.equal(iamf.bytes.subarray(2, 6).toString(), 'iamf');
+  const wavData = speakers.bytes.indexOf('data') + 8;
+  const first = Buffer.concat(Array.from({ length: 1024 }, (_, i) => speakers.bytes.subarray(wavData + 36 * i, wavData + 36 * i + 6)));
+  assert.ok(iamf.bytes.includes(first), 'left and right, sample for sample');
   // The whole song to one file, and back from it beside the first.
   const session = await make('Save session file');
   assert.match(session.name, /\.spatiallab$/);

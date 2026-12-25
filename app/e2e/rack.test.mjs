@@ -1,4 +1,4 @@
-// The rack: sixteen tiles, what each does to a sound, a group and a space return, and what it
+// The rack: its tiles, what each does to a sound, a group and a space return, and what it
 // says when it cannot.
 import assert from 'node:assert/strict';
 import { newSong, pick, saved, screen, tile } from './app.mjs';
@@ -8,7 +8,10 @@ export default async function ({ page, shot }) {
   await newSong(page, [file('vox.wav', wav({ frames: 48000, sample: tone(440, 0.2) }))]);
   await screen(page, 'Rack');
   await pick(page, /Vox/);
-  assert.equal(await page.locator('.tile').count(), 16);
+  // The three made for recording voices wait behind More.
+  assert.equal(await page.locator('.tile:not(.more)').count(), 13);
+  await page.getByRole('button', { name: /^More/ }).click();
+  assert.equal(await page.locator('.tile:not(.more)').count(), 16);
   const chosen = page.getByRole('button', { name: 'Effects on Vox' });
   const back = page.getByRole('button', { name: 'Back to the rack' });
   const refused = page.getByRole('status');
