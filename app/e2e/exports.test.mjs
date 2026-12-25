@@ -45,9 +45,6 @@ export default async function ({ page, shot }) {
   const master = await make('Render ADM BWF');
   assert.match(master.name, /ADM\.wav$/);
   assert.deepEqual(master.bytes, adm.bytes);
-  const sphere = await make('Render Ambisonics');
-  assert.match(sphere.name, /AmbiX\.wav$/);
-  assert.equal(sphere.bytes.readUInt16LE(22), 16);
   const phones = await make('Render Binaural');
   assert.deepEqual(phones.bytes, stereo.bytes);
   // The same mix as FLAC and as MP3.
@@ -69,6 +66,9 @@ export default async function ({ page, shot }) {
   assert.match(await page.getByRole('list', { name: 'Delivery check, Binaural' }).innerText(), /Loudness -[\d.]+ LUFS/);
   await delivery.scrollIntoViewIfNeeded();
   await shot('delivery');
+  const sphere = await make('Render Ambisonics');
+  assert.match(sphere.name, /AmbiX\.wav$/);
+  assert.equal(sphere.bytes.readUInt16LE(22), 16);
 
   // The whole song to one file, and back from it beside the first.
   const session = await make('Save session file');
