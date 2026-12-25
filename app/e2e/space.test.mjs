@@ -131,6 +131,26 @@ export default async function ({ page, size, shot }) {
 
   await page.mouse.click(at.x, at.y, { button: 'right' });
   await menu.getByRole('button', { name: 'Put in front' }).click();
+
+  // A ready pan writes a movement from the playhead, and a ride writes the level.
+  const ahead = spot(0, 1);
+  const openMenu = () => page.mouse.click(ahead.x, ahead.y, { button: 'right' });
+  await openMenu();
+  await shot('sound-menu');
+  await menu.getByRole('button', { name: 'Front to back' }).click();
+  let song = await saved(page);
+  const moved = song.sounds.find((s) => s.name === 'Vox');
+  assert.equal(moved.motion.length, 2);
+  assert.ok(moved.motion[0].x > 0 && moved.motion[1].x < 0, 'from ahead to behind');
+  await openMenu();
+  await menu.getByRole('button', { name: 'Fade in' }).click();
+  song = await saved(page);
+  assert.ok(song.lanes.some((l) => l.control === 'gain' && l.points.length >= 2), 'the fade is a lane');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  song = await saved(page);
+  assert.equal(song.lanes.length, 0);
+  assert.equal(song.sounds.find((s) => s.name === 'Vox').motion, null);
   vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.deepEqual([vox.azimuth, vox.elevation, vox.distance], [0, 0, 1]);
 

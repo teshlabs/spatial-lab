@@ -427,6 +427,14 @@ slides level; seen from nearly level it moves across and up and down instead. It
 times about any point, and a sound within 1.5 degrees of straight ahead, behind or a side is held to it. Angle,
 height and distance can also be typed.
 
+## The solid things on the Stage
+The speakers, the chair, the headphones and the listener are drawn with lights in WebGL, through the
+same pinhole as the lines, with no library. The listener is MakeHuman's CC0 body posed sitting and
+thinned to 7,000 triangles (61 KB) by `tools/make-listener.mjs`; the rest is built in code. They are
+drawn only when the view or the setup changes and laid into the room's picture, so moving sounds
+costs what it did before. Sounds stay flat discs shaded as spheres, so that their numbers read and a
+finger finds them.
+
 ## Fonts
 The fonts are served from the app, in three subsets, of which the vietnamese one holds the dotted
 letters Yoruba uses, with their licence beside them.

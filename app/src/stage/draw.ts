@@ -20,41 +20,18 @@ const RAD = Math.PI / 180;
 /** Where a speaker is drawn in the room: on the dome, in its direction from the ears. */
 export const speakerSpot = ({ azimuth, elevation }: NonNullable<Speaker['at']>): Vec => onDome(azimuth * RAD, elevation * RAD);
 /** A low channel has no direction; its box stands on the floor, front right, one beside another. */
-const subSpot = (n: number): Vec => [DOME * 0.62, -DOME * (0.55 + 0.22 * n), ROOM.floor + 0.16];
+export const subSpot = (n: number): Vec => [DOME * 0.62, -DOME * (0.55 + 0.22 * n), ROOM.floor + 0.16];
 
-/** A cabinet: a box face turned to the listener, with its cone, and the channel's name. */
-function cabinet(g: CanvasRenderingContext2D, lens: Lens, [x, y, z]: Vec, wide: number, tall: number, name: string) {
-  const flat = Math.hypot(x, y) || 1;
-  // Across the face, level and square to the line from the listener.
-  const [ax, ay] = x || y ? [-y / flat, x / flat] : [0, 1];
-  const corner = (side: number, up: number) => project(lens, [x + ax * side * wide, y + ay * side * wide, z + up * tall]);
-  const points = [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)];
-  g.beginPath();
-  points.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-  g.closePath();
-  g.fillStyle = '#2b2016';
-  g.fill();
-  g.strokeStyle = '#e8b36a';
-  g.lineWidth = 1.5;
-  g.stroke();
-  const middle = project(lens, [x, y, z]);
-  const size = Math.max(2, Math.hypot(points[1]!.x - points[0]!.x, points[1]!.y - points[0]!.y) * 0.28);
-  g.beginPath();
-  g.arc(middle.x, middle.y, size, 0, 2 * Math.PI);
-  g.stroke();
-  g.fillStyle = '#ffd9a0';
-  g.font = `600 13px ${FONT}`;
-  g.textAlign = 'center';
-  g.fillText(name, middle.x, Math.max(...points.map((p) => p.y)) + 13);
-  g.lineWidth = 1;
-}
-
-/** The setup's speakers where they stand, farthest first. */
+/** The names of the setup's speakers, under where each stands. The cabinets are the scene's. */
 export function drawSpeakers(g: CanvasRenderingContext2D, lens: Lens, speakers: readonly Speaker[]): void {
   let subs = 0;
-  const placed = speakers.map((s) => ({ name: s.name, sub: !s.at, spot: s.at ? speakerSpot(s.at) : subSpot(subs++) }));
-  for (const s of placed.sort((a, b) => project(lens, b.spot).depth - project(lens, a.spot).depth)) {
-    cabinet(g, lens, s.spot, s.sub ? 0.22 : 0.14, s.sub ? 0.16 : 0.2, s.name);
+  g.font = `600 13px ${FONT}`;
+  g.textAlign = 'center';
+  g.fillStyle = '#ffd9a0';
+  for (const s of speakers) {
+    const [x, y, z] = s.at ? speakerSpot(s.at) : subSpot(subs++);
+    const under = project(lens, [x, y, z]);
+    g.fillText(s.name, under.x, under.y + (lens.focal * (s.at ? 0.3 : 0.32)) / under.depth + 12);
   }
 }
 
@@ -185,73 +162,6 @@ function drawDrop(g: CanvasRenderingContext2D, x: number, y: number, [fx, fy]: [
   g.globalAlpha = alpha;
 }
 
-/** A rounded limb or a ball of the listener, in metres with the ears at the origin. */
-type Part = { from: Vec; to: Vec; wide: number; colour: string };
-
-const SKIN = '#fff3dd';
-const SHIRT = '#b9b0a0';
-const LEGS = '#8d8476';
-const CHAIR = '#6b5a45';
-const PHONES = '#ffb000';
-/** The head is drawn a third larger than life, so that it reads at the size of the room. */
-const HEAD = 0.15;
-
-function listener(phones: boolean): Part[] {
-  const limb = (from: Vec, to: Vec, wide: number, colour: string): Part => ({ from, to, wide, colour });
-  const parts = [
-    limb([0, 0, 0], [0, 0, 0], HEAD * 2, SKIN),
-    // The nose, which says which way the listener faces from any side.
-    limb([HEAD * 0.8, 0, -0.01], [HEAD * 1.2, 0, -0.03], 0.05, SKIN),
-    limb([-0.02, 0, -0.13], [-0.02, 0, -0.21], 0.09, SKIN),
-    limb([-0.03, -0.17, -0.27], [-0.03, 0.17, -0.27], 0.13, SHIRT),
-    limb([-0.04, 0, -0.29], [-0.06, 0, -0.56], 0.26, SHIRT),
-  ];
-  for (const side of [-1, 1]) {
-    parts.push(
-      limb([-0.03, side * 0.2, -0.28], [0.03, side * 0.24, -0.52], 0.085, SHIRT),
-      limb([0.03, side * 0.24, -0.52], [0.27, side * 0.13, -0.57], 0.07, SKIN),
-      limb([-0.04, side * 0.1, -0.6], [0.36, side * 0.12, -0.6], 0.13, LEGS),
-      limb([0.36, side * 0.12, -0.6], [0.4, side * 0.12, -1.0], 0.1, LEGS),
-      limb([0.4, side * 0.12, -1.02], [0.52, side * 0.12, -1.02], 0.07, CHAIR),
-      // The chair: a leg at each corner, the sides of its seat and the posts of its back.
-      limb([-0.2, side * 0.21, -0.68], [-0.2, side * 0.21, ROOM.floor], 0.03, CHAIR),
-      limb([0.18, side * 0.21, -0.68], [0.18, side * 0.21, ROOM.floor], 0.03, CHAIR),
-      limb([-0.2, side * 0.21, -0.68], [0.18, side * 0.21, -0.68], 0.04, CHAIR),
-      limb([-0.2, side * 0.21, -0.68], [-0.22, side * 0.21, -0.22], 0.03, CHAIR),
-    );
-  }
-  parts.push(limb([-0.22, -0.21, -0.22], [-0.22, 0.21, -0.22], 0.05, CHAIR), limb([-0.2, -0.21, -0.68], [-0.2, 0.21, -0.68], 0.04, CHAIR));
-  if (phones) {
-    const over = (a: number): Vec => [0, Math.sin(a) * HEAD * 1.22, Math.cos(a) * HEAD * 1.22];
-    for (let i = -4; i < 4; i++) parts.push(limb(over((i / 4) * 1.45), over(((i + 1) / 4) * 1.45), 0.035, PHONES));
-    for (const side of [-1, 1]) parts.push(limb([0, side * HEAD, -0.01], [0, side * HEAD * 1.3, -0.01], 0.13, PHONES));
-  }
-  return parts;
-}
-
-/** The listener seated at the middle of the room, turned with it, and wearing headphones in that mode. */
-export function drawHead(g: CanvasRenderingContext2D, lens: Lens, phones = false): void {
-  const seen = listener(phones).map((part) => ({ part, a: project(lens, part.from), b: project(lens, part.to) }));
-  // Farthest first, so that the nearer side of the body covers the farther.
-  seen.sort((p, q) => q.a.depth + q.b.depth - p.a.depth - p.b.depth);
-  g.lineCap = 'round';
-  for (const { part, a, b } of seen) {
-    const wide = (part.wide * lens.focal * 2) / (a.depth + b.depth);
-    // A dark edge parts each limb from the one behind it.
-    // The band is one piece, so it has no edge to cut it into its parts.
-    const edged = part.colour === PHONES ? ([[0, PHONES]] as const) : ([[2.5, '#0009'], [0, part.colour]] as const);
-    for (const [extra, colour] of edged) {
-      g.strokeStyle = colour;
-      g.lineWidth = wide + extra;
-      g.beginPath();
-      g.moveTo(a.x, a.y);
-      g.lineTo(b.x + 0.01, b.y);
-      g.stroke();
-    }
-  }
-  g.lineCap = 'butt';
-  g.lineWidth = 1;
-}
 
 /** A soft closed shape through the points: farther out in a direction, more energy from there. */
 export function drawHeat(g: CanvasRenderingContext2D, points: readonly [number, number][]): void {
@@ -319,6 +229,15 @@ export function drawBall(g: CanvasRenderingContext2D, b: Ball, look: Look): void
   g.arc(b.x, b.y, b.radius, 0, 2 * Math.PI);
   g.fillStyle = look.dry ? '#211d18' : look.colour;
   g.fill();
+  if (!look.dry) {
+    // Lit from the upper left, as the room's solid things are.
+    const light = g.createRadialGradient(b.x - b.radius * 0.4, b.y - b.radius * 0.45, b.radius * 0.1, b.x, b.y, b.radius);
+    light.addColorStop(0, '#ffffffb0');
+    light.addColorStop(0.45, '#ffffff00');
+    light.addColorStop(1, '#00000070');
+    g.fillStyle = light;
+    g.fill();
+  }
   if (look.dry || look.chosen) {
     g.strokeStyle = look.dry ? look.colour : '#fff3dd';
     g.lineWidth = look.dry ? 2 : 2.5;

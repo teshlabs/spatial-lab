@@ -4,7 +4,8 @@ A tool from Tesh Labs for mixing stems in three dimensions on headphones.
 
 The sound engine is C++17 with no outside libraries, compiled to WebAssembly for the browser.
 The head filters are made from the SADIE II measurements (`third_party/sadie`, Apache 2.0) and the
-room from Google's Open Binaural Renderer (`third_party/obr`, with its licences).
+room from Google's Open Binaural Renderer (`third_party/obr`, with its licences). The listener on the
+Stage is posed from the MakeHuman body (`third_party/makehuman`, CC0).
 
 What works today: the engine places up to 128 sounds in one of ten environments, from a car to a cathedral, each through the measured filters for the
 direction it is in. Reflections and reverb share a third-order sound field filtered to two
@@ -38,6 +39,10 @@ The room has the whole window. Drag empty space to turn it any way, like a globe
 there put the view back. Pinch, the + and − buttons or a mouse wheel zoom in, up to eight times. Tap
 the chosen sound's name for its controls, where Centre puts it straight ahead and a tap on its angle,
 height or distance types it. Sounds opens the list of them.
+
+Hold a finger on a sound, or tap it twice, for its menu: its volume, ready pans (front to back, side
+to side, diagonals, a circle, a spiral, up overhead, closer) timed in bars from the playhead, fades,
+and recording of both movement and volume while the song plays.
 
 Console is a desk: a strip for each sound, group and return, swiped along sideways, with its effects,
 position, headphone mode, fader, meter, mute and solo. Tap a name to rename it or put it in a group,
@@ -168,4 +173,4 @@ with the app's export.
     app/          the interface
     android/      the Android app around the engine and the interface
     docs/         decisions taken and work left for later
-    third_party/  head and room filters and their licences
+    third_party/  head and room filters, the figure the listener is made from, and their licences

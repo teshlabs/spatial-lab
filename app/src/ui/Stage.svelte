@@ -11,8 +11,9 @@
   import type { Sound } from '../project.ts';
   import { place as placeNames } from '../stage/labels.ts';
   import { settings } from '../settings.svelte.ts';
-  import { drawBall, drawHead, drawHeat, drawLabel, drawNames, nameWidth, drawPath, drawPlan, drawRoom, drawSpeakerPlan, drawSpeakers, planReach, type Ball } from '../stage/draw.ts';
+  import { drawBall, drawHeat, drawLabel, drawNames, nameWidth, drawPath, drawPlan, drawRoom, drawSpeakerPlan, drawSpeakers, planReach, type Ball } from '../stage/draw.ts';
   import { energy, Meters, SECTORS } from '../stage/meters.ts';
+  import { scene3d } from '../stage/scene.ts';
   import { ballRadius, hold, inRoom, lensFor, project, rolled, ROOM, slide, turnOf, twisted, type Lens, type Vec } from '../stage/room.ts';
   import { app, edit, player, toggle, undo } from '../state.svelte.ts';
   import NumberPad from './NumberPad.svelte';
@@ -463,7 +464,9 @@
     }));
   }
   let drawnOn: HTMLCanvasElement | undefined;
-  let fonts = 0;
+  /** Counts what has arrived since the first drawing: fonts, and the listener's mesh. */
+  let arrived = 0;
+  const world = scene3d(() => arrived++);
 
   // Draws only when something that shows has changed.
   function draw() {
@@ -484,7 +487,7 @@
     const dragged = drag?.moved ? all.find((b) => b.index === drag!.index) : undefined;
     const text = dragged ? `${sounds[dragged.index]!.name}: ${describe(fromXyz(...xyzNow(sounds[dragged.index]!)))}` : '';
     const r = ratio();
-    const room = `${width},${height},${r},${app.stage.mode},${view},${app.stage.turn.map((v) => v.toFixed(3))},${app.stage.zoom.toFixed(3)},${app.stage.panX.toFixed(1)},${app.stage.panY.toFixed(1)},${layout},${fonts}`;
+    const room = `${width},${height},${r},${app.stage.mode},${view},${app.stage.turn.map((v) => v.toFixed(3))},${app.stage.zoom.toFixed(3)},${app.stage.panX.toFixed(1)},${app.stage.panY.toFixed(1)},${layout},${arrived}`;
     const path = sound && !inMovement(sound) ? sound.motion : null;
     const key = [
       room, index, sound?.name, text,
@@ -506,6 +509,8 @@
         drawSpeakerPlan(on, middle(), reach(), speakers);
       } else {
         drawRoom(on, camera(), view, width);
+        const solid = world?.draw(camera(), width, height, r, speakers, layout === 'free');
+        if (solid) on.drawImage(solid, 0, 0, width, height);
         drawSpeakers(on, camera(), speakers);
       }
     };
@@ -523,15 +528,7 @@
     }
     if (app.stage.heat) drawHeat(g, heatPoints());
     if (path?.length) drawPath(g, pathPoints(path, sound!.through));
-    // In the room your head stands among the sounds: farther ones go behind it.
-    const lens = camera();
-    const headDepth = project(lens, [0, 0, 0]).depth;
-    let headDrawn = above;
     for (const b of all) {
-      if (!headDrawn && (b.depth < headDepth || b.index === index)) {
-        drawHead(g, lens, layout === 'free');
-        headDrawn = true;
-      }
       const sounding = sounds[b.index]!;
       drawBall(g, b, {
         colour: sounding.colour,
@@ -542,7 +539,6 @@
         level: meters.fill(b.index),
       });
     }
-    if (!headDrawn) drawHead(g, lens, layout === 'free');
     // The one in hand is named first, then the nearest.
     const named = [...all].reverse().map((b) => ({ index: b.index, x: b.x, y: b.y, radius: b.radius, across: nameWidth(g, short(b.index)) }));
     if (settings.names) drawNames(g, placeNames(named, covered(), width, height), short, index);
@@ -550,7 +546,7 @@
   }
 
   onMount(() => {
-    void document.fonts.ready.then(() => fonts++);
+    void document.fonts.ready.then(() => arrived++);
     let frame = 0;
     const loop = () => {
       sample();
