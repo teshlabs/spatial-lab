@@ -4,7 +4,8 @@ A tool from Tesh Labs for mixing stems in three dimensions on headphones.
 
 The sound engine is C++17 with no outside libraries, compiled to WebAssembly for the browser.
 The head filters are made from the SADIE II measurements (`third_party/sadie`, Apache 2.0) and the
-room from Google's Open Binaural Renderer (`third_party/obr`, with its licences).
+room from Google's Open Binaural Renderer (`third_party/obr`, with its licences). The listener on the
+Stage is posed from the MakeHuman body (`third_party/makehuman`, CC0).
 
 What works today: the engine places up to 128 sounds in one of ten environments, from a car to a cathedral, each through the measured filters for the
 direction it is in. Reflections and reverb share a third-order sound field filtered to two
@@ -172,4 +173,4 @@ with the app's export.
     app/          the interface
     android/      the Android app around the engine and the interface
     docs/         decisions taken and work left for later
-    third_party/  head and room filters and their licences
+    third_party/  head and room filters, the figure the listener is made from, and their licences

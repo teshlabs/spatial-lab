@@ -8,7 +8,8 @@
     SHAPES, travelOf, type Driver, type Movement, type Shape,
   } from '../movement.ts';
   import { app, changeMovement, endLead, lead, player, setMembers, shapeFor, toggle } from '../state.svelte.ts';
-  import { drawBall, drawHead, drawPath, drawRoom, type Ball } from '../stage/draw.ts';
+  import { drawBall, drawPath, drawRoom, type Ball } from '../stage/draw.ts';
+  import { scene3d } from '../stage/scene.ts';
   import { ballRadius, inRoom, lensFor, onPlane, project, ROOM, roomUnit, type Vec } from '../stage/room.ts';
   import Knob from './Knob.svelte';
   import Mark from './Mark.svelte';
@@ -92,12 +93,16 @@
   const still = document.createElement('canvas');
   let stillOf = '';
 
+  // The picture is made again once the listener's mesh is in.
+  const world = scene3d(() => (drawn = stillOf = ''));
   function drawStill(ratio: number, who: number[]) {
     still.width = Math.round(width * ratio);
     still.height = Math.round(height * ratio);
     const g = still.getContext('2d')!;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawRoom(g, lensFor(width, height), VIEW, width);
+    const solid = world?.draw(lensFor(width, height), width, height, ratio, [], false);
+    if (solid) g.drawImage(solid, 0, 0, width, height);
     if (!movement) return;
     const stroke = (points: [number, number][], colour: string, thickness: number) => {
       g.strokeStyle = colour;
@@ -137,18 +142,10 @@
     const g = canvas.getContext('2d')!;
     g.drawImage(still, 0, 0);
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const lens = lensFor(width, height);
-    const headDepth = project(lens, [0, 0, 0]).depth;
-    let headDrawn = false;
     for (const b of all.sort((a, b) => b.depth - a.depth)) {
-      if (!headDrawn && b.depth <= headDepth) {
-        drawHead(g, lens);
-        headDrawn = true;
-      }
       const s = sounds[b.index]!;
       drawBall(g, b, { colour: s.colour, chosen: b.index === index, dry: false, mute: s.mute, level: 0 });
     }
-    if (!headDrawn) drawHead(g, lens);
   }
 
   onMount(() => {
