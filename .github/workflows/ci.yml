@@ -153,14 +153,19 @@ jobs:
           name: emulator-log
           path: logcat.txt
       - name: Build the APK for phones
+        env:
+          OURS: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           gradle -p android assembleDebug -PbuildNumber=${{ github.run_number }} -Pkeystore="$PWD/signing/debug.keystore"
           cp android/app/build/outputs/apk/debug/app-debug.apk spatial-lab.apk
           # An app already on a phone takes an update only from the key it was signed with. Publishing
           # one signed with any other would leave every installed app unable to update.
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          signer=$("$apksigner" verify --print-certs spatial-lab.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$signer" != "$(cat android/signer.sha256)" ]; then
+          # Versions of the tool word the line differently; all end it the same way.
+          signer=$("$apksigner" verify --print-certs spatial-lab.apk | sed -n 's/^.*certificate SHA-256 digest: //p' | sort -u)
+          # Checked on pull requests too, so that a fault here shows before it can stop a publish.
+          # A fork's build has no key to be checked against.
+          if [ "$OURS" = true ] && [ "$signer" != "$(cat android/signer.sha256)" ]; then
             echo "::error::The APK is signed with another key ($signer). See docs/android-signing.md."
             exit 1
           fi
