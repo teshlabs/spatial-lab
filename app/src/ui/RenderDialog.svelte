@@ -16,6 +16,7 @@
   const OTHERS = $derived<[More, string, string][]>([
     ['adm', 'ADM BWF', 'The immersive master: a 7.1.2 bed and moving objects, for delivery through a distributor.'],
     ['speakers', `${setup.name} speakers`, `${setup.channels} channels in one 24-bit WAV.`],
+    ['ambisonics', 'Ambisonics', 'Third order AmbiX, 16 channels in one 24-bit WAV, for 360 and VR work.'],
     ['stems', 'Stems', 'Each sound with its effects, as WAVs in a ZIP, to open in any DAW.'],
   ]);
 

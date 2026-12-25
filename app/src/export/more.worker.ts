@@ -11,7 +11,7 @@ import { exportStems, type Stem } from './stems.ts';
 import type { Report } from './report.ts';
 import { exportSurround } from './surround.ts';
 
-export const MORE = { stems: 'zip', speakers: 'wav', adm: 'wav' } as const;
+export const MORE = { stems: 'zip', speakers: 'wav', adm: 'wav', ambisonics: 'wav' } as const;
 export type More = keyof typeof MORE;
 
 export interface MoreRequest {

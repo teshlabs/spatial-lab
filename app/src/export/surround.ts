@@ -5,6 +5,7 @@ import { BLOCK, type Engine, type Feed } from '../audio/engine.ts';
 import { renderBlocks } from '../audio/offline.ts';
 import type { Render } from '../project.ts';
 import type { Setup } from '../setups.ts';
+import { AMBISONIC_CHANNELS, encoder } from './ambisonics.ts';
 import { adm, BED_CHANNELS, MOST_OBJECTS, type AdmObject, type Block } from './adm.ts';
 import { TAIL } from './render.ts';
 import type { Report } from './report.ts';
@@ -56,10 +57,10 @@ export function bedded(channels: number[], render: Render, most = MOST_OBJECTS):
     });
 }
 
-async function pass(engine: Engine, job: Surround, feed: Feed, each: (at: number) => void, progress: (done: number) => void) {
+async function pass(engine: Engine, job: Surround, feed: Feed, each: (at: number) => void, progress: (done: number) => void, most = MOST_OBJECTS) {
   const frames = job.length + TAIL;
   engine.setFeed(feed);
-  if (feed === 'objects') for (const i of bedded(job.channels, job.render)) engine.setBedded(i);
+  if (feed === 'objects') for (const i of bedded(job.channels, job.render, most)) engine.setBedded(i);
   await renderBlocks([engine], [job.render], job.channels, job.length, job.load, 0, frames, (position) => {
     each(position);
     if (position % 48000 < BLOCK) progress(position / frames);
@@ -105,19 +106,57 @@ async function look(engine: Engine, job: Surround, objects: boolean, progress: (
 }
 
 /**
+ * The ambisonic file: sounds are taken as objects, none to the bed for want of room, and summed.
+ * Rendered once to find its peak and once to write it, turned down only if it would clip.
+ */
+async function ambisonics(
+  engine: Engine,
+  job: Surround,
+  write: (bytes: Uint8Array<ArrayBuffer>) => void,
+  progress: (done: number) => void,
+  found: { lufs: number; peak: number },
+): Promise<Report> {
+  const frames = job.length + TAIL;
+  // Every sound stays an object, however many there are.
+  const run = (each: (mix: Float64Array[], position: number) => void, done: (at: number) => void) => {
+    const next = encoder(engine, job.channels);
+    return pass(engine, job, 'objects', (position) => each(next(), position), done, Infinity);
+  };
+  let peak = 0;
+  await run((mix) => {
+    for (const x of mix) for (const v of x) peak = Math.max(peak, Math.abs(v));
+  }, (done) => progress((1 + done) / 3));
+  const gain = peak > CEILING ? CEILING / peak : 1;
+  const { head, tail } = waveParts({ channels: AMBISONIC_CHANNELS, frames, mask: 0 });
+  write(head);
+  await run((mix, position) => {
+    const count = Math.min(BLOCK, frames - position);
+    const bytes = new Uint8Array(count * AMBISONIC_CHANNELS * 3);
+    let at = 0;
+    for (let i = 0; i < count; i++) for (const x of mix) at = putSample(bytes, at, x[i]! * gain);
+    write(bytes);
+  }, (done) => progress((2 + done) / 3));
+  write(tail);
+  progress(1);
+  const turned = 20 * Math.log10(gain);
+  return { lufs: found.lufs + turned, peak: found.peak + turned, turned, channels: AMBISONIC_CHANNELS };
+}
+
+/**
  * Writes the file through `write`, in order, and returns what it came to. An ADM file over the
  * delivery's loudness or true peak is turned down to it; nothing is ever turned up.
  */
 export async function exportSurround(
   engine: Engine,
   job: Surround,
-  kind: 'speakers' | 'adm',
+  kind: 'speakers' | 'adm' | 'ambisonics',
   write: (bytes: Uint8Array<ArrayBuffer>) => void,
   progress: (done: number) => void,
 ): Promise<Report> {
   const objects = kind === 'adm';
   engine.setHighQuality(true);
   const found = await measured(engine, job, (done) => progress(done / 3));
+  if (kind === 'ambisonics') return ambisonics(engine, job, write, progress, found);
   const held = await look(engine, job, objects, (done) => progress((1 + done) / 3));
   let gain = held.peak > CEILING ? CEILING / held.peak : 1;
   if (objects) {

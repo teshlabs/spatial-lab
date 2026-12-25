@@ -724,7 +724,7 @@ function forgetMore() {
   app.more = null;
 }
 
-const savedAs = (kind: More) => (kind === 'speakers' ? fileSetup(current().layout).name : kind === 'adm' ? 'ADM' : 'stems');
+const savedAs = (kind: More) => (kind === 'speakers' ? fileSetup(current().layout).name : kind === 'adm' ? 'ADM' : kind === 'ambisonics' ? 'AmbiX' : 'stems');
 
 /** Makes stems, a file for the speakers or an ADM file, and saves it once it is whole. */
 export async function exportMore(kind: More): Promise<void> {

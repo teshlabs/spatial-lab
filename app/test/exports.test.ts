@@ -9,6 +9,7 @@ import { readFilters } from '../src/audio/filters.ts';
 import { readWavHeader } from '../src/audio/wav.ts';
 import { newEffect } from '../src/effects.ts';
 import { lines } from '../src/export/report.ts';
+import { harmonics } from '../src/export/ambisonics.ts';
 import { exportStems, stemName } from '../src/export/stems.ts';
 import { exportSurround } from '../src/export/surround.ts';
 import { SETUPS } from '../src/setups.ts';
@@ -62,7 +63,7 @@ function song() {
 }
 const AUDIO = [tone(220, 2), tone(330, 2), tone(440, 2)];
 
-async function surround(kind: 'speakers' | 'adm') {
+async function surround(kind: 'speakers' | 'adm' | 'ambisonics') {
   const parts: Uint8Array[] = [];
   const report = await exportSurround(
     new Engine(module, filters),
@@ -134,6 +135,51 @@ test('an ADM file over the delivery limits is turned down to them, and the repor
   assert.ok(Math.max(report.lufs + 18, report.peak + 1) > -0.1, 'and no further than needed');
   assert.ok(lines(report, true).every((l) => l.passes !== false));
   assert.deepEqual([report.channels, report.objects, report.bedded], [12, 2, 0]);
+});
+
+test('the harmonics of every order are of unit energy in any direction, as SN3D has them', () => {
+  for (const [azimuth, elevation] of [[0, 0], [90, 0], [-135, 30], [17, -62], [0, 90]] as const) {
+    const g = harmonics(azimuth, elevation);
+    for (const [from, to] of [[0, 1], [1, 4], [4, 9], [9, 16]]) {
+      const energy = g.slice(from, to).reduce((sum, v) => sum + v * v, 0);
+      assert.ok(Math.abs(energy - 1) < 1e-9, `${azimuth}, ${elevation}, channels ${from} to ${to}: ${energy}`);
+    }
+  }
+  // Ahead is X, left is Y, up is Z.
+  assert.deepEqual([...harmonics(0, 0).slice(1, 4)].map(Math.round), [0, 0, 1]);
+  assert.deepEqual([...harmonics(90, 0).slice(1, 4)].map(Math.round), [1, 0, 0]);
+  assert.deepEqual([...harmonics(0, 90).slice(1, 4)].map(Math.round), [0, 1, 0]);
+});
+
+test('the ambisonic file has sixteen channels, and a sound on the left leans left', async () => {
+  const p = emptyProject('left');
+  p.sounds.push(newSound({ id: 'a', channels: 1, frames: 2 * RATE }, 'left'));
+  Object.assign(p.sounds[0]!, { azimuth: 90, room: 0 });
+  const parts: Uint8Array[] = [];
+  await exportSurround(
+    new Engine(module, filters),
+    { setup: SETUPS['7.1.4'], render: render(p, 'space'), channels: [1], length: 2 * RATE, load: async () => [AUDIO[0]!], names: ['left'], song: p.name },
+    'ambisonics',
+    (bytes) => parts.push(bytes.slice()),
+    () => {},
+  );
+  const found = chunks(new Uint8Array(Buffer.concat(parts)));
+  assert.equal(new DataView(found.get('fmt ')!.slice().buffer).getUint16(2, true), 16);
+  const data = found.get('data')!;
+  const sample = (frame: number, channel: number) => {
+    const at = (frame * 16 + channel) * 3;
+    return (((data[at]! | (data[at + 1]! << 8) | (data[at + 2]! << 16)) << 8) >> 8) / 8388608;
+  };
+  let wy = 0;
+  let wx = 0;
+  let w = 0;
+  for (let i = RATE / 2; i < RATE; i++) {
+    w += sample(i, 0) ** 2;
+    wy += sample(i, 0) * sample(i, 1);
+    wx += sample(i, 0) * sample(i, 3);
+  }
+  assert.ok(w > 1, 'it is heard');
+  assert.ok(wy / w > 0.97 && Math.abs(wx / w) < 0.05, `left ${wy / w}, ahead ${wx / w}`);
 });
 
 test('a direction becomes the point of the cube that BS.2127 gives it', () => {

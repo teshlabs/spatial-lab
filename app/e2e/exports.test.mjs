@@ -45,6 +45,9 @@ export default async function ({ page, shot }) {
   const master = await make('Render ADM BWF');
   assert.match(master.name, /ADM\.wav$/);
   assert.deepEqual(master.bytes, adm.bytes);
+  const sphere = await make('Render Ambisonics');
+  assert.match(sphere.name, /AmbiX\.wav$/);
+  assert.equal(sphere.bytes.readUInt16LE(22), 16);
   const phones = await make('Render Binaural');
   assert.deepEqual(phones.bytes, stereo.bytes);
   // The same mix as FLAC and as MP3.

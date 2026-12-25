@@ -824,3 +824,8 @@ written by the app's own encoder and is tested to decode to the very samples. MP
 unchanged LGPL port of LAME kept in its own file, since writing a good MP3 encoder is a project of
 its own. The speaker, ADM and stem renders stay WAV: they are for further work, and FLAC stops at
 eight channels.
+
+## Ambisonics
+Third order, AmbiX (ACN order, SN3D weights), since that is what 360 video tools and game engines
+take. Sounds are encoded from their own positions, the room and unplaced sounds from the directions
+of a 7.1.2 bed. Rendered from the same feed as the ADM file, so the two hold the same mix.
