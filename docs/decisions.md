@@ -829,3 +829,9 @@ eight channels.
 Third order, AmbiX (ACN order, SN3D weights), since that is what 360 video tools and game engines
 take. Sounds are encoded from their own positions, the room and unplaced sounds from the directions
 of a 7.1.2 bed. Rendered from the same feed as the ADM file, so the two hold the same mix.
+
+## When playback gives something up
+Output is buffered several blocks deep (at least 1024 frames on Android), so the earlier rule, the
+slowest block in a thousand over 60% of its time, fired with nothing to hear. It now takes a mean
+over 70% of the time, or a slowest block in a thousand at one and a half times it. Not yet tried on
+the phone it was reported from.
