@@ -8,7 +8,7 @@
   import PatchBay from './PatchBay.svelte';
   import SongRoom from './SongRoom.svelte';
   import TileArt from './TileArt.svelte';
-  import { TILES, type Tile } from './tiles.ts';
+  import { RECORDING, TILES, type Tile } from './tiles.ts';
   import Contour from './faces/Contour.svelte';
   import Eko from './faces/Eko.svelte';
   import GiveWay from './faces/GiveWay.svelte';
@@ -34,6 +34,7 @@
   let chain = $state(false);
   let rooms = $state(false);
   let refusal = $state('');
+  let all = $state(false);
 
   const sounds = $derived(app.project?.sounds ?? []);
   const index = $derived(Math.min(app.selected, sounds.length - 1));
@@ -48,6 +49,8 @@
     return sound?.effects.map((e) => e.type) ?? [];
   });
   const targetName = $derived(group?.name ?? (slot !== null ? `Space ${slot + 1}` : (sound?.name ?? '')));
+  // A plugin the sound already has is always shown.
+  const tiles = $derived(TILES.filter((t) => all || t.type === 'limiter' || !RECORDING.includes(t.type) || onTarget.includes(t.type)));
   const targetKey = $derived(group ? `g:${group.id}` : slot !== null ? `r:${slot}` : `s:${index}`);
 
   function aim(key: string) {
@@ -173,7 +176,7 @@
     </header>
 
     <div class="tiles">
-      {#each TILES as tile (tile.type)}
+      {#each tiles as tile (tile.type)}
         {const here = $derived(tile.type !== 'limiter' && onTarget.includes(tile.type))}
         <button
           class={['tile', tile.type, { here }]}
@@ -185,6 +188,10 @@
           <span class="kind">{tile.kind}</span>
         </button>
       {/each}
+      <button class="tile more" aria-pressed={all} onclick={() => (all = !all)}>
+        <span class="title">{all ? 'Fewer' : 'More'}</span>
+        <span class="kind">Recording effects</span>
+      </button>
     </div>
     {#if refusal}<p class="refusal" role="status">{refusal}</p>{/if}
     {#if app.bay}<PatchBay onclose={() => (app.bay = false)} />{/if}
@@ -346,6 +353,17 @@
     gap: 7px 9px;
     min-height: 0;
     padding: 11px 14px;
+  }
+  .more {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+  .more .title,
+  .more .kind {
+    position: static;
   }
   .tile {
     container-type: inline-size;
