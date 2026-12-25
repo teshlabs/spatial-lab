@@ -23,20 +23,25 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
   const wasm: Exports = instantiate(new WebAssembly.Module(bytes));
   for (const { id, file } of files) {
     try {
-      const out = await (await audioHandle(projectId, id, true)).createWritable();
+      // Written straight into the file: a writable stream keeps a second copy and moves it over
+      // at the end, which on a phone costs more than the converting.
+      const out = await (await audioHandle(projectId, id, true)).createSyncAccessHandle();
       try {
         let peaks: PeakBuilder | null = null;
-        const write = (data: Float32Array<ArrayBuffer>, channels: number) => {
+        let at = 0;
+        out.truncate(0);
+        const write = async (data: Float32Array<ArrayBuffer>, channels: number) => {
           (peaks ??= new PeakBuilder(channels)).push(data);
-          return out.write(data);
+          if (out.write(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), { at }) !== data.byteLength) throw new DOMException('', 'QuotaExceededError');
+          at += data.byteLength;
         };
         const result = await convert(wasm, file, write, (done) => reply({ type: 'progress', id, done }));
-        await out.close();
+        out.close();
         // Without them the song is still whole: they are worked out again when first drawn.
         await savePeaks(projectId, id, peaks!.finish()).catch(() => {});
         reply({ type: 'done', id, ...result });
       } catch (error) {
-        await out.abort();
+        out.close();
         await deleteAudio(projectId, id);
         throw error;
       }

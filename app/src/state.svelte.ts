@@ -1038,19 +1038,42 @@ async function importFiles(projectId: string, files: File[], on: (reply: ImportR
       on({ type: 'failed', id, reason: (error as Error).message }, id, file);
     }
   }
-  const worker = new Worker(new URL('./import/worker.ts', import.meta.url), { type: 'module' });
+  // Several at once, as many as there are cores to spare, each taking the next file as it is
+  // ready. The songs' sounds stand in the files' order, so a file that finishes early waits for
+  // those before it to be told.
+  const waiting = [...request.files];
+  const finished = new Map<string, ImportReply>();
+  const order = request.files.map((f) => f.id);
+  let told = 0;
+  const tell = () => {
+    for (let reply; told < order.length && (reply = finished.get(order[told]!)); told++) on(reply, order[told]!, byId.get(order[told]!)!);
+  };
+  const spare = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1, waiting.length));
+  const workers = Array.from({ length: spare }, () => new Worker(new URL('./import/worker.ts', import.meta.url), { type: 'module' }));
   try {
-    await new Promise<void>((resolve, reject) => {
-      worker.onerror = (e) => reject(new Error(e.message));
-      worker.onmessage = (event: MessageEvent<ImportReply>) => {
-        const reply = event.data;
-        if (reply.type === 'finished') return resolve();
-        on(reply, reply.id, byId.get(reply.id)!);
-      };
-      worker.postMessage(request);
-    });
+    await Promise.all(
+      workers.map(
+        (worker) =>
+          new Promise<void>((resolve, reject) => {
+            const next = () => {
+              const file = waiting.shift();
+              if (!file) return resolve();
+              worker.postMessage({ ...request, files: [file] } satisfies ImportRequest);
+            };
+            worker.onerror = (e) => reject(new Error(e.message));
+            worker.onmessage = (event: MessageEvent<ImportReply>) => {
+              const reply = event.data;
+              if (reply.type === 'finished') return next();
+              if (reply.type === 'progress') return on(reply, reply.id, byId.get(reply.id)!);
+              finished.set(reply.id, reply);
+              tell();
+            };
+            next();
+          }),
+      ),
+    );
   } finally {
-    worker.terminate();
+    for (const worker of workers) worker.terminate();
   }
 }
 
