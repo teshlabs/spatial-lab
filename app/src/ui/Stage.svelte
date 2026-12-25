@@ -13,7 +13,7 @@
   import { settings } from '../settings.svelte.ts';
   import { drawBall, drawHead, drawHeat, drawLabel, drawNames, nameWidth, drawPath, drawPlan, drawRoom, drawSpeakerPlan, drawSpeakers, planReach, type Ball } from '../stage/draw.ts';
   import { energy, Meters, SECTORS } from '../stage/meters.ts';
-  import { ballRadius, hold, inRoom, lensFor, PITCH, project, ROOM, slide, STEEPEST, type Lens, type Vec } from '../stage/room.ts';
+  import { ballRadius, hold, inRoom, lensFor, project, rolled, ROOM, slide, turnOf, twisted, type Lens, type Vec } from '../stage/room.ts';
   import { app, edit, player, toggle, undo } from '../state.svelte.ts';
   import NumberPad from './NumberPad.svelte';
   import ObjectList from './ObjectList.svelte';
@@ -56,9 +56,9 @@
   const middle = (): [number, number] => [(width / 2) * app.stage.zoom + app.stage.panX, (height / 2) * app.stage.zoom + app.stage.panY];
   /** The room's camera, zoomed and moved as the person has it. */
   function camera(): Lens {
-    const { zoom, panX, panY, yaw, pitch } = app.stage;
-    const lens = lensFor(width, height, yaw, pitch);
-    return { yaw, pitch, focal: lens.focal * zoom, x: lens.x * zoom + panX, y: lens.y * zoom + panY };
+    const { zoom, panX, panY, turn } = app.stage;
+    const lens = lensFor(width, height, turn);
+    return { turn, focal: lens.focal * zoom, x: lens.x * zoom + panX, y: lens.y * zoom + panY };
   }
 
   /** Zooms so that what is at this point on screen stays there. */
@@ -283,31 +283,30 @@
    * the middle button, it moves the picture. Two taps there undo it all. Two fingers zoom and
    * move together.
    */
-  let turning: { pointer: number; x: number; y: number; yaw: number; pitch: number; panX: number; panY: number; move: boolean } | null = null;
+  let turning: { pointer: number; x: number; y: number; lastX: number; lastY: number; panX: number; panY: number; move: boolean } | null = null;
   let lastEmpty = 0;
   const fingers = new Map<number, [number, number]>();
-  let pinch: { apart: number; x: number; y: number } | null = null;
+  let pinch: { apart: number; angle: number; x: number; y: number } | null = null;
   /** How far a finger goes, in pixels, to turn the room one radian. */
   const SWING = 110;
 
   function startTurn(event: PointerEvent, x: number, y: number) {
     if (event.timeStamp - lastEmpty < 350) {
-      app.stage.yaw = 0;
-      app.stage.pitch = PITCH;
+      app.stage.turn = turnOf();
       zoomAt(0, 0, 1);
     }
     lastEmpty = event.timeStamp;
-    const { yaw, pitch, panX, panY } = app.stage;
-    turning = { pointer: event.pointerId, x, y, yaw, pitch, panX, panY, move: above || event.button === 1 };
+    const { panX, panY } = app.stage;
+    turning = { pointer: event.pointerId, x, y, lastX: x, lastY: y, panX, panY, move: above || event.button === 1 };
     app.stage.options = false;
   }
 
-  function two(): { apart: number; x: number; y: number } {
+  function two(): { apart: number; angle: number; x: number; y: number } {
     const [[ax, ay], [bx, by]] = [...fingers.values()] as [[number, number], [number, number]];
-    return { apart: Math.max(10, Math.hypot(ax - bx, ay - by)), x: (ax + bx) / 2, y: (ay + by) / 2 };
+    return { apart: Math.max(10, Math.hypot(ax - bx, ay - by)), angle: Math.atan2(by - ay, bx - ax), x: (ax + bx) / 2, y: (ay + by) / 2 };
   }
 
-  /** A second finger means zoom: whatever the first was doing stops where it is. */
+  /** A second finger means zoom and twist: whatever the first was doing stops where it is. */
   function startPinch() {
     clearTimeout(held);
     if (drag) {
@@ -326,6 +325,9 @@
       const now = two();
       pan(app.stage.panX + now.x - pinch.x, app.stage.panY + now.y - pinch.y);
       zoomAt(now.x, now.y, app.stage.zoom * (now.apart / pinch.apart));
+      // The shorter way round, so that the fingers passing level does not spin the space.
+      const twist = Math.atan2(Math.sin(now.angle - pinch.angle), Math.cos(now.angle - pinch.angle));
+      if (!above && twist) app.stage.turn = twisted(app.stage.turn, twist);
       pinch = now;
       return;
     }
@@ -334,9 +336,8 @@
       if (Math.hypot(x - turning.x, y - turning.y) > 4) lastEmpty = 0;
       if (turning.move) pan(turning.panX + x - turning.x, turning.panY + y - turning.y);
       else {
-        app.stage.yaw = turning.yaw + (x - turning.x) / SWING;
-        // Dragging down brings the camera up and over.
-        app.stage.pitch = Math.max(-STEEPEST, Math.min(STEEPEST, turning.pitch + (y - turning.y) / SWING));
+        app.stage.turn = rolled(app.stage.turn, (x - turning.lastX) / SWING, (y - turning.lastY) / SWING);
+        [turning.lastX, turning.lastY] = [x, y];
       }
       return;
     }
@@ -483,7 +484,7 @@
     const dragged = drag?.moved ? all.find((b) => b.index === drag!.index) : undefined;
     const text = dragged ? `${sounds[dragged.index]!.name}: ${describe(fromXyz(...xyzNow(sounds[dragged.index]!)))}` : '';
     const r = ratio();
-    const room = `${width},${height},${r},${app.stage.mode},${view},${app.stage.yaw.toFixed(3)},${app.stage.pitch.toFixed(3)},${app.stage.zoom.toFixed(3)},${app.stage.panX.toFixed(1)},${app.stage.panY.toFixed(1)},${layout},${fonts}`;
+    const room = `${width},${height},${r},${app.stage.mode},${view},${app.stage.turn.map((v) => v.toFixed(3))},${app.stage.zoom.toFixed(3)},${app.stage.panX.toFixed(1)},${app.stage.panY.toFixed(1)},${layout},${fonts}`;
     const path = sound && !inMovement(sound) ? sound.motion : null;
     const key = [
       room, index, sound?.name, text,
@@ -586,8 +587,7 @@
       <canvas
         bind:this={canvas}
         data-testid="space"
-        data-yaw={app.stage.yaw.toFixed(2)}
-        data-pitch={app.stage.pitch.toFixed(2)}
+        data-turn={app.stage.turn.map((v) => v.toFixed(2)).join(' ')}
         aria-label="{above ? 'Seen from above' : 'The room'}. Drag a sound to place it."
         style:width="{width}px"
         style:height="{height}px"
