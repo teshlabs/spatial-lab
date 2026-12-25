@@ -196,8 +196,11 @@ export function save() {
 }
 
 const history = new History<Project>();
-/** Set when the switch was tapped before the mix had been fully measured. */
-let waitingForMatch = false;
+/**
+ * Set until a song's first full measurement is heard, and when the switch is tapped before a later
+ * one has finished. While it is set the trims are taken as they arrive.
+ */
+let waitingForMatch = true;
 
 const current = () => copy(app.project) as Project;
 
@@ -221,8 +224,8 @@ async function reload() {
   if (playing) void player.play();
 }
 
-// Trims change when the switch is tapped, and afterwards only to finish a match that was still
-// under way, so levels do not move while a mix is being made in Space.
+// Trims are taken for a song's first measurement, so that what is heard is what a render will be.
+// After that they change when the switch is tapped, so levels do not move while a mix is made.
 function takeTrim() {
   const { space, stereo } = app.match;
   if (space === app.trim.space && stereo === app.trim.stereo) return;
@@ -831,6 +834,7 @@ async function show(project: Project) {
   app.writing = [];
   app.side = 'space';
   app.trim = { space: 0, stereo: 0 };
+  waitingForMatch = true;
   app.project = project;
   app.transport = { ...STOPPED };
   await loadAudio(app.project);
