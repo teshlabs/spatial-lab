@@ -749,7 +749,7 @@
         >
       </div>
       <div class="spots" role="group" aria-label="Put {sound.name}">
-        {#each PLACES_EXACT as [name, azimuth, elevation] (name)}
+        {#each PLACES_EXACT.slice(0, 9) as [name, azimuth, elevation] (name)}
           <button
             aria-pressed={!sound.motion && sound.azimuth === azimuth && sound.elevation === elevation}
             onclick={() => putAt(azimuth, elevation)}>{name}</button
