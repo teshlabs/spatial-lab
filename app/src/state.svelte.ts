@@ -469,6 +469,11 @@ export function openSpace(slot: SpaceSlot) {
   app.screen = 'rack';
 }
 
+/** Goes back to the whole song from a marked part, leaving repeat as it was. */
+export function clearPart(): void {
+  edit((p) => (p.loop = { on: p.loop.on, from: 0, to: 0 }));
+}
+
 export function toggle() {
   if (app.transport.playing) {
     app.transport.playing = false;

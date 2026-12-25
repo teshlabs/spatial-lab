@@ -23,7 +23,7 @@ a type before the song opens. Every sound starts in front at one metre.
 The transport is one pill: back to the start, play or pause, and record a movement.
 
 Session is the song in time: its sounds down the side and their clips across, with named sections, a
-loop, and Move, Cut and Draw tools. Clips can be moved, trimmed, cut, copied and deleted without
+loop, and Move, Cut and Draw tools. Loop part marks a passage to go round, fitted by two grips on the ruler. Clips can be moved, trimmed, cut, copied and deleted without
 changing the recording. One sound at a time can open a lane, where Level, Angle, Height, Distance,
 Width, Room or an effect's control is drawn over the song. Set the tempo by typing it, tapping it or
 taking the one heard in the drums: it draws the bars and steps the snap, and never moves audio. Pinch

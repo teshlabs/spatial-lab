@@ -24,7 +24,6 @@
   const speakers = $derived(speakersOf(layout));
   const sends = $derived(sound.sends ?? {});
   const sent = $derived(speakers.filter((s) => s.at && sends[s.name]).map((s) => s.name));
-  let chosen = $state<string | null>(null);
   /** How long a move takes, in seconds: whole bars at the song's tempo. */
   const length = $derived((bars * beats * 60) / (app.project!.tempo.bpm ?? 120));
 
@@ -81,9 +80,9 @@
     });
   }
 
+  /** A tap adds the speaker at full level, and a second tap takes it off. */
   function tap(name: string) {
-    chosen = name;
-    if (!sends[name]) send(name, 100);
+    send(name, sends[name] ? 0 : 100);
   }
 
   /** Latch: what is moved while the song plays stays written until it stops. */
@@ -165,17 +164,17 @@
         <h4>Play it from chosen speakers, {SETUPS[layout].name}</h4>
         <div class="three">
           {#each speakers.filter((s) => s.at) as { name } (name)}
-            <button aria-pressed={!!sends[name]} class={{ chosen: chosen === name }} onclick={() => tap(name)}>
+            <button aria-pressed={!!sends[name]} onclick={() => tap(name)}>
               {name}{sends[name] ? ` ${sends[name]}%` : ''}
             </button>
           {/each}
         </div>
-        {#if chosen}
+        {#each sent as name (name)}
           <label class="level">
-            Level in {chosen} <output>{sends[chosen] ?? 0}%</output>
-            <input type="range" aria-label="Level in {chosen}" min="0" max="100" step="5" value={sends[chosen] ?? 0} onchange={(e) => send(chosen!, +e.currentTarget.value)} />
+            Level in {name} <output>{sends[name]}%</output>
+            <input type="range" aria-label="Level in {name}" min="5" max="100" step="5" value={sends[name]} onchange={(e) => send(name, +e.currentTarget.value)} />
           </label>
-        {/if}
+        {/each}
         {#if speakers.some((s) => !s.at)}
           <label class="level">
             Subwoofer <output>{sound.lfe ?? 0}%</output>
@@ -288,9 +287,6 @@
   .three,
   .tabs {
     grid-template-columns: repeat(3, 1fr);
-  }
-  .chosen {
-    outline: 2px solid var(--accent, #ffb300);
   }
   .bars {
     grid-template-columns: repeat(4, 1fr);

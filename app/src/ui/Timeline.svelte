@@ -19,6 +19,8 @@
 
   /** Tall enough to be touched below the transport, which hangs over its middle. */
   const RULER = 34;
+  /** How near a finger takes a grip of a marked part. */
+  const GRIP = 22;
   /** How near a finger must come to a point or a clip's edge, in screen units. */
   const REACH = 14;
   /** A finger that has not moved this far has not moved. */
@@ -75,6 +77,7 @@
 
   type Hit =
     | { kind: 'ruler'; section: string | null }
+    | { kind: 'handle'; end: 'from' | 'to' }
     | { kind: 'clip'; sound: number; clip: Clip; edge: -1 | 0 | 1 }
     | { kind: 'point'; control: string; at: number }
     | { kind: 'lane'; control: string }
@@ -129,6 +132,12 @@
 
   function find(px: number, py: number): Hit {
     if (py < RULER) {
+      // Only the two grips move a marked part, so that a swipe along the ruler cannot make one.
+      const { from, to } = project.loop;
+      if (to) {
+        const [a, b] = [Math.abs(px - x(from)), Math.abs(px - x(to))];
+        if (Math.min(a, b) <= GRIP) return { kind: 'handle', end: a < b ? 'from' : 'to' };
+      }
       const at = frameAt(px);
       const here = [...project.sections].reverse().find((s) => s.start <= at);
       return { kind: 'ruler', section: here?.id ?? null };
@@ -189,7 +198,8 @@
 
   function decide(d: Drag, dx: number, dy: number): Drag['doing'] {
     const { hit } = d;
-    if (hit.kind === 'ruler') return 'loop';
+    if (hit.kind === 'ruler') return 'pan';
+    if (hit.kind === 'handle') return 'loop';
     if (hit.kind === 'point' && view.tool !== 'cut') return 'point';
     if (hit.kind === 'lane' && view.tool === 'draw') return 'freehand';
     // A mostly upright movement scrolls, so that rows full of clips can still be scrolled.
@@ -231,9 +241,20 @@
       }
     }
     if (d.doing === 'pan') scrollTo(d.left - dx * perPx, d.top - dy);
-    else if (d.doing === 'loop') {
-      const [a, b] = [snapTo(frameAt(d.x), step), snapTo(frameAt(px), step)].sort((m, n) => m - n) as [number, number];
-      if (b > a) edit((p) => (p.loop = { on: true, from: a, to: Math.min(b, length) }), `loop:${gesture}`, Infinity);
+    else if (d.doing === 'loop' && d.hit.kind === 'handle') {
+      const at = Math.min(snapTo(frameAt(px), step), length);
+      const { end } = d.hit;
+      // The grips stop short of each other.
+      const least = step || RATE / 10;
+      edit(
+        (p) => {
+          if (end === 'from') p.loop.from = Math.max(0, Math.min(at, p.loop.to - least));
+          else p.loop.to = Math.min(length, Math.max(at, p.loop.from + least));
+          p.loop.on = true;
+        },
+        `loop:${gesture}`,
+        Infinity,
+      );
     } else if (d.doing === 'clip' && d.hit.kind === 'clip') {
       const { sound, clip, edge } = d.hit;
       const s = project.sounds[sound]!;
@@ -314,7 +335,7 @@
       if (view.tool !== 'draw') return;
       const point: Point = { t: snapTo(frameAt(px), step), v: laneV(rowOf(py), py, hit.control), join: 'line' };
       lane(hit, putPoint(d.points, point, 2 * perPx));
-    } else {
+    } else if (hit.kind === 'empty') {
       view.clip = null;
       if (hit.sound !== null) app.selected = hit.sound;
     }
@@ -576,8 +597,13 @@
     });
     const { loop } = project;
     g.fillStyle = loop.on ? '#ffb000' : '#5a5044';
-    const to = loop.to || length;
-    g.fillRect(x(loop.to ? loop.from : 0), RULER - 3, x(to) - x(loop.to ? loop.from : 0), 3);
+    if (!loop.to) return void g.fillRect(x(0), RULER - 3, x(length) - x(0), 3);
+    g.fillRect(x(loop.from), RULER - 5, x(loop.to) - x(loop.from), 5);
+    for (const at of [loop.from, loop.to]) {
+      g.beginPath();
+      g.arc(x(at), RULER - 10, 9, 0, 2 * Math.PI);
+      g.fill();
+    }
   }
 
   function draw() {

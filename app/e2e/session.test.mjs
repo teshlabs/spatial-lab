@@ -76,8 +76,17 @@ export default async function ({ page, context, size, shot }) {
   await dialog.getByRole('button', { name: 'OK', exact: true }).click();
   assert.deepEqual((await saved(page)).sections.map((s) => s.name), ['Verse', 'Chorus']);
 
-  // ---- A loop, dragged out on the ruler, is what playing goes round
+  // ---- A swipe along the ruler marks nothing. A part is asked for, fitted by its grips, and
+  // is what playing goes round.
   await drag(v.at(2, RULER - 8), v.at(4, RULER - 8));
+  assert.equal((await saved(page)).loop.to, 0, 'a swipe makes no part');
+  v = await view();
+  await apart();
+  await tap(v.at(2, RULER - 8));
+  await page.getByRole('button', { name: 'Loop part', exact: true }).click();
+  song = await saved(page);
+  assert.equal(seconds(song.loop.from), 2);
+  await drag(v.at(seconds(song.loop.to), RULER - 10), v.at(4, RULER - 10));
   song = await saved(page);
   assert.deepEqual([song.loop.on, seconds(song.loop.from), seconds(song.loop.to)], [true, 2, 4]);
   await tap(v.at(2.5, RULER - 8));
@@ -89,7 +98,9 @@ export default async function ({ page, context, size, shot }) {
   }
   assert.ok(heard.every((t) => t >= 2 && t < 4), `stayed in the loop: ${heard}`);
   assert.ok(heard.some((t, i) => i && t < heard[i - 1]), 'and went round');
-  await page.getByRole('button', { name: 'Loop' }).click();
+  await page.getByRole('button', { name: 'Clear loop part' }).click();
+  assert.deepEqual([(await saved(page)).loop.from, (await saved(page)).loop.to], [0, 0]);
+  await page.getByRole('button', { name: 'Loop', exact: true }).click();
   await page.waitForFunction(() => Number(document.querySelector('[data-testid=transport]').dataset.frame) > 4.3 * 48000, null, { timeout: 10000 });
 
   // ---- Cutting and moving while the song plays on

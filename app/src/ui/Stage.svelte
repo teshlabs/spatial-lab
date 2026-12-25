@@ -15,7 +15,7 @@
   import { energy, Meters, SECTORS } from '../stage/meters.ts';
   import { scene3d } from '../stage/scene.ts';
   import { ballRadius, hold, inRoom, lensFor, project, rolled, ROOM, slide, turnOf, twisted, type Lens, type Vec } from '../stage/room.ts';
-  import { app, edit, player, toggle, undo } from '../state.svelte.ts';
+  import { clearPart, app, edit, player, toggle, undo } from '../state.svelte.ts';
   import NumberPad from './NumberPad.svelte';
   import ObjectList from './ObjectList.svelte';
   import Reasons from './Reasons.svelte';
@@ -619,6 +619,9 @@
         {/if}
       </button>
       <Transport />
+      {#if app.project.loop.on && app.project.loop.to}
+        <button class="soloed" aria-label="Clear loop part" onclick={clearPart}>Part ✕</button>
+      {/if}
       {#if sounds.some((s) => s.solo)}
         <button
           class="soloed"

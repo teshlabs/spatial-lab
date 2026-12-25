@@ -3,7 +3,7 @@
   // transport, and what is said when playback or the song needs attention.
   import { RATE } from '../audio/engine.ts';
   import { barAt } from '../session/view.ts';
-  import { app, close, dearest, edit, freezeSound, length, player, record, SCREENS, seconds, toggle, undo } from '../state.svelte.ts';
+  import { clearPart, app, close, dearest, edit, freezeSound, length, player, record, SCREENS, seconds, toggle, undo } from '../state.svelte.ts';
   import Console from './Console.svelte';
   import LastBusStop from './faces/LastBusStop.svelte';
   import Ears from './Ears.svelte';
@@ -164,7 +164,11 @@
         </div>
         <div class="centre"><Transport /></div>
         <button class="undo" aria-label="Undo" disabled={!app.undoable} onclick={undo}>Undo</button>
-        <button class="loop" aria-pressed={app.project.loop.on} onclick={loop}>Loop</button>
+        {#if app.project.loop.on && app.project.loop.to}
+          <button class="loop" aria-label="Clear loop part" aria-pressed="true" onclick={clearPart}>Part ✕</button>
+        {:else}
+          <button class="loop" aria-pressed={app.project.loop.on} onclick={loop}>Loop</button>
+        {/if}
         {#if settings.loudness}<Loudness />{/if}
         <Switch />
         <button class="render" onclick={() => (rendering = true)}>Render</button>

@@ -6,8 +6,8 @@
   import { songFrames, type Sound } from '../project.ts';
   import AutoMode from './AutoMode.svelte';
   import { laneChoices, laneName, trackRows } from '../session/lanes.ts';
-  import { SNAPS, TIME_SNAPS } from '../session/view.ts';
-  import { app, edit, openClip } from '../state.svelte.ts';
+  import { SNAPS, TIME_SNAPS, beatFrames, snapStep, snapTo } from '../session/view.ts';
+  import { clearPart, app, edit, openClip } from '../state.svelte.ts';
   import Overview from './Overview.svelte';
   import SelectedPanel from './SelectedPanel.svelte';
   import Timeline from './Timeline.svelte';
@@ -48,6 +48,16 @@
   function nextSnap() {
     if (project.tempo.bpm) view.snap = SNAPS[(SNAPS.indexOf(view.snap) + 1) % SNAPS.length]!;
     else view.timeSnap = TIME_SNAPS[(TIME_SNAPS.indexOf(view.timeSnap) + 1) % TIME_SNAPS.length]!;
+  }
+
+  /** Marks four bars, or eight seconds, from the playhead to go round; pressed again, unmarks. */
+  function part() {
+    if (project.loop.to) return clearPart();
+    const { bpm, beats } = project.tempo;
+    const long = bpm ? beatFrames(bpm) * beats * 4 : 8 * RATE;
+    const end = songFrames(project);
+    const from = Math.max(0, Math.min(snapTo(app.transport.frame, snapStep(project.tempo, snap)), end - long));
+    edit((p) => (p.loop = { on: true, from, to: Math.min(end, from + long) }));
   }
 
   function copyClip() {
@@ -124,6 +134,7 @@
       <button aria-pressed={view.tool === tool} onclick={() => useTool(tool)}>{toolName[tool]}</button>
     {/each}
     <button class="snap" onclick={nextSnap}>Snap {snap}</button>
+    <button aria-pressed={!!project.loop.to} onclick={part}>{project.loop.to ? '✕ Part' : 'Loop part'}</button>
     <AutoMode />
     {#if picked}
       <button aria-label="Edit clip" onclick={() => openClip(picked.sound, picked.clip.id)}>Edit</button>

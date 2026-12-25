@@ -171,10 +171,14 @@ export default async function ({ page, size, shot }) {
   await shot('speaker-sends');
   vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.deepEqual([vox.sends, vox.lfe], [{ Rss: 100 }, 5]);
+  // The same button takes the speaker off again, and puts it back.
+  await menu.getByRole('button', { name: 'Rss' }).click();
+  assert.equal((await saved(page)).sounds.find((s) => s.name === 'Vox').sends, undefined);
+  await menu.getByRole('button', { name: 'Rss' }).click();
   await menu.getByRole('button', { name: 'Back to its place in the room' }).click();
   assert.equal((await saved(page)).sounds.find((s) => s.name === 'Vox').sends, undefined);
   await page.keyboard.press('Escape');
-  for (let i = 0; i < edits + 3; i++) await page.getByRole('button', { name: 'Undo' }).click();
+  for (let i = 0; i < edits + 5; i++) await page.getByRole('button', { name: 'Undo' }).click();
 
   // Held upright the app asks to be turned, and carries on once it is.
   if (size.mouse) return;
