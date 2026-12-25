@@ -44,19 +44,42 @@ export function toBase64(bytes: Uint8Array): string {
 
 const fromBase64 = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
+/** A piece of a file in base64, worked out by the browser itself while the screen carries on. */
+const read = (piece: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve((reader.result as string).slice((reader.result as string).indexOf(',') + 1));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(piece);
+  });
+
 /** A whole number of bytes of base64 at once. */
 const PIECE = 3 * (1 << 18);
 
 export async function saveNative(native: Bridge, file: Blob, name: string): Promise<boolean> {
   for (let at = 0; at === 0 || at < file.size; at += PIECE) {
-    const piece = new Uint8Array(await file.slice(at, at + PIECE).arrayBuffer());
-    if (!native.save(name, file.type, toBase64(piece), at === 0, at + PIECE >= file.size)) return false;
+    if (!native.save(name, file.type, await read(file.slice(at, at + PIECE)), at === 0, at + PIECE >= file.size)) return false;
   }
   return true;
 }
 
 export function nativeAudio(native: Bridge, filters: FilterSet) {
-  const encoder = new Encoder(filters, (bytes) => native.send(toBase64(bytes)));
+  const worker = new Worker(new URL('./bake.worker.ts', import.meta.url), { type: 'module' });
+  const waiting = new Map<number, () => void>();
+  let jobs = 0;
+  worker.onmessage = (event: MessageEvent<{ id: number; records: string }>) => {
+    native.send(event.data.records);
+    waiting.get(event.data.id)?.();
+    waiting.delete(event.data.id);
+  };
+  const encoder = new Encoder(
+    filters,
+    (bytes) => native.send(toBase64(bytes)),
+    (job, done) => {
+      waiting.set(++jobs, done);
+      worker.postMessage({ ...job, id: jobs, filters });
+    },
+  );
   let settling: ReturnType<typeof setTimeout> | undefined;
   const settle = () => {
     clearTimeout(settling);
@@ -70,7 +93,9 @@ export function nativeAudio(native: Bridge, filters: FilterSet) {
       // Play must not overtake what has yet to be worked out.
       if (message.type === 'play') settle();
       encoder.post(message);
-      settling ??= setTimeout(settle, 60);
+      // Once the changes stop coming: a finger dragging sends one at every step.
+      clearTimeout(settling);
+      settling = setTimeout(settle, 250);
     },
   };
 
@@ -85,7 +110,7 @@ export function nativeAudio(native: Bridge, filters: FilterSet) {
           const file = await audioFile(message.projectId, id);
           if (native.has(id) === file.size) continue;
           for (let at = 0; at === 0 || at < file.size; at += PIECE) {
-            native.write(id, toBase64(new Uint8Array(await file.slice(at, at + PIECE).arrayBuffer())), at === 0);
+            native.write(id, await read(file.slice(at, at + PIECE)), at === 0);
           }
           if (native.has(id) !== file.size) throw new Error('the phone has no room left');
         }

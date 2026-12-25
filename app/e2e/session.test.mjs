@@ -189,6 +189,7 @@ export default async function ({ page, context, size, shot }) {
 
   // ---- A group is one row until tapped. Nothing makes groups yet, so one is put in storage.
   await screen(page, 'Stage');
+  await screen(page, 'Session');
   await page.getByRole('button', { name: 'Back to songs' }).click();
   await page.evaluate(async () => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('projects');

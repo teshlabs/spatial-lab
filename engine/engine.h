@@ -213,9 +213,13 @@ class Engine {
   enum class Feed { None, Speakers, Objects };
   void setFeed(Feed feed) {
     feed_ = feed;
+    std::fill(bedded_, bedded_ + kMaxSources, false);
     for (auto& s : sources_) s.objectLevel[0] = s.objectLevel[1] = 0;
   }
   const float* feed(int channel) const { return feedOut_[channel]; }
+  // Keeps a sound in the bed of an Objects feed, for a song with more sounds than a file takes
+  // objects. Holds until the feed is next set.
+  void setBedded(int index) { bedded_[index] = true; }
   const float* object(int index, int channel) const { return objectOut_[index][channel]; }
   // Azimuth and elevation in degrees, as of the last block.
   const float* objectPlace(int index, int channel) const { return objectAt_[index][channel]; }
@@ -472,6 +476,7 @@ class Engine {
   bool bySpeakers() const { return feed_ != Feed::None || (heads() && layout_ != Layout::Free); }
   void mixFeed();
   Feed feed_ = Feed::None;
+  bool bedded_[kMaxSources] = {};
   float feedOut_[speakers::kChannels][kBlock] = {};
   float objectOut_[kMaxSources][2][kBlock] = {};
   float objectAt_[kMaxSources][2][2] = {};

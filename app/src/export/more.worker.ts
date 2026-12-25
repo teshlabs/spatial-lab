@@ -5,7 +5,6 @@ import { Engine } from '../audio/engine.ts';
 import type { FilterSet } from '../audio/filters.ts';
 import { loadRooms } from '../audio/rooms.ts';
 import { storedChunks } from '../audio/stored.ts';
-import { measure, trims } from '../match/loudness.ts';
 import { dbToGain, type Render, type Track } from '../project.ts';
 import { exportHandle } from '../storage/opfs.ts';
 import { exportStems, type Stem } from './stems.ts';
@@ -23,6 +22,7 @@ export interface MoreRequest {
   length: number;
   space: Render;
   stereo: Render;
+  /** Measured before this is asked, except for stems, which need none. */
   trim: { space: number; stereo: number } | null;
   song: string;
   /** One for each sound, with its recording as `composed` reads it. */
@@ -35,7 +35,7 @@ const reply = (message: MoreReply) => self.postMessage(message);
 const progress = (done: number) => reply({ type: 'progress', done });
 
 self.onmessage = async (event: MessageEvent<MoreRequest>) => {
-  const { kind, projectId, wasm, filters, tracks, length, space, stereo, stems, song } = event.data;
+  const { kind, projectId, wasm, filters, tracks, length, space, stems, song } = event.data;
   let access: FileSystemSyncAccessHandle | null = null;
   try {
     const module = new WebAssembly.Module(wasm);
@@ -52,16 +52,9 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
       const channels = tracks.map((t) => t.channels);
       const load = await storedChunks(projectId, tracks);
       // At the loudness the two ears' mix is matched to.
-      let { trim } = event.data;
-      if (!trim) {
-        const engines = [engine, new Engine(module, filters)];
-        await loadRooms(engines[0]!, projectId, space.rooms);
-        await loadRooms(engines[1]!, projectId, stereo.rooms);
-        const [s, t] = await measure(engines, [space, stereo], channels, length, load, () => {});
-        trim = trims(s!, t!);
-      }
+      const { trim } = event.data;
       await loadRooms(engine, projectId, space.rooms);
-      const gain = dbToGain(trim.space);
+      const gain = dbToGain(trim!.space);
       const trimmed = { ...space, settings: space.settings.map((s) => ({ ...s, gain: s.gain * gain })) };
       let at = 0;
       await exportSurround(

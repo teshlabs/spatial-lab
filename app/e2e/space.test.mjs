@@ -1,7 +1,7 @@
 // Places a sound by dragging, sets height and mode, records a movement and hears it.
 import assert from 'node:assert/strict';
 import { inRoom, lensFor, project as see } from '../src/stage/room.ts';
-import { newSong, pick, saved } from './app.mjs';
+import { details, newSong, pick, saved, screen } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 export default async function ({ page, size, shot }) {
@@ -31,6 +31,7 @@ export default async function ({ page, size, shot }) {
   assert.ok(Math.abs(placed.azimuth - 90) <= 2, `in the room, azimuth ${placed.azimuth}`);
   assert.ok(Math.abs(placed.distance - 2) < 0.08, `in the room, distance ${placed.distance}`);
   assert.equal(placed.elevation, 0, 'sliding keeps the height');
+  await details(page);
   await page.getByRole('group', { name: 'Why did you change Vox?' }).waitFor();
   await page.getByRole('button', { name: 'Undo' }).click();
   await shot('room');
@@ -66,7 +67,9 @@ export default async function ({ page, size, shot }) {
 
   await page.getByLabel('Height of Vox').fill('30');
   await page.getByRole('group', { name: 'Headphone mode' }).getByRole('button', { name: 'Room' }).click();
+  await page.getByRole('button', { name: 'Space', exact: true }).click();
   await page.getByLabel('Speaker setup').selectOption('7.1');
+  await page.getByRole('button', { name: 'Space', exact: true }).click();
   let project = await saved(page);
   vox = project.sounds.find((s) => s.name === 'Vox');
   assert.equal(vox.elevation, 30);
@@ -127,7 +130,29 @@ export default async function ({ page, size, shot }) {
   await page.keyboard.press('Escape');
 
   await page.mouse.click(at.x, at.y, { button: 'right' });
-  await menu.getByRole('button', { name: 'Put in front' }).click();
+  await menu.getByRole('button', { name: 'Middle', exact: true }).click();
+
+  // A ready pan writes a movement from the playhead, and a ride writes the level.
+  const ahead = spot(0, 1);
+  const openMenu = () => page.mouse.click(ahead.x, ahead.y, { button: 'right' });
+  await openMenu();
+  await shot('sound-menu');
+  await menu.getByRole('button', { name: 'Move and fade' }).click();
+  await menu.getByRole('button', { name: 'Front to back' }).click();
+  let song = await saved(page);
+  const moved = song.sounds.find((s) => s.name === 'Vox');
+  assert.equal(moved.motion.length, 2);
+  assert.ok(moved.motion[0].x > 0 && moved.motion[1].x < 0, 'from ahead to behind');
+  await openMenu();
+  await menu.getByRole('button', { name: 'Move and fade' }).click();
+  await menu.getByRole('button', { name: 'Fade in' }).click();
+  song = await saved(page);
+  assert.ok(song.lanes.some((l) => l.control === 'gain' && l.points.length >= 2), 'the fade is a lane');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  song = await saved(page);
+  assert.equal(song.lanes.length, 0);
+  assert.equal(song.sounds.find((s) => s.name === 'Vox').motion, null);
   vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.deepEqual([vox.azimuth, vox.elevation, vox.distance], [0, 0, 1]);
 
@@ -146,23 +171,34 @@ export default async function ({ page, size, shot }) {
   await drag(back, spot(-90, 2));
   assert.ok(Math.abs((await saved(page)).sounds.find((s) => s.name === 'Vox').azimuth + 90) <= 2, 'the view still works');
 
-  // Full screen has the whole window and its own transport, and turning leaves the sounds be.
-  const before = JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.distance]));
-  await page.getByRole('button', { name: 'Full screen' }).click();
-  await page.waitForTimeout(400);
-  const full = await page.getByTestId('space').boundingBox();
+  // The space has the whole window, and a finger on empty room swings it round and over
+  // without moving a sound.
+  const before = JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.elevation, s.distance]));
+  const full = await space.boundingBox();
   const shown = await page.evaluate(() => window.innerWidth);
-  assert.ok(full.width > 0.95 * shown, `full screen is ${full.width} of ${shown} wide`);
+  assert.ok(full.width > 0.95 * shown, `the space is ${full.width} of ${shown} wide`);
   assert.ok(!(await page.getByRole('navigation', { name: 'Screens' }).isVisible()));
   await page.getByRole('button', { name: /^(Play|Pause)$/ }).waitFor();
-  await page.mouse.move(full.x + 30, full.y + full.height - 70);
-  await page.mouse.down();
-  await page.mouse.move(full.x + 200, full.y + full.height - 70, { steps: 5 });
-  await page.mouse.up();
-  await shot('space-full');
-  assert.equal(JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.distance])), before);
-  await page.getByRole('button', { name: 'Exit full screen' }).click();
-  await page.getByRole('navigation', { name: 'Screens' }).waitFor();
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Room' }).click();
+  const from = { x: full.x + full.width * 0.2, y: full.y + full.height * 0.4 };
+  await drag(from, { x: from.x + 170, y: from.y + 90 }, 5);
+  const turn = async () => (await space.getAttribute('data-turn')).split(' ').map(Number);
+  const asSeen = await turn();
+  await drag(from, { x: from.x + 170, y: from.y + 90 }, 5);
+  assert.notDeepEqual(await turn(), asSeen);
+  // On and on downwards goes right over the top, until the space is upside down.
+  for (let i = 0; i < 2; i++) await drag(from, { x: from.x, y: from.y + 190 }, 5);
+  assert.ok((await turn())[8] < 0, `upside down: ${await turn()}`);
+  await shot('space-over');
+  assert.equal(JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.elevation, s.distance])), before);
+  // Two taps on empty room put the view back.
+  await page.waitForTimeout(400);
+  await page.mouse.click(from.x, from.y);
+  await page.mouse.click(from.x, from.y);
+  assert.deepEqual(await turn(), [0.79, 0, -0.61, 0, 1, 0, 0.61, 0, 0.79]);
+  await screen(page, 'Session');
+  await screen(page, 'Stage');
+  await details(page);
 
   // Zooming in keeps the sound in hand where it is, so that it can be put finely.
   await page.getByRole('button', { name: 'Zoom in' }).click();

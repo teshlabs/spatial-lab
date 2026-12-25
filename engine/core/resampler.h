@@ -55,6 +55,17 @@ class Resampler {
     return sum;
   }
 
+  // Four sums side by side, which the compiler turns into one vector operation; a single sum it
+  // may not reorder. Almost all of an import's time is spent here.
+  static float dot(const float* x, const float* h, int n) {
+    float sum[4] = {};
+    int i = 0;
+    for (; i + 4 <= n; i += 4)
+      for (int k = 0; k < 4; ++k) sum[k] += x[i + k] * h[i + k];
+    for (; i < n; ++i) sum[0] += x[i] * h[i];
+    return (sum[0] + sum[2]) + (sum[1] + sum[3]);
+  }
+
   void produce(std::vector<float>& out, long long available) {
     const long long total = (received_ * up_ + down_ - 1) / down_;
     while (made_ < total) {
@@ -63,9 +74,7 @@ class Resampler {
       if (index + half_ >= available) break;
       const float* x = &history_[size_t(index - (half_ - 1) - base_)];
       const float* h = &table_[size_t(at % up_) * 2 * half_];
-      float v = 0;
-      for (int i = 0; i < 2 * half_; ++i) v += x[i] * h[i];
-      out.push_back(v);
+      out.push_back(dot(x, h, 2 * half_));
       ++made_;
     }
     const long long keep = made_ * down_ / up_ - (half_ - 1);

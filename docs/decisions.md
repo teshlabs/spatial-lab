@@ -419,9 +419,21 @@ aside: the warm one is preferred.
 
 ## The Stage picture
 A dome over rings on the floor, fitted so that all of it is on screen at any size, which a room drawn
-with walls and a fixed camera was not. It turns under a finger and zooms up to eight times about any
-point, and a sound within 1.5 degrees of straight ahead, behind or a side is held to it. Angle,
+with walls and a fixed camera was not. It has the whole window, with the list and the controls laid
+over it only while asked for. A finger turns the space like a globe, about whichever axis of the screen lies
+across the drag, with no stop over the top or underneath, and two fingers twist it. Two taps put it
+back. Where the camera looks down enough to judge distance, a dragged sound
+slides level; seen from nearly level it moves across and up and down instead. It zooms up to eight
+times about any point, and a sound within 1.5 degrees of straight ahead, behind or a side is held to it. Angle,
 height and distance can also be typed.
+
+## The solid things on the Stage
+The speakers, the chair, the headphones and the listener are drawn with lights in WebGL, through the
+same pinhole as the lines, with no library. The listener is MakeHuman's CC0 body posed sitting and
+thinned to 7,000 triangles (61 KB) by `tools/make-listener.mjs`; the rest is built in code. They are
+drawn only when the view or the setup changes and laid into the room's picture, so moving sounds
+costs what it did before. Sounds stay flat discs shaded as spheres, so that their numbers read and a
+finger finds them.
 
 ## Fonts
 The fonts are served from the app, in three subsets, of which the vietnamese one holds the dotted
@@ -691,6 +703,11 @@ Distributors' tools read ADM as Dolby shapes it: one 7.1.2 bed, at most 118 obje
 each, cartesian positions converted as BS.2127 section 10 converts them, 48 kHz and 24 bits. A
 stereo sound is two objects. A moving object's place is written twenty times a second. Dry sounds,
 the widened copies of a mono sound and everything sent to a space are in the bed.
+A song with more sounds than that mixes the rest into the bed: moving ones are kept as objects first,
+then in the song's order.
+
+The binaural and stereo files are rendered at once, each by its own worker, and so are the two
+loudness measurements before them, which is what a phone's spare cores are for.
 
 Dolby's profile document is not public without an account. The names and identifiers were taken from
 an open-source writer of the profile, tsln-lab/libear-max, and the file is read without complaint by

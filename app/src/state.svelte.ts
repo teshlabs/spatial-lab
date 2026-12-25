@@ -1,5 +1,6 @@
 // The open song, and the one place that changes it: every change is heard, saved, measured and
 // can be undone.
+import { turnOf } from './stage/room.ts';
 import { addSession, SESSION_TYPE, sessionFile } from './session/file.ts';
 import { asWav } from './import/decode.ts';
 import { fileSetup } from './setups.ts';
@@ -25,6 +26,7 @@ import { analyse } from './tone.ts';
 import { PEAK_BLOCK } from './session/peaks.ts';
 import type { AutoMode } from './write.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
+import { measureTrims, type Measuring } from './export/trims.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import { followed, prepareFollow } from './follow.ts';
@@ -105,7 +107,11 @@ export const app = $state({
   /** The place the mix is being heard in, by its id. */
   place: null as string | null,
   /** How the Stage shows the song. */
-  stage: { mode: 'room' as 'room' | 'above', view: 3, heat: true, yaw: 0, zoom: 1, panX: 0, panY: 0, full: false },
+  stage: {
+    mode: 'room' as 'room' | 'above', view: 3, heat: true, turn: turnOf() as readonly number[], zoom: 1, panX: 0, panY: 0,
+    /** What lies over the space while it is asked for. */
+    list: false, details: false, options: false,
+  },
   /** The effect whose face the rack has up. */
   face: null as FxType | null,
   /** The patch bay, over the rack. */
@@ -170,12 +176,13 @@ export async function flush() {
   clearTimeout(saveTimer);
   const project = unsaved;
   unsaved = null;
-  if (project) await saveProject(project);
+  if (project) await saveProject(copy(project) as Project);
 }
 
 export function save() {
   if (!app.project) return;
-  unsaved = copy(app.project) as Project;
+  // Copied when written, not at every step of a drag.
+  unsaved = app.project;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => flush().catch((e: Error) => app.problems.push(`not saved: ${e.message}`)), 300);
 }
@@ -550,11 +557,12 @@ export function recallSnapshot(slot: number) {
   if (mix) edit((p) => applyMix(p, mix));
 }
 
-let exporter: Worker | null = null;
+/** Whatever is at work on an export, so that it can be given up. */
+let exporting: { stop(): void }[] = [];
 
 function forgetExport() {
-  exporter?.terminate();
-  exporter = null;
+  for (const job of exporting) job.stop();
+  exporting = [];
   app.export = null;
 }
 
@@ -625,38 +633,59 @@ async function renderSong(trim: typeof app.trim | null) {
   const work = workFor(current());
   const { wasm, filters } = await engineAssets();
   if (!app.export) return;
-  const worker = new Worker(new URL('./export/worker.ts', import.meta.url), { type: 'module' });
-  exporter = worker;
-  const failed = (reason: string) => {
-    forgetExport();
-    app.problems.push(`not exported: ${reason}`);
-  };
-  worker.onerror = (e) => failed(e.message);
-  worker.onmessage = async (event: MessageEvent<ExportReply>) => {
-    const reply = event.data;
-    if (reply.type === 'failed') return failed(reply.reason);
-    if (reply.type === 'progress') {
-      app.export = { done: reply.done, files: [] };
-      return;
-    }
-    const files = await Promise.all(
-      FILES.map(async (kind) => ({ kind, file: await (await exportHandle(work.projectId, kind)).getFile() })),
-    );
-    if (exporter !== worker) return;
-    worker.terminate();
-    // What is heard from here on is what was written.
-    app.trim = reply.trim;
-    hear();
-    app.export = { done: 1, files };
-  };
-  worker.postMessage({ ...work, wasm, filters, trim } satisfies ExportRequest);
+  const song = { projectId: work.projectId, wasm, filters, tracks: work.tracks, length: work.length };
+  // The share of the whole that measuring takes, when it has to be done: one pass of two.
+  const measuring = trim ? 0 : 0.5;
+  if (!trim) {
+    const job = measureTrims({ ...song, space: work.space, stereo: work.stereo }, (done) => {
+      app.export = { done: done * measuring, files: [] };
+    });
+    exporting = [job];
+    trim = await job.result;
+    if (exporting[0] !== job) return;
+  }
+  const done = FILES.map(() => 0);
+  const workers = FILES.map(() => new Worker(new URL('./export/worker.ts', import.meta.url), { type: 'module' }));
+  const jobs = workers.map((w) => ({ stop: () => w.terminate() }));
+  exporting = jobs;
+  await Promise.all(
+    FILES.map(
+      (name, i) =>
+        new Promise<void>((resolve, reject) => {
+          const worker = workers[i]!;
+          worker.onerror = (e) => reject(new Error(e.message));
+          worker.onmessage = (event: MessageEvent<ExportReply>) => {
+            const reply = event.data;
+            if (reply.type === 'failed') return reject(new Error(reply.reason));
+            if (reply.type === 'done') return resolve();
+            done[i] = reply.done;
+            app.export = { done: measuring + Math.min(0.99, (done[0]! + done[1]!) / 2) * (1 - measuring), files: [] };
+          };
+          const side = name === 'binaural' ? 'space' : 'stereo';
+          worker.postMessage({ ...song, name, render: work[side], trim: trim![side] } satisfies ExportRequest);
+        }),
+    ),
+  );
+  const files = await Promise.all(
+    FILES.map(async (kind) => ({ kind, file: await (await exportHandle(work.projectId, kind)).getFile() })),
+  );
+  if (exporting !== jobs) return;
+  for (const job of jobs) job.stop();
+  exporting = [];
+  // What is heard from here on is what was written.
+  app.trim = trim;
+  hear();
+  app.export = { done: 1, files };
 }
 
 export const saveExport = (file: File, kind: string) => download(file, `${app.project!.name} ${kind}.wav`);
 
 let making: Worker | null = null;
+let measuringMore: Measuring | null = null;
 
 function forgetMore() {
+  measuringMore?.stop();
+  measuringMore = null;
   making?.terminate();
   making = null;
   app.more = null;
@@ -675,7 +704,7 @@ export async function exportMore(kind: More): Promise<void> {
     await prepareFollow(current());
     const project = current();
     const work = workFor(project);
-    const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
+    let trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
     const stems = project.sounds.map((sound) => ({
       name: sound.name,
       channels: sound.channels,
@@ -686,7 +715,18 @@ export async function exportMore(kind: More): Promise<void> {
     }));
     const { wasm, filters } = await engineAssets();
     // Given up, or the song changed, while that was read.
-    if (app.more?.kind !== kind || making) return;
+    if (app.more?.kind !== kind || making || measuringMore) return;
+    // Stems are written as each sound is, at no particular loudness.
+    const measured = trim || kind === 'stems' ? 0 : 0.5;
+    if (measured) {
+      const job = (measuringMore = measureTrims(
+        { projectId: work.projectId, wasm, filters, tracks: work.tracks, length: work.length, space: work.space, stereo: work.stereo },
+        (done) => (app.more = { kind, done: done * measured, file: null }),
+      ));
+      trim = await job.result;
+      if (measuringMore !== job) return;
+      measuringMore = null;
+    }
     const worker = (making = new Worker(new URL('./export/more.worker.ts', import.meta.url), { type: 'module' }));
     const failed = (reason: string) => {
       forgetMore();
@@ -697,7 +737,7 @@ export async function exportMore(kind: More): Promise<void> {
       if (making !== worker) return;
       const reply = event.data;
       if (reply.type === 'failed') return failed(reply.reason);
-      if (reply.type === 'progress') return void (app.more = { kind, done: reply.done, file: null });
+      if (reply.type === 'progress') return void (app.more = { kind, done: measured + reply.done * (1 - measured), file: null });
       const file = await (await exportHandle(work.projectId, kind, MORE[kind])).getFile();
       if (making !== worker) return;
       worker.terminate();
@@ -1032,19 +1072,42 @@ async function importFiles(projectId: string, files: File[], on: (reply: ImportR
       on({ type: 'failed', id, reason: (error as Error).message }, id, file);
     }
   }
-  const worker = new Worker(new URL('./import/worker.ts', import.meta.url), { type: 'module' });
+  // Several at once, as many as there are cores to spare, each taking the next file as it is
+  // ready. The songs' sounds stand in the files' order, so a file that finishes early waits for
+  // those before it to be told.
+  const waiting = [...request.files];
+  const finished = new Map<string, ImportReply>();
+  const order = request.files.map((f) => f.id);
+  let told = 0;
+  const tell = () => {
+    for (let reply; told < order.length && (reply = finished.get(order[told]!)); told++) on(reply, order[told]!, byId.get(order[told]!)!);
+  };
+  const spare = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1, waiting.length));
+  const workers = Array.from({ length: spare }, () => new Worker(new URL('./import/worker.ts', import.meta.url), { type: 'module' }));
   try {
-    await new Promise<void>((resolve, reject) => {
-      worker.onerror = (e) => reject(new Error(e.message));
-      worker.onmessage = (event: MessageEvent<ImportReply>) => {
-        const reply = event.data;
-        if (reply.type === 'finished') return resolve();
-        on(reply, reply.id, byId.get(reply.id)!);
-      };
-      worker.postMessage(request);
-    });
+    await Promise.all(
+      workers.map(
+        (worker) =>
+          new Promise<void>((resolve, reject) => {
+            const next = () => {
+              const file = waiting.shift();
+              if (!file) return resolve();
+              worker.postMessage({ ...request, files: [file] } satisfies ImportRequest);
+            };
+            worker.onerror = (e) => reject(new Error(e.message));
+            worker.onmessage = (event: MessageEvent<ImportReply>) => {
+              const reply = event.data;
+              if (reply.type === 'finished') return next();
+              if (reply.type === 'progress') return on(reply, reply.id, byId.get(reply.id)!);
+              finished.set(reply.id, reply);
+              tell();
+            };
+            next();
+          }),
+      ),
+    );
   } finally {
-    worker.terminate();
+    for (const worker of workers) worker.terminate();
   }
 }
 
@@ -1204,11 +1267,19 @@ async function makeDemo() {
   const project = emptyProject('Demo');
   await saveProject(project);
   const ids: string[] = [];
-  for (const [i, part] of DEMO_PARTS.entries()) {
-    app.busy = `Making the demo: ${part.name}, ${i + 1} of ${DEMO_PARTS.length}`;
-    // A breath between parts, so that the line above is seen.
-    await new Promise((done) => setTimeout(done));
-    ids.push((await storeAudio(project.id, [part.render()])).id);
+  const worker = new Worker(new URL('./demo/worker.ts', import.meta.url), { type: 'module' });
+  try {
+    for (const [i, part] of DEMO_PARTS.entries()) {
+      app.busy = `Making the demo: ${part.name}, ${i + 1} of ${DEMO_PARTS.length}`;
+      const loop = await new Promise<Float32Array<ArrayBuffer>>((done, failed) => {
+        worker.onmessage = (event) => done(event.data);
+        worker.onerror = (event) => failed(new Error(event.message));
+        worker.postMessage(i);
+      });
+      ids.push((await storeAudio(project.id, [loop])).id);
+    }
+  } finally {
+    worker.terminate();
   }
   setOut(project, ids);
   await saveProject(project);

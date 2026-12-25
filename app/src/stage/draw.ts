@@ -1,4 +1,5 @@
 // The Stage's picture: the room or the plan, the sounds in it and the energy round the head.
+import type { Speaker } from '../speakers.ts';
 import type { Placed } from './labels.ts';
 import { ballRadius, DOME, onDome, project, ROOM, roomUnit, type Lens, type Vec } from './room.ts';
 
@@ -12,6 +13,53 @@ export interface Ball {
   depth: number;
   /** The floor under it, in the room view. */
   floor: [number, number] | null;
+}
+
+const RAD = Math.PI / 180;
+
+/** Where a speaker is drawn in the room: on the dome, in its direction from the ears. */
+export const speakerSpot = ({ azimuth, elevation }: NonNullable<Speaker['at']>): Vec => onDome(azimuth * RAD, elevation * RAD);
+/** A low channel has no direction; its box stands on the floor, front right, one beside another. */
+export const subSpot = (n: number): Vec => [DOME * 0.62, -DOME * (0.55 + 0.22 * n), ROOM.floor + 0.16];
+
+/** The names of the setup's speakers, under where each stands. The cabinets are the scene's. */
+export function drawSpeakers(g: CanvasRenderingContext2D, lens: Lens, speakers: readonly Speaker[]): void {
+  let subs = 0;
+  g.font = `600 13px ${FONT}`;
+  g.textAlign = 'center';
+  g.fillStyle = '#ffd9a0';
+  for (const s of speakers) {
+    const [x, y, z] = s.at ? speakerSpot(s.at) : subSpot(subs++);
+    const under = project(lens, [x, y, z]);
+    g.fillText(s.name, under.x, under.y + (lens.focal * (s.at ? 0.3 : 0.32)) / under.depth + 12);
+  }
+}
+
+/** The same seen from above: each at its angle on the outer ring, the height ones further in. */
+export function drawSpeakerPlan(g: CanvasRenderingContext2D, [cx, cy]: [number, number], full: number, speakers: readonly Speaker[]): void {
+  let subs = 0;
+  g.font = `600 12px ${FONT}`;
+  g.textAlign = 'center';
+  for (const s of speakers) {
+    const up = s.at?.elevation ?? 0;
+    const around = (s.at?.azimuth ?? -(35 + 14 * subs++)) * RAD;
+    const out = full * (s.at ? Math.max(0.12, Math.cos(up * RAD)) : 0.82);
+    g.save();
+    g.translate(cx - Math.sin(around) * out, cy - Math.cos(around) * out);
+    g.rotate(-around);
+    g.fillStyle = up > 0 ? '#4a3218' : '#2b2016';
+    g.strokeStyle = '#e8b36a';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.rect(s.at ? -9 : -11, -6, s.at ? 18 : 22, s.at ? 12 : 16);
+    g.fill();
+    g.stroke();
+    g.rotate(around);
+    g.fillStyle = '#ffd9a0';
+    g.fillText(s.name, 0, 4);
+    g.restore();
+  }
+  g.lineWidth = 1;
 }
 
 /** The radius of the farthest ring seen from above. */
@@ -35,24 +83,34 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
   const around = (up: number) => Array.from({ length: 97 }, (_, i) => onDome((i / 96) * 2 * Math.PI, up));
   const over = (a: number) => Array.from({ length: 33 }, (_, i) => onDome(a, -Math.PI / 2 + (i / 32) * Math.PI));
 
-  // The floor, crossed every 45 degrees.
+  // A box of a room, which shows at a glance which way is which however it is turned.
+  const half = DOME;
+  const { ceiling } = ROOM;
+  const square = (z: number): Vec[] => [[half, half, z], [half, -half, z], [-half, -half, z], [-half, half, z], [half, half, z]];
   g.lineWidth = 1;
   g.strokeStyle = '#f0a2432e';
   g.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * 2 * Math.PI;
-    line([0, 0, floor], [DOME * Math.cos(a), DOME * Math.sin(a), floor]);
+  for (let i = -2; i <= 2; i++) {
+    const at = (i * half) / 3;
+    line([at, -half, floor], [at, half, floor]);
+    line([-half, at, floor], [half, at, floor]);
   }
-  // The dome: its meridians, and the circles 30 and 60 degrees up.
-  for (let i = 0; i < 8; i++) path(over((i / 8) * 2 * Math.PI));
-  path(around(Math.PI / 6));
-  path(around(Math.PI / 3));
+  // Halfway lines up the walls, which say where the middle of each is.
+  for (const [x, y] of [[half, 0], [-half, 0], [0, half], [0, -half]] as const) line([x, y, floor], [x, y, ceiling]);
   g.stroke();
-  // Ear level, all the way round.
-  g.strokeStyle = '#f0a24388';
+  g.strokeStyle = '#f0a24366';
   g.beginPath();
-  path(around(0));
+  path(square(floor));
+  path(square(ceiling));
+  for (const [x, y] of square(floor)) line([x, y, floor], [x, y, ceiling]);
   g.stroke();
+  // Ear level, round the walls.
+  g.strokeStyle = '#f0a24388';
+  g.setLineDash([4, 5]);
+  g.beginPath();
+  path(square(0));
+  g.stroke();
+  g.setLineDash([]);
   g.fillStyle = '#d9c199';
   g.font = `14px ${FONT}`;
   g.textAlign = 'left';
@@ -65,9 +123,13 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
     const label = project(lens, [-r * 0.17, -r * 0.985, floor]);
     g.fillText(`${m} m`, Math.min(label.x + 5, width - 24), label.y - 3);
   }
-  const ahead = project(lens, [DOME * 1.02, 0, floor]);
   g.textAlign = 'center';
-  g.fillText('front', ahead.x, ahead.y - 4);
+  g.font = `700 13px ${FONT}`;
+  g.fillStyle = '#ffd9a0';
+  for (const [name, x, y] of [['FRONT', 1, 0], ['BACK', -1, 0], ['LEFT', 0, 1], ['RIGHT', 0, -1]] as const) {
+    const at = project(lens, [x * DOME, y * DOME, floor]);
+    g.fillText(name, at.x, at.y - 5);
+  }
 }
 
 /** The room from above: rings, and your head in the middle with its nose to the front. */
@@ -82,8 +144,10 @@ export function drawPlan(g: CanvasRenderingContext2D, [cx, cy]: [number, number]
     g.stroke();
     g.fillText(`${m} m`, cx + (m / view) * full * 0.71 + 10, cy + (m / view) * full * 0.71 + 8);
   }
-  g.fillText('front', cx, cy - full + 14);
-  g.fillText('behind', cx, cy + full - 6);
+  g.fillText('FRONT', cx, cy - full + 14);
+  g.fillText('BACK', cx, cy + full - 6);
+  g.fillText('LEFT', cx - full + 20, cy - 6);
+  g.fillText('RIGHT', cx + full - 24, cy - 6);
   g.fillStyle = '#fff3dd';
   g.beginPath();
   g.arc(cx, cy, 10, 0, 2 * Math.PI);
@@ -114,25 +178,6 @@ function drawDrop(g: CanvasRenderingContext2D, x: number, y: number, [fx, fy]: [
   g.globalAlpha = alpha;
 }
 
-/** The listener's head in the room, its ears where the sounds are measured from. */
-export function drawHead(g: CanvasRenderingContext2D, lens: Lens): void {
-  const head = project(lens, [0, 0, 0]);
-  const under = project(lens, [0, 0, ROOM.floor]);
-  const r = ballRadius(lens, head.depth) * 0.95;
-  drawDrop(g, head.x, head.y, [under.x, under.y], r, '#fff3dd');
-  g.fillStyle = '#b9b0a0';
-  g.beginPath();
-  g.arc(head.x, head.y - r - 2, r * 0.35, 0, 2 * Math.PI);
-  g.fill();
-  g.fillStyle = '#fff3dd';
-  g.strokeStyle = '#0008';
-  g.lineWidth = 3;
-  g.beginPath();
-  g.arc(head.x, head.y, r, 0, 2 * Math.PI);
-  g.stroke();
-  g.fill();
-  g.lineWidth = 1;
-}
 
 /** A soft closed shape through the points: farther out in a direction, more energy from there. */
 export function drawHeat(g: CanvasRenderingContext2D, points: readonly [number, number][]): void {
@@ -200,6 +245,15 @@ export function drawBall(g: CanvasRenderingContext2D, b: Ball, look: Look): void
   g.arc(b.x, b.y, b.radius, 0, 2 * Math.PI);
   g.fillStyle = look.dry ? '#211d18' : look.colour;
   g.fill();
+  if (!look.dry) {
+    // Lit from the upper left, as the room's solid things are.
+    const light = g.createRadialGradient(b.x - b.radius * 0.4, b.y - b.radius * 0.45, b.radius * 0.1, b.x, b.y, b.radius);
+    light.addColorStop(0, '#ffffffb0');
+    light.addColorStop(0.45, '#ffffff00');
+    light.addColorStop(1, '#00000070');
+    g.fillStyle = light;
+    g.fill();
+  }
   if (look.dry || look.chosen) {
     g.strokeStyle = look.dry ? look.colour : '#fff3dd';
     g.lineWidth = look.dry ? 2 : 2.5;

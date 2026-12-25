@@ -83,7 +83,7 @@
 
 {#if app.project}
   {const desk = $derived(['console', 'motion', 'master', 'ears', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
-  <div class={['shell', { desk, full: app.screen === 'stage' && app.stage.full }]} {@attach undoTap(undo)}>
+  <div class={['shell', { desk, full: app.screen === 'stage' }]} {@attach undoTap(undo)}>
     <div class="wood">
       <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
       <nav aria-label="Screens">
@@ -127,8 +127,8 @@
       </button>
     </div>
 
-    <!-- The console, Motion, Master, Ears, the notebook and the patch bay have their own bars, and the whole height. -->
-    {#if !desk}
+    <!-- The Stage keeps the whole window for the space. The console, Motion, Master, Ears, the notebook and the patch bay have their own bars, and the whole height. -->
+    {#if !desk && app.screen !== 'stage'}
       <header class="bar">
         <div class="title">
           <input

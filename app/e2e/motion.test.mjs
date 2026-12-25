@@ -1,7 +1,7 @@
 // Sounds sent round a shape together, led by the tempo, by their loudness and by a finger.
 import assert from 'node:assert/strict';
 import { inRoom, lensFor, project } from '../src/stage/room.ts';
-import { newSong, saved, screen } from './app.mjs';
+import { details, newSong, saved, screen } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 export default async function ({ page, shot }) {
@@ -11,6 +11,7 @@ export default async function ({ page, shot }) {
     file('adlib.wav', wav({ frames: 48000 * 20, sample: tone(300, 0.02) })),
   ]);
   await screen(page, 'Stage');
+  await details(page);
   await page.getByRole('button', { name: 'Motion', exact: true }).click();
   const view = page.getByTestId('motion-view');
   await view.waitFor();
