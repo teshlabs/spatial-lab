@@ -29,26 +29,27 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   const peak = () => page.getByTestId('transport').getAttribute('data-peak').then(Number);
 
-  // A stereo mix 12 dB louder than the sounds is turned down to meet them.
+  // A stereo mix 12 dB louder than the sounds keeps its level, and Space is raised to meet it.
   await page.getByTestId('add-mix').setInputFiles([
     file('mix.wav', wav({ channels: 2, frames: 48000 * 12, sample: tone(700, 0.5) })),
   ]);
   await page.getByText('Stereo plays your stereo mix.').waitFor();
   const before = await measured();
-  assert.equal(before.space, 0);
-  assert.ok(before.stereo < -6, `stereo trim ${before.stereo}`);
+  assert.equal(before.stereo, 0);
+  assert.ok(before.space > 6 && before.space <= 12, `space trim ${before.space}`);
 
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await page.waitForTimeout(700);
-  const spacePeak = await peak();
   await page.getByRole('button', { name: 'Stereo', exact: true }).click();
   await page.waitForTimeout(700);
   const stereoPeak = await peak();
-  assert.match(await match.innerText(), /matched, -\d+\.\d dB/);
-  // Untrimmed, the stereo mix would peak near -6 dB, far above the sounds.
-  assert.ok(stereoPeak < -12 && Math.abs(stereoPeak - spacePeak) < 8, `peaks ${spacePeak} and ${stereoPeak}`);
-  await shot('stereo');
+  // Space takes its raise when the switch is used.
   await page.getByRole('button', { name: 'Space', exact: true }).nth(0).click();
+  await page.waitForTimeout(700);
+  const spacePeak = await peak();
+  assert.match(await match.innerText(), /matched/);
+  // The mix peaks near -6 dB as it did, and Space has come up to it.
+  assert.ok(stereoPeak > -8 && Math.abs(stereoPeak - spacePeak) < 8, `peaks ${spacePeak} and ${stereoPeak}`);
+  await shot('stereo');
   assert.equal(await page.getByTestId('transport').getAttribute('data-stalls'), '0');
 
   // Snapshot A, change things, snapshot B, and go back and forth. They are kept on Master.

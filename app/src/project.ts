@@ -631,7 +631,9 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
   });
   const paths = p.sounds.map((s) => (space && !movementOf(p.movements, s.id) ? s.motion : null));
   if (p.reference) {
-    settings.push({ ...PLAIN, gain: space ? 0 : trim });
+    // Stored as one channel when its two sides are alike, so it needs the same care as a mono sound.
+    const level = p.reference.channels === 1 ? Math.SQRT2 : 1;
+    settings.push({ ...PLAIN, gain: space ? 0 : trim * level });
     paths.push(null);
     effects.push([]);
   }

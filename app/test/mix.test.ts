@@ -50,6 +50,8 @@ test('Stereo plays the stereo mix alone, or the sounds with nothing placed', () 
 
   p.reference = { id: 'mix', channels: 2, frames: 48000 };
   assert.deepEqual(render(p, 'stereo').settings.map((s) => s.gain), [0, 0, 1]);
+  p.reference.channels = 1;
+  assert.equal(render(p, 'stereo').settings[2]!.gain, Math.SQRT2);
   const space = render(p, 'space');
   assert.equal(space.layout, '5.1');
   assert.equal(space.settings[2]!.gain, 0);
