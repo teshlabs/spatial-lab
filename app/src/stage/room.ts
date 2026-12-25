@@ -113,6 +113,9 @@ export function lensFor(width: number, height: number, turn: Turn = turnOf()): L
   };
 }
 
+/** Where the listener stands from the camera: along its axis, and above it. */
+export const EYE = { away: AWAY, rise: RISE };
+
 export interface Seen {
   x: number;
   y: number;
