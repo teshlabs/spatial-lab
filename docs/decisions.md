@@ -841,3 +841,8 @@ Output is buffered several blocks deep (at least 1024 frames on Android), so the
 slowest block in a thousand over 60% of its time, fired with nothing to hear. It now takes a mean
 over 70% of the time, or a slowest block in a thousand at one and a half times it. Not yet tried on
 the phone it was reported from.
+
+## Stereo is the mix as it arrived
+Stems come in already mixed, so the Stereo side plays them as they are, a mono file at its own level
+in both channels, and it is never turned down to meet the Space side. Space is raised or lowered to
+match it, by up to 12 dB; the limiter holds the ceiling. The ADM file still keeps to -18 LUFS.

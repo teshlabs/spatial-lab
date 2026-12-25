@@ -49,6 +49,9 @@ public class DemoTest {
             assertTrue("the song was never sent to the engine", System.currentTimeMillis() < end);
             Thread.sleep(500);
         }
+        // Playback takes the loudness match once the song has been measured, as a render does.
+        js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Console').click()");
+        until("document.querySelector('[data-testid=match]')?.dataset.done === '1'", 600);
         Thread.sleep(3000);
         byte[] loaded = Bridge.log.toByteArray();
         stage("loaded the demo, " + loaded.length + " bytes of records");

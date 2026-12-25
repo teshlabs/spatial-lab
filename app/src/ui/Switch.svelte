@@ -5,7 +5,7 @@
   const trim = $derived(app.trim[app.side]);
   const match = $derived(
     (app.match.done < 1 ? `matching ${Math.floor(app.match.done * 100)}%` : 'matched') +
-      (trim < -0.05 ? `, ${trim.toFixed(1)} dB` : ''),
+      (Math.abs(trim) > 0.05 ? `, ${trim > 0 ? '+' : ''}${trim.toFixed(1)} dB` : ''),
   );
 </script>
 

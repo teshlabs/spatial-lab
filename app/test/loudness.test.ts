@@ -19,8 +19,9 @@ test('pieces cover the song, far apart first', () => {
 });
 
 test('only the louder side is turned down', () => {
-  assert.deepEqual(trims(-20, -14), { space: 0, stereo: -6 });
+  assert.deepEqual(trims(-20, -14), { space: 6, stereo: 0 });
   assert.deepEqual(trims(-12, -14), { space: -2, stereo: 0 });
+  assert.deepEqual(trims(-40, -14), { space: 12, stereo: 0 });
   assert.deepEqual(trims(-Infinity, -14), { space: 0, stereo: 0 });
 });
 

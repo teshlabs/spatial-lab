@@ -56,8 +56,11 @@ export async function measure(
   return lufs;
 }
 
-/** The trim for each side: the louder one comes down to the quieter. */
+/** The most the Space mix is raised or lowered to meet the stereo one, in dB. */
+const REACH = 12;
+
+/** The trim for each side. The stereo mix is the one the song arrived with, so only Space moves. */
 export function trims(space: number, stereo: number): { space: number; stereo: number } {
   if (!Number.isFinite(space) || !Number.isFinite(stereo)) return { space: 0, stereo: 0 };
-  return { space: Math.min(0, stereo - space), stereo: Math.min(0, space - stereo) };
+  return { space: Math.max(-REACH, Math.min(REACH, stereo - space)), stereo: 0 };
 }
