@@ -263,6 +263,8 @@ export default async function ({ page, size, shot }) {
     await run(true);
     // Starting takes a moment; a space before the button says so would only start it again.
     await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+    // Space on a button that has the focus presses that button.
+    await page.evaluate(() => document.activeElement.blur());
     await page.keyboard.press(' ');
     await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
     await page.keyboard.press('2');

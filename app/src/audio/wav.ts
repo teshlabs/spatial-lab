@@ -58,6 +58,21 @@ export function decodeChannel(info: WavInfo, bytes: ArrayBuffer, channel: number
   const v = new DataView(bytes);
   const frames = Math.floor(v.byteLength / info.align);
   const width = info.bits / 8;
+  // The two usual kinds, read as whole numbers where they lie, many times faster than byte by
+  // byte. WAV is little-endian, as is every machine a browser runs on.
+  if (width === 2 && info.format !== 'float' && info.align % 2 === 0) {
+    const samples = new Int16Array(bytes, 0, bytes.byteLength >> 1);
+    const step = info.align / 2;
+    for (let i = 0, at = channel; i < frames; i++, at += step) out[i] = samples[at]! / 32768;
+    return frames;
+  }
+  if (width === 3 && info.format !== 'float') {
+    const b = new Uint8Array(bytes);
+    for (let i = 0, at = channel * 3; i < frames; i++, at += info.align) {
+      out[i] = (((b[at]! << 8) | (b[at + 1]! << 16) | (b[at + 2]! << 24)) >> 8) / 8388608;
+    }
+    return frames;
+  }
   for (let i = 0, at = channel * width; i < frames; i++, at += info.align) {
     let x: number;
     if (info.format === 'float') x = width === 4 ? v.getFloat32(at, true) : v.getFloat64(at, true);
