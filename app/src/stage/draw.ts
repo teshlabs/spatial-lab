@@ -83,24 +83,34 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
   const around = (up: number) => Array.from({ length: 97 }, (_, i) => onDome((i / 96) * 2 * Math.PI, up));
   const over = (a: number) => Array.from({ length: 33 }, (_, i) => onDome(a, -Math.PI / 2 + (i / 32) * Math.PI));
 
-  // The floor, crossed every 45 degrees.
+  // A box of a room, which shows at a glance which way is which however it is turned.
+  const half = DOME;
+  const { ceiling } = ROOM;
+  const square = (z: number): Vec[] => [[half, half, z], [half, -half, z], [-half, -half, z], [-half, half, z], [half, half, z]];
   g.lineWidth = 1;
   g.strokeStyle = '#f0a2432e';
   g.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * 2 * Math.PI;
-    line([0, 0, floor], [DOME * Math.cos(a), DOME * Math.sin(a), floor]);
+  for (let i = -2; i <= 2; i++) {
+    const at = (i * half) / 3;
+    line([at, -half, floor], [at, half, floor]);
+    line([-half, at, floor], [half, at, floor]);
   }
-  // The dome: its meridians, and the circles 30 and 60 degrees up.
-  for (let i = 0; i < 8; i++) path(over((i / 8) * 2 * Math.PI));
-  path(around(Math.PI / 6));
-  path(around(Math.PI / 3));
+  // Halfway lines up the walls, which say where the middle of each is.
+  for (const [x, y] of [[half, 0], [-half, 0], [0, half], [0, -half]] as const) line([x, y, floor], [x, y, ceiling]);
   g.stroke();
-  // Ear level, all the way round.
-  g.strokeStyle = '#f0a24388';
+  g.strokeStyle = '#f0a24366';
   g.beginPath();
-  path(around(0));
+  path(square(floor));
+  path(square(ceiling));
+  for (const [x, y] of square(floor)) line([x, y, floor], [x, y, ceiling]);
   g.stroke();
+  // Ear level, round the walls.
+  g.strokeStyle = '#f0a24388';
+  g.setLineDash([4, 5]);
+  g.beginPath();
+  path(square(0));
+  g.stroke();
+  g.setLineDash([]);
   g.fillStyle = '#d9c199';
   g.font = `14px ${FONT}`;
   g.textAlign = 'left';
@@ -113,9 +123,13 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
     const label = project(lens, [-r * 0.17, -r * 0.985, floor]);
     g.fillText(`${m} m`, Math.min(label.x + 5, width - 24), label.y - 3);
   }
-  const ahead = project(lens, [DOME * 1.02, 0, floor]);
   g.textAlign = 'center';
-  g.fillText('front', ahead.x, ahead.y - 4);
+  g.font = `700 13px ${FONT}`;
+  g.fillStyle = '#ffd9a0';
+  for (const [name, x, y] of [['FRONT', 1, 0], ['BACK', -1, 0], ['LEFT', 0, 1], ['RIGHT', 0, -1]] as const) {
+    const at = project(lens, [x * DOME, y * DOME, floor]);
+    g.fillText(name, at.x, at.y - 5);
+  }
 }
 
 /** The room from above: rings, and your head in the middle with its nose to the front. */
@@ -130,8 +144,10 @@ export function drawPlan(g: CanvasRenderingContext2D, [cx, cy]: [number, number]
     g.stroke();
     g.fillText(`${m} m`, cx + (m / view) * full * 0.71 + 10, cy + (m / view) * full * 0.71 + 8);
   }
-  g.fillText('front', cx, cy - full + 14);
-  g.fillText('behind', cx, cy + full - 6);
+  g.fillText('FRONT', cx, cy - full + 14);
+  g.fillText('BACK', cx, cy + full - 6);
+  g.fillText('LEFT', cx - full + 20, cy - 6);
+  g.fillText('RIGHT', cx + full - 24, cy - 6);
   g.fillStyle = '#fff3dd';
   g.beginPath();
   g.arc(cx, cy, 10, 0, 2 * Math.PI);

@@ -5,6 +5,7 @@
   import { EFFECTS } from '../effects.ts';
   import { describe, fromXyz } from '../motion.ts';
   import { MOVES, movePath, ride, startOf, type Move } from '../moves.ts';
+  import { fresh, PLACES_EXACT } from '../places.ts';
   import { laneOf, setPoints } from '../session/view.ts';
   import { app, edit, toggle } from '../state.svelte.ts';
   import { hint, letGo, shown, steer, whereAt } from '../steer.svelte.ts';
@@ -16,6 +17,7 @@
   const level = $derived(shown(app.project!, sound.id, 'gain', app.transport.frame));
   const beats = $derived(app.project!.tempo.beats);
   let bars = $state(2);
+  let tab = $state<'place' | 'move'>('place');
   /** How long a move takes, in seconds: whole bars at the song's tempo. */
   const length = $derived((bars * beats * 60) / (app.project!.tempo.bpm ?? 120));
 
@@ -53,6 +55,12 @@
       setPoints(p, sound.id, 'gain', ride(lane, own, own + from, own + to, start, start + Math.round(length * RATE)));
     });
     hint(`${sound.name}: ${name.toLowerCase()} written from here.`);
+    onclose();
+  }
+
+  /** Puts the sound exactly there, 1 m out. A recorded movement is taken off. */
+  function put(azimuth: number, elevation: number) {
+    edit((p) => Object.assign(p.sounds[index]!, { azimuth, elevation, distance: 1, motion: null }));
     onclose();
   }
 
@@ -104,24 +112,48 @@
     </div>
   </div>
   <div class="side">
-    <div class="bars" role="group" aria-label="Length of a move">
-      {#each [1, 2, 4, 8] as n}
-        <button aria-pressed={bars === n} onclick={() => (bars = n)}>{n} {n === 1 ? 'bar' : 'bars'}</button>
-      {/each}
+    <div class="tabs" role="group" aria-label="What to do">
+      <button aria-pressed={tab === 'place'} onclick={() => (tab = 'place')}>Place</button>
+      <button aria-pressed={tab === 'move'} onclick={() => (tab = 'move')}>Move and fade</button>
     </div>
-    <h4>Pan from the playhead</h4>
-    <div class="two">
-      {#each MOVES as [id, name]}
-        <button onclick={() => move(id)}>{name}</button>
-      {/each}
-    </div>
-    <h4>Volume from the playhead</h4>
-    <div class="three">
-      {#each RIDES as [id, name, from, to] (id)}
-        <button onclick={() => fade(name, from, to)}>{name}</button>
-      {/each}
-    </div>
-    <div class="two">
+    {#if tab === 'place'}
+      <h4>Put it exactly</h4>
+      <div class="three">
+        {#each PLACES_EXACT as [name, azimuth, elevation] (name)}
+          <button aria-pressed={!sound.motion && spot.azimuth === azimuth && spot.elevation === elevation} onclick={() => put(azimuth, elevation)}>{name}</button>
+        {/each}
+      </div>
+      <button
+        aria-pressed={sound.mode === 'dry'}
+        onclick={() => {
+          edit((p) => Object.assign(p.sounds[index]!, { ...fresh(p.sounds[index]!), mode: 'dry' }));
+          onclose();
+        }}>As in the stereo file (no 3D)</button
+      >
+      <button
+        onclick={() => {
+          edit((p) => Object.assign(p.sounds[index]!, fresh(p.sounds[index]!)));
+          onclose();
+        }}>Reset to how it loaded</button
+      >
+    {:else}
+      <div class="bars" role="group" aria-label="Length of a move">
+        {#each [1, 2, 4, 8] as n}
+          <button aria-pressed={bars === n} onclick={() => (bars = n)}>{n} {n === 1 ? 'bar' : 'bars'}</button>
+        {/each}
+      </div>
+      <h4>Pan from the playhead</h4>
+      <div class="two">
+        {#each MOVES as [id, name]}
+          <button onclick={() => move(id)}>{name}</button>
+        {/each}
+      </div>
+      <h4>Volume from the playhead</h4>
+      <div class="three">
+        {#each RIDES as [id, name, from, to] (id)}
+          <button onclick={() => fade(name, from, to)}>{name}</button>
+        {/each}
+      </div>
       <button
         disabled={!sound.motion}
         onclick={() => {
@@ -129,13 +161,7 @@
           onclose();
         }}>Stop moving</button
       >
-      <button
-        onclick={() => {
-          edit((p) => Object.assign(p.sounds[index]!, { azimuth: 0, elevation: 0, distance: 1, motion: null }));
-          onclose();
-        }}>Put in front</button
-      >
-    </div>
+    {/if}
   </div>
 </div>
 
@@ -149,7 +175,7 @@
     position: absolute;
     z-index: 5;
     display: grid;
-    grid-template-columns: 200px 230px;
+    grid-template-columns: 190px 270px;
     gap: 10px;
     max-width: calc(100% - 8px);
     max-height: calc(100% - 8px);
@@ -198,7 +224,8 @@
   }
   .two,
   .three,
-  .bars {
+  .bars,
+  .tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 4px;

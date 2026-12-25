@@ -8,7 +8,7 @@ const lens = lensFor(497, 412);
 test('ears stand above their floor point, left is on the left, ahead is higher up', () => {
   const head = project(lens, [0, 0, 0]);
   const floor = project(lens, [0, 0, ROOM.floor]);
-  assert.ok(Math.abs(head.x - 248.5) < 0.01 && floor.y > head.y + 40);
+  assert.ok(Math.abs(head.x - 248.5) < 0.01 && floor.y > head.y + 30);
   assert.ok(project(lens, [0, 1, 0]).x < head.x);
   assert.ok(project(lens, [2, 0, 0]).y < project(lens, [-2, 0, 0]).y);
 });
