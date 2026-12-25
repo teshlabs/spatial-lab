@@ -5,7 +5,7 @@ import type { FilterSet } from '../audio/filters.ts';
 import { inStep } from '../audio/late.ts';
 import { loadRooms } from '../audio/rooms.ts';
 import { storedChunks } from '../audio/stored.ts';
-import { dbToGain, type Render, type Track } from '../project.ts';
+import { trimmed, type Render, type Track } from '../project.ts';
 import { exportHandle } from '../storage/opfs.ts';
 import { exportWav } from './render.ts';
 import type { Report } from './report.ts';
@@ -30,11 +30,6 @@ export type ExportReply =
   | { type: 'failed'; reason: string };
 
 const reply = (message: ExportReply) => self.postMessage(message);
-
-const trimmed = (r: Render, db: number): Render => ({
-  ...r,
-  settings: r.settings.map((s) => ({ ...s, gain: s.gain * dbToGain(db) })),
-});
 
 self.onmessage = async (event: MessageEvent<ExportRequest>) => {
   const { name, projectId, wasm, filters, tracks, length, render, trim } = event.data;

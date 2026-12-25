@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { History } from '../src/history.ts';
-import { applyMix, captureMix, emptyProject, newSound, render, sameMix, type Project } from '../src/project.ts';
+import { applyMix, captureMix, emptyProject, newSound, render, sameMix, trimmed, type Project } from '../src/project.ts';
+import { setPoints } from '../src/session/view.ts';
 
 const song = (): Project => ({
   ...emptyProject('Song'),
@@ -57,4 +58,14 @@ test('Stereo plays the stereo mix alone, or the sounds with nothing placed', () 
   assert.equal(space.settings[2]!.gain, 0);
   assert.equal(space.settings[0]!.azimuth, 90);
   assert.ok(space.paths[0]);
+});
+
+test('a render given the trim afterwards is the render made with it, automated sounds and all', () => {
+  const p = song();
+  setPoints(p, p.sounds[0]!.id, 'gain', [{ t: 0, v: -6 }, { t: 48000, v: 0 }]);
+  const after = trimmed(render(p, 'space'), 4);
+  const made = render(p, 'space', 4);
+  assert.ok(made.moves.length > 0);
+  assert.deepEqual(after.moves.map((m) => m.scale), made.moves.map((m) => m.scale));
+  assert.deepEqual(after.settings.map((s) => s.gain.toFixed(9)), made.settings.map((s) => s.gain.toFixed(9)));
 });

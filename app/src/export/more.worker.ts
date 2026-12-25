@@ -5,7 +5,7 @@ import { Engine } from '../audio/engine.ts';
 import type { FilterSet } from '../audio/filters.ts';
 import { loadRooms } from '../audio/rooms.ts';
 import { storedChunks } from '../audio/stored.ts';
-import { dbToGain, type Render, type Track } from '../project.ts';
+import { trimmed, type Render, type Track } from '../project.ts';
 import { exportHandle } from '../storage/opfs.ts';
 import { exportStems, type Stem } from './stems.ts';
 import type { Report } from './report.ts';
@@ -57,10 +57,9 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
       // At the loudness the two ears' mix is matched to.
       const { trim } = event.data;
       await loadRooms(engine, projectId, space.rooms);
-      const gain = dbToGain(trim!.space);
-      const trimmed = { ...space, settings: space.settings.map((s) => ({ ...s, gain: s.gain * gain })) };
+      const matched = trimmed(space, trim!.space);
       let at = 0;
-      const job = { setup: fileSetup(space.layout), render: trimmed, channels, length, names: stems.map((s) => s.name), song };
+      const job = { setup: fileSetup(space.layout), render: matched, channels, length, names: stems.map((s) => s.name), song };
       const elsewhere = () =>
         new Promise<Loudness>((resolve, reject) => {
           const worker = new Worker(new URL('./loudness.worker.ts', import.meta.url), { type: 'module' });

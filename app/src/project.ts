@@ -545,6 +545,19 @@ function sent(s: Sound, layout: Layout): Pick<SourceSettings, 'sends' | 'bass'> 
  * or room made for speech. `trimDb` is the loudness match.
  */
 /** Lanes of the controls in `held`, as `target/control`, are left out while they are written. */
+/**
+ * A render with the loudness match on it, as `render` gives one when told the trim. The sounds
+ * that automation sets carry their own copy of it, which must change with the rest.
+ */
+export function trimmed(r: Render, db: number): Render {
+  const gain = dbToGain(db);
+  return {
+    ...r,
+    settings: r.settings.map((s) => ({ ...s, gain: s.gain * gain })),
+    moves: r.moves.map((m) => ({ ...m, scale: m.scale * gain })),
+  };
+}
+
 export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<string>, followed: Uint8Array | null = null): Render {
   const soloed = p.sounds.some((s) => s.solo) || p.groups.some((g) => g.solo);
   const trim = dbToGain(trimDb);
