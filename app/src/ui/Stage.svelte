@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PLACES_EXACT } from '../places.ts';
   import { ENVIRONMENTS, type EnvironmentId } from '../environments.ts';
   import { copy } from '../copy.ts';
   import { hasLane, hint, letGo, shown, steer, steerAll, whereAt } from '../steer.svelte.ts';
@@ -126,6 +127,12 @@
   }
 
   /** Straight ahead at ear height, the distance as it is. */
+  /** One tap to a named place, at the distance it already is. A recorded movement is taken off. */
+  function putAt(azimuth: number, elevation: number) {
+    const distance = fromXyz(...xyzNow(sound!)).distance;
+    edit((p) => Object.assign(p.sounds[index]!, { azimuth, elevation, distance, motion: null, sends: undefined }));
+  }
+
   function centre() {
     const s = sound!;
     if (inMovement(s)) return hint(`${s.name} travels in Motion. Change its path there.`);
@@ -741,6 +748,14 @@
           onclick={() => edit((p) => (p.sounds[index]!.lockLevel = !p.sounds[index]!.lockLevel))}>Lock level</button
         >
       </div>
+      <div class="spots" role="group" aria-label="Put {sound.name}">
+        {#each PLACES_EXACT as [name, azimuth, elevation] (name)}
+          <button
+            aria-pressed={!sound.motion && sound.azimuth === azimuth && sound.elevation === elevation}
+            onclick={() => putAt(azimuth, elevation)}>{name}</button
+          >
+        {/each}
+      </div>
       <div class="place">
         <!-- Each can be typed, for places finer than a finger. -->
         <div class="readings" data-testid="where">
@@ -937,6 +952,17 @@
   }
   .aids button {
     flex: 1;
+  }
+  .spots {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .spots button {
+    min-height: 34px;
+    padding: 0 2px;
+    font-size: 14px;
   }
   .panel {
     display: flex;

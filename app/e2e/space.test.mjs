@@ -252,6 +252,10 @@ export default async function ({ page, size, shot }) {
   await page.getByRole('button', { name: 'Put straight ahead' }).click();
   vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
   assert.deepEqual([vox.azimuth, vox.elevation], [0, 0]);
+  // One tap puts it at a named place.
+  await page.getByRole('group', { name: 'Put Vox' }).getByRole('button', { name: 'Back left' }).click();
+  vox = (await saved(page)).sounds.find((s) => s.name === 'Vox');
+  assert.deepEqual([vox.azimuth, vox.elevation], [135, 0]);
   await page.getByTestId('where').getByRole('button', { name: /Angle/ }).click();
   const pad = page.getByRole('dialog', { name: /Set Angle/ });
   for (const key of ['3', '7']) await pad.getByRole('button', { name: key, exact: true }).click();
