@@ -418,6 +418,8 @@ export class Player {
     await this.loading.catch(() => {});
     if (!this.wanted) return;
     await this.context?.resume();
+    // Paused while the context was waking: the pause stands.
+    if (!this.wanted) return this.rest();
     this.send({ type: 'play' });
   }
 
