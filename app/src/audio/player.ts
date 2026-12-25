@@ -90,6 +90,7 @@ export class Player {
   private readonly sentRooms = ['', '', ''];
   /** The song and the channels of its sounds that the audio thread was last set up for. */
   private loaded = '';
+  private sought: { frame: number; since: number } | null = null;
   private lastFrame = { frame: 0, at: 0, running: false };
 
   onTransport: (t: Transport) => void = () => {};
@@ -288,11 +289,16 @@ export class Player {
       for (const v of this.samples) peak = Math.max(peak, Math.abs(v));
       return 20 * Math.log10(Math.max(peak, 1e-6));
     }) as [number, number];
-    this.lastFrame = { frame: message.frame, at: performance.now(), running: message.playing && !message.waiting };
+    // Likewise a report from before a seek would put the playhead back where it was.
+    const sought = this.sought;
+    if (sought && (Math.abs(message.frame - sought.frame) < RATE || performance.now() - sought.since > 500)) this.sought = null;
+    const frame = this.sought ? this.sought.frame : message.frame;
+    this.lastFrame = { frame, at: performance.now(), running: message.playing && !message.waiting };
     const press = this.pressed;
     if (press && (message.playing === press.playing || performance.now() - press.since > 500)) this.pressed = null;
     this.onTransport({
       ...message,
+      frame,
       playing: this.pressed ? this.pressed.playing : message.playing,
       peakDb: Math.max(...ears),
       ears,
@@ -442,6 +448,7 @@ export class Player {
   }
 
   seek(frame: number): void {
+    this.sought = { frame, since: performance.now() };
     this.send({ type: 'seek', frame });
   }
 
