@@ -1,7 +1,10 @@
 <script lang="ts">
   import { ACCENTS, choose, settings, type Settings } from '../settings.svelte.ts';
 
+  import Help from './Help.svelte';
+
   let { onclose }: { onclose: () => void } = $props();
+  let help = $state(false);
 
   function open(dialog: HTMLDialogElement) {
     dialog.showModal();
@@ -15,11 +18,13 @@
   </label>
 {/snippet}
 
-<dialog {@attach open} {onclose} aria-label="Settings">
+<dialog {@attach open} onclose={(e) => e.target === e.currentTarget && onclose()} aria-label="Settings">
   <header>
     <h2>Settings</h2>
+    <button onclick={() => (help = true)}>How to use</button>
     <button onclick={onclose}>Done</button>
   </header>
+  {#if help}<Help onclose={() => (help = false)} />{/if}
 
   <h3>Appearance</h3>
   <div class="row">
