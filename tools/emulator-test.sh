@@ -13,7 +13,11 @@ part() {
     out=$(adb shell am instrument -w -e class "com.teshlabs.spatiallab.UpgradeTest#$1" -e upgrade "$1" \
         com.teshlabs.spatiallab.test/androidx.test.runner.AndroidJUnitRunner)
     echo "$out"
-    echo "$out" | grep -q "^OK (1 test)"
+    echo "$out" | grep -q "^OK (1 test)" && return 0
+    echo "--- the crash, if it was one"
+    adb logcat -b crash -d | tail -60
+    adb logcat -d -t 2000 | grep -E "TestRunner|UpgradeTest|AndroidRuntime|spatiallab" | grep -vE "\sat (org|androidx)\." | tail -40
+    return 1
 }
 upgrade() {
     new=android/app/build/outputs/apk/debug/app-debug.apk
@@ -33,6 +37,10 @@ upgrade() {
 # Takes all cores but the first offline (0) or brings them back (1).
 cores() {
     adb root > /dev/null && adb wait-for-device
+    # Becoming root restarts the daemon, which ends the log being written.
+    kill "$log" 2>/dev/null
+    adb logcat -v time >> logcat.txt &
+    log=$!
     adb shell "for c in /sys/devices/system/cpu/cpu[1-9]*/online; do echo $1 > \$c; done"
     echo "cores online: $(adb shell nproc)"
 }
