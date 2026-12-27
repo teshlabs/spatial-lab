@@ -58,9 +58,10 @@ public class DemoTest extends AppTest {
         js("document.querySelector('[aria-label=Pause]').click()");
         stage("played eight seconds");
 
-        js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Console').click()");
-        click("Master", "button");
-        clickNamed("Binaural, 24-bit WAV");
+        // From the Render button here rather than the Master screen: the Console's graphics can take
+        // the emulator down, and both call the same export.
+        click("Render", "button.render");
+        clickNamed("Render Binaural");
         float[] web = readWave(download("binaural.wav", 600));
         app.close();
         stage("exported in the browser engine");
