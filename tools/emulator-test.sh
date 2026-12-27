@@ -20,8 +20,21 @@ upgrade() {
     test=android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
     adb uninstall com.teshlabs.spatiallab > /dev/null 2>&1
     adb uninstall com.teshlabs.spatiallab.test > /dev/null 2>&1
-    # The published app is built for Arm only; this emulator image translates it.
-    adb install v227.apk && adb install -t "$test" && part make && adb install -r "$new" && part check
+    # The published app is built for Arm only; this emulator image translates it. Version 227 can
+    # crash in its helper threads when one wakes for nothing, which translation makes likely, so
+    # the song is made with one core online, where it starts none.
+    adb install v227.apk && adb install -t "$test" || return 1
+    cores 0
+    part make
+    made=$?
+    cores 1
+    [ "$made" -eq 0 ] && adb install -r "$new" && part check
+}
+# Takes all cores but the first offline (0) or brings them back (1).
+cores() {
+    adb root > /dev/null && adb wait-for-device
+    adb shell "for c in /sys/devices/system/cpu/cpu[1-9]*/online; do echo $1 > \$c; done"
+    echo "cores online: $(adb shell nproc)"
 }
 if [ "$status" -eq 0 ]; then
     upgrade
