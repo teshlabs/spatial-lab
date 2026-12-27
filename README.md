@@ -85,8 +85,8 @@ the layout.
 It works offline after the first visit. **How to use**, on the first screen, explains the steps and the
 terms; the [user guide](docs/guide.md) covers each screen.
 
-The Android app needs a 64-bit Arm phone with Android 10 or later. It works with no network, asks for
-no permissions and updates itself.
+The Android app needs a 64-bit Arm phone with Android 10 or later. It works with no network and
+updates itself; Android asks once to let it install its own updates.
 
 ## How it works
 

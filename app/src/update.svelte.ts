@@ -3,17 +3,42 @@
 // browser may not do for days.
 
 import { bridge } from './native/device.ts';
+import { app } from './state.svelte.ts';
 
-export const update = $state({ ready: false, others: false });
+/** What the Android app says about its own next version. */
+export interface AppUpdate {
+  installed: string;
+  /** The newer version published, or empty. */
+  available: string;
+  /** Bytes to download. */
+  size: number;
+  done: number;
+  state: 'idle' | 'checking' | 'current' | 'ask' | 'downloading' | 'ready' | 'installing' | 'failed';
+  /** Install was tapped and waits for what is under way. */
+  waiting: boolean;
+  message: string;
+}
+
+export const update = $state({ ready: false, others: false, app: null as AppUpdate | null });
 
 let waiting: ServiceWorker | null = null;
 let asked = false;
 
-/** The Android app fetches its own next version and says when it has it. */
+/** Anything an update must not cut short, as far as the page knows. The app itself sees playback. */
+const working = () =>
+  !!app.busy || app.holding > 0 || !!app.stems?.some((s) => s.done < 1 && !s.refused) || !!app.freezing ||
+  !!app.encoding || (!!app.export && app.export.done < 1) || (!!app.more && app.more.done < 1) ||
+  (app.recording && app.transport.playing);
+
+/** The Android app fetches its own next version: shows where that stands, and tells it when not to install. */
 export function watchApp(): void {
-  const look = () => (update.ready ||= !!bridge()!.update?.());
+  const native = bridge()!;
+  const look = () => (update.app = JSON.parse(native.update()) as AppUpdate);
   window.addEventListener('spatial-update', look);
   look();
+  $effect.root(() => {
+    $effect(() => native.working(working()));
+  });
 }
 
 export function keepUpToDate(): void {
@@ -44,7 +69,6 @@ export function keepUpToDate(): void {
 }
 
 export function useUpdate(): void {
-  if (bridge()) return bridge()!.installUpdate();
   asked = true;
   update.others = false;
   waiting?.postMessage('take over');

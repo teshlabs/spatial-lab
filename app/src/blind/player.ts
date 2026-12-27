@@ -1,6 +1,7 @@
 // Plays the two versions round and round, in step, with one of them heard. Going from one to the
 // other keeps the place, so only the difference between them changes.
 import { RATE } from '../audio/engine.ts';
+import { app } from '../state.svelte.ts';
 import type { Passage } from './render.ts';
 
 /** Seconds to cross from one version to the other: short, and without a click. */
@@ -9,8 +10,11 @@ const FADE = 0.015;
 export class Looper {
   private readonly context: AudioContext;
   private readonly gains: GainNode[];
+  private open = true;
 
   constructor(versions: [Passage['audio'], Passage['audio']]) {
+    // A listener part way through a comparison counts as playing to the updater.
+    app.holding++;
     this.context = new AudioContext({ sampleRate: RATE });
     const start = this.context.currentTime + 0.05;
     this.gains = versions.map((audio) => {
@@ -41,6 +45,9 @@ export class Looper {
   }
 
   close(): void {
+    if (!this.open) return;
+    this.open = false;
+    app.holding--;
     void this.context.close();
   }
 }

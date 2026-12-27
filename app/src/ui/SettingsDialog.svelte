@@ -1,7 +1,9 @@
 <script lang="ts">
   import { ACCENTS, choose, settings, type Settings } from '../settings.svelte.ts';
 
+  import { bridge } from '../native/device.ts';
   import Help from './Help.svelte';
+  import UpdateStatus from './UpdateStatus.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
   let help = $state(false);
@@ -25,6 +27,11 @@
     <button onclick={onclose}>Done</button>
   </header>
   {#if help}<Help onclose={() => (help = false)} />{/if}
+
+  {#if bridge()}
+    <h3>Updates</h3>
+    <UpdateStatus full />
+  {/if}
 
   <h3>Appearance</h3>
   <div class="row">

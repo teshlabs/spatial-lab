@@ -846,3 +846,22 @@ the phone it was reported from.
 Stems come in already mixed, so the Stereo side plays them as they are, a mono file at its own level
 in both channels, and it is never turned down to meet the Space side. Space is raised or lowered to
 match it, by up to 12 dB; the limiter holds the ceiling. The ADM file still keeps to -18 LUFS.
+
+## When an update may go in
+Installing closes the app, so it never happens while a song plays, a file is being picked, or the
+page reports work in hand: loading, saving, rendering, freezing, recording a movement or a listener
+part way through a blind test. A download made while the app is away and idle goes in at once if
+Android allows it unasked; otherwise the person taps Install, and if something is under way it
+waits for that to finish. A failed or refused install is shown with its reason and is not retried
+by itself, so a refusal does not turn into a question asked at every start.
+
+The download is kept under its checksum's name and resumed with a byte range. It starts by itself
+only on an unmetered network; on mobile data the app says the size and waits to be told. The check
+for a newer version, a few hundred bytes, is made on either.
+
+## Testing an update from the published app
+Version 227 is the build that was on phones when this work began. Its APK is kept on the site as
+`spatial-lab-227.apk`, fetched by `tools/fetch-227.sh` and pinned by checksum. On every pull request
+the emulator installs it, imports a song, installs the new build over it, and requires the song to
+open with the same settings and to render the same within -90 dB. It runs only where CI has the
+signing key, which is restored from the cache and never leaves the runner.

@@ -14,6 +14,14 @@ After one visit the app opens and works without a network, and Chrome can instal
 To open an immersive master, choose its ADM BWF file with Import stems. Each channel that holds sound
 comes in as a sound, standing and moving as the file says.
 
+## Updates
+
+The Android app looks for a newer version when it comes to the front. On Wi-Fi it downloads it by
+itself; on mobile data it shows the size and waits for you. It never installs while anything is
+playing, loading, saving or rendering. Android asks once for permission; after that an update can go
+in while the app is put away. **Settings** shows the installed and available versions, the size of
+the download and **Check now**, and says why if an install did not go through. Songs stay.
+
 ## Session
 
 Session is the song in time: its sounds down the side and their clips across, with named sections, a

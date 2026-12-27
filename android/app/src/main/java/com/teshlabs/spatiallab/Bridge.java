@@ -58,15 +58,31 @@ final class Bridge {
         Native.send(bytes);
     }
 
-    /** The newer version waiting to be installed, or empty. */
+    /** Where the app's own updating stands, as JSON. */
     @JavascriptInterface
     public String update() {
-        return updater.ready();
+        return updater.describe();
+    }
+
+    @JavascriptInterface
+    public void checkUpdate() {
+        updater.check(true);
+    }
+
+    @JavascriptInterface
+    public void downloadUpdate() {
+        updater.download();
     }
 
     @JavascriptInterface
     public void installUpdate() {
         updater.install();
+    }
+
+    /** Whether the page is loading, saving, rendering or recording. No update goes in meanwhile. */
+    @JavascriptInterface
+    public void working(boolean working) {
+        updater.working(working);
     }
 
     @JavascriptInterface

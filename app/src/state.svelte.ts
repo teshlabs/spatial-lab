@@ -146,6 +146,8 @@ export const app = $state({
   transport: STOPPED as Transport,
   /** What is being imported, as a line to show. */
   busy: '',
+  /** How many pieces of work are unfinished that must not be cut short: writes, mostly. */
+  holding: 0,
   problems: [] as string[],
   /** Which side of the Stereo | Space switch is heard. */
   side: 'space' as Side,
@@ -184,12 +186,19 @@ export async function flush() {
   clearTimeout(saveTimer);
   const project = unsaved;
   unsaved = null;
-  if (project) await saveProject(copy(project) as Project);
+  if (!project) return;
+  try {
+    await saveProject(copy(project) as Project);
+  } finally {
+    // The count taken when the change was made.
+    app.holding--;
+  }
 }
 
 export function save() {
   if (!app.project) return;
   // Copied when written, not at every step of a drag.
+  if (!unsaved) app.holding++;
   unsaved = app.project;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => flush().catch((e: Error) => app.problems.push(`not saved: ${e.message}`)), 300);
@@ -873,6 +882,7 @@ async function shapedTake(projectId: string, sound: Sound, of: string, shape: Ta
   const made = { of, ...shape, voice };
   const wasm = await stretchAsset();
   const worker = new Worker(new URL('./clip/worker.ts', import.meta.url), { type: 'module' });
+  app.holding++;
   try {
     const frames = await new Promise<number>((resolve, reject) => {
       worker.onerror = (e) => reject(new Error(e.message));
@@ -882,6 +892,7 @@ async function shapedTake(projectId: string, sound: Sound, of: string, shape: Ta
     });
     return { id, channels, frames, made };
   } finally {
+    app.holding--;
     worker.terminate();
   }
 }
@@ -1461,7 +1472,10 @@ function download(file: Blob, name: string) {
   const native = bridge();
   if (native) {
     // A WebView cannot save a file by itself.
-    void saveNative(native, file, name).then((saved) => !saved && app.problems.push(`${name} could not be saved`));
+    app.holding++;
+    void saveNative(native, file, name)
+      .then((saved) => !saved && app.problems.push(`${name} could not be saved`))
+      .finally(() => app.holding--);
     return;
   }
   const link = document.createElement('a');

@@ -12,9 +12,14 @@ import { Encoder } from './node.ts';
 export interface Bridge {
   /** Records for the engine, in base64. */
   send(records: string): void;
-  /** The newer version of the app waiting to be installed, or empty. */
+  /** Where the app's own updating stands, as JSON (see `AppUpdate` in update.svelte.ts). */
   update(): string;
+  checkUpdate(): void;
+  /** Agrees to fetch the update over mobile data. */
+  downloadUpdate(): void;
   installUpdate(): void;
+  /** Whether the page is loading, saving, rendering or recording. No update goes in meanwhile. */
+  working(working: boolean): void;
   /** The latest meters as JSON; see `Report` in engine/native/host.h. */
   poll(): string;
   /** The last SIZE samples of the two ears' sum, as floats in base64. */

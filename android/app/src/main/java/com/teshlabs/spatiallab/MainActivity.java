@@ -39,7 +39,6 @@ public class MainActivity extends Activity implements Bridge.Stream {
     private MediaSession session;
     private AudioFocusRequest focus;
     private Updater updater;
-    private volatile boolean playing;
 
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
         @Override
@@ -76,6 +75,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (chosen != null) chosen.onReceiveValue(null);
                 chosen = callback;
+                updater.away(true);
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("*/*")
@@ -172,14 +172,14 @@ public class MainActivity extends Activity implements Bridge.Stream {
 
     @Override
     public void started() {
-        playing = true;
+        updater.playing(true);
         getSystemService(AudioManager.class).requestAudioFocus(focus);
         runOnUiThread(() -> state(true));
     }
 
     @Override
     public void stopped() {
-        playing = false;
+        updater.playing(false);
         getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);
         runOnUiThread(() -> state(false));
     }
@@ -198,6 +198,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
         }
         chosen.onReceiveValue(files);
         chosen = null;
+        updater.away(false);
     }
 
     /** The whole screen is the app's. */
@@ -213,14 +214,14 @@ public class MainActivity extends Activity implements Bridge.Stream {
     @Override
     protected void onResume() {
         super.onResume();
-        updater.check();
+        updater.visible(true);
     }
 
-    /** Put away and silent is when an update can go in without being in the way. */
+    /** Put away with nothing under way is when an update can go in without being in the way. */
     @Override
     protected void onStop() {
         super.onStop();
-        if (!playing && chosen == null && updater.unasked()) updater.install();
+        updater.visible(false);
     }
 
     @Override

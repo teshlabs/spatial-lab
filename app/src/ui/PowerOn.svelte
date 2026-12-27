@@ -17,6 +17,7 @@
   import Help from './Help.svelte';
   import SettingsDialog from './SettingsDialog.svelte';
   import { update, useUpdate } from '../update.svelte.ts';
+  import UpdateStatus from './UpdateStatus.svelte';
 
   let choosing = $state(false);
 
@@ -135,12 +136,7 @@
       {/each}
     </ul>
     {#if app.busy}<p class="small" role="status">{app.busy}</p>{/if}
-    {#if update.ready}
-      <p class="update" role="status">
-        {update.others ? 'Close the other copies of Spatial Lab first.' : 'A new version is ready.'}
-        <button onclick={useUpdate}>Update now</button>
-      </p>
-    {/if}
+    <UpdateStatus />
     <div class="start">
       <FileButton label="Import stems" multiple primary testid="new-song" onfiles={createSong} />
       <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
@@ -259,14 +255,6 @@
     display: flex;
     flex: none;
     gap: 4px;
-  }
-  .update {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 0;
-    font-size: 15px;
   }
   .none {
     font-size: 15px;

@@ -7,10 +7,16 @@ import { file, tone, wav } from './wav.mjs';
 import { newSong } from './app.mjs';
 
 function stand() {
-  const seen = (globalThis.seen = { ops: [], files: new Map(), saved: [], running: false });
+  const offer = { installed: '1.1', available: '', size: 0, done: 0, state: 'current', waiting: false, message: '' };
+  const seen = (globalThis.seen = { ops: [], files: new Map(), saved: [], running: false, working: [], asked: [], offer });
   let frame = 0;
   let playing = false;
   globalThis.SpatialNative = {
+    update: () => JSON.stringify(offer),
+    checkUpdate: () => seen.asked.push('check'),
+    downloadUpdate: () => seen.asked.push('download'),
+    installUpdate: () => seen.asked.push('install'),
+    working: (working) => seen.working.push(working),
     send(text) {
       const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
       const view = new DataView(bytes.buffer);
