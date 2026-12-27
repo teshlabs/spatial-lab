@@ -80,9 +80,23 @@ void compare(const char* what, const Filters& filters, const HeadData& head, Lay
   near("  difference between one thread and four, against the loudest sample", most / loudest, 0, 2e-6);
 }
 
+// Linux may wake a sleeping thread though nobody woke it. Before there was ever a job, that must
+// give no helper anything to do: it once let a second one call a job that did not exist.
+void spuriousWakes() {
+  for (int round = 0; round < 50; ++round) {
+    Workers workers(3);
+    for (int i = 0; i < 20; ++i) {
+      std::this_thread::sleep_for(std::chrono::microseconds(300));
+      workers.wakeForNothing();
+    }
+  }
+  expect(true, "helpers woken for nothing leave nothing behind");
+}
+
 }  // namespace
 
 int main() {
+  spuriousWakes();
   const Filters filters;
   const HeadData head("D1");
   compare("sounds mix on the measured room", filters, head, Layout::Free, false);

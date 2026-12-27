@@ -18,8 +18,9 @@
 class Workers {
  public:
   // `count` threads besides the caller's, at most kLanes - 1.
-  explicit Workers(int count) {
-    for (int i = 0; i < count && i < kLanes - 1; ++i) threads_.emplace_back([this] { help(); });
+  explicit Workers(int count) : count_(count < 0 ? 0 : count < kLanes - 1 ? count : kLanes - 1) {
+    threads_.reserve(size_t(count_));
+    for (int i = 0; i < count_; ++i) threads_.emplace_back([this] { help(); });
   }
 
   ~Workers() {
@@ -29,6 +30,9 @@ class Workers {
   }
 
   Workers(const Workers&) = delete;
+
+  // Wakes the helpers without a job, as the system sometimes does by itself. For the tests.
+  void wakeForNothing() { syscall(SYS_futex, reinterpret_cast<uint32_t*>(&job_), FUTEX_WAKE_PRIVATE, INT_MAX, nullptr, nullptr, 0); }
 
   // One helper for each processor core to spare, up to what the engine can use.
   static int spare() {
@@ -66,7 +70,8 @@ class Workers {
   // A lane of the current job that nobody has, or -1.
   int claim() {
     uint64_t now = claim_.load(std::memory_order_acquire);
-    while (int(now & 0xffffffffu) <= int(threads_.size()))
+    // count_, not threads_.size(): helpers ask while the list is still being filled.
+    while (int(now & 0xffffffffu) <= count_)
       if (claim_.compare_exchange_weak(now, now + 1, std::memory_order_acq_rel)) return int(now & 0xffffffffu);
     return -1;
   }
@@ -93,9 +98,12 @@ class Workers {
     syscall(SYS_futex, reinterpret_cast<uint32_t*>(&job_), FUTEX_WAKE_PRIVATE, INT_MAX, nullptr, nullptr, 0);
   }
 
+  const int count_;
   std::vector<std::thread> threads_;
   std::atomic<uint32_t> job_{0};
-  std::atomic<uint64_t> claim_{0xffffffffu};   // nothing to claim yet
+  // Nothing to claim before the first job: the next lane is already past the last. It must not
+  // read as negative, or a helper woken for nothing moves it on to lane 0.
+  std::atomic<uint64_t> claim_{kLanes};
   std::atomic<int> done_{0};
   std::atomic<bool> stop_{false};
   void (*work_)(void*, int) = nullptr;
