@@ -21,6 +21,7 @@
     ['speakers', `${setup.name} speakers`, `${setup.channels} channels in one 24-bit WAV.`],
     ['ambisonics', 'Ambisonics', 'Third order AmbiX, 16 channels in one 24-bit WAV, for 360 and VR work.'],
     ['iamf', 'IAMF', 'The open immersive format: 7.1.4, lossless, for players and services that read it.'],
+    ['objects', 'IAMF objects', 'IAMF version 2: a 7.1.4 bed and up to sixteen sounds as objects, the rest in the bed. Only newer players read it.'],
     ['stems', 'Stems', 'Each sound with its effects, as WAVs in a ZIP, to open in any DAW.'],
   ]);
 

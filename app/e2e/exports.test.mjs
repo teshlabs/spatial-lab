@@ -11,9 +11,9 @@ export default async function ({ page, shot }) {
     file('keys.wav', wav({ frames: 48000 * 2, channels: 2, sample: tone(330, 0.2) })),
   ]);
   await screen(page, 'Master');
-  const make = async (label) => {
+  const make = async (label, exact = false) => {
     const saved = page.waitForEvent('download');
-    await page.getByRole('button', { name: label }).click();
+    await page.getByRole('button', { name: label, exact }).click();
     const download = await saved;
     return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
   };
@@ -81,7 +81,13 @@ export default async function ({ page, shot }) {
   assert.equal(sphere.bytes.readUInt16LE(22), 16);
 
   // IAMF holds the samples of the 7.1.4 WAV: its first stream is that file's left and right.
-  const iamf = await make('Render IAMF');
+  // Version 2 with objects: the profile says so, and there is a bed and an element for the sound.
+  const objects = await make('Render IAMF objects');
+  assert.match(objects.name, /objects\.iamf$/);
+  assert.equal(objects.bytes.toString('latin1', 2, 6), 'iamf');
+  assert.deepEqual([objects.bytes[6], objects.bytes[7]], [5, 5]);
+
+  const iamf = await make('Render IAMF', true);
   assert.match(iamf.name, /7\.1\.4\.iamf$/);
   assert.equal(iamf.bytes.subarray(2, 6).toString(), 'iamf');
   const wavData = speakers.bytes.indexOf('data') + 8;

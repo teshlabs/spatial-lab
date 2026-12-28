@@ -35,6 +35,10 @@ export interface Surround {
   /** The names of the sounds, for an ADM file. */
   names: string[];
   song: string;
+  /** The most channels that stay objects, where a format holds fewer than ADM. */
+  most?: number;
+  /** The file keeps the mix's level: only the limiter's ceiling applies. */
+  keepLevel?: boolean;
 }
 
 export interface Held {
@@ -66,7 +70,7 @@ export function bedded(channels: number[], render: Render, most = MOST_OBJECTS):
   return [...chosen, ...over];
 }
 
-async function pass(engine: Engine, job: Surround, feed: Feed, each: (at: number) => void, progress: (done: number) => void, most = MOST_OBJECTS) {
+async function pass(engine: Engine, job: Surround, feed: Feed, each: (at: number) => void, progress: (done: number) => void, most = job.most ?? MOST_OBJECTS) {
   const frames = job.length + TAIL;
   engine.setFeed(feed);
   if (feed === 'objects') for (const i of bedded(job.channels, job.render, most)) engine.setBedded(i);
@@ -184,6 +188,12 @@ async function ambisonics(
  * Writes the file through `write`, in order, and returns what it came to. An ADM file over the
  * delivery's loudness or true peak is turned down to it; nothing is ever turned up.
  */
+/** What IamfObjects takes of the mix. */
+export interface ObjectSink {
+  push(bed: Float32Array[], objects: Float32Array[], count: number, gain: (i: number) => number, noise?: (i: number, channel: number) => number): void;
+  finish(): void;
+}
+
 export async function exportSurround(
   engine: Engine,
   job: Surround,
@@ -192,6 +202,8 @@ export async function exportSurround(
   progress: (done: number) => void,
   /** Measures the song elsewhere while this engine works. Without it, this engine does that first. */
   elsewhere?: () => Promise<Loudness>,
+  /** Takes an ADM mix in place of the WAV, for another format of objects. */
+  instead?: (held: Held) => ObjectSink,
 ): Promise<Report> {
   const objects = kind === 'adm';
   engine.setHighQuality(true);
@@ -203,6 +215,22 @@ export async function exportSurround(
   const { gain, limiter, sources, head, tail, report } = settle(job, kind, held, await loudness);
   const { channels } = report;
   const frames = job.length + TAIL;
+  if (instead) {
+    const sink = instead(held);
+    await pass(engine, job, 'objects', (position) => {
+      const count = Math.min(BLOCK, frames - position);
+      sink.push(
+        Array.from({ length: BED_CHANNELS }, (_, c) => engine.feed(c)),
+        sources.filter(([source]) => source >= 0).map(([source, c]) => engine.object(source, c)),
+        count,
+        (i) => (limiter ? gain * gainAt(limiter, position + i) : gain),
+        job.render.dither ? (i, c) => dither(position + i, c) : undefined,
+      );
+    }, (done) => progress((1 + done) / 2));
+    sink.finish();
+    progress(1);
+    return report;
+  }
   write(head);
 
   const buffer = new Uint8Array(BLOCK * 64 * 3 * Math.max(1, Math.ceil(channels / 4)));
@@ -232,11 +260,11 @@ export async function exportSurround(
  * What a first pass through the song settles about the file: the gain it is written at, which
  * channels it holds in order (a source of -1 is the engine's feed), its two ends and its report.
  */
-export function settle(job: Pick<Surround, 'render' | 'channels' | 'length' | 'setup' | 'names' | 'song'>, kind: 'speakers' | 'adm', held: Held, found: Loudness) {
+export function settle(job: Pick<Surround, 'render' | 'channels' | 'length' | 'setup' | 'names' | 'song' | 'keepLevel'>, kind: 'speakers' | 'adm', held: Held, found: Loudness) {
   const objects = kind === 'adm';
   // An ADM file is turned down only for loudness; its peaks are held by the linked limiter.
   let gain = !objects && held.peak > CEILING ? CEILING / held.peak : 1;
-  if (objects) {
+  if (objects && !job.keepLevel) {
     // The level set for delivery, and further down if the file would still be too loud.
     const level = Math.min(0, job.render.delivery?.level ?? 0);
     const over = found.lufs + level - DELIVERY.lufs;

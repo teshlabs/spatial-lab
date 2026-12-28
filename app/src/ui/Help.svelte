@@ -64,7 +64,7 @@
     ['Bed', 'A fixed set of speaker channels beside the objects.'],
     ['Binaural', 'A two-channel mix that places sounds around you on headphones.'],
     ['ADM BWF', 'A WAV file that also records where every object is and how it moves. The master for immersive delivery.'],
-    ['IAMF', 'An open immersive format. The app writes the 7.1.4 mix into it without loss.'],
+    ['IAMF', 'An open immersive format. The app writes the 7.1.4 mix into it without loss, or, as IAMF objects, a bed and each sound where it is.'],
     ['Dry, Near, Room, Far', 'How much of the room a sound is heard in, from none to a great deal.'],
     ['Width', 'How broad a sound is, in degrees.'],
     ['LUFS', 'How loud a mix is as the ear judges it, over the whole song.'],

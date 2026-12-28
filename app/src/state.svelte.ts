@@ -939,7 +939,7 @@ function forgetMore() {
   app.more = null;
 }
 
-const savedAs = (kind: More) => (kind === 'speakers' ? fileSetup(current().layout).name : kind === 'adm' ? 'ADM' : kind === 'ambisonics' ? 'AmbiX' : kind === 'iamf' ? '7.1.4' : 'stems');
+const savedAs = (kind: More) => (kind === 'speakers' ? fileSetup(current().layout).name : kind === 'adm' ? 'ADM' : kind === 'ambisonics' ? 'AmbiX' : kind === 'iamf' ? '7.1.4' : kind === 'objects' ? 'objects' : 'stems');
 
 /** Makes stems, a file for the speakers or an ADM file, and saves it once it is whole. */
 /** `inPage` keeps to the web layer's renderer on Android too, for the phone check to time. */
@@ -1017,7 +1017,8 @@ export async function exportMore(kind: More, keep = true, inPage = false): Promi
     const length = work.length + (kind === 'stems' ? FROZEN_TAIL : 0);
     // An IAMF file always holds 7.1.4, whatever speakers the song is being worked on for.
     const space = kind === 'iamf' ? workFor({ ...project, layout: '7.1.4' }).space : work.space;
-    worker.postMessage({ ...work, space, length, kind, wasm, filters, trim, song: project.name, stems } satisfies MoreRequest);
+    const full = kind === 'objects' ? workFor({ ...project, layout: '7.1.4' }).space : undefined;
+    worker.postMessage({ ...work, space, full, length, kind, wasm, filters, trim, song: project.name, stems } satisfies MoreRequest);
   } catch (error) {
     forgetMore();
     app.problems.push(`not exported: ${(error as Error).message}`);

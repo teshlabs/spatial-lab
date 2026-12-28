@@ -246,6 +246,10 @@ sound with its effects as stems in a ZIP, a session file and a decision file. Ea
 its integrated loudness and true peak. The ADM file is turned down to -18 LUFS if it is louder, and is
 never turned up. Peaks over -1 dBTP are held by one limiter for the bed and every object together.
 
+**IAMF** holds the 7.1.4 mix for players and services that read the open format. **IAMF objects** is
+version 2 of it: a 7.1.4 bed and up to sixteen sounds as objects, each where it is, the rest in the
+bed. Only newer players read that one.
+
 **Check for delivery**, above the ADM render, measures the song first: loudness and true peak on 5.1,
 length against the stereo file, format, the low channel and the headphone modes. Each failure has a
 button that mends it. **Delivery settings** holds the frame rate, the timecode the file starts at, the

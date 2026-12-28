@@ -1096,3 +1096,16 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
 
 - The take is moved earlier by the input and output latency the system reports. Systems report it
   roughly or not at all, so an overdub may need a nudge; this has not been measured on a phone.
+
+## IAMF objects
+
+- AOMedia's tools decode IAMF 2.0 objects (iamf-tools 4.2.0, December 2026; libiamf 2.0), so the
+  render offers it beside the channel-based file, which older players need.
+- Advanced-2 profile: a 7.1.4 channel bed, with the two top sides shared between the front and back
+  heights, and up to sixteen sounds as objects. Sounds past sixteen go into the bed, moving ones
+  last. Positions are written every 1024 samples. The mix keeps its level; only the ceiling applies.
+- The stated loudness is that of the song's own 7.1.4 mix, not of what a given player renders.
+- Checked with libiamf's decoder built from its repository (with AOMediaCodec/oar as
+  code/dep_external/src/oar, codecs and binauraliser off): build code/test/tools/iamfdec and run
+  `IAMFDEC=/path/to/iamfdec npm test`. CI does not build it, so that test is skipped there. No
+  player other than this decoder has been tried.

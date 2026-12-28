@@ -8,13 +8,13 @@ import { storedChunks } from '../audio/stored.ts';
 import { trimmed, type Render, type Track } from '../project.ts';
 import { exportHandle } from '../storage/opfs.ts';
 import { exportStems, type Stem } from './stems.ts';
-import { Iamf } from './iamf.ts';
+import { Iamf, IamfObjects, IAMF_OBJECTS } from './iamf.ts';
 import type { Report } from './report.ts';
 import type { LoudnessReply, LoudnessRequest } from './loudness.worker.ts';
 import { exportSurround, type Loudness } from './surround.ts';
 import { TAIL } from './render.ts';
 
-export const MORE = { stems: 'zip', speakers: 'wav', adm: 'wav', ambisonics: 'wav', iamf: 'iamf' } as const;
+export const MORE = { stems: 'zip', speakers: 'wav', adm: 'wav', ambisonics: 'wav', iamf: 'iamf', objects: 'iamf' } as const;
 export type More = keyof typeof MORE;
 
 export interface MoreRequest {
@@ -26,6 +26,8 @@ export interface MoreRequest {
   length: number;
   space: Render;
   stereo: Render;
+  /** The song as mixed for 7.1.4, which the figures of an IAMF objects file are measured on. */
+  full?: Render;
   /** Measured before this is asked, except for stems, which need none. */
   trim: { space: number; stereo: number } | null;
   song: string;
@@ -73,6 +75,43 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
           };
           worker.postMessage({ projectId, wasm, filters, tracks, job } satisfies LoudnessRequest);
         });
+      if (kind === 'objects') {
+        const objects = { ...job, load, most: IAMF_OBJECTS, keepLevel: true };
+        const found = await elsewhere();
+        // The loudness the file states is measured on this song's own 7.1.4 mix.
+        const meter = new Iamf(song, () => {});
+        let skip = true;
+        let left = (length + TAIL) * 12 * 3;
+        await exportSurround(
+          new Engine(module, filters),
+          { ...job, load, setup: fileSetup('7.1.4'), render: trimmed(event.data.full!, trim!.space) },
+          'speakers',
+          (bytes) => {
+            if (skip) skip = false;
+            else if (left > 0) {
+              meter.push(bytes.subarray(0, left));
+              left -= bytes.length;
+            }
+          },
+          (done) => progress(done / 2),
+          () => Promise.resolve(found),
+        );
+        const measured = meter.finish();
+        report = await exportSurround(engine, objects, 'adm', () => {}, (done) => progress((1 + done) / 2), () => Promise.resolve(found), (held) => {
+          const channelsOf = held.objects.flatMap(({ blocks }) => blocks);
+          return new IamfObjects(
+            song,
+            channelsOf.map((b) => !!b[0]?.at),
+            measured,
+            // The last place written at or before the frame.
+            (k, frame) => channelsOf[k]!.reduce((found, b) => (b.frame <= frame ? b : found), channelsOf[k]![0]!),
+            write,
+          );
+        });
+        access.close();
+        reply({ type: 'done', report });
+        return;
+      }
       // IAMF holds the mix for 7.1.4 speakers: the same samples as that WAV, packed its own way.
       // The mix is handed over as a WAV is written: its header, the samples, and a closing piece.
       const iamf = kind === 'iamf' ? new Iamf(song, write) : null;
