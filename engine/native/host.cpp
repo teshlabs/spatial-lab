@@ -39,7 +39,7 @@ struct Slot {
 struct Song {
   std::vector<Track> tracks;
   int length = 0;
-  Slot slots[3];
+  Slot slots[kSlots];
 };
 
 struct Event {
@@ -124,6 +124,7 @@ struct Host::Impl {
   // ---- the control thread ----
 
   const std::string audio;
+  size_t audioBytes = 0;
   Ring<Command*, 8192> incoming;
   Ring<Command*, 8192> spent;
   Ring<Song*, 64> oldSongs;
@@ -223,9 +224,12 @@ struct Host::Impl {
       }
       s->tracks.push_back(std::move(track));
     }
+    size_t samples = 0;
+    for (const Track& t : s->tracks) samples += size_t(t.channels) * kChunk * kSlots;
+    audioBytes = samples * sizeof(float);
     std::map<std::string, FILE*> files;
     const int first = int(std::max(0.0, position)) / kChunk;
-    for (int k = 0; k < 3; ++k) {
+    for (int k = 0; k < kSlots; ++k) {
       Slot& slot = s->slots[k];
       for (const Track& t : s->tracks) slot.data.emplace_back(size_t(t.channels) * kChunk);
       if (double(first + k) * kChunk >= s->length) continue;
@@ -622,10 +626,10 @@ struct Host::Impl {
 
   int endOf(int at) const { return looping && at < loopTo ? int(loopTo) : song->length; }
 
-  // Keeps the current piece and the next two that will be played asked for.
+  // Keeps the current piece and the next ones that will be played asked for.
   void request() {
     int stop = endOf(position), at = position;
-    int wanted[3];
+    int wanted[kSlots];
     for (int& w : wanted) {
       w = at < song->length ? at / kChunk : -1;
       if (at >= song->length) continue;
@@ -641,7 +645,7 @@ struct Host::Impl {
       if (held) continue;
       for (Slot& slot : song->slots) {
         const int has = slot.want.load(std::memory_order_relaxed);
-        if (has >= 0 && (has == wanted[0] || has == wanted[1] || has == wanted[2])) continue;
+        if (has >= 0 && std::find(std::begin(wanted), std::end(wanted), has) != std::end(wanted)) continue;
         slot.want.store(index, std::memory_order_release);
         break;
       }
@@ -919,6 +923,8 @@ void Host::render(float* left, float* right, int frames) {
     right[i] = s.fifo[1][s.fifoAt++];
   }
 }
+
+size_t Host::audioBytes() const { return impl_->audioBytes; }
 
 void Host::waitForAudio() {
   for (int tries = 0; tries < 1000; ++tries) {

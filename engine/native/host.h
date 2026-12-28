@@ -17,7 +17,11 @@
 namespace native {
 
 constexpr int kBlock = 128;
-constexpr int kChunk = 96000;   // two seconds, as in app/src/audio/chunks.ts
+// A quarter of a second, four of them held: a second of each sound, which for 128 stereo sounds is
+// 49 MB. The browser holds two-second pieces (app/src/audio/chunks.ts); what they add up to is the
+// same samples.
+constexpr int kChunk = 12000;
+constexpr int kSlots = 4;
 constexpr int kSources = 129;   // as Engine::kMaxSources
 constexpr int kLevels = kSources + 4;
 constexpr int kReadings = 38;
@@ -54,6 +58,8 @@ class Host {
   void render(float* left, float* right, int frames);
   // For renders without a device: waits until the pieces needed next have been read.
   void waitForAudio();
+  // The bytes of audio held for the song last sent. For the control thread.
+  size_t audioBytes() const;
 
  private:
   struct Impl;

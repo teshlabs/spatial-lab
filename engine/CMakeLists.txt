@@ -25,6 +25,8 @@ endforeach()
 
 find_package(Threads REQUIRED)
 target_link_libraries(test_lanes PRIVATE Threads::Threads)
+target_sources(test_host PRIVATE native/host.cpp)
+target_link_libraries(test_host PRIVATE Threads::Threads)
 
 # Measures cost; see bench/bench.cpp.
 add_executable(bench bench/bench.cpp)

@@ -20,7 +20,7 @@ export interface PhoneFigures {
   /** Android's thermal status, 0 for none up to 6 for shutting down. */
   thermal: number;
   batteryC: number;
-  stream: { open: boolean; xruns?: number; bufferFrames?: number; burstFrames?: number; capacityFrames?: number; rate?: number; lowLatency?: boolean };
+  stream: { open: boolean; xruns?: number; bufferFrames?: number; burstFrames?: number; capacityFrames?: number; rate?: number; lowLatency?: boolean; audioBytes?: number };
 }
 
 export interface PhoneReport {
@@ -44,6 +44,8 @@ export interface PhoneReport {
     sampleRate: number;
     lowLatency: boolean;
     latencyMs: number;
+    /** Audio the engine holds in memory for the song, in bytes. */
+    audioBytes: number;
     /** The most the playback gave up to keep up, 0 for nothing. */
     stepDown: number;
   } | null;
@@ -175,6 +177,7 @@ export async function phoneCheck(length: 'quick' | 'full', say: (line: string) =
         sampleRate: stream.rate ?? 0,
         lowLatency: !!stream.lowLatency,
         latencyMs: round(native.latency() * 1000),
+        audioBytes: stream.audioBytes ?? 0,
         stepDown,
       };
       if (app.transport.playing) toggle();
@@ -218,7 +221,7 @@ export function summary(r: PhoneReport): string[] {
   const p = r.playback;
   if (p) {
     lines.push(
-      `Playback ${p.seconds} s: ${p.stalls} waits, ${p.xruns} gaps, block ${p.averageBlockMs} ms of ${BLOCK_MS.toFixed(2)}, buffer ${p.bufferFrames} frames at ${p.sampleRate} Hz, delay ${p.latencyMs} ms`,
+      `Playback ${p.seconds} s: ${p.stalls} waits, ${p.xruns} gaps, block ${p.averageBlockMs} ms of ${BLOCK_MS.toFixed(2)}, buffer ${p.bufferFrames} frames at ${p.sampleRate} Hz, delay ${p.latencyMs} ms, ${round(p.audioBytes / 1e6)} MB of audio held`,
     );
   }
   lines.push(

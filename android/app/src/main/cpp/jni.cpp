@@ -68,15 +68,16 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
 
   // What the phone gave the stream and how often it has run dry, for the phone check.
   std::string describe() {
+    const std::string audio = ",\"audioBytes\":" + std::to_string(host_.audioBytes());
     std::lock_guard<std::mutex> lock(lock_);
-    if (!stream_) return "{\"open\":false}";
+    if (!stream_) return "{\"open\":false" + audio + "}";
     const auto late = stream_->getXRunCount();
     return "{\"open\":true,\"xruns\":" + number(late ? late.value() : -1) +
            ",\"bufferFrames\":" + number(stream_->getBufferSizeInFrames()) +
            ",\"burstFrames\":" + number(stream_->getFramesPerBurst()) +
            ",\"capacityFrames\":" + number(stream_->getBufferCapacityInFrames()) +
            ",\"rate\":" + number(stream_->getSampleRate()) +
-           ",\"lowLatency\":" + (stream_->getPerformanceMode() == oboe::PerformanceMode::LowLatency ? "true" : "false") + "}";
+           ",\"lowLatency\":" + (stream_->getPerformanceMode() == oboe::PerformanceMode::LowLatency ? "true" : "false") + audio + "}";
   }
 
   // Earphones plugged in or the like: the stream is opened again on whatever there is now.

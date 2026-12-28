@@ -876,6 +876,13 @@ phone's free memory: Android gives no way to read the page's process from inside
 loading or rendering path replaces an old one, the old one stays callable from here only, and both
 are timed in the same run.
 
+## How much of a song the Android app holds in memory
+The host held three two-second pieces of every sound as 32-bit floats: 295 MB for 128 stereo
+sounds. It now holds four quarter-second pieces, 49 MB, which is a second of sound in hand. A
+second is far more than the reader takes to fetch the next piece from the phone's storage, and the
+samples are the same: a piece is composed the same way whatever its length. The browser's version
+keeps two-second pieces. `engine/tests/test_host.cpp` holds the figure under 60 MB.
+
 ## Saving to Downloads
 The fault: `Bridge.save()` kept one output for every save, so a second press while a render was
 still saving itself sent both files' pieces to one stream. Reproduced with the old logic and two
