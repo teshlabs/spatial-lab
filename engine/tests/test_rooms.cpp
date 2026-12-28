@@ -1,6 +1,7 @@
 // The second room model, measured as it reaches two ears: each octave's decay, the clarity
 // against Barron's revised theory or the source recording, and how alike the two ears are in the
 // tail against what the head hears in a diffuse field.
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -27,6 +28,30 @@ double middleClarity(const Response& ir) { return (clarity(ir, 500) + clarity(ir
 
 std::string label(const char* room, const char* what, double hz) {
   return std::string(room) + " " + what + " " + std::to_string(int(hz)) + " Hz";
+}
+
+// Seconds to play two seconds of 32 sounds in a room.
+double cost(const HeadData& head, const float* space) {
+  static const Filters filters;
+  auto e = std::make_unique<Engine>();
+  e->setFilters(filters.directL.data(), filters.directR.data(), filters.ambientL.data(), filters.ambientR.data());
+  e->setHead(head.directions.data(), head.count, head.taps.data(), head.scale, head.field.data());
+  e->setEnvironment(space);
+  for (int i = 0; i < 32; ++i) {
+    SourceParams p;
+    p.azimuth = float(i) * 0.19f;
+    p.distance = float(1 + i % 5);
+    p.mode = Mode::Room;
+    e->setSource(i, 1, p);
+  }
+  float l[kBlock], r[kBlock];
+  const auto start = std::chrono::steady_clock::now();
+  for (int block = 0; block < 2 * 48000 / kBlock; ++block) {
+    for (int i = 0; i < 32; ++i)
+      for (int k = 0; k < kBlock; ++k) e->input(i, 0)[k] = 0.001f * float((k * (i + 3)) % 17 - 8);
+    e->process(l, r);
+  }
+  return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
 }  // namespace
@@ -139,5 +164,16 @@ int main() {
     for (size_t i = ir.onset + 24000; i < ir.l.size(); ++i) after = std::max(after, double(std::fabs(ir.l[i])));
     expect(after < 1e-6, "car has no tail");
   }
+  // The second model's reflections must not cost much more than the first's: a phone plays both.
+  float old[16];
+  std::copy_n(kConcertHall.space, 16, old);
+  old[9] = 0;
+  double first = 1e9, second = 1e9;
+  for (int run = 0; run < 3; ++run) {
+    first = std::min(first, cost(head, old));
+    second = std::min(second, cost(head, kConcertHall.space));
+  }
+  std::printf("cost of 32 sounds: first model %.2f s, second %.2f s\n", first, second);
+  expect(second < 1.6 * first, "the second model costs less than 1.6 of the first");
   return result();
 }

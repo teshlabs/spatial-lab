@@ -141,10 +141,12 @@ class Early {
     float high = 1;   // what is kept above the middle, by the surfaces met and the longer way
   };
 
-  Early() : line_(kSize + kBlock, 0.f) {}
+  Early() : line_(kSize + kBlock, 0.f), low_(kSize + kBlock, 0.f) {}
 
   void clear() {
     std::fill(line_.begin(), line_.end(), 0.f);
+    std::fill(low_.begin(), low_.end(), 0.f);
+    state_ = 0;
     write_ = 0;
     fresh_ = true;
   }
@@ -231,43 +233,36 @@ class Early {
     std::copy(in, in + kBlock, line + write_);
     // The start is kept again past the end, so that any block can be read in one piece.
     if (write_ == 0) std::copy(in, in + kBlock, line + kSize);
+    // What is below about 1.5 kHz, filtered once here for every reflection that is duller.
+    float* low = low_.data();
+    for (int i = 0; i < kBlock; ++i) low[write_ + i] = state_ += 0.178f * (in[i] - state_) + 1e-20f;
+    if (write_ == 0) std::copy(low, low + kBlock, low + kSize);
     const int start = write_;
     write_ = (write_ + kBlock) & (kSize - 1);
     if (fresh_) std::copy(next_, next_ + kReflections, taps_), changed_ = fresh_ = false;
     for (int i = 0; i < kReflections; ++i) {
       const Tap& from = taps_[i];
       const Tap& to = next_[i];
-      const float* read = line + ((start - from.delay) & (kSize - 1));
-      float dulled[kBlock];
-      if (from.high < 0.999f) read = dull(line, start - from.delay, from.high, dulled);
       if (!changed_) {
-        add(read, from.gain, 0, buses[from.bus]);
+        sound(from, start, from.gain, 0, buses[from.bus]);
         used[from.bus] = used[from.bus] || from.gain != 0;
         continue;
       }
-      add(read, from.gain, -from.gain / kBlock, buses[from.bus]);
-      float other[kBlock];
-      const float* next = line + ((start - to.delay) & (kSize - 1));
-      if (to.high < 0.999f) next = dull(line, start - to.delay, to.high, other);
-      add(next, 0, to.gain / kBlock, buses[to.bus]);
+      sound(from, start, from.gain, -from.gain / kBlock, buses[from.bus]);
+      sound(to, start, 0, to.gain / kBlock, buses[to.bus]);
       used[from.bus] = used[to.bus] = true;
     }
     if (changed_) std::copy(next_, next_ + kReflections, taps_), changed_ = false;
   }
 
  private:
-  // The block of the line starting at `from`, with what is above about 1.5 kHz brought down to
-  // `high` of itself. The filter is run in over the samples before, and keeps nothing between
-  // blocks, so that a block is the same however the playing came to it.
-  static const float* dull(const float* line, int from, float high, float* out) {
-    constexpr int kRunIn = 48;   // by which what came earlier is 80 dB down
-    float low = line[(from - kRunIn) & (kSize - 1)];
-    for (int i = 1 - kRunIn; i < kBlock; ++i) {
-      const float x = line[(from + i) & (kSize - 1)];
-      low += 0.178f * (x - low) + 1e-20f;
-      if (i >= 0) out[i] = low + high * (x - low);
-    }
-    return out;
+  // One reflection into its bus: the sound as it was, with what is above the middle brought
+  // down to the tap's `high` of itself.
+  void sound(const Tap& tap, int start, float gain, float step, float* out) const {
+    const int from = (start - tap.delay) & (kSize - 1);
+    if (tap.high >= 0.999f) return add(line_.data() + from, gain, step, out);
+    add(line_.data() + from, gain * tap.high, step * tap.high, out);
+    add(low_.data() + from, gain * (1 - tap.high), step * (1 - tap.high), out);
   }
 
   // Adds `in` at a level that starts at `gain` and moves by `step` each sample.
@@ -277,7 +272,8 @@ class Early {
     for (int i = 0; i < kBlock; i += 4, level += move) store4(out + i, load4(out + i) + load4(in + i) * level);
   }
 
-  std::vector<float> line_;
+  std::vector<float> line_, low_;
+  float state_ = 0;
   int write_ = 0;
   Tap taps_[kReflections], next_[kReflections];
   float at_[3] = {}, gain_ = 0, target_ = -1;
