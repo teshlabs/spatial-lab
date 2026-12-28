@@ -23,6 +23,8 @@ interface State {
   done: number;
   lufs?: number;
   peak?: number;
+  /** Of a first or checking pass: the highest level in each segment (export/limiter.ts). */
+  peaks?: number[];
   /** Of a first pass of objects: those heard, with each channel's places as [frame, azimuth, elevation]. */
   heard?: [number, number[][][]][];
   failed?: string;
@@ -161,7 +163,7 @@ export function nativeSurround(
   let jobs: { stop(): void }[] = [];
   let stopped = false;
 
-  const pass = (which: Pass, spec: { sources?: [number, number][]; gain?: number; head?: Uint8Array; tail?: Uint8Array }, told: (done: number) => void) => {
+  const pass = (which: Pass, spec: { sources?: [number, number][]; gain?: number; limiter?: Float64Array; head?: Uint8Array; tail?: Uint8Array }, told: (done: number) => void) => {
     const feed = FEEDS.indexOf(which === Pass.Check ? 'check' : objects ? 'objects' : 'speakers');
     const list = (of: readonly number[], each = 1) => [of.length / each, ...of];
     const numbers = [
@@ -171,6 +173,8 @@ export function nativeSurround(
       ...list(which === Pass.Check ? [] : bed),
       ...list(which === Pass.Look && objects ? channels : []),
       ...list((spec.sources ?? []).flat(), 2),
+      // The limiter's gains in billionths, rounded down so that none lets a peak past.
+      ...list([...(spec.limiter ?? [])].map((g) => Math.floor(g * 1e9))),
     ];
     const one = job(native, song, work.render, told, (handle) => {
       const taken = native.renderSurround!(
@@ -191,6 +195,7 @@ export function nativeSurround(
     if (stopped) throw new Error('cancelled');
     const held = {
       peak: look.peak!,
+      peaks: look.peaks,
       objects: (look.heard ?? []).map(([source, each]) => ({
         source,
         blocks: each.map((blocks) =>
@@ -201,7 +206,7 @@ export function nativeSurround(
         ),
       })),
     };
-    const settled = settle(whole, kind, held, { lufs: silence(check.lufs!), peak: silence(check.peak!) });
+    const settled = settle(whole, kind, held, { lufs: silence(check.lufs!), peak: silence(check.peak!), peaks: check.peaks });
     await pass(Pass.Write, settled, (done) => progress((1 + done) / 2));
     return { file: await written(kind), report: settled.report };
   };

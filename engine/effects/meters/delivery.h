@@ -13,15 +13,22 @@ class DeliveryMeter {
     loudness_.push(channels, count == 6 ? kSurround : kStereo, count, n);
     for (int c = 0; c < count; ++c) {
       peaks_[c].push(channels[c], n);
-      peak_ = std::max(peak_, peaks_[c].take());
+      block_ = std::max(block_, peaks_[c].take());
     }
+    peak_ = std::max(peak_, block_);
   }
 
   double loudness() const { return loudness_.integrated(); }  // LUFS
   double peak() const { return 20 * std::log10(double(peak_)); }  // dBTP
+  // The highest true peak since the last call, as a level.
+  float takePeak() {
+    const float p = block_;
+    block_ = 0;
+    return p;
+  }
 
  private:
   LoudnessMeter loudness_;
   TruePeak peaks_[6];
-  float peak_ = 0;
+  float peak_ = 0, block_ = 0;
 };

@@ -266,6 +266,7 @@ void SL_EXPORT(sl_check_add)(DeliveryMeter* m, int surround) {
 }
 double SL_EXPORT(sl_check_lufs)(DeliveryMeter* m) { return m->loudness(); }
 double SL_EXPORT(sl_check_peak)(DeliveryMeter* m) { return m->peak(); }
+double SL_EXPORT(sl_check_take)(DeliveryMeter* m) { return m->takePeak(); }
 
 // Rate conversion for import, one per channel. push and finish return how many samples
 // are waiting at sl_resampler_output.

@@ -1405,7 +1405,9 @@ async function bringMaster(file: File, master: AdmFile) {
     // The master already holds the room it was mixed in.
     sound.room = 0;
     sound.mode = track.lfe ? 'dry' : 'near';
+    sound.binaural = track.headphones === 'mid' ? undefined : track.headphones;
   }
+  app.project.delivery = master.delivery;
   if (master.name) app.project.name = master.name;
   save();
 }

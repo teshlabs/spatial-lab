@@ -2,6 +2,8 @@
 // decision applied to them.
 import type { Zone } from './audio/engine.ts';
 import { cartesian, polar } from './export/adm.ts';
+import { DELIVERY_SETTINGS, type Delivery } from './delivery.ts';
+import type { HeadphoneMode } from './export/dbmd.ts';
 import { spaceOfEnvironment, type EnvironmentId } from './environments.ts';
 import { copy } from './copy.ts';
 import type { Lane, Moves } from './automation.ts';
@@ -129,6 +131,8 @@ export interface Sound {
   zones?: Zone;
   /** Goes into the bed of an Atmos file instead of being an object of its own. */
   bed?: boolean;
+  /** How a renderer is to play it on headphones; Mid where nothing is chosen. */
+  binaural?: HeadphoneMode;
   mute: boolean;
   solo: boolean;
   /** Recorded movement. While present it decides where the sound is. */
@@ -254,6 +258,8 @@ export interface Project {
   panner?: Panner;
   /** 2: the second room model. Songs from before it have none, and sound as they did. */
   rooms?: 2;
+  /** What a delivery file says besides its sound (delivery.ts); the usual where there is none. */
+  delivery?: Delivery;
   /** The space the Space side is heard in. */
   environment: EnvironmentId;
   /** Whole mixes kept under A, B, C and D. */
@@ -285,7 +291,7 @@ export interface Mix {
 
 const MIXED = [
   'group', 'azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'room', 'lockLevel', 'mute', 'solo',
-  'motion', 'through', 'effects', 'sends', 'lfe', 'size', 'snap', 'zones', 'bed', 'early', 'tail',
+  'motion', 'through', 'effects', 'sends', 'lfe', 'size', 'snap', 'zones', 'bed', 'early', 'tail', 'binaural',
 ] as const;
 
 export const WHOLE_SONG = { on: true, from: 0, to: 0 };
@@ -551,6 +557,9 @@ export interface Render {
   moves: Moves[];
   /** The sounds that go into the bed of an Atmos file by the mixer's choice. */
   bed?: boolean[];
+  /** How each source is heard on headphones, and what else the delivery file says. */
+  headphones?: HeadphoneMode[];
+  delivery?: Delivery;
 }
 
 export interface SpaceRender {
@@ -718,6 +727,8 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
   }
   return {
     bed: p.sounds.map((s) => !!s.bed),
+    headphones: p.sounds.map((s) => s.binaural ?? 'mid'),
+    delivery: p.delivery ?? DELIVERY_SETTINGS,
     layout: space ? p.layout : 'free',
     environment: space ? spaceOfEnvironment(p.environment, p.rooms === 2) : null,
     settings,

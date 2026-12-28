@@ -1,11 +1,14 @@
 // The mix for loudspeakers: a WAV for the song’s speaker setup, or an ADM file whose bed is what belongs to the room
 // and whose objects are the sounds. Each is rendered twice, first to see what it holds.
+import { DELIVERY_SETTINGS, timecodeSamples } from '../delivery.ts';
+import { writeDbmd } from './dbmd.ts';
 import type { Chunk } from '../audio/chunks.ts';
 import { BLOCK, type Engine, type Feed } from '../audio/engine.ts';
 import { renderBlocks } from '../audio/offline.ts';
 import type { Render } from '../project.ts';
 import type { Setup } from '../setups.ts';
 import { AMBISONIC_CHANNELS, encoder } from './ambisonics.ts';
+import { envelope, gainAt, SEGMENT } from './limiter.ts';
 import { adm, BED_CHANNELS, MOST_OBJECTS, type AdmObject, type Block } from './adm.ts';
 import { TAIL } from './render.ts';
 import type { Report } from './report.ts';
@@ -13,7 +16,7 @@ import { putSample, waveParts } from './wave.ts';
 
 /** For each channel of an ADM bed, which has the sides before the backs, the engine's 7.1.2 one. */
 const AS_BED = [0, 1, 2, 3, 6, 7, 4, 5, 8, 9];
-/** A file is turned down as far as this needs, since no limiter stands before it. */
+/** A speaker file is turned down as far as this needs, since no limiter stands before it. */
 const CEILING = 10 ** (-1 / 20);
 /** What an immersive delivery may not exceed, and a little under it for the file to be turned to. */
 export const DELIVERY = { lufs: -18, peak: -1 };
@@ -35,6 +38,8 @@ export interface Surround {
 
 export interface Held {
   peak: number;
+  /** For an ADM file, the highest sample of any channel in each segment (limiter.ts). */
+  peaks?: number[];
   /** The sounds that are heard as objects, with where each channel of each went. */
   objects: { source: number; blocks: Block[][] }[];
 }
@@ -74,13 +79,20 @@ async function pass(engine: Engine, job: Surround, feed: Feed, each: (at: number
 export interface Loudness {
   lufs: number;
   peak: number;
+  /** The true peak of the 5.1 version in each segment. */
+  peaks?: number[];
 }
 
 /** The loudness and true peak of the song as 5.1, which is what a delivery is measured on. */
 export async function measured(engine: Engine, job: Surround, progress: (done: number) => void): Promise<Loudness> {
   const meter = engine.delivery();
-  await pass(engine, job, 'check', () => meter.add(true), progress);
-  return { lufs: meter.lufs(), peak: meter.peak() };
+  const peaks: number[] = [];
+  await pass(engine, job, 'check', (position) => {
+    meter.add(true);
+    const k = Math.floor(position / SEGMENT);
+    peaks[k] = Math.max(peaks[k] ?? 0, meter.takePeak());
+  }, progress);
+  return { lufs: meter.lufs(), peak: meter.peak(), peaks };
 }
 
 /** Adds where a channel is from `frame` on, when that is somewhere new. */
@@ -98,24 +110,29 @@ function note(blocks: Block[], frame: number, where: Float32Array): void {
 
 async function look(engine: Engine, job: Surround, objects: boolean, progress: (done: number) => void): Promise<Held> {
   let peak = 0;
+  const peaks: number[] = [];
   const count = job.names.length;
   const heard = new Array<boolean>(count).fill(false);
   const blocks = Array.from({ length: count }, (_, i) => Array.from({ length: job.channels[i]! }, () => [] as Block[]));
   const loudest = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   await pass(engine, job, objects ? 'objects' : 'speakers', (position) => {
-    for (let c = 0; c < (objects ? BED_CHANNELS : job.setup.channels); c++) peak = Math.max(peak, loudest(engine.feed(c)));
+    let most = 0;
+    for (let c = 0; c < (objects ? BED_CHANNELS : job.setup.channels); c++) most = Math.max(most, loudest(engine.feed(c)));
     for (let i = 0; objects && i < count; i++) {
       for (let c = 0; c < job.channels[i]!; c++) {
         const level = loudest(engine.object(i, c));
-        peak = Math.max(peak, level);
+        most = Math.max(most, level);
         if (level > 1e-6) heard[i] = true;
         if (position % STEP < BLOCK) {
           note(blocks[i]![c]!, Math.floor(position / STEP) * STEP, engine.objectPlace(i, c));
         }
       }
     }
+    peak = Math.max(peak, most);
+    const k = Math.floor(position / SEGMENT);
+    if (objects) peaks[k] = Math.max(peaks[k] ?? 0, most);
   }, progress);
-  return { peak, objects: blocks.flatMap((b, source) => (heard[source] ? [{ source, blocks: b }] : [])) };
+  return { peak, peaks, objects: blocks.flatMap((b, source) => (heard[source] ? [{ source, blocks: b }] : [])) };
 }
 
 /**
@@ -176,7 +193,7 @@ export async function exportSurround(
   loudness.catch(() => {});
   if (kind === 'ambisonics') return ambisonics(engine, job, write, progress, loudness);
   const held = await look(engine, job, objects, (done) => progress(done / 2));
-  const { gain, sources, head, tail, report } = settle(job, kind, held, await loudness);
+  const { gain, limiter, sources, head, tail, report } = settle(job, kind, held, await loudness);
   const { channels } = report;
   const frames = job.length + TAIL;
   write(head);
@@ -191,7 +208,10 @@ export async function exportSurround(
     const block = sources.map(([source, c]) => (source < 0 ? engine.feed(c) : engine.object(source, c)));
     const count = Math.min(BLOCK, frames - position);
     if (filled + count * channels * 3 > buffer.length) flush();
-    for (let i = 0; i < count; i++) for (const x of block) filled = putSample(buffer, filled, x[i]! * gain);
+    for (let i = 0; i < count; i++) {
+      const g = limiter ? gain * gainAt(limiter, position + i) : gain;
+      for (const x of block) filled = putSample(buffer, filled, x[i]! * g);
+    }
   }, (done) => progress((1 + done) / 2));
   flush();
   write(tail);
@@ -205,11 +225,9 @@ export async function exportSurround(
  */
 export function settle(job: Pick<Surround, 'render' | 'channels' | 'length' | 'setup' | 'names' | 'song'>, kind: 'speakers' | 'adm', held: Held, found: Loudness) {
   const objects = kind === 'adm';
-  let gain = held.peak > CEILING ? CEILING / held.peak : 1;
-  if (objects) {
-    const over = Math.max(found.lufs - DELIVERY.lufs, found.peak - DELIVERY.peak);
-    if (over > -MARGIN) gain = Math.min(gain, 10 ** (-(over + MARGIN) / 20));
-  }
+  // An ADM file is turned down only for loudness; its peaks are held by the linked limiter.
+  let gain = !objects && held.peak > CEILING ? CEILING / held.peak : 1;
+  if (objects && found.lufs - DELIVERY.lufs > -MARGIN) gain = 10 ** (-(found.lufs - DELIVERY.lufs + MARGIN) / 20);
   const frames = job.length + TAIL;
   const placed: AdmObject[] = held.objects.map(({ source, blocks }) => ({
     name: job.names[source]!,
@@ -223,14 +241,36 @@ export function settle(job: Pick<Surround, 'render' | 'channels' | 'length' | 's
   ];
   const channels = sources.length;
   const meta = objects ? adm(job.song, frames, placed) : null;
-  const { head, tail } = waveParts({ channels, frames, ...(meta ?? { mask: job.setup.mask }) });
+  // The bed is heard at Mid, the low channel as it is.
+  const told = job.render.delivery ?? DELIVERY_SETTINGS;
+  const dbmd = meta && writeDbmd({ ...told, channels: sources.map(([source, c]) => (source < 0 ? (c === AS_BED[3] ? 'off' : 'mid') : (job.render.headphones?.[source] ?? 'mid'))) });
+  const start = timecodeSamples(told.start, told.frameRate) ?? 0;
+  const { head, tail } = waveParts({ channels, frames, ...(meta ? { ...meta, dbmd: dbmd!, timeReference: start } : { mask: job.setup.mask }) });
   const turned = 20 * Math.log10(gain);
+  let peak = found.peak + turned;
+  let limiter: Float64Array | undefined;
+  let limited = 0;
+  if (objects) {
+    // The meter's peak filter runs a little behind, so a segment also answers for the next one's.
+    const fold = found.peaks ?? [];
+    const peaks = Array.from({ length: Math.ceil(frames / SEGMENT) }, (_, k) => gain * Math.max(held.peaks?.[k] ?? 0, fold[k] ?? 0, fold[k + 1] ?? 0));
+    const gains = envelope(peaks, 10 ** ((DELIVERY.peak - MARGIN) / 20));
+    const least = gains.reduce((m, g) => Math.min(m, g), 1);
+    if (least < 1) {
+      limiter = gains;
+      limited = -20 * Math.log10(least);
+      // What the file's 5.1 version can reach at most: each segment's peak through its gain.
+      const most = fold.reduce((m, v, k) => Math.max(m, v * Math.max(gains[k] ?? 1, gains[k + 1] ?? 1)), 0);
+      peak = Math.min(peak, 20 * Math.log10(gain * most));
+    }
+  }
   const report: Report = {
     lufs: found.lufs + turned,
-    peak: found.peak + turned,
+    peak,
     turned,
+    ...(limited ? { limited } : {}),
     channels,
     ...(objects ? { objects: channels - BED_CHANNELS, bedded: bedded(job.channels, job.render).length } : {}),
   };
-  return { gain, sources, head, tail, report };
+  return { gain, limiter, sources, head, tail, report };
 }

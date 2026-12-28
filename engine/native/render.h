@@ -119,9 +119,12 @@ struct Surround {
   std::vector<int> channels;         // of each source, for a first pass of objects
   std::vector<std::pair<int, int>> out;  // the file's channels: a source, or -1 for the feed, and which
   double gain = 1;
+  std::vector<int> limiter;          // the linked limiter's gain at each segment's edge, in billionths
   std::vector<uint8_t> head, tail;
 };
 
+constexpr int kSegment = 512;       // samples that share one peak, as in app/src/export/limiter.ts
+constexpr int kObjectsFeed = 2;    // Engine::Feed::Objects, as the records number it
 constexpr int kPlaceStep = 2400;   // how often an object's place is written down
 
 // Answers with what the pass found, as JSON without its braces' "done".
@@ -141,6 +144,12 @@ inline std::string surround(native::Host& host, long long length, const Surround
   std::vector<std::vector<Place>> places(s.channels.size() * 2);
   std::vector<bool> heard(s.channels.size());
   double peak = 0;
+  std::vector<double> peaks;         // the highest level in each segment (app/src/export/limiter.ts)
+  const auto seen = [&peaks](long long at, double level) {
+    const size_t k = size_t(at / kSegment);
+    if (peaks.size() <= k) peaks.resize(k + 1);
+    peaks[k] = std::max(peaks[k], level);
+  };
   DeliveryMeter meter;
   std::vector<uint8_t> out;
   float left[native::kBlock], right[native::kBlock];
@@ -158,12 +167,14 @@ inline std::string surround(native::Host& host, long long length, const Surround
       const float* six[6];
       for (int c = 0; c < 6; ++c) six[c] = host.fed(c);
       meter.push(six, 6, native::kBlock);
+      seen(at, meter.takePeak());
     } else if (s.pass == Surround::kLook) {
-      for (int c = 0; c < s.outputs; ++c) peak = std::max(peak, loudest(host.fed(c)));
+      double most = 0;
+      for (int c = 0; c < s.outputs; ++c) most = std::max(most, loudest(host.fed(c)));
       for (size_t i = 0; i < s.channels.size(); ++i) {
         for (int c = 0; c < s.channels[i]; ++c) {
           const double level = loudest(host.object(int(i), c));
-          peak = std::max(peak, level);
+          most = std::max(most, level);
           if (level > 1e-6) heard[i] = true;
           if (at % kPlaceStep >= native::kBlock) continue;
           const float* where = host.objectPlace(int(i), c);
@@ -176,13 +187,21 @@ inline std::string surround(native::Host& host, long long length, const Surround
           if (moved) kept.push_back({at / kPlaceStep * kPlaceStep, where[0], where[1], boxed, where[3], where[4], where[5]});
         }
       }
+      peak = std::max(peak, most);
+      if (s.feed == kObjectsFeed) seen(at, most);
     } else {
       std::vector<const float*> from;
       for (const auto& [source, c] : s.out) from.push_back(source < 0 ? host.fed(c) : host.object(source, c));
       const int count = int(std::min<long long>(native::kBlock, frames - at));
       for (int i = 0; i < count; ++i) {
+        double gain = s.gain;
+        if (s.limiter.size() > 1) {
+          const size_t k = std::min(size_t((at + i) / kSegment), s.limiter.size() - 2);
+          const double from = s.limiter[k] * 1e-9, to = s.limiter[k + 1] * 1e-9;
+          gain *= from + (to - from) * double(at + i - (long long)k * kSegment) / kSegment;
+        }
         for (const float* x : from) {
-          const double v = std::max(-8388608.0, std::min(8388607.0, std::floor(double(x[i]) * s.gain * 8388608 + 0.5)));
+          const double v = std::max(-8388608.0, std::min(8388607.0, std::floor(double(x[i]) * gain * 8388608 + 0.5)));
           const long whole = long(v);
           out.push_back(uint8_t(whole)), out.push_back(uint8_t(whole >> 8)), out.push_back(uint8_t(whole >> 16));
         }
@@ -196,10 +215,19 @@ inline std::string surround(native::Host& host, long long length, const Surround
   }
   host.feed(0, {});
   char text[96];
+  const auto levels = [&peaks, &text] {
+    std::string out = ",\"peaks\":[";
+    for (size_t k = 0; k < peaks.size(); ++k) {
+      std::snprintf(text, sizeof text, "%s%.9g", k ? "," : "", peaks[k]);
+      out += text;
+    }
+    return out + "]";
+  };
   if (s.pass == Surround::kCheck) {
     const auto finite = [](double v) { return v > -1e30 && v < 1e30 ? v : -200.0; };
     std::snprintf(text, sizeof text, "\"lufs\":%.9g,\"peak\":%.9g", finite(meter.loudness()), finite(meter.peak()));
-    return text;
+    const std::string said = text;
+    return said + levels();
   }
   if (s.pass == Surround::kWrite) {
     put(out);
@@ -228,7 +256,8 @@ inline std::string surround(native::Host& host, long long length, const Surround
     }
     found += "]]";
   }
-  return found + "]";
+  found += "]";
+  return found + levels();
 }
 
 // The pass to make, written by the page as numbers: pass, feed, outputs, then three lists each
@@ -258,7 +287,7 @@ inline bool parse(const std::string& numbers, Surround& s) {
     return true;
   };
   std::vector<int> pairs;
-  if (n.size() < 6 || !list(s.bedded, 1) || !list(s.channels, 1) || !list(pairs, 2)) return false;
+  if (n.size() < 7 || !list(s.bedded, 1) || !list(s.channels, 1) || !list(pairs, 2) || !list(s.limiter, 1)) return false;
   s.pass = n[0], s.feed = n[1], s.outputs = n[2];
   for (size_t i = 0; i + 1 < pairs.size(); i += 2) s.out.emplace_back(pairs[i], pairs[i + 1]);
   return true;

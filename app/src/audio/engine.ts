@@ -95,6 +95,8 @@ export interface Delivery {
   lufs(): number;
   /** The highest true peak, in dBTP. */
   peak(): number;
+  /** The highest true peak since the last call, as a level. */
+  takePeak(): number;
 }
 
 /** As many as the largest layout has. */
@@ -200,6 +202,7 @@ export interface Exports {
   sl_check_add(check: number, surround: number): void;
   sl_check_lufs(check: number): number;
   sl_check_peak(check: number): number;
+  sl_check_take(check: number): number;
   sl_reset(): void;
   sl_process(): void;
   sl_resampler_new(inRate: number): number;
@@ -564,6 +567,7 @@ export class Engine {
       add: (surround) => this.wasm.sl_check_add(check, surround ? 1 : 0),
       lufs: () => this.wasm.sl_check_lufs(check),
       peak: () => this.wasm.sl_check_peak(check),
+      takePeak: () => this.wasm.sl_check_take(check),
     };
   }
 

@@ -1003,3 +1003,11 @@ Songs made before it keep the first one, so they sound as they did. A new song h
   CC BY 4.0; third_party/openair). The church is modelled: no licence could be read for the
   measured church that was wanted, so none of it is used.
 - The car is its cabin's low notes and the glass and seats round it, with no tail.
+
+## The delivery file
+
+Spatial Lab writes a `dbmd` chunk in its ADM files: Off, Near, Mid or Far for each channel (Mid unless chosen), the frame rate, the downmix and hand-set trims. EBU Tech 3285 Supplement 6 defines the chunk and its checksums but leaves the two segments that carry this reserved, so their layout is taken from the MIT project MacinFormat ADM Core. The originator written is Spatial Lab. Dolby's renderer and distributors have not been tried with these files.
+
+Peaks in an ADM file are held by one limiter for the bed and every object, so the picture does not shift. Both passes before the writing one have heard the whole song, so the gain is worked out ahead. The whole file is turned down only for loudness, and nothing is ever turned up. Speaker and ambisonic files are still turned down as a whole.
+
+The LFE is what the sounds send to it, through a fourth-order low-pass at 120 Hz.

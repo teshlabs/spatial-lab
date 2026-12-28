@@ -10,6 +10,10 @@ export interface Wave {
   /** ADM metadata: the track table and the XML of ITU-R BS.2088. */
   chna?: Uint8Array;
   axml?: string;
+  /** What a renderer is told (dbmd.ts). */
+  dbmd?: Uint8Array;
+  /** Where the file starts on the timeline, in samples since midnight; with one, a `bext` chunk is written. */
+  timeReference?: number;
 }
 
 const ascii = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
@@ -51,14 +55,29 @@ function format({ channels, mask }: Wave): Uint8Array {
   return body;
 }
 
+/** The broadcast extension (EBU Tech 3285): who made the file and where it starts on the timeline. */
+function bext(timeReference: number): Uint8Array {
+  const body = new Uint8Array(602);
+  body.set(ascii('Spatial Lab'), 256);
+  const view = new DataView(body.buffer);
+  view.setBigUint64(338, BigInt(Math.max(0, Math.round(timeReference))), true);
+  view.setUint16(346, 1, true);
+  return body;
+}
+
 /** What goes before the samples and after them. The samples' bytes are `frames * 3 * channels`. */
 export function waveParts(wave: Wave): { head: Uint8Array<ArrayBuffer>; tail: Uint8Array<ArrayBuffer> } {
   const bytes = wave.frames * 3 * wave.channels;
   const info = chunk('LIST', join([ascii('INFO'), chunk('ISFT', ascii(`${SOFTWARE}\0`))]));
-  const before = [chunk('fmt ', format(wave)), ...(wave.chna ? [chunk('chna', wave.chna)] : [])];
+  const before = [
+    ...(wave.timeReference === undefined ? [] : [chunk('bext', bext(wave.timeReference))]),
+    chunk('fmt ', format(wave)),
+    ...(wave.chna ? [chunk('chna', wave.chna)] : []),
+  ];
   const tail = join([
     ...(bytes & 1 ? [new Uint8Array(1)] : []),
     ...(wave.axml ? [chunk('axml', new TextEncoder().encode(wave.axml))] : []),
+    ...(wave.dbmd ? [chunk('dbmd', wave.dbmd)] : []),
     info,
   ]);
   const size = 4 + before.reduce((n, p) => n + p.length, 0) + 8 + bytes + tail.length;

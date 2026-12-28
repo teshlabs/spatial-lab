@@ -1,5 +1,7 @@
 // Opens an ADM BWF master (ITU-R BS.2076 in a WAV, BS.2088): every channel that holds sound comes
 // back as a mono recording with the place, and the movement, the file gives it.
+import { DELIVERY_SETTINGS, timecode, type Delivery } from '../delivery.ts';
+import { readDbmd, type HeadphoneMode } from './dbmd.ts';
 import { readWavHeader, type WavInfo } from '../audio/wav.ts';
 import { fromXyz, toXyz, type MotionPoint, type Spot } from '../motion.ts';
 import { polar } from './adm.ts';
@@ -16,12 +18,16 @@ export interface AdmTrack {
   spot: Spot;
   /** Times in seconds; null for a sound that stays put. */
   path: MotionPoint[] | null;
+  /** How it is heard on headphones, where the file says. */
+  headphones?: HeadphoneMode;
 }
 
 export interface AdmFile {
   name: string;
   wav: WavInfo;
   tracks: AdmTrack[];
+  /** What else the file told its renderer, and where it starts, where it says either. */
+  delivery?: Delivery;
 }
 
 interface Node {
@@ -97,7 +103,7 @@ async function chunks(file: Blob, wav: WavInfo): Promise<Map<string, Uint8Array>
     const id = String.fromCharCode(...new Uint8Array(head.buffer, 0, 4));
     let size = head.getUint32(4, true);
     if (id === 'data') size = wav.frames * wav.align;
-    else if (id === 'chna' || id === 'axml') found.set(id, new Uint8Array(await file.slice(at + 8, at + 8 + size).arrayBuffer()));
+    else if (id === 'chna' || id === 'axml' || id === 'dbmd' || id === 'bext') found.set(id, new Uint8Array(await file.slice(at + 8, at + 8 + size).arrayBuffer()));
     at += 8 + size + (size & 1);
   }
   return found;
@@ -166,7 +172,17 @@ export async function readAdm(file: Blob): Promise<AdmFile | null> {
     });
   }
   const programme = all(xml, 'audioProgramme')[0]?.at.audioProgrammeName;
-  return { name: programme ?? '', wav, tracks: tracks.sort((a, b) => a.channel - b.channel) };
+  const told = found.get('dbmd') && readDbmd(found.get('dbmd')!);
+  if (told) for (const track of tracks) track.headphones = told.channels[track.channel];
+  const bext = found.get('bext');
+  const start = bext && bext.length >= 346 ? Number(new DataView(bext.buffer, bext.byteOffset).getBigUint64(338, true)) : 0;
+  let delivery: Delivery | undefined;
+  if (told || start) {
+    const rate = told?.frameRate ?? '24';
+    const { channels: _, ...programme } = told ?? { ...DELIVERY_SETTINGS, channels: [] };
+    delivery = { ...programme, start: timecode(start, rate) };
+  }
+  return { name: programme ?? '', wav, tracks: tracks.sort((a, b) => a.channel - b.channel), delivery };
 }
 
 /** Frames read at a time while the channels are pulled apart. */

@@ -222,9 +222,10 @@ test('the native speaker and ADM renders of the demo are the web ones', { skip: 
       const objects = kind === 'adm';
       const bed = objects ? bedded(channels, mix) : [];
       const list = (of: readonly number[], each = 1) => [of.length / each, ...of];
+      let limiter: number[] = [];
       const run = (pass: number, out: [number, number][], ...more: string[]) => {
         const feed = FEEDS.indexOf(pass === 1 ? 'check' : objects ? 'objects' : 'speakers');
-        const spec = [pass, feed, objects ? 10 : job.setup.channels, ...list(pass === 1 ? [] : bed), ...list(pass === 0 && objects ? channels : []), ...list(out.flat(), 2)];
+        const spec = [pass, feed, objects ? 10 : job.setup.channels, ...list(pass === 1 ? [] : bed), ...list(pass === 0 && objects ? channels : []), ...list(out.flat(), 2), ...list(limiter.map((g) => Math.floor(g * 1e9)))];
         const said = execFileSync(tool, [dir, join(dir, 'records'), String(length), join(dir, `${kind}.wav`), 'surround', spec.join(), ...more], { timeout: 120000 });
         return JSON.parse(said.toString());
       };
@@ -232,12 +233,14 @@ test('the native speaker and ADM renders of the demo are the web ones', { skip: 
       const check = run(1, []);
       const held = {
         peak: look.peak,
+        peaks: look.peaks,
         objects: (look.heard as [number, [number, number, number][][]][]).map(([source, each]) => ({
           source,
           blocks: each.map((blocks) => blocks.map(([frame, azimuth, elevation]) => ({ frame, azimuth, elevation }))),
         })),
       };
       const settled = settle(job, kind, held, check);
+      limiter = [...(settled.limiter ?? [])];
       writeFileSync(join(dir, 'head'), settled.head);
       writeFileSync(join(dir, 'tail'), settled.tail);
       run(2, settled.sources, String(settled.gain), join(dir, 'head'), join(dir, 'tail'));
