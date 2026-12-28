@@ -4,6 +4,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Notification;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.media.session.MediaController;
 import android.os.ParcelFileDescriptor;
 import android.service.notification.StatusBarNotification;
 import androidx.test.core.app.ActivityScenario;
@@ -14,7 +16,10 @@ import java.io.InputStream;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/** A song playing is stood by: home, screen off, and the media key pauses it from there. */
+/**
+ * A song playing is stood by: home, screen off, and it is paused and started again from there, by
+ * the lock screen's media session and by the notification's button.
+ */
 @RunWith(AndroidJUnit4.class)
 public class PlaybackServiceTest extends AppTest {
     /** A minute, so that the song does not end while it is being watched. */
@@ -37,13 +42,23 @@ public class PlaybackServiceTest extends AppTest {
             shell("input keyevent KEYCODE_SLEEP");
             Thread.sleep(5000);
             waitFor(notices, "Playing");
-            shell("input keyevent KEYCODE_MEDIA_PLAY_PAUSE");
+            // Not by a media key: which app one goes to is Android's choice, not this app's.
+            new MediaController(InstrumentationRegistry.getInstrumentation().getTargetContext(), PlaybackService.session)
+                    .getTransportControls().pause();
             waitFor(notices, "Paused");
+            press(notices);
+            waitFor(notices, "Playing");
         } finally {
             shell("input keyevent KEYCODE_WAKEUP");
             shell("wm dismiss-keyguard");
         }
         app.close();
+    }
+
+    private static void press(NotificationManager notices) throws PendingIntent.CanceledException {
+        for (StatusBarNotification notice : notices.getActiveNotifications()) {
+            if (notice.getId() == 3) notice.getNotification().actions[0].actionIntent.send();
+        }
     }
 
     private static void waitFor(NotificationManager notices, String text) throws InterruptedException {
