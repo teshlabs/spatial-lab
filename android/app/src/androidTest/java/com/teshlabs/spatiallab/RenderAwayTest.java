@@ -36,7 +36,8 @@ public class RenderAwayTest extends AppTest {
             while (!shown(notices)) assertTrue("no notification for the render", System.currentTimeMillis() < end);
             shell("input keyevent KEYCODE_HOME");
             shell("input keyevent KEYCODE_SLEEP");
-            assertTrue(download(" ADM.wav", 600).length > 48000 * 3 * 60);
+            // An ADM file of a minute is too large to read into the test.
+            assertTrue(saved(" ADM.wav", 600)[1] > 48000 * 3 * 60);
             end = System.currentTimeMillis() + 30_000;
             while (shown(notices)) {
                 assertTrue("the notification stayed after the render", System.currentTimeMillis() < end);

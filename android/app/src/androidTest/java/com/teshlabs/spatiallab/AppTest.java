@@ -88,6 +88,17 @@ abstract class AppTest {
 
     /** The bytes of the file in Downloads whose name ends so, once it is whole. */
     byte[] download(String ending, int seconds) throws InterruptedException, IOException {
+        Uri uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, saved(ending, seconds)[0]);
+        try (InputStream in = InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().openInputStream(uri)) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] piece = new byte[65536];
+            for (int n; (n = in.read(piece)) > 0; ) bytes.write(piece, 0, n);
+            return bytes.toByteArray();
+        }
+    }
+
+    /** The id and size of the saved file, once it has stopped growing. */
+    long[] saved(String ending, int seconds) throws InterruptedException {
         long end = System.currentTimeMillis() + seconds * 1000L;
         android.content.ContentResolver files = InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver();
         long last = -1;
@@ -97,15 +108,7 @@ abstract class AppTest {
                     MediaStore.Downloads.DISPLAY_NAME + " LIKE ?", new String[] {"%" + ending}, MediaStore.Downloads._ID + " DESC")) {
                 if (found != null && found.moveToFirst()) {
                     long size = found.getLong(1);
-                    if (size > 0 && size == last) {
-                        Uri uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, found.getLong(0));
-                        try (InputStream in = files.openInputStream(uri)) {
-                            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                            byte[] piece = new byte[65536];
-                            for (int n; (n = in.read(piece)) > 0; ) bytes.write(piece, 0, n);
-                            return bytes.toByteArray();
-                        }
-                    }
+                    if (size > 0 && size == last) return new long[] {found.getLong(0), size};
                     last = size;
                 }
             }
