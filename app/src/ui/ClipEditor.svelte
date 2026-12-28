@@ -299,7 +299,7 @@
   }
   h1 {
     margin: 0;
-    font-size: 21px;
+    font-size: 20px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

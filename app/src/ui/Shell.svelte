@@ -394,7 +394,7 @@
     outline: 2px solid var(--amber);
   }
   .time {
-    font-size: 23px;
+    font-size: 26px;
     font-weight: 700;
   }
   .seek i {
