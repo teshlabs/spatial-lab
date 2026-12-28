@@ -1091,3 +1091,8 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
 
 - What a control moves is kept on the phone, not in the song, since it belongs to the hardware.
 - Android's own MIDI service is used; the web view has no Web MIDI. No permission is needed for it.
+
+## Recording
+
+- The take is moved earlier by the input and output latency the system reports. Systems report it
+  roughly or not at all, so an overdub may need a nudge; this has not been measured on a phone.

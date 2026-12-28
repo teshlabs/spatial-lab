@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -31,6 +32,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -39,6 +41,8 @@ public class MainActivity extends Activity implements Bridge.Stream {
     /** The app's own address, which nothing else answers to: the page is never given the network. */
     static final String HOME = "https://app.spatiallab.invalid/";
     private static final int CHOOSE = 1;
+    private static final int MICROPHONE = 2;
+    private PermissionRequest microphone;
 
     WebView web;
     private ValueCallback<Uri[]> chosen;
@@ -85,6 +89,22 @@ public class MainActivity extends Activity implements Bridge.Stream {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            // The page asks for the microphone when Record is pressed: Android is asked then.
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                if (!Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                        || !request.getOrigin().toString().startsWith(HOME)) {
+                    request.deny();
+                } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else {
+                    if (microphone != null) microphone.deny();
+                    microphone = request;
+                    updater.away(true);
+                    requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MICROPHONE);
+                }
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (chosen != null) chosen.onReceiveValue(null);
@@ -263,6 +283,18 @@ public class MainActivity extends Activity implements Bridge.Stream {
         updater.playing(false);
         getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);
         runOnUiThread(() -> state(false));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        if (request != MICROPHONE || microphone == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            microphone.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+        } else {
+            microphone.deny();
+        }
+        microphone = null;
+        if (chosen == null) updater.away(false);
     }
 
     @Override

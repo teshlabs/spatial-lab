@@ -123,6 +123,8 @@ export const app = $state({
   /** How far an album has got, while one is being made. */
   album: null as number | null,
   /** The delivery check: how far it has got, then what it found. */
+  /** Whether the microphone is being recorded. */
+  capturing: false,
   /** The loudness of the voices alone, as last measured. */
   dialogue: null as number | 'measuring' | 'none' | null,
   checking: null as number | null,
@@ -1767,6 +1769,25 @@ export async function addSounds(files: File[]) {
     forgetHistory();
   }
   await bring(files);
+}
+
+/**
+ * Adds a recording as a sound that starts at `frame` in the song, taken earlier by the time it was
+ * late against what was being heard.
+ */
+export async function recordedSound(wav: File, frame: number, latency: number): Promise<void> {
+  const before = app.project!.sounds.length;
+  await addSounds([wav]);
+  const sound = app.project?.sounds.length === before + 1 ? app.project.sounds[before] : undefined;
+  const clip = sound?.clips[0];
+  if (!clip) return;
+  const at = frame - Math.round(latency * RATE);
+  clip.start = Math.max(0, at);
+  // What was played before the song's start is left off the front.
+  clip.offset = Math.min(clip.length - 1, Math.max(0, -at));
+  clip.length -= clip.offset;
+  app.selected = before;
+  changed();
 }
 
 /** Says what a sound is while loading it, which also sets the role compared in the research file. */

@@ -154,7 +154,7 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [ ] DAWproject and AAF import, listing what was not carried
 - [ ] IAMF objects if public tools support version 2, else unchanged
 - [x] MIDI and OSC control with learn
-- [ ] Microphone and instrument recording, permission asked only when used
+- [x] Microphone and instrument recording, permission asked only when used
 
 ## 14. Keeping work safe
 - [ ] Automatic earlier versions with restore

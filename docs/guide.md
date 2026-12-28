@@ -274,6 +274,13 @@ ear" plays a change both ways without saying which is which. A blind test does t
 listeners, at matched loudness, with identical pairs mixed in; the names stay hidden until all have
 answered, then it shows counts with exact intervals and saves them as JSON or CSV.
 
+## Recording
+
+**Record a sound**, on the Console, records from the phone's microphone or a connected instrument
+into a new sound, with the song playing alongside if you like. The sound starts where the song was
+when you pressed Record. Android asks for the microphone the first time, and the input is taken as
+it is, without the echo and noise processing calls use. Wear headphones.
+
 ## Controllers
 
 Under Settings, **Controllers** listens to MIDI devices and, in the Android app, to OSC on the port

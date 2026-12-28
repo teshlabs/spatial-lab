@@ -22,6 +22,7 @@
   import Reasons from './Reasons.svelte';
   import Switch from './Switch.svelte';
   import BedDialog from './BedDialog.svelte';
+  import RecordDialog from './RecordDialog.svelte';
   import Templates from './Templates.svelte';
   import Transport from './Transport.svelte';
 
@@ -38,6 +39,7 @@
   );
   let templating = $state(false);
   let bedding = $state(false);
+  let capturing = $state(false);
   const open = $derived(app.project ? openDecision(app.project) : undefined);
   /** How many sounds send to the room (-1) or a space return. */
   const senders = (space: number) =>
@@ -231,6 +233,7 @@
         <button onclick={() => (templating = true)}>Templates</button>
         <button aria-pressed={!!(app.project!.bedBus?.eq?.on || app.project!.bedBus?.glue?.on)} onclick={() => (bedding = true)}>Bed</button>
         <FileButton label="Add sounds" multiple testid="add-sounds" onfiles={addSounds} />
+        <button onclick={() => (capturing = true)}>Record a sound</button>
         <FileButton
           label={app.project.reference ? 'Replace stereo mix' : 'Add stereo mix'}
           testid="add-mix"
@@ -288,6 +291,7 @@
   {#if grouped !== null}
     <GroupDialog id={grouped} onclose={() => (grouped = null)} />
   {/if}
+  {#if capturing}<RecordDialog onclose={() => (capturing = false)} />{/if}
   {#if bedding}<BedDialog onclose={() => (bedding = false)} />{/if}
   {#if templating}<Templates onclose={() => (templating = false)} />{/if}
   {#if why}

@@ -28,7 +28,7 @@ let asked = false;
 const working = () =>
   !!app.busy || app.holding > 0 || !!app.stems?.some((s) => s.done < 1 && !s.refused) || !!app.freezing ||
   !!app.encoding || (!!app.export && app.export.done < 1) || (!!app.more && app.more.done < 1) ||
-  (app.recording && app.transport.playing);
+  (app.recording && app.transport.playing) || app.capturing;
 
 /** The Android app fetches its own next version: shows where that stands, and tells it when not to install. */
 export function watchApp(): void {
