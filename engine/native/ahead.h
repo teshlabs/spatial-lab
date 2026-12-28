@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <thread>
+#include <vector>
 
 // Mixes ahead of the headphones on a thread of its own, into a queue the audio callback only
 // copies from. A block that takes long, or a thread the system has put aside, then costs some of
@@ -24,6 +25,7 @@ class Ahead {
   static constexpr int kFull = 9600;    // 200 ms
   static constexpr int kShort = 1920;   // 40 ms
   static constexpr int kFade = 128;
+  static constexpr int kMost = 24;
 
   // `timed` is told how long each block took to mix, in seconds, on the mixing thread; `begun` is
   // run once on that thread, for what the system wants to know of it.
@@ -42,6 +44,11 @@ class Ahead {
   // ---- the audio callback: takes no lock and allocates nothing ----
 
   void read(float* left, float* right, int frames) {
+    float* const ears[2] = {left, right};
+    read(ears, 2, frames);
+  }
+
+  void read(float* const* out, int channels, int frames) {
     int64_t from = read_.load(std::memory_order_relaxed);
     const int64_t made = written_.load(std::memory_order_acquire);
     const int64_t skip = skip_.load(std::memory_order_acquire);
@@ -53,13 +60,12 @@ class Ahead {
         if (leaving_ > 0) gain = float(leaving_ - 1) / kFade;
         else if (arriving_ > 0) gain = 1 - float(--arriving_) / kFade;
         const int at = int(from & (kSize - 1));
-        left[i] = gain * left_[at];
-        right[i] = gain * right_[at];
+        for (int c = 0; c < channels; ++c) out[c][i] = gain * ring(c)[at];
         ++from;
         if (leaving_ > 0 && --leaving_ == 0) from = std::max(from, skip), arriving_ = kFade;
         dry_ = false;
       } else {
-        left[i] = right[i] = 0;
+        for (int c = 0; c < channels; ++c) out[c][i] = 0;
         // Nothing to hand over once mixing has begun is a gap, counted once however long it is.
         if (filled_ && !dry_) gaps_.fetch_add(1, std::memory_order_relaxed), arriving_ = kFade;
         dry_ = true;
@@ -83,6 +89,9 @@ class Ahead {
     return where_[block & (kBlocks - 1)].load(std::memory_order_relaxed) + double(at - block * kBlock);
   }
 
+  // How many channels are mixed and read: the device's. Set while nothing is being read.
+  void setChannels(int channels) { channels_.store(std::max(2, std::min(channels, kMost))); }
+
   // The device is taking samples, or has stopped. While it has stopped, nothing is mixed.
   void run(bool on) { running_ = on; }
 
@@ -95,7 +104,9 @@ class Ahead {
     if (begun_) begun_();
     unsigned seen = mixer_.changes();
     auto changed = std::chrono::steady_clock::time_point();
-    float left[kBlock], right[kBlock];
+    float block[kMost][kBlock];
+    float* mixed[kMost];
+    for (int c = 0; c < kMost; ++c) mixed[c] = block[c];
     while (!stop_) {
       const auto now = std::chrono::steady_clock::now();
       const unsigned changes = mixer_.changes();
@@ -109,11 +120,11 @@ class Ahead {
       }
       mixer_.behind(queued());
       const double at = mixer_.at();
-      mixer_.render(left, right, kBlock);
+      const int channels = channels_.load();
+      mixer_.render(mixed, channels, kBlock);
       const bool moved = mixer_.jumped();
       const int start = int(made & (kSize - 1));
-      std::copy(left, left + kBlock, left_ + start);
-      std::copy(right, right + kBlock, right_ + start);
+      for (int c = 0; c < channels; ++c) std::copy(block[c], block[c] + kBlock, ring(c) + start);
       where_[(made / kBlock) & (kBlocks - 1)].store(moved ? mixer_.at() - kBlock : at, std::memory_order_relaxed);
       // Just after a jump there is little in hand, and running short then is no fault of the phone's.
       if (moved) filled_ = false, skip_.store(made, std::memory_order_release);
@@ -125,7 +136,10 @@ class Ahead {
   Mixer& mixer_;
   const std::function<void(double)> timed_;
   const std::function<void()> begun_;
-  float left_[kSize] = {}, right_[kSize] = {};
+  float* ring(int channel) { return ring_.data() + size_t(channel) * kSize; }
+
+  std::vector<float> ring_ = std::vector<float>(size_t(kMost) * kSize, 0.f);
+  std::atomic<int> channels_{2};
   std::atomic<double> where_[kBlocks] = {};
   std::atomic<int64_t> written_{0}, read_{0}, skip_{0};
   std::atomic<int> gaps_{0};

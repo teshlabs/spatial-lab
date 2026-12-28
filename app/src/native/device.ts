@@ -25,6 +25,10 @@ export interface Bridge {
   /** Listens for OSC on the port; why not, or ''. */
   listenOsc?(port: number): string;
   stopOsc?(): void;
+  /** Wired outputs with more than two channels, as JSON of `Output[]`. */
+  outputs?(): string;
+  /** Opens that output with that many channels (0: the phone's own); how many it opened with. */
+  setOutput?(device: number, channels: number): number;
   /** The latest meters as JSON; see `Report` in engine/native/host.h. */
   poll(): string;
   /** The last SIZE samples of the two ears' sum, as floats in base64. */

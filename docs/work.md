@@ -136,7 +136,7 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [x] One-tap 7.1.4, 5.1.4, 5.1, stereo, headphones at matched loudness
 - [x] Short-term and integrated loudness, range, correlation while playing
 - [x] Warnings naming sounds that drop in a stereo fold
-- [ ] Multichannel USB output, named pink-noise checks, per-speaker delay, level, EQ
+- [x] Multichannel USB output, named pink-noise checks, per-speaker delay, level, EQ (engine proved; no interface tried)
 - [x] Head tracking from OSC trackers
 - [ ] Head tracking from earphones through Android's sensor: Android lets only the system read it (docs/decisions.md)
 

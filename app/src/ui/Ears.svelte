@@ -7,11 +7,13 @@
   import { bandsOf, parseParametric, preampDb, responseAt, type Correction } from '../ears/filters.ts';
   import Monitor from './Monitor.svelte';
   import HeadTracking from './HeadTracking.svelte';
+  import SpeakerOutput from './SpeakerOutput.svelte';
   import { tracking } from '../control/tracking.svelte.ts';
   import { app, chooseHead, hearIn, keepEars, playBurst, toggle } from '../state.svelte.ts';
 
   let tab = $state<'mix' | 'yours'>('mix');
   let turning = $state(false);
+  let wiring = $state(false);
 
   const LETTERS: Record<HeadName, string> = { D1: 'A', H5: 'B', H6: 'C', H8: 'D' };
 
@@ -90,6 +92,9 @@
     </div>
     <p>{tab === 'mix' ? 'Hear the mix on any setup, speaker by speaker' : 'Find the head that fits yours, then hear the mix somewhere else'}</p>
     <button aria-pressed={app.transport.playing} onclick={toggle}>{app.transport.playing ? 'Pause' : 'Play'}</button>
+    {#if tab === 'mix'}
+      <button onclick={() => (wiring = true)}>Loudspeakers</button>
+    {/if}
     <button aria-pressed={tracking.on} onclick={() => (turning = true)}>Head tracking</button>
     {#if tab === 'yours'}
       <button class="primary" onclick={start}>{checking ? 'Start again' : 'Start check'}</button>
@@ -159,6 +164,10 @@
   </div>
   {/if}
 </div>
+
+{#if wiring}
+  <SpeakerOutput onclose={() => (wiring = false)} />
+{/if}
 
 {#if turning}
   <HeadTracking onclose={() => (turning = false)} />

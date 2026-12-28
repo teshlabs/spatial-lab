@@ -179,6 +179,12 @@ speaker has a meter, which reads what it is given even while it is muted. Beside
 momentary, short-term and integrated loudness, the loudness range and the true peak while the song
 plays, and the names of sounds that would be more than 2 dB quieter folded to stereo.
 
+**Loudspeakers** (Android app) plays to a multichannel USB or HDMI output with at least as many
+channels as the setup being listened to (7.1.4 needs 12), in that setup's channel order. Each
+speaker has its own delay, level and three bands of tone, kept on the phone and never in a song,
+and pink noise at -18 dBFS to check which speaker is which and to set it. Solo and mute work
+there too. All channels share a ceiling at -1 dBFS.
+
 **Head tracking** takes a tracker that sends OSC to the phone over Wi-Fi (port 8000 unless you
 change it): `/ypr`, `/yaw`, `/pitch`, `/roll` in degrees, or quaternions as head-tracking plugins
 send them. What you hear on headphones turns against your head, so sounds and speakers stay where

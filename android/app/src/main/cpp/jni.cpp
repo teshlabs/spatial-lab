@@ -97,6 +97,24 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
     return out;
   }
 
+  // Plays on the device of this id with this many channels, or on the phone's own choice when
+  // the id is 0. Returns how many channels the stream has.
+  int output(int device, int channels) {
+    std::lock_guard<std::mutex> lock(lock_);
+    device_ = device;
+    channels_ = std::max(2, std::min(channels, native::kOutputs));
+    const bool was = wanted_;
+    if (stream_) stream_->close();
+    stream_.reset();
+    ahead_.run(false);
+    open();
+    if (was && stream_) {
+      ahead_.run(true);
+      stream_->requestStart();
+    }
+    return stream_ ? stream_->getChannelCount() : 0;
+  }
+
   void start() {
     std::lock_guard<std::mutex> lock(lock_);
     wanted_ = true;
@@ -132,14 +150,15 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
 
   oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override {
     auto* out = static_cast<float*>(data);
-    float left[256], right[256];
+    const int channels = playing_;
+    float block[native::kOutputs][64];
+    float* each[native::kOutputs];
+    for (int c = 0; c < native::kOutputs; ++c) each[c] = block[c];
     for (int32_t done = 0; done < frames;) {
-      const int n = std::min<int32_t>(256, frames - done);
-      ahead_.read(left, right, n);
-      for (int i = 0; i < n; ++i) {
-        *out++ = left[i];
-        *out++ = right[i];
-      }
+      const int n = std::min<int32_t>(64, frames - done);
+      ahead_.read(each, channels, n);
+      for (int i = 0; i < n; ++i)
+        for (int c = 0; c < channels; ++c) *out++ = block[c][i];
       done += n;
     }
     return oboe::DataCallbackResult::Continue;
@@ -170,6 +189,8 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
   void onErrorAfterClose(oboe::AudioStream*, oboe::Result) override {
     std::lock_guard<std::mutex> lock(lock_);
     stream_.reset();
+    device_ = 0;
+    channels_ = 2;
     if (!wanted_) return;
     open();
     if (stream_) stream_->requestStart();
@@ -180,7 +201,8 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
     oboe::AudioStreamBuilder builder;
     builder.setDirection(oboe::Direction::Output)
         ->setFormat(oboe::AudioFormat::Float)
-        ->setChannelCount(oboe::ChannelCount::Stereo)
+        ->setChannelCount(channels_)
+        ->setDeviceId(device_ ? device_ : oboe::kUnspecified)
         ->setSampleRate(48000)
         ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::High)
         ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
@@ -193,6 +215,8 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
       stream_.reset();
       return;
     }
+    playing_ = stream_->getChannelCount();
+    ahead_.setChannels(playing_);
     // A few bursts in hand, against the screen's work getting in the way.
     // The mixing is done ahead (ahead.h), so this has only to cover the copy.
     stream_->setBufferSizeInFrames(std::max(4 * stream_->getFramesPerBurst(), 1024));
@@ -205,6 +229,8 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
   std::mutex lock_;
   std::shared_ptr<oboe::AudioStream> stream_;
   bool wanted_ = false;
+  int device_ = 0, channels_ = 2;
+  std::atomic<int> playing_{2};
 };
 
 std::unique_ptr<native::Host> host;
@@ -384,6 +410,10 @@ NATIVE(jfloatArray, offline)(JNIEnv* env, jclass, jstring audio, jbyteArray reco
   jfloatArray result = env->NewFloatArray(jsize(out.size()));
   env->SetFloatArrayRegion(result, 0, jsize(out.size()), out.data());
   return result;
+}
+
+NATIVE(jint, output)(JNIEnv*, jclass, jint device, jint channels) {
+  return output ? output->output(device, channels) : 0;
 }
 
 NATIVE(jstring, stream)(JNIEnv* env, jclass) {

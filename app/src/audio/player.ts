@@ -1,4 +1,5 @@
 // The page's side of playback: owns the audio context, the audio thread and the reader.
+import type { SpeakerTrim } from '../control/speaker-out.ts';
 import { chain } from '../ears/monitor.ts';
 import { NO_CORRECTION, type Correction } from '../ears/filters.ts';
 import type { Place } from '../ears/places.ts';
@@ -254,6 +255,19 @@ export class Player {
   speakers(channels: number, alone: boolean): void {
     this.speakerCut = { channels, alone };
     this.send({ type: 'speakers', channels, alone });
+  }
+
+  /** The Android app's loudspeaker feed; see NativeNode. */
+  outputs(channels: number): void {
+    this.native?.outputs(channels);
+  }
+
+  speakerTrim(channel: number, trim: SpeakerTrim): void {
+    this.native?.speakerTrim(channel, trim);
+  }
+
+  speakerCheck(channel: number): void {
+    this.native?.speakerCheck(channel);
   }
 
   listener(yaw: number, pitch: number, roll: number): void {

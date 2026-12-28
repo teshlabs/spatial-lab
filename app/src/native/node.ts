@@ -190,6 +190,21 @@ export class Encoder {
     this.flush();
   }
 
+  /** Feeds that many loudspeakers in place of the two ears; 2 or fewer for headphones. */
+  outputs(channels: number): void {
+    this.out.record(OP.outputs, () => this.out.int(channels));
+  }
+
+  speakerTrim(channel: number, t: { delayMs: number; gainDb: number; lowDb: number; midDb: number; highDb: number }): void {
+    this.out.record(OP.speakerTrim, () =>
+      this.out.int(channel).float(t.delayMs).float(t.gainDb).float(t.lowDb).float(t.midDb).float(t.highDb),
+    );
+  }
+
+  speakerCheck(channel: number): void {
+    this.out.record(OP.speakerCheck, () => this.out.int(channel));
+  }
+
   monitor(gain: number, mono: boolean): void {
     this.out.record(OP.monitor, () => this.out.float(gain).int(mono ? 1 : 0));
     this.flush();

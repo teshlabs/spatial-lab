@@ -361,6 +361,9 @@ struct Host::Impl {
   bool monitorMono = false;
   float fifo[2][kBlock] = {};
   int fifoAt = kBlock;
+  // Above two, the loudspeakers' channels; `fifo` then holds their fold, for the meters.
+  int speakers = 0;
+  float fed_out[kOutputs][kBlock] = {};
 
   // What the control thread reads. The audio thread only ever tries the lock.
   std::mutex reportLock;
@@ -443,6 +446,13 @@ struct Host::Impl {
         sl_set_listener(yaw, pitch, r.f());
         break;
       }
+      case wire::kSpeakerTrim: {
+        const int channel = r.i();
+        const float delay = r.f(), gain = r.f(), low = r.f(), mid = r.f();
+        sl_set_speaker_trim(channel, delay, gain, low, mid, r.f());
+        break;
+      }
+      case wire::kSpeakerCheck: sl_check_speaker(r.i()); break;
       case wire::kBody: {
         const int index = r.i();
         const float facing = r.f(), opening = r.f(), muffle = r.f();
@@ -623,6 +633,12 @@ struct Host::Impl {
           if (hearing) oldHearings.push(hearing);
           hearing = c->hearing.release();
           break;
+        case wire::kOutputs: {
+          const int channels = r.i();
+          speakers = channels > 2 ? std::min(channels, kOutputs) : 0;
+          sl_set_live_speakers(speakers > 0);
+          break;
+        }
         case wire::kMonitor:
           monitorGain = r.f();
           monitorMono = r.i() != 0;
@@ -874,6 +890,7 @@ struct Host::Impl {
     sl_process();
     std::copy(sl_output(0), sl_output(0) + kBlock, fifo[0]);
     std::copy(sl_output(1), sl_output(1) + kBlock, fifo[1]);
+    for (int c = 0; c < speakers; ++c) std::copy_n(sl_feed(c), kBlock, fed_out[c]);
     int at = ringAt.load(std::memory_order_relaxed);
     for (int i = 0; i < kBlock; ++i) {
       peaks[0] = std::max(peaks[0], std::fabs(fifo[0][i]));
@@ -918,6 +935,16 @@ struct Host::Impl {
 
   // The level and mono of the headphones, and whatever place the mix is being heard in.
   void hear() {
+    if (speakers) {
+      // Loudspeakers take the level alone: headphone correction and places are not theirs.
+      const float step = 1 - std::exp(-1.f / float(0.015 * kRate));
+      for (int i = 0; i < kBlock; ++i) {
+        gainNow += step * (monitorGain - gainNow);
+        for (int c = 0; c < speakers; ++c) fed_out[c][i] *= gainNow;
+      }
+      if (once) retire(once), once = nullptr;
+      return;
+    }
     if (hearing) hearing->run(fifo[0], fifo[1], kBlock);
     const float step = 1 - std::exp(-1.f / float(0.015 * kRate));
     for (int i = 0; i < kBlock; ++i) {
@@ -977,6 +1004,11 @@ bool Host::drawn(std::vector<float>& out, int& index, int& type) {
 }
 
 void Host::render(float* left, float* right, int frames) {
+  float* const ears[2] = {left, right};
+  render(ears, 2, frames);
+}
+
+void Host::render(float* const* out, int channels, int frames) {
   Impl& s = *impl_;
   for (int i = 0; i < frames; ++i) {
     if (s.fifoAt == kBlock) {
@@ -984,14 +1016,19 @@ void Host::render(float* left, float* right, int frames) {
       if (s.atWork.test_and_set(std::memory_order_acquire)) {
         std::fill(s.fifo[0], s.fifo[0] + kBlock, 0.f);
         std::fill(s.fifo[1], s.fifo[1] + kBlock, 0.f);
+        for (auto& c : s.fed_out) std::fill(c, c + kBlock, 0.f);
       } else {
         s.block();
         s.atWork.clear(std::memory_order_release);
       }
       s.fifoAt = 0;
     }
-    left[i] = s.fifo[0][s.fifoAt];
-    right[i] = s.fifo[1][s.fifoAt++];
+    if (channels > 2 && s.speakers) {
+      for (int c = 0; c < channels; ++c) out[c][i] = c < s.speakers ? s.fed_out[c][s.fifoAt] : 0.f;
+    } else {
+      for (int c = 0; c < channels; ++c) out[c][i] = c < 2 ? s.fifo[c][s.fifoAt] : 0.f;
+    }
+    ++s.fifoAt;
   }
 }
 

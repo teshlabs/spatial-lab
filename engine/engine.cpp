@@ -1847,6 +1847,32 @@ int Engine::frontPair(int side) const {
 }
 
 // The virtual speakers, the field decoded to the same places, and dry sounds in the front pair.
+// The feed on its way to real loudspeakers, and folded to two for the meters as foldedLevel()
+// folds a sound.
+void Engine::playSpeakers(float* left, float* right) {
+  const SpeakerPanner::Set& set = SpeakerPanner::set(placedIn());
+  for (int c = 0; c < set.count; ++c) {
+    if (set.point[c] >= 0)
+      for (int i = 0; i < kBlock; ++i) speakerEnergy_[set.point[c]] += feedOut_[c][i] * feedOut_[c][i];
+    if (!(heard_ >> c & 1)) std::fill(feedOut_[c], feedOut_[c] + kBlock, 0.f);
+  }
+  out_.process(feedOut_, set.count);
+  for (int c = 0; c < set.count; ++c) {
+    if (set.point[c] < 0) continue;
+    const SpeakerPanner::Point& at = SpeakerPanner::speaker(set.point[c]);
+    const bool middle = at.azimuth == 0 || std::fabs(at.azimuth) == 180;
+    const bool front = at.elevation == 0 && std::fabs(at.azimuth) <= 60;
+    const float share = middle ? (at.azimuth == 0 ? std::sqrt(0.5f) : 0.5f) : front ? 1.f : std::sqrt(0.5f);
+    for (int i = 0; i < kBlock; ++i) {
+      if (middle || at.azimuth > 0) left[i] += share * feedOut_[c][i];
+      if (middle || at.azimuth < 0) right[i] += share * feedOut_[c][i];
+    }
+  }
+  live_.push(left, right, kBlock);
+  peakLeft_.push(left, kBlock);
+  peakRight_.push(right, kBlock);
+}
+
 void Engine::mixFeed() {
   const SpeakerPanner::Set& set = SpeakerPanner::set(placedIn());
   decoder_.set(placedIn());
@@ -1965,7 +1991,7 @@ void Engine::sumLanes(int lanes) {
 
 void Engine::process(float* left, float* right) {
   // A file of objects is made on one thread, so that it is the same bytes every time.
-  lanes_ = helpers_.run && feed_ == Feed::None ? std::min(kLanes, std::max(1, helpers_.lanes)) : 1;
+  lanes_ = helpers_.run && (feed_ == Feed::None || live_speakers_) ? std::min(kLanes, std::max(1, helpers_.lanes)) : 1;
   for (int l = 0; l < lanes_; ++l) clearMix(mixes_[l]);
   voices_.begin(lanes_);
   if (feed_ == Feed::Objects) std::fill(&objectOut_[0][0][0], &objectOut_[0][0][0] + kMaxSources * 2 * kBlock, 0.f);
@@ -1994,6 +2020,7 @@ void Engine::process(float* left, float* right) {
     if (inEnvironment() && second()) tailToSpeakers();
     std::fill(left, left + kBlock, 0.f);
     std::fill(right, right + kBlock, 0.f);
+    if (live_speakers_) playSpeakers(left, right);
     ++heardBlocks_;
     return;
   }

@@ -1054,3 +1054,10 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
   multichannel audio, not a binaural mix made by an app. So tracking here is from OSC trackers.
 - A voice with its own head filter turns in all three axes. The quiet sounds and reflections
   that share a field turn with the yaw alone.
+
+## Loudspeaker output
+
+- The speakers are fed by the mix an export for speakers is made from, so what is heard in a room
+  is what the file holds, before any loudness lift.
+- The trims belong to the room, not the song: they are kept on the phone by setup.
+- It has been tested on the engine's output only. No multichannel interface has been connected.

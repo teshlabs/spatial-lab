@@ -26,6 +26,7 @@ constexpr int kSources = 129;   // as Engine::kMaxSources
 constexpr int kLevels = kSources + 4;
 constexpr int kReadings = 194;
 constexpr int kSpectrum = 8192;
+constexpr int kOutputs = 24;    // as SpeakerPanner::kChannels
 
 struct Report {
   double frame = 0;
@@ -57,6 +58,9 @@ class Host {
   bool drawn(std::vector<float>& out, int& index, int& type);
 
   void render(float* left, float* right, int frames);
+  // The same for a device with more than two channels: the speaker feed once asked for, or the
+  // two ears in the first two.
+  void render(float* const* out, int channels, int frames);
 
   // For mixing ahead of the device (ahead.h), all from the thread that renders but changes().
   // How much of what has been rendered is still to be heard, so that a pause stops where it sounds.

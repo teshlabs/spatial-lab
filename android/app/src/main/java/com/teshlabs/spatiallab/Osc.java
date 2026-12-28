@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 final class Osc {
     private final Consumer<byte[]> to;
     private DatagramSocket socket;
+    private Thread reader;
 
     Osc(Consumer<byte[]> to) {
         this.to = to;
@@ -25,7 +26,7 @@ final class Osc {
             return "port " + port + " could not be opened: " + error.getMessage();
         }
         final DatagramSocket open = socket;
-        Thread reader = new Thread(() -> {
+        reader = new Thread(() -> {
             byte[] buffer = new byte[2048];
             while (!open.isClosed()) {
                 DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
@@ -43,7 +44,14 @@ final class Osc {
     }
 
     synchronized void stop() {
-        if (socket != null) socket.close();
+        if (socket == null) return;
+        socket.close();
         socket = null;
+        // The port is the reader's until it has come out of receive().
+        try {
+            reader.join(1000);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

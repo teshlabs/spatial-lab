@@ -34,11 +34,12 @@ struct Counting {
   bool jumped() { return std::exchange(moved, false); }
   unsigned changes() const { return changed; }
   double at() const { return position; }
-  void render(float* left, float* right, int frames) {
+  void render(float* const* out, int channels, int frames) {
     const double to = jumpTo.exchange(-1);
     if (to >= 0) position = to, moved = true;
     if (slowEvery && ++blocks % slowEvery == 0) std::this_thread::sleep_for(std::chrono::milliseconds(slowMs));
-    for (int i = 0; i < frames; ++i) left[i] = right[i] = float(position++);
+    for (int i = 0; i < frames; ++i, ++position)
+      for (int c = 0; c < channels; ++c) out[c][i] = float(position + 1000000 * c);
   }
 };
 

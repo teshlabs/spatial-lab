@@ -11,4 +11,7 @@ export default async function ({ page, shot }) {
   await page.getByText('Head tracking needs the Android app.').waitFor();
   await shot('tracking');
   await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Loudspeakers' }).click();
+  await page.getByText('needs the Android app and a multichannel').waitFor();
+  await page.getByRole('button', { name: 'Done' }).click();
 }

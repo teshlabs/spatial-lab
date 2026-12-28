@@ -13,6 +13,9 @@ import android.net.Uri;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import org.json.JSONArray;
+import android.media.AudioManager;
+import android.media.AudioDeviceInfo;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -58,6 +61,35 @@ final class Bridge {
     @JavascriptInterface
     public String listenOsc(int port) {
         return osc.listen(port);
+    }
+
+    /** The wired outputs with more than two channels, as JSON: id, name and channel count. */
+    @JavascriptInterface
+    public String outputs() {
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        JSONArray found = new JSONArray();
+        for (AudioDeviceInfo device : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            int type = device.getType();
+            if (type != AudioDeviceInfo.TYPE_USB_DEVICE && type != AudioDeviceInfo.TYPE_USB_HEADSET
+                    && type != AudioDeviceInfo.TYPE_HDMI) continue;
+            int channels = 0;
+            for (int count : device.getChannelCounts()) channels = Math.max(channels, count);
+            for (int mask : device.getChannelIndexMasks()) channels = Math.max(channels, Integer.bitCount(mask));
+            if (channels <= 2) continue;
+            try {
+                found.put(new JSONObject().put("id", device.getId()).put("name", String.valueOf(device.getProductName()))
+                        .put("channels", channels));
+            } catch (JSONException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+        }
+        return found.toString();
+    }
+
+    /** Plays on that device with that many channels, or on the phone as usual for device 0. */
+    @JavascriptInterface
+    public int setOutput(int device, int channels) {
+        return Native.output(device, channels);
     }
 
     @JavascriptInterface

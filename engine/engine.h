@@ -20,6 +20,7 @@
 #include "effects/reverb/room_reverb.h"
 #include "space/body.h"
 #include "space/listener.h"
+#include "space/speaker_out.h"
 #include "space/convolver.h"
 #include "space/encode.h"
 #include <memory>
@@ -261,11 +262,23 @@ class Engine {
   void setFeed(Feed feed) {
     const bool turned = (feed_ == Feed::None) != (feed == Feed::None);
     feed_ = feed;
+    live_speakers_ = false;
     if (turned && environment_ && second()) designRoom();
     std::fill(bedded_, bedded_ + kMaxSources, false);
     for (auto& s : sources_) s.objectLevel[0] = s.objectLevel[1] = 0;
   }
   const float* feed(int channel) const { return feedOut_[channel]; }
+  // The speaker feed, played to real loudspeakers as the song is heard: feed() then carries each
+  // speaker's own delay, level and tone, the channels not listened to are silent, and process()
+  // gives a stereo fold of it for the meters. Sounds are still shared between the threads.
+  void setLiveSpeakers(bool on) {
+    setFeed(on ? Feed::Speakers : Feed::None);
+    live_speakers_ = on;
+  }
+  bool liveSpeakers() const { return live_speakers_; }
+  void setSpeakerTrim(int channel, const SpeakerOut::Trim& trim) { out_.set(channel, trim); }
+  // One speaker by itself as pink noise, or -1 for the song.
+  void checkSpeaker(int channel) { out_.check(channel); }
   // Keeps a sound in the bed of an Objects feed, for a song with more sounds than a file takes
   // objects. Holds until the feed is next set.
   void setBedded(int index) { bedded_[index] = true; }
@@ -582,6 +595,9 @@ class Engine {
   // Takes the low channel's signal below 120 Hz. False while it is silent.
   bool filterBass();
   Feed feed_ = Feed::None;
+  bool live_speakers_ = false;
+  SpeakerOut out_;
+  void playSpeakers(float* left, float* right);
   bool bedded_[kMaxSources] = {};
   float feedOut_[speakers::kChannels][kBlock] = {};
   float objectOut_[kMaxSources][2][kBlock] = {};

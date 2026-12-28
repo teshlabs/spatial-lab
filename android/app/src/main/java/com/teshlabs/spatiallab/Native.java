@@ -17,6 +17,8 @@ final class Native {
     static native double latency();
     /** The stream to the headphones as JSON: its buffer, rate and how often it has run dry. */
     static native String stream();
+    /** Plays on that device with that many channels (device 0: the phone's choice); what it got. */
+    static native int output(int device, int channels);
     static native float[] offline(String audioFolder, byte[] records, int frames);
 
     /** The import calls of jni.cpp. A handle is closed once, whatever became of it. */
