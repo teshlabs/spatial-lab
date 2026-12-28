@@ -21,7 +21,7 @@ export interface PhoneFigures {
   /** Android's thermal status, 0 for none up to 6 for shutting down. */
   thermal: number;
   batteryC: number;
-  stream: { open: boolean; xruns?: number; bufferFrames?: number; burstFrames?: number; capacityFrames?: number; rate?: number; lowLatency?: boolean; audioBytes?: number };
+  stream: { open: boolean; mixGaps?: number; xruns?: number; bufferFrames?: number; burstFrames?: number; capacityFrames?: number; rate?: number; lowLatency?: boolean; audioBytes?: number };
 }
 
 export interface PhoneReport {
@@ -39,6 +39,8 @@ export interface PhoneReport {
     stalls: number;
     /** Times the stream to the headphones ran dry. */
     xruns: number;
+    /** Times the mix fell behind what was mixed ahead. */
+    mixGaps: number;
     averageBlockMs: number;
     slowBlockMs: number;
     bufferFrames: number;
@@ -178,6 +180,7 @@ export async function phoneCheck(length: 'quick' | 'full', say: (line: string) =
       say(`Playing for ${plan.play >= 60 ? `${plan.play / 60} minutes` : `${plan.play} seconds`}`);
       edit((p) => (p.loop = { ...p.loop, on: true }));
       const before = figures().stream.xruns ?? 0;
+      const gapsBefore = figures().stream.mixGaps ?? 0;
       let stepDown = 0;
       let average = 0;
       let slow = 0;
@@ -196,6 +199,7 @@ export async function phoneCheck(length: 'quick' | 'full', say: (line: string) =
         seconds: round((performance.now() - start) / 1000),
         stalls: app.transport.stalls,
         xruns: (stream.xruns ?? 0) - (before < 0 ? 0 : before),
+        mixGaps: (stream.mixGaps ?? 0) - gapsBefore,
         averageBlockMs: round(average, 3),
         slowBlockMs: round(slow, 3),
         bufferFrames: stream.bufferFrames ?? 0,
@@ -249,7 +253,7 @@ export function summary(r: PhoneReport): string[] {
   const p = r.playback;
   if (p) {
     lines.push(
-      `Playback ${p.seconds} s: ${p.stalls} waits, ${p.xruns} gaps, block ${p.averageBlockMs} ms of ${BLOCK_MS.toFixed(2)}, buffer ${p.bufferFrames} frames at ${p.sampleRate} Hz, delay ${p.latencyMs} ms, ${round(p.audioBytes / 1e6)} MB of audio held`,
+      `Playback ${p.seconds} s: ${p.stalls} waits, ${p.xruns} gaps, mix behind ${p.mixGaps} times, block ${p.averageBlockMs} ms of ${BLOCK_MS.toFixed(2)}, buffer ${p.bufferFrames} frames at ${p.sampleRate} Hz, delay ${p.latencyMs} ms, ${round(p.audioBytes / 1e6)} MB of audio held`,
     );
   }
   lines.push(

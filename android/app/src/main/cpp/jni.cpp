@@ -9,10 +9,13 @@
 #include <unistd.h>
 #include <memory>
 #include <mutex>
+#include <deque>
+#include <dlfcn.h>
 #include <string>
 #include <thread>
 #include <vector>
 #include "../../../../../engine/native/host.h"
+#include "../../../../../engine/native/ahead.h"
 #include "../../../../../engine/native/flac.h"
 #include "../../../../../engine/native/importer.h"
 #include "../../../../../engine/native/render.h"
@@ -27,26 +30,94 @@ std::string number(double v) {
   return out;
 }
 
+// Android's way of being told the deadline the mixing thread works to, so that it gives it a fast
+// enough core. There from Android 13; on older phones nothing is said.
+class Deadline {
+ public:
+  // From the thread that is to be hinted.
+  void begin() {
+    void* library = dlopen("libandroid.so", RTLD_NOW);
+    if (!library) return;
+    const auto manager = reinterpret_cast<void* (*)()>(dlsym(library, "APerformanceHint_getManager"));
+    const auto create = reinterpret_cast<void* (*)(void*, const int32_t*, size_t, int64_t)>(dlsym(library, "APerformanceHint_createSession"));
+    report_ = reinterpret_cast<int (*)(void*, int64_t)>(dlsym(library, "APerformanceHint_reportActualWorkDuration"));
+    const int32_t thread = gettid();
+    if (manager && create && report_) session_ = create(manager(), &thread, 1, kBlocks * kBlockNanos);
+  }
+
+  // One block took this long.
+  void took(double seconds) {
+    if (!session_) return;
+    spent_ += int64_t(seconds * 1e9);
+    if (++blocks_ < kBlocks) return;
+    report_(session_, std::max<int64_t>(1, spent_));
+    spent_ = 0, blocks_ = 0;
+  }
+
+ private:
+  static constexpr int kBlocks = 4;
+  static constexpr int64_t kBlockNanos = 128 * 1000000000LL / 48000;
+  void* session_ = nullptr;
+  int (*report_)(void*, int64_t) = nullptr;
+  int64_t spent_ = 0;
+  int blocks_ = 0;
+};
+
 class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
  public:
-  explicit Output(native::Host& host) : host_(host) {}
+  explicit Output(native::Host& host)
+      : host_(host), ahead_(host, [this](double seconds) { deadline_.took(seconds); }, [this] { deadline_.begin(); }) {}
+
+  // The report to show now: the meters as they were when what is being heard was mixed, and the
+  // place in the song of the sample being handed to the device.
+  native::Report report() {
+    const native::Report now = host_.report();
+    const int64_t late = int64_t(latency() * 48000);
+    std::lock_guard<std::mutex> lock(lock_);
+    if (!stream_ || !wanted_) {
+      meters_.clear();
+      return now;
+    }
+    meters_.push_back({ahead_.written(), now});
+    const int64_t due = ahead_.handed() - late;
+    while (meters_.size() > 1 && meters_[1].first <= due) {
+      // A peak passed over is still a peak.
+      native::Report& next = meters_[1].second;
+      next.truePeak = std::max(next.truePeak, meters_[0].second.truePeak);
+      for (int e = 0; e < 2; ++e) next.ears[e] = std::max(next.ears[e], meters_[0].second.ears[e]);
+      meters_.pop_front();
+    }
+    native::Report out = meters_.front().second;
+    meters_.front().second.truePeak = 0;
+    meters_.front().second.ears[0] = meters_.front().second.ears[1] = 0;
+    out.playing = now.playing;
+    out.waiting = now.waiting;
+    out.stalls = now.stalls;
+    out.frame = now.playing ? ahead_.heard() : now.frame;
+    return out;
+  }
 
   void start() {
     std::lock_guard<std::mutex> lock(lock_);
     wanted_ = true;
     if (!stream_) open();
-    if (stream_) stream_->requestStart();
+    if (stream_) {
+      ahead_.run(true);
+      stream_->requestStart();
+    }
   }
 
   void stop() {
     std::lock_guard<std::mutex> lock(lock_);
     wanted_ = false;
+    ahead_.run(false);
     if (stream_) stream_->requestPause();
   }
 
   void close() {
     std::lock_guard<std::mutex> lock(lock_);
     wanted_ = false;
+    ahead_.run(false);
     if (stream_) stream_->close();
     stream_.reset();
   }
@@ -64,7 +135,7 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
     float left[256], right[256];
     for (int32_t done = 0; done < frames;) {
       const int n = std::min<int32_t>(256, frames - done);
-      host_.render(left, right, n);
+      ahead_.read(left, right, n);
       for (int i = 0; i < n; ++i) {
         *out++ = left[i];
         *out++ = right[i];
@@ -80,7 +151,7 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
     std::lock_guard<std::mutex> lock(lock_);
     if (!stream_) return "{\"open\":false" + audio + "}";
     const auto late = stream_->getXRunCount();
-    return "{\"open\":true,\"xruns\":" + number(late ? late.value() : -1) +
+    return "{\"open\":true,\"xruns\":" + number(late ? late.value() : -1) + ",\"mixGaps\":" + std::to_string(ahead_.gaps()) +
            ",\"bufferFrames\":" + number(stream_->getBufferSizeInFrames()) +
            ",\"burstFrames\":" + number(stream_->getFramesPerBurst()) +
            ",\"capacityFrames\":" + number(stream_->getBufferCapacityInFrames()) +
@@ -116,10 +187,14 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
       return;
     }
     // A few bursts in hand, against the screen's work getting in the way.
+    // The mixing is done ahead (ahead.h), so this has only to cover the copy.
     stream_->setBufferSizeInFrames(std::max(4 * stream_->getFramesPerBurst(), 1024));
   }
 
   native::Host& host_;
+  Deadline deadline_;
+  Ahead<native::Host> ahead_;
+  std::deque<std::pair<int64_t, native::Report>> meters_;
   std::mutex lock_;
   std::shared_ptr<oboe::AudioStream> stream_;
   bool wanted_ = false;
@@ -229,7 +304,7 @@ NATIVE(void, send)(JNIEnv* env, jclass, jbyteArray records) {
 
 NATIVE(jstring, poll)(JNIEnv* env, jclass) {
   if (!host) return env->NewStringUTF("");
-  const native::Report r = host->report();
+  const native::Report r = output ? output->report() : host->report();
   const std::string out = "{\"frame\":" + number(r.frame) + ",\"playing\":" + (r.playing ? "true" : "false") +
                           ",\"waiting\":" + (r.waiting ? "true" : "false") + ",\"stalls\":" + std::to_string(r.stalls) +
                           ",\"overflow\":" + std::to_string(r.overflow) + ",\"lufs\":" + number(r.lufs) +

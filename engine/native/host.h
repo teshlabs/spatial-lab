@@ -57,6 +57,16 @@ class Host {
   bool drawn(std::vector<float>& out, int& index, int& type);
 
   void render(float* left, float* right, int frames);
+
+  // For mixing ahead of the device (ahead.h), all from the thread that renders but changes().
+  // How much of what has been rendered is still to be heard, so that a pause stops where it sounds.
+  void behind(int frames);
+  // True once after a render that moved the transport.
+  bool jumped();
+  // Counts the settings given to the engine since the start.
+  unsigned changes() const;
+  // The place in the song the next block begins at.
+  double at() const;
   // For renders without a device: waits until the pieces needed next have been read.
   void waitForAudio();
   // Makes this host a render: at high quality, running on past the song's end so that tails ring

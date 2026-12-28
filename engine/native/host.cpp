@@ -348,6 +348,10 @@ struct Host::Impl {
   Command* once = nullptr;
   size_t onceAt = 0;
   int position = 0, stalls = 0, blocks = 0;
+  // Frames rendered and not yet heard, whether the transport has moved, and settings taken.
+  int behind = 0;
+  bool jumped = false;
+  std::atomic<unsigned> changes{0};
   double seekTo = -1;
   bool playing = false, started = false, waiting = false, looping = false, wrapped = false;
   double loopFrom = 0, loopTo = 0;
@@ -547,12 +551,22 @@ struct Host::Impl {
         case wire::kPlay:
           playing = true;
           started = false;
+          jumped = true;
           break;
         case wire::kPause:
+          // It was heard only up to here.
+          if (playing && seekTo < 0) {
+            position -= behind;
+            if (looping && wrapped && position < loopFrom) position += int(loopTo - loopFrom);
+            position = std::max(0, position);
+            std::fill(std::begin(fed), std::end(fed), 0);
+          }
           playing = false;
+          jumped = true;
           break;
         case wire::kSeek:
           if (song) seekTo = std::max(0.0, std::min(std::floor(r.d()), double(song->length - 1)));
+          jumped = true;
           break;
         case wire::kLoop: {
           const double from = r.d(), want = r.d();
@@ -604,6 +618,7 @@ struct Host::Impl {
         }
         default:
           engineCall(c->op, r);
+          changes.fetch_add(1, std::memory_order_relaxed);
           // What was just set by hand holds until a lane next changes it, so give lanes the last word.
           if (lanes && c->payload.size() >= 4) {
             const int index = wire::Reader(c->payload.data(), 4).i();
@@ -898,6 +913,14 @@ Host::Host(std::string audio, std::string imported) : impl_(std::make_unique<Imp
 Host::~Host() = default;
 
 void Host::send(const uint8_t* data, size_t size) { impl_->send(data, size); }
+
+void Host::behind(int frames) { impl_->behind = frames; }
+
+bool Host::jumped() { return std::exchange(impl_->jumped, false); }
+
+unsigned Host::changes() const { return impl_->changes.load(std::memory_order_relaxed); }
+
+double Host::at() const { return impl_->seekTo >= 0 ? impl_->seekTo : impl_->position; }
 
 Report Host::report() {
   impl_->collect();

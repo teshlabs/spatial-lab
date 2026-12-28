@@ -937,6 +937,16 @@ sync work, 15 and later as media processing. The notification needs leave from A
 at the first render; refused, the render still carries on. An emulator test leaves the app, turns
 the screen off and waits for the file.
 
+## Mixing ahead of the headphones
+In the Android app a thread of its own mixes into a queue (`engine/native/ahead.h`) and the audio
+callback only copies from it: about 200 ms in hand, 40 ms from when a setting changes until half a
+second after the last change. The queue shortens by being played out, so there is nothing to click.
+A play, pause or seek drops what was queued with a short fade, and a pause takes the song back to
+where it had been heard to. The playhead is the song's place at the sample being handed over, and
+the meters are held back to match. From Android 13 the thread's deadline is given to the system
+through the performance hint interface; no core is pinned. A test drives the queue with blocks of
+120 ms and 400 ms and checks that nothing is lost and that the callback allocates nothing.
+
 ## Saving to Downloads
 The fault: `Bridge.save()` kept one output for every save, so a second press while a render was
 still saving itself sent both files' pieces to one stream. Reproduced with the old logic and two
