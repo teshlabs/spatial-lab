@@ -33,7 +33,7 @@ export interface Surround {
   song: string;
 }
 
-interface Held {
+export interface Held {
   peak: number;
   /** The sounds that are heard as objects, with where each channel of each went. */
   objects: { source: number; blocks: Block[][] }[];
@@ -168,7 +168,35 @@ export async function exportSurround(
   loudness.catch(() => {});
   if (kind === 'ambisonics') return ambisonics(engine, job, write, progress, loudness);
   const held = await look(engine, job, objects, (done) => progress(done / 2));
-  const found = await loudness;
+  const { gain, sources, head, tail, report } = settle(job, kind, held, await loudness);
+  const { channels } = report;
+  const frames = job.length + TAIL;
+  write(head);
+
+  const buffer = new Uint8Array(BLOCK * 64 * 3 * Math.max(1, Math.ceil(channels / 4)));
+  let filled = 0;
+  const flush = () => {
+    if (filled) write(buffer.slice(0, filled));
+    filled = 0;
+  };
+  await pass(engine, job, objects ? 'objects' : 'speakers', (position) => {
+    const block = sources.map(([source, c]) => (source < 0 ? engine.feed(c) : engine.object(source, c)));
+    const count = Math.min(BLOCK, frames - position);
+    if (filled + count * channels * 3 > buffer.length) flush();
+    for (let i = 0; i < count; i++) for (const x of block) filled = putSample(buffer, filled, x[i]! * gain);
+  }, (done) => progress((1 + done) / 2));
+  flush();
+  write(tail);
+  progress(1);
+  return report;
+}
+
+/**
+ * What a first pass through the song settles about the file: the gain it is written at, which
+ * channels it holds in order (a source of -1 is the engine's feed), its two ends and its report.
+ */
+export function settle(job: Pick<Surround, 'render' | 'channels' | 'length' | 'setup' | 'names' | 'song'>, kind: 'speakers' | 'adm', held: Held, found: Loudness) {
+  const objects = kind === 'adm';
   let gain = held.peak > CEILING ? CEILING / held.peak : 1;
   if (objects) {
     const over = Math.max(found.lufs - DELIVERY.lufs, found.peak - DELIVERY.peak);
@@ -180,35 +208,20 @@ export async function exportSurround(
     // A sound that ends before the first place was written down still has one.
     channels: blocks.map((b) => (b.length ? b : [{ frame: 0, azimuth: 0, elevation: 0 }])),
   }));
-  const channels = objects ? BED_CHANNELS + held.objects.reduce((n, o) => n + job.channels[o.source]!, 0) : job.setup.channels;
+  const sources: [number, number][] = [
+    ...(objects ? AS_BED : Array.from({ length: job.setup.channels }, (_, c) => c)).map((c): [number, number] => [-1, c]),
+    ...held.objects.flatMap(({ source }) => Array.from({ length: job.channels[source]! }, (_, c): [number, number] => [source, c])),
+  ];
+  const channels = sources.length;
   const meta = objects ? adm(job.song, frames, placed) : null;
   const { head, tail } = waveParts({ channels, frames, ...(meta ?? { mask: job.setup.mask }) });
-  write(head);
-
-  const buffer = new Uint8Array(BLOCK * 64 * 3 * Math.max(1, Math.ceil(channels / 4)));
-  let filled = 0;
-  const flush = () => {
-    if (filled) write(buffer.slice(0, filled));
-    filled = 0;
-  };
-  await pass(engine, job, objects ? 'objects' : 'speakers', (position) => {
-    const sources = [
-      ...(objects ? AS_BED.map((c) => engine.feed(c)) : Array.from({ length: job.setup.channels }, (_, c) => engine.feed(c))),
-      ...held.objects.flatMap(({ source }) => Array.from({ length: job.channels[source]! }, (_, c) => engine.object(source, c))),
-    ];
-    const count = Math.min(BLOCK, frames - position);
-    if (filled + count * channels * 3 > buffer.length) flush();
-    for (let i = 0; i < count; i++) for (const x of sources) filled = putSample(buffer, filled, x[i]! * gain);
-  }, (done) => progress((1 + done) / 2));
-  flush();
-  write(tail);
-  progress(1);
   const turned = 20 * Math.log10(gain);
-  return {
+  const report: Report = {
     lufs: found.lufs + turned,
     peak: found.peak + turned,
     turned,
     channels,
     ...(objects ? { objects: channels - BED_CHANNELS, bedded: bedded(job.channels, job.render).length } : {}),
   };
+  return { gain, sources, head, tail, report };
 }

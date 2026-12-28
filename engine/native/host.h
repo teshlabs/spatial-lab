@@ -62,6 +62,14 @@ class Host {
   // Makes this host a render: at high quality, running on past the song's end so that tails ring
   // out, and reading the song itself. Call before send().
   void offline();
+  // For a render for speakers or of objects, from the thread that renders. `which` is
+  // Engine::Feed; the sounds in `bedded` are mixed into the bed. After each block of kBlock
+  // frames render() has made: the feed's channels, each object by itself and where it is, and the
+  // 5.1 version for the meter.
+  void feed(int which, const std::vector<int>& bedded);
+  const float* fed(int channel) const;
+  const float* object(int source, int channel) const;
+  const float* objectPlace(int source, int channel) const;
   // Frames the output runs behind, from the limiter looking ahead.
   int latency() const;
   // The bytes of audio held for the song last sent. For the control thread.

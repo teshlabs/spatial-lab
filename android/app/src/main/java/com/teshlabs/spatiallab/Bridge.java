@@ -283,6 +283,15 @@ final class Bridge {
         Native.renderStart((long) handle, (long) frames, path);
     }
 
+    /** One pass of a render for speakers or of objects; see render.h for `spec`. */
+    @JavascriptInterface
+    public boolean renderSurround(double handle, double frames, String spec, double gain, String head, String tail, String name) {
+        if (!name.isEmpty() && !name.matches("[a-z]{1,16}")) return false;
+        String path = name.isEmpty() ? "" : new File(renders(context), name + ".wav").getAbsolutePath();
+        return Native.renderSurround((long) handle, (long) frames, spec, gain,
+                Base64.decode(head, Base64.DEFAULT), Base64.decode(tail, Base64.DEFAULT), path);
+    }
+
     @JavascriptInterface
     public String renderPoll(double handle) {
         return Native.renderPoll((long) handle);

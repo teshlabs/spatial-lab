@@ -177,6 +177,7 @@ struct Rendering {
   std::atomic<float> done{0};
   std::atomic<bool> cancel{false}, over{false};
   std::string path, result;   // result is the thread's until `over`
+  std::unique_ptr<render::Surround> surround;   // a pass for speakers or of objects, or a two-channel render
 
   ~Rendering() {
     cancel = true;
@@ -188,9 +189,15 @@ struct Rendering {
     std::FILE* file = path.empty() ? nullptr : std::fopen(path.c_str(), "wb");
     try {
       if (!path.empty() && !file) throw std::runtime_error("the file could not be made");
-      const render::Report r = render::stereo(*host, frames, file, done, cancel);
+      std::string found;
+      if (surround) {
+        found = render::surround(*host, frames, *surround, file, done, cancel);
+      } else {
+        const render::Report r = render::stereo(*host, frames, file, done, cancel);
+        found = "\"lufs\":" + number(r.lufs) + ",\"peak\":" + number(r.peak);
+      }
       if (file && std::fclose(std::exchange(file, nullptr))) throw std::runtime_error("the phone has no room left");
-      result = "{\"done\":1,\"lufs\":" + number(r.lufs) + ",\"peak\":" + number(r.peak) + "}";
+      result = "{\"done\":1," + found + "}";
     } catch (const std::exception& e) {
       if (file) std::fclose(file);
       if (!path.empty()) std::remove(path.c_str());
@@ -315,6 +322,25 @@ NATIVE(void, renderStart)(JNIEnv* env, jclass, jlong handle, jlong frames, jstri
   if (it.thread.joinable() || !it.host) return;
   it.path = text(env, path);
   it.thread = std::thread([&it, frames] { it.run(frames); });
+}
+
+// A pass for speakers or of objects (render.h): `spec` says which, `head` and `tail` are the ends
+// of the file a writing pass makes at `path`.
+NATIVE(jboolean, renderSurround)(JNIEnv* env, jclass, jlong handle, jlong frames, jstring spec, jdouble gain,
+                                 jbyteArray head, jbyteArray tail, jstring path) {
+  Rendering& it = *rendering(handle);
+  if (it.thread.joinable() || !it.host) return JNI_FALSE;
+  auto pass = std::make_unique<render::Surround>();
+  if (!render::parse(text(env, spec), *pass)) return JNI_FALSE;
+  pass->gain = gain;
+  for (const auto& [from, to] : {std::pair(head, &pass->head), std::pair(tail, &pass->tail)}) {
+    to->resize(size_t(env->GetArrayLength(from)));
+    env->GetByteArrayRegion(from, 0, jsize(to->size()), reinterpret_cast<jbyte*>(to->data()));
+  }
+  it.surround = std::move(pass);
+  it.path = text(env, path);
+  it.thread = std::thread([&it, frames] { it.run(frames); });
+  return JNI_TRUE;
 }
 
 NATIVE(jstring, renderPoll)(JNIEnv* env, jclass, jlong handle) {

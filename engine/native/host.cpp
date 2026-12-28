@@ -950,6 +950,27 @@ void Host::offline() {
   sl_set_high_quality(1);
 }
 
+void Host::feed(int which, const std::vector<int>& bedded) {
+  engine = impl_->own;
+  sl_set_feed(which);
+  for (const int source : bedded) sl_set_bedded(source);
+}
+
+const float* Host::fed(int channel) const {
+  engine = impl_->own;
+  return sl_feed(channel);
+}
+
+const float* Host::object(int source, int channel) const {
+  engine = impl_->own;
+  return sl_object(source, channel);
+}
+
+const float* Host::objectPlace(int source, int channel) const {
+  engine = impl_->own;
+  return sl_object_place(source, channel);
+}
+
 int Host::latency() const { return impl_->own->latency(); }
 
 void Host::waitForAudio() {

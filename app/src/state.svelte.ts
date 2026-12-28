@@ -35,7 +35,7 @@ import type { AutoMode } from './write.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { measureTrims, type Measuring } from './export/trims.ts';
 import { trims } from './match/loudness.ts';
-import { nativeRender } from './native/render.ts';
+import { nativeRender, nativeSurround } from './native/render.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import { followed, prepareFollow } from './follow.ts';
@@ -801,13 +801,15 @@ export function cancelRender(): void {
   app.encoding = null;
 }
 
-let making: Worker | null = null;
+/** The worker or the app's own render that is making the file. */
+let making: Worker | { stop(): void } | null = null;
 let measuringMore: Measuring | null = null;
 
 function forgetMore() {
   measuringMore?.stop();
   measuringMore = null;
-  making?.terminate();
+  if (making instanceof Worker) making.terminate();
+  else making?.stop();
   making = null;
   app.more = null;
 }
@@ -815,7 +817,8 @@ function forgetMore() {
 const savedAs = (kind: More) => (kind === 'speakers' ? fileSetup(current().layout).name : kind === 'adm' ? 'ADM' : kind === 'ambisonics' ? 'AmbiX' : kind === 'iamf' ? '7.1.4' : 'stems');
 
 /** Makes stems, a file for the speakers or an ADM file, and saves it once it is whole. */
-export async function exportMore(kind: More, keep = true): Promise<void> {
+/** `inPage` keeps to the web layer's renderer on Android too, for the phone check to time. */
+export async function exportMore(kind: More, keep = true, inPage = false): Promise<void> {
   forgetMore();
   app.problems = [];
   player.pause();
@@ -847,6 +850,26 @@ export async function exportMore(kind: More, keep = true): Promise<void> {
       trim = await job.result;
       if (measuringMore !== job) return;
       measuringMore = null;
+    }
+    const native = bridge();
+    if (native?.renderSurround && !inPage && (kind === 'speakers' || kind === 'adm')) {
+      const matched = trimmed(work.space, trim!.space);
+      const job = nativeSurround(
+        native,
+        { projectId: work.projectId, filters, tracks: work.tracks, length: work.length },
+        { render: matched, setup: fileSetup(work.space.layout), names: stems.map((s) => s.name), song: project.name },
+        kind,
+        (done) => {
+          if (making === job) app.more = { kind, done: measured + Math.min(0.99, done) * (1 - measured), file: null };
+        },
+      );
+      making = job;
+      const made = await job.result;
+      if (making !== job) return;
+      making = null;
+      app.more = { kind, done: 1, ...made };
+      if (keep) saveMore();
+      return;
     }
     const worker = (making = new Worker(new URL('./export/more.worker.ts', import.meta.url), { type: 'module' }));
     const failed = (reason: string) => {

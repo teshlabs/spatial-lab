@@ -923,6 +923,12 @@ Loudness is still measured before rendering when the background match has not fi
 engine too. It cannot be folded into the render: the match sets the level going into the master
 limiter, so where the limiter works, applying it afterwards would not give the same file.
 
+The files for speakers and the ADM file are made the same way, in the two passes
+`export/surround.ts` makes: the first finds the peak and which objects are heard and where, the
+page settles the gain and writes the ADM from that, and the second writes the file, with the 5.1
+measurement run beside the first. A test holds both to the web layer's files: at most 1 step of 24
+bits apart. Ambisonics, IAMF and stems are still made by the web layer.
+
 ## Renders with the screen off
 A render starts a foreground service (`RenderService`) that holds a wake lock, keeps the page's
 process important and shows a notification with the progress and Cancel. The render is still made

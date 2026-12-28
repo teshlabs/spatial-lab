@@ -6,12 +6,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <vector>
 #include "host.h"
 #include "render.h"
 
 int main(int argc, char** argv) {
-  if (argc != 5 && !(argc == 6 && !std::strcmp(argv[5], "wav"))) return 2;
+  const bool wav = argc == 6 && !std::strcmp(argv[5], "wav");
+  // One pass for speakers or of objects: <out> surround <spec> [<gain> <head file> <tail file>]
+  const bool pass = (argc == 7 || argc == 10) && !std::strcmp(argv[5], "surround");
+  if (argc != 5 && !wav && !pass) return 2;
   FILE* in = std::fopen(argv[2], "rb");
   if (!in) return 1;
   std::vector<uint8_t> records;
@@ -19,9 +24,26 @@ int main(int argc, char** argv) {
   for (size_t n; (n = std::fread(piece, 1, sizeof piece, in)) > 0;) records.insert(records.end(), piece, piece + n);
   std::fclose(in);
   native::Host host(argv[1]);
-  if (argc == 6) host.offline();
+  if (wav || pass) host.offline();
   host.send(records.data(), records.size());
-  if (argc == 6) {
+  if (pass) {
+    render::Surround s;
+    if (!render::parse(argv[6], s)) return 2;
+    if (argc == 10) {
+      s.gain = std::atof(argv[7]);
+      for (int end = 0; end < 2; ++end) {
+        std::ifstream file(argv[8 + end], std::ios::binary);
+        (end ? s.tail : s.head).assign(std::istreambuf_iterator<char>(file), {});
+      }
+    }
+    std::FILE* out = s.pass == render::Surround::kWrite ? std::fopen(argv[4], "wb") : nullptr;
+    std::atomic<float> done{0};
+    const std::atomic<bool> cancel{false};
+    const std::string found = render::surround(host, std::atol(argv[3]), s, out, done, cancel);
+    std::printf("{%s}\n", found.c_str());
+    return out && std::fclose(out) ? 1 : 0;
+  }
+  if (wav) {
     std::FILE* wav = std::fopen(argv[4], "wb");
     if (!wav) return 1;
     std::atomic<float> done{0};

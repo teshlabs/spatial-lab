@@ -40,6 +40,7 @@ export interface Bridge {
   renderNew?(): number;
   renderSend?(handle: number, records: string): void;
   renderStart?(handle: number, frames: number, name: string): void;
+  renderSurround?(handle: number, frames: number, spec: string, gain: number, head: string, tail: string, name: string): boolean;
   renderPoll?(handle: number): string;
   renderClose?(handle: number): void;
   /** Keeps the screen on. */
@@ -91,8 +92,17 @@ export const read = (piece: Blob) =>
     reader.readAsDataURL(piece);
   });
 
+let staging: Promise<unknown> = Promise.resolve();
+
 /** Puts a song's recordings where the app's engine reads them, and drops what it no longer needs. */
-export async function stageAudio(native: Bridge, projectId: string, tracks: readonly Track[]): Promise<void> {
+export function stageAudio(native: Bridge, projectId: string, tracks: readonly Track[]): Promise<void> {
+  // One at a time: two renders starting together must not write the same file over each other.
+  const next = staging.then(() => stage(native, projectId, tracks));
+  staging = next.catch(() => {});
+  return next;
+}
+
+async function stage(native: Bridge, projectId: string, tracks: readonly Track[]): Promise<void> {
   const ids = [...new Set(tracks.flatMap((t) => t.clips.map((c) => c.audio)))];
   native.keep(ids.join());
   for (const id of ids) {

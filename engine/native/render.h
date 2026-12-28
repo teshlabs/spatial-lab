@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
+#include <string>
+#include <utility>
 #include <vector>
 #include "../effects/meters/delivery.h"
 #include "host.h"
@@ -102,6 +104,153 @@ inline Report stereo(native::Host& host, long long length, std::FILE* to, std::a
   put(tail);
   done = 1;
   return {meter.loudness(), meter.peak()};
+}
+
+// A render for speakers or of objects is two passes, as app/src/export/surround.ts makes it: the
+// first finds the peak and, for objects, which are heard and where each is; the page settles the
+// gain and the file's two ends from that, and the second writes. A third, run beside the first,
+// measures the 5.1 version for a delivery.
+struct Surround {
+  enum Pass { kLook, kCheck, kWrite };
+  int pass = kLook;
+  int feed = 1;                      // Engine::Feed
+  int outputs = 0;                   // feed channels the peak is looked for in
+  std::vector<int> bedded;           // sources mixed into the bed
+  std::vector<int> channels;         // of each source, for a first pass of objects
+  std::vector<std::pair<int, int>> out;  // the file's channels: a source, or -1 for the feed, and which
+  double gain = 1;
+  std::vector<uint8_t> head, tail;
+};
+
+constexpr int kPlaceStep = 2400;   // how often an object's place is written down
+
+// Answers with what the pass found, as JSON without its braces' "done".
+inline std::string surround(native::Host& host, long long length, const Surround& s, std::FILE* to, std::atomic<float>& done,
+                            const std::atomic<bool>& cancel) {
+  const long long frames = length + kTail;
+  const auto put = [to](const std::vector<uint8_t>& bytes) {
+    if (to && std::fwrite(bytes.data(), 1, bytes.size(), to) != bytes.size()) throw std::runtime_error("the phone has no room left");
+  };
+  host.feed(s.feed, s.bedded);
+  struct Place {
+    long long frame;
+    double azimuth, elevation;
+  };
+  std::vector<std::vector<Place>> places(s.channels.size() * 2);
+  std::vector<bool> heard(s.channels.size());
+  double peak = 0;
+  DeliveryMeter meter;
+  std::vector<uint8_t> out;
+  float left[native::kBlock], right[native::kBlock];
+  const auto loudest = [](const float* x) {
+    double most = 0;
+    for (int i = 0; i < native::kBlock; ++i) most = std::max(most, double(std::fabs(x[i])));
+    return most;
+  };
+  if (s.pass == Surround::kWrite) put(s.head);
+  for (long long at = 0; at < frames; at += native::kBlock) {
+    if (cancel) throw Cancelled();
+    host.waitForAudio();
+    host.render(left, right, native::kBlock);
+    if (s.pass == Surround::kCheck) {
+      const float* six[6];
+      for (int c = 0; c < 6; ++c) six[c] = host.fed(c);
+      meter.push(six, 6, native::kBlock);
+    } else if (s.pass == Surround::kLook) {
+      for (int c = 0; c < s.outputs; ++c) peak = std::max(peak, loudest(host.fed(c)));
+      for (size_t i = 0; i < s.channels.size(); ++i) {
+        for (int c = 0; c < s.channels[i]; ++c) {
+          const double level = loudest(host.object(int(i), c));
+          peak = std::max(peak, level);
+          if (level > 1e-6) heard[i] = true;
+          if (at % kPlaceStep >= native::kBlock) continue;
+          const float* where = host.objectPlace(int(i), c);
+          std::vector<Place>& kept = places[2 * i + c];
+          if (kept.empty() || std::fabs(kept.back().azimuth - where[0]) >= 0.05 || std::fabs(kept.back().elevation - where[1]) >= 0.05)
+            kept.push_back({at / kPlaceStep * kPlaceStep, where[0], where[1]});
+        }
+      }
+    } else {
+      std::vector<const float*> from;
+      for (const auto& [source, c] : s.out) from.push_back(source < 0 ? host.fed(c) : host.object(source, c));
+      const int count = int(std::min<long long>(native::kBlock, frames - at));
+      for (int i = 0; i < count; ++i) {
+        for (const float* x : from) {
+          const double v = std::max(-8388608.0, std::min(8388607.0, std::floor(double(x[i]) * s.gain * 8388608 + 0.5)));
+          const long whole = long(v);
+          out.push_back(uint8_t(whole)), out.push_back(uint8_t(whole >> 8)), out.push_back(uint8_t(whole >> 16));
+        }
+      }
+      if (out.size() >= size_t(1) << 18) {
+        put(out);
+        out.clear();
+      }
+    }
+    if (at % (kRate / 4) < native::kBlock) done = float(double(at) / double(frames));
+  }
+  host.feed(0, {});
+  char text[96];
+  if (s.pass == Surround::kCheck) {
+    const auto finite = [](double v) { return v > -1e30 && v < 1e30 ? v : -200.0; };
+    std::snprintf(text, sizeof text, "\"lufs\":%.9g,\"peak\":%.9g", finite(meter.loudness()), finite(meter.peak()));
+    return text;
+  }
+  if (s.pass == Surround::kWrite) {
+    put(out);
+    put(s.tail);
+    return "\"written\":1";
+  }
+  std::snprintf(text, sizeof text, "\"peak\":%.17g,\"heard\":[", peak);
+  std::string found = text;
+  bool first = true;
+  for (size_t i = 0; i < s.channels.size(); ++i) {
+    if (!heard[i]) continue;
+    found += std::string(first ? "" : ",") + "[" + std::to_string(i) + ",[";
+    first = false;
+    for (int c = 0; c < s.channels[i]; ++c) {
+      found += c ? ",[" : "[";
+      for (const Place& p : places[2 * i + c]) {
+        std::snprintf(text, sizeof text, "%s[%lld,%.9g,%.9g]", &p == &places[2 * i + c].front() ? "" : ",", p.frame, p.azimuth, p.elevation);
+        found += text;
+      }
+      found += "]";
+    }
+    found += "]]";
+  }
+  return found + "]";
+}
+
+// The pass to make, written by the page as numbers: pass, feed, outputs, then three lists each
+// led by its length: the bedded sources, each source's channels, and the file's channels as pairs.
+inline bool parse(const std::string& numbers, Surround& s) {
+  std::vector<int> n;
+  int now = 0;
+  bool minus = false, any = false;
+  for (const char c : numbers + ",") {
+    if (c == ',') {
+      if (any) n.push_back(minus ? -now : now);
+      now = 0, minus = any = false;
+    } else if (c == '-') {
+      minus = true;
+    } else if (c >= '0' && c <= '9') {
+      now = now * 10 + (c - '0'), any = true;
+    } else {
+      return false;
+    }
+  }
+  size_t at = 3;
+  const auto list = [&n, &at](std::vector<int>& into, int each) {
+    if (at >= n.size() || n[at] < 0 || at + 1 + size_t(n[at]) * each > n.size()) return false;
+    const size_t count = size_t(n[at]) * each;
+    into.assign(n.begin() + long(at) + 1, n.begin() + long(at + 1 + count));
+    at += 1 + count;
+    return true;
+  };
+  std::vector<int> pairs;
+  if (n.size() < 6 || !list(s.bedded, 1) || !list(s.channels, 1) || !list(pairs, 2)) return false;
+  s.pass = n[0], s.feed = n[1], s.outputs = n[2];
+  for (size_t i = 0; i + 1 < pairs.size(); i += 2) s.out.emplace_back(pairs[i], pairs[i + 1]);
+  return true;
 }
 
 }  // namespace render

@@ -42,6 +42,9 @@ final class Native {
 
     static native void renderStart(long handle, long frames, String path);
 
+    static native boolean renderSurround(long handle, long frames, String spec, double gain,
+            byte[] head, byte[] tail, String path);
+
     static native String renderPoll(long handle);
 
     static native void renderClose(long handle);

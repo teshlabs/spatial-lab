@@ -11,6 +11,9 @@ import { CHUNK, type Chunk } from '../src/audio/chunks.ts';
 import { BLOCK, Engine } from '../src/audio/engine.ts';
 import { readFilters } from '../src/audio/filters.ts';
 import { pack } from '../src/motion.ts';
+import { bedded, exportSurround, settle } from '../src/export/surround.ts';
+import { fileSetup } from '../src/setups.ts';
+import { FEEDS } from '../src/audio/engine.ts';
 import { renderBlocks } from '../src/audio/offline.ts';
 import { exportWav, TAIL } from '../src/export/render.ts';
 import { DEMO_PARTS, LOOP } from '../src/demo.ts';
@@ -161,6 +164,94 @@ test('the native render of the demo is the web render within 24-bit rounding', {
     assert.ok(worst <= 16 && 10 * Math.log10(difference / signal) < -110, 'the renders differ by more than rounding');
     execFileSync(tool, [dir, join(dir, 'records'), String(length), join(dir, 'again.wav'), 'wav'], { timeout: 120000 });
     assert.ok(native.equals(readFileSync(join(dir, 'again.wav'))), 'two renders of one song differ');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the native speaker and ADM renders of the demo are the web ones', { skip: !existsSync(tool) && 'build/render_native is not built' }, async () => {
+  const filters = await readFilters(async (path) => new Uint8Array(file(path)).buffer);
+  const project = emptyProject('Demo');
+  setOut(project, DEMO_PARTS.map((_, i) => `take-${i}`));
+  project.layout = '5.1';
+  const mix = render(project, 'space');
+  const song = tracks(project);
+  const length = 6 * 48000;
+  const loops = DEMO_PARTS.map((p) => p.render());
+  const takes = DEMO_PARTS.map((part, s) => {
+    const whole = new Float32Array(length);
+    for (let at = 0; at < length; at++) {
+      const bar = Math.floor(at / (LOOP / 4));
+      if (part.plays.some(([from, to]) => bar >= from && bar < to)) whole[at] = loops[s]![at % LOOP]!;
+    }
+    return whole;
+  });
+  const channels = song.map((t) => t.channels);
+  const chunk = async (index: number): Promise<Chunk> =>
+    takes.map((take) => {
+      const out = new Float32Array(CHUNK);
+      out.set(take.subarray(index * CHUNK, Math.min(length, (index + 1) * CHUNK)));
+      return out;
+    });
+  const dir = mkdtempSync(join(tmpdir(), 'native-'));
+  try {
+    takes.forEach((take, i) => writeFileSync(join(dir, `take-${i}`), take));
+    const records: Uint8Array[] = [];
+    const encoder = new Encoder(filters, (bytes) => records.push(bytes));
+    const clips = song.map((t, i) => ({ ...t, clips: [{ audio: `take-${i}`, start: 0, offset: 0, length, gain: 1, fadeIn: 0, fadeOut: 0 }] }));
+    encoder.setTracks(clips);
+    encoder.tail = TAIL + 4096;
+    encoder.post({ type: 'load', generation: 1, channels, length });
+    encoder.post({ type: 'master', reverb: mix.reverb, master: mix.master, spaces: mix.spaces });
+    encoder.post({ type: 'layout', layout: mix.layout });
+    encoder.post({ type: 'environment', space: mix.environment });
+    encoder.post({ type: 'sources', settings: mix.settings });
+    mix.effects.forEach((effects, index) => encoder.post({ type: 'effects', index, effects }));
+    encoder.post({ type: 'automation', moves: mix.moves });
+    encoder.settle();
+    encoder.post({ type: 'play' });
+    writeFileSync(join(dir, 'records'), Buffer.concat(records));
+
+    for (const kind of ['speakers', 'adm'] as const) {
+      const job = { render: mix, channels, length, load: chunk, setup: fileSetup(mix.layout), names: DEMO_PARTS.map((_, i) => `sound ${i}`), song: 'Demo' };
+      const web: Uint8Array[] = [];
+      const engine = new Engine(new WebAssembly.Module(file('engine.wasm')), filters);
+      const webReport = await exportSurround(engine, job, kind, (bytes) => web.push(bytes.slice()), () => {});
+
+      const objects = kind === 'adm';
+      const bed = objects ? bedded(channels, mix) : [];
+      const list = (of: readonly number[], each = 1) => [of.length / each, ...of];
+      const run = (pass: number, out: [number, number][], ...more: string[]) => {
+        const feed = FEEDS.indexOf(pass === 1 ? 'check' : objects ? 'objects' : 'speakers');
+        const spec = [pass, feed, objects ? 10 : job.setup.channels, ...list(pass === 1 ? [] : bed), ...list(pass === 0 && objects ? channels : []), ...list(out.flat(), 2)];
+        const said = execFileSync(tool, [dir, join(dir, 'records'), String(length), join(dir, `${kind}.wav`), 'surround', spec.join(), ...more], { timeout: 120000 });
+        return JSON.parse(said.toString());
+      };
+      const look = run(0, []);
+      const check = run(1, []);
+      const held = {
+        peak: look.peak,
+        objects: (look.heard as [number, [number, number, number][][]][]).map(([source, each]) => ({
+          source,
+          blocks: each.map((blocks) => blocks.map(([frame, azimuth, elevation]) => ({ frame, azimuth, elevation }))),
+        })),
+      };
+      const settled = settle(job, kind, held, check);
+      writeFileSync(join(dir, 'head'), settled.head);
+      writeFileSync(join(dir, 'tail'), settled.tail);
+      run(2, settled.sources, String(settled.gain), join(dir, 'head'), join(dir, 'tail'));
+
+      const a = Buffer.concat(web), b = readFileSync(join(dir, `${kind}.wav`));
+      assert.equal(b.length, a.length, kind);
+      assert.equal(settled.report.channels, webReport.channels, kind);
+      assert.ok(Math.abs(settled.report.lufs - webReport.lufs) < 0.01 && Math.abs(settled.report.peak - webReport.peak) < 0.01, `${kind} measures differently`);
+      const data = a.indexOf('data') + 8;
+      const end = data + (length + TAIL) * 3 * settled.report.channels;
+      let worst = 0;
+      for (let at = data; at < end; at += 3) worst = Math.max(worst, Math.abs(a.readIntLE(at, 3) - b.readIntLE(at, 3)));
+      console.log(`# ${kind}: furthest apart ${worst} steps of 24 bits over ${settled.report.channels} channels`);
+      assert.ok(worst <= 16, `${kind} differs by more than rounding`);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

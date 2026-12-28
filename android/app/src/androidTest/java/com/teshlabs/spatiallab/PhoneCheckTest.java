@@ -30,10 +30,16 @@ public class PhoneCheckTest extends AppTest {
         JSONObject load = report.getJSONObject("load");
         assertTrue(load.toString(), load.getDouble("seconds") > 0 && load.getDouble("oldSeconds") > 0);
         JSONArray renders = report.getJSONArray("renders");
-        assertEquals(renders.toString(), 10, renders.length());
+        assertEquals(renders.toString(), 12, renders.length());
         assertEquals("binaural and stereo, the old way", renders.getJSONObject(0).getString("kind"));
         assertEquals("the app's engine and the web layer make files of one length",
                 renders.getJSONObject(0).getLong("bytes"), renders.getJSONObject(1).getLong("bytes"));
+        for (int i = 1; i < renders.length(); i++) {
+            String kind = renders.getJSONObject(i - 1).getString("kind");
+            if (i > 1 && kind.endsWith(", the old way")) {
+                assertEquals(kind, renders.getJSONObject(i - 1).getLong("bytes"), renders.getJSONObject(i).getLong("bytes"));
+            }
+        }
         for (int i = 0; i < renders.length(); i++) {
             JSONObject render = renders.getJSONObject(i);
             assertTrue(render.toString(), !render.has("error") && render.getDouble("seconds") > 0 && render.getLong("bytes") > 0);

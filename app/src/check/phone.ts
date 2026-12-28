@@ -157,14 +157,16 @@ export async function phoneCheck(length: 'quick' | 'full', say: (line: string) =
     // The way renders were made before the app's engine made them, timed on the same phone.
     if (native.renderNew) await render('binaural and stereo, the old way', () => twoChannels(true));
     await render('binaural and stereo', () => twoChannels(false));
+    const more = async (kind: More, inPage: boolean) => {
+      await exportMore(kind, false, inPage);
+      // Progress reaches 1 before the file is in hand, so the file is what is waited for.
+      while (app.more && !app.more.file && !stopped()) await wait(100);
+      if (!app.more?.file) throw new Error(app.problems.join(' ') || 'not rendered');
+      return app.more.file.size;
+    };
     for (const kind of RENDERS) {
-      await render(kind, async () => {
-        await exportMore(kind, false);
-        // Progress reaches 1 before the file is in hand, so the file is what is waited for.
-        while (app.more && !app.more.file && !stopped()) await wait(100);
-        if (!app.more?.file) throw new Error(app.problems.join(' ') || 'not rendered');
-        return app.more.file.size;
-      });
+      if (native.renderSurround && (kind === 'adm' || kind === 'speakers')) await render(`${kind}, the old way`, () => more(kind, true));
+      await render(kind, () => more(kind, false));
     }
     for (const format of ['flac', 'mp3'] as const) {
       const wav = app.export?.files.find((f) => f.kind === 'binaural')?.file;
