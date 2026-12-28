@@ -7,6 +7,18 @@ export type Tile = FxType | 'limiter';
 /** Made for shaping a voice as it is recorded, so kept out of the way of finished stems. */
 export const RECORDING: readonly FxType[] = ['oriki', 'goslow', 'keke'];
 
+export const CATEGORIES = ['Tone', 'Dynamics', 'Colour', 'Space', 'Time and pitch', 'Repair'] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const CATEGORY: Record<Tile, Category> = {
+  contour: 'Tone', palmwine: 'Tone',
+  danfo: 'Dynamics', lagoon: 'Dynamics', mainland: 'Dynamics', gangan: 'Dynamics', giveway: 'Dynamics', limiter: 'Dynamics',
+  suya: 'Colour', festac: 'Colour',
+  harmattan: 'Space', delay: 'Space', owambe: 'Space',
+  oriki: 'Time and pitch', keke: 'Time and pitch', goslow: 'Time and pitch',
+  gate: 'Repair', deesser: 'Repair',
+} as Record<Tile, Category>;
+
 export const TILES: { type: Tile; name: string; kind: string }[] = [
   { type: 'danfo', name: 'FET compressor', kind: 'Fast and forward' },
   { type: 'lagoon', name: 'Optical compressor', kind: 'Smooth levelling' },

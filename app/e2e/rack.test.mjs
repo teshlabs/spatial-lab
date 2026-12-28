@@ -12,6 +12,13 @@ export default async function ({ page, shot }) {
   assert.equal(await page.locator('.tile:not(.more)').count(), 15);
   await page.getByRole('button', { name: /^More/ }).click();
   assert.equal(await page.locator('.tile:not(.more)').count(), 18);
+  // A kind shows only its own, and a search finds an effect wherever it is kept.
+  await page.getByRole('button', { name: 'Repair', exact: true }).click();
+  assert.equal(await page.locator('.tile').count(), 2);
+  await page.getByLabel('Search effects').fill('stutter');
+  assert.equal(await page.locator('.tile').count(), 1);
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+
   const chosen = page.getByRole('button', { name: 'Effects on Vox' });
   const back = page.getByRole('button', { name: 'Back to the rack' });
   const refused = page.getByRole('status');

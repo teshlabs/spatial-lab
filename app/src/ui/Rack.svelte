@@ -8,7 +8,7 @@
   import PatchBay from './PatchBay.svelte';
   import SongRoom from './SongRoom.svelte';
   import TileArt from './TileArt.svelte';
-  import { RECORDING, TILES, type Tile } from './tiles.ts';
+  import { CATEGORIES, CATEGORY, RECORDING, TILES, type Category, type Tile } from './tiles.ts';
   import Contour from './faces/Contour.svelte';
   import Eko from './faces/Eko.svelte';
   import GiveWay from './faces/GiveWay.svelte';
@@ -35,6 +35,9 @@
   let rooms = $state(false);
   let refusal = $state('');
   let all = $state(false);
+  let category = $state<Category | null>(null);
+  let search = $state('');
+  const looking = $derived(search.trim().toLowerCase());
 
   const sounds = $derived(app.project?.sounds ?? []);
   const index = $derived(Math.min(app.selected, sounds.length - 1));
@@ -50,7 +53,16 @@
   });
   const targetName = $derived(group?.name ?? (slot !== null ? `Space ${slot + 1}` : (sound?.name ?? '')));
   // A plugin the sound already has is always shown.
-  const tiles = $derived(TILES.filter((t) => all || t.type === 'limiter' || !RECORDING.includes(t.type) || onTarget.includes(t.type)));
+  // Looking for one finds it wherever it is kept, the recording effects included.
+  const tiles = $derived(
+    TILES.filter((t) =>
+      looking
+        ? `${t.name} ${t.kind} ${CATEGORY[t.type]}`.toLowerCase().includes(looking)
+        : category
+          ? CATEGORY[t.type] === category
+          : all || t.type === 'limiter' || !RECORDING.includes(t.type) || onTarget.includes(t.type),
+    ),
+  );
   const targetKey = $derived(group ? `g:${group.id}` : slot !== null ? `r:${slot}` : `s:${index}`);
 
   function aim(key: string) {
@@ -175,6 +187,14 @@
       <button onclick={() => (rooms = true)}>Room</button>
     </header>
 
+    <div class="filters" role="group" aria-label="Kinds of effect">
+      <button aria-pressed={!category && !looking} onclick={() => ((category = null), (search = ''))}>All</button>
+      {#each CATEGORIES as each}
+        <button aria-pressed={category === each && !looking} onclick={() => ((category = each), (search = ''))}>{each}</button>
+      {/each}
+      <input type="search" aria-label="Search effects" placeholder="Search" bind:value={search} />
+    </div>
+
     <div class="tiles">
       {#each tiles as tile (tile.type)}
         {const here = $derived(tile.type !== 'limiter' && onTarget.includes(tile.type))}
@@ -188,10 +208,14 @@
           <span class="kind">{tile.kind}</span>
         </button>
       {/each}
-      <button class="tile more" aria-pressed={all} onclick={() => (all = !all)}>
-        <span class="title">{all ? 'Fewer' : 'More'}</span>
-        <span class="kind">Recording effects</span>
-      </button>
+      {#if !category && !looking}
+        <button class="tile more" aria-pressed={all} onclick={() => (all = !all)}>
+          <span class="title">{all ? 'Fewer' : 'More'}</span>
+          <span class="kind">Recording effects</span>
+        </button>
+      {:else if !tiles.length}
+        <p class="none">Nothing called that.</p>
+      {/if}
     </div>
     {#if refusal}<p class="refusal" role="status">{refusal}</p>{/if}
     {#if app.bay}<PatchBay onclose={() => (app.bay = false)} />{/if}
@@ -309,7 +333,7 @@
   .rack {
     position: relative;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     height: 100%;
   }
   header {
@@ -351,9 +375,32 @@
     /* Five to a row, four on a small phone, so that each name stays inside its tile. */
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     grid-template-rows: repeat(4, minmax(0, 1fr));
-    gap: 7px 9px;
+    gap: 6px 9px;
     min-height: 0;
-    padding: 11px 14px;
+    padding: 4px 14px 8px;
+  }
+  .filters {
+    display: flex;
+    gap: 4px;
+    padding: 6px 14px 0;
+  }
+  .filters button {
+    padding: 0 9px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .filters button[aria-pressed='true'] {
+    color: var(--amber);
+    background: #2b2110;
+    box-shadow: inset 0 0 0 1px var(--amber);
+  }
+  .filters input {
+    flex: 1;
+    min-width: 80px;
+    height: 44px;
+  }
+  .none {
+    color: var(--muted);
   }
   .more {
     display: flex;
