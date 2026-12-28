@@ -5,7 +5,10 @@
   import { PLACES as BOXES } from '../ears/places.ts';
   import { best, nameOf, PLACES, score, trials, type Trial } from '../ears/trials.ts';
   import { bandsOf, parseParametric, preampDb, responseAt, type Correction } from '../ears/filters.ts';
+  import Monitor from './Monitor.svelte';
   import { app, chooseHead, hearIn, keepEars, playBurst, toggle } from '../state.svelte.ts';
+
+  let tab = $state<'mix' | 'yours'>('mix');
 
   const LETTERS: Record<HeadName, string> = { D1: 'A', H5: 'B', H6: 'C', H8: 'D' };
 
@@ -77,12 +80,21 @@
 
 <div class="ears">
   <header>
-    <h1>Ears</h1>
-    <p>Find the head that fits yours, then hear the mix somewhere else</p>
+    <h1>Listen</h1>
+    <div class="tabs" role="group" aria-label="Listen to">
+      <button aria-pressed={tab === 'mix'} onclick={() => (tab = 'mix')}>Speakers</button>
+      <button aria-pressed={tab === 'yours'} onclick={() => (tab = 'yours')}>Your ears</button>
+    </div>
+    <p>{tab === 'mix' ? 'Hear the mix on any setup, speaker by speaker' : 'Find the head that fits yours, then hear the mix somewhere else'}</p>
     <button aria-pressed={app.transport.playing} onclick={toggle}>{app.transport.playing ? 'Pause' : 'Play'}</button>
-    <button class="primary" onclick={start}>{checking ? 'Start again' : 'Start check'}</button>
+    {#if tab === 'yours'}
+      <button class="primary" onclick={start}>{checking ? 'Start again' : 'Start check'}</button>
+    {/if}
   </header>
 
+  {#if tab === 'mix'}
+    <Monitor />
+  {:else}
   <div class="body">
     <section class="heads" aria-label="Heads">
       {#each HEADS as head}
@@ -141,6 +153,7 @@
       {/each}
     </section>
   </div>
+  {/if}
 </div>
 
 {#if correcting}
@@ -181,6 +194,10 @@
     padding: 4px 12px;
     background: linear-gradient(#3a332a, #241f19);
     box-shadow: 0 3px 6px #0009;
+  }
+  .tabs {
+    display: flex;
+    gap: 2px;
   }
   h1 {
     margin: 0;

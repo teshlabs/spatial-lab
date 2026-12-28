@@ -24,7 +24,11 @@ export const LEVEL_SLOTS = MAX_SOURCES + 4;
  * -1 in silence), then the energy from each of SECTORS directions, anticlockwise from ahead.
  */
 export const SECTORS = 36;
-export const READINGS = 2 + SECTORS;
+/** Short-term and integrated loudness and the range, then each speaker's level, then each sound's fold. */
+export const LOUDNESS = 2 + SECTORS;
+export const SPEAKER_LEVELS = LOUDNESS + 3;
+export const FOLDS = SPEAKER_LEVELS + 24;
+export const READINGS = FOLDS + MAX_SOURCES;
 
 export const MODES = ['dry', 'near', 'room', 'far'] as const;
 export type Mode = (typeof MODES)[number];
@@ -165,6 +169,8 @@ export interface Exports {
   sl_set_sends(index: number, bass: number, count: number): void;
   sl_set_box(index: number, on: number, size: number, snap: number, zones: number): void;
   sl_set_room_parts(index: number, early: number, tail: number): void;
+  sl_listen_to(channels: number, alone: number): void;
+  sl_forget_loudness(): void;
   sl_set_body(index: number, facing: number, opening: number, muffle: number, doppler: number, near: number): void;
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
@@ -559,6 +565,15 @@ export class Engine {
   }
 
   /** Loudness of the output over the last 400 ms. */
+  /** Which speaker channels are listened to, a bit each; `alone` leaves the room out. */
+  listenTo(channels: number, alone: boolean): void {
+    this.wasm.sl_listen_to(channels, alone ? 1 : 0);
+  }
+
+  forgetLoudness(): void {
+    this.wasm.sl_forget_loudness();
+  }
+
   momentaryLufs(): number {
     return this.wasm.sl_momentary_lufs();
   }

@@ -73,6 +73,12 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'listen':
         this.engine.contourListen(message.index, message.band);
         break;
+      case 'speakers':
+        this.engine.listenTo(message.channels, message.alone);
+        break;
+      case 'loudness-again':
+        this.engine.forgetLoudness();
+        break;
       case 'reader':
         this.reader = message.port;
         this.reader.onmessage = (event: MessageEvent<ReaderToWorklet>) => this.receiveChunk(event.data);

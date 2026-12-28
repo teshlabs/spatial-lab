@@ -65,6 +65,7 @@ export class Player {
   private generation = 0;
   private samples = new Float32Array(2048);
   private monitor: GainNode | null = null;
+  private speakerCut = { channels: -1, alone: false };
   private headphones = { gain: 1, mono: false };
   private hearing: { correction: Correction; place: Place | null; db: number } = { correction: NO_CORRECTION, place: null, db: 0 };
   private unhear: () => void = () => {};
@@ -247,6 +248,16 @@ export class Player {
     this.drawn = done;
     this.node.port.postMessage({ type: 'draw', index, fx, buffer } satisfies ToWorklet, [buffer.buffer]);
     return true;
+  }
+
+  /** Which speakers are heard, on headphones only; a render has them all. */
+  speakers(channels: number, alone: boolean): void {
+    this.speakerCut = { channels, alone };
+    this.send({ type: 'speakers', channels, alone });
+  }
+
+  loudnessAgain(): void {
+    this.send({ type: 'loudness-again' });
   }
 
   listen(index: number, band: number): void {

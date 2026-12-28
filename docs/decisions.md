@@ -1037,3 +1037,11 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
 - Songs made before this keep their sound: near-head handling is off in them until switched on.
 - Doppler and muffling are per sound and off. Doppler is the true delay, so it also makes a far
   sound late by up to 29 ms; 32 sounds can have it at once.
+
+## Listening to other setups
+
+- A format heard on the Listen screen changes only what is played: renders take the song's own
+  setup, and measure their own loudness while another is being heard.
+- The stereo fold warning is worked out from the speaker gains by ITU-R BS.775, the heights taken
+  down 3 dB as the surrounds are. It is about placement; it does not look for a stereo file whose
+  two sides cancel each other.

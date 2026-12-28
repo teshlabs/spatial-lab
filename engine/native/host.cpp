@@ -11,7 +11,7 @@
 #include "workers.h"
 
 namespace native {
-static_assert(kSources == Engine::kMaxSources && kLevels == Engine::kLevels, "host.h has these by itself");
+static_assert(kSources == Engine::kMaxSources && kLevels == Engine::kLevels && kReadings == Engine::kReadings, "host.h has these by itself");
 namespace {
 
 constexpr double kRate = 48000;
@@ -432,6 +432,12 @@ struct Host::Impl {
         sl_set_room_parts(index, early, r.f());
         break;
       }
+      case wire::kListenTo: {
+        const int channels = r.i();
+        sl_listen_to(channels, r.i());
+        break;
+      }
+      case wire::kForgetLoudness: sl_forget_loudness(); break;
       case wire::kBody: {
         const int index = r.i();
         const float facing = r.f(), opening = r.f(), muffle = r.f();

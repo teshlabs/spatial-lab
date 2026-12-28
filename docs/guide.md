@@ -171,7 +171,15 @@ freeze hear the same as playing, except for tilt, which they take as level.
 
 ## Listening
 
-Ears helps with the listening end. Its check plays short noise bursts through four measured heads
+**Speakers** plays the mix as a 7.1.4, 5.1.4, 5.1 or stereo setup would, on virtual speakers over
+your headphones, or as headphones, each brought to the loudness of the stereo mix. It changes
+nothing in the song or in a render. Solo or mute any speaker, or hear only the heights or the
+surrounds; a solo leaves the room out, so that only what that speaker is given is heard. Each
+speaker has a meter, which reads what it is given even while it is muted. Beside them are
+momentary, short-term and integrated loudness, the loudness range and the true peak while the song
+plays, and the names of sounds that would be more than 2 dB quieter folded to stereo.
+
+**Your ears**, on the same screen, helps with the listening end. Its check plays short noise bursts through four measured heads
 and asks where each one was, then says which head placed them best. It takes headphone correction
 (three trims, and a parametric EQ file as AutoEq writes it) and can imitate a car, a phone speaker,
 a church hall and other places at the same loudness. These are for playing only and are never in an

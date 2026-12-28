@@ -151,6 +151,16 @@ class Engine {
   // A sound's share of the room's first reflections and of its tail, each 1 as the room has it.
   void setRoomParts(int index, float early, float tail);
 
+  // Which speakers of the layout are listened to, a bit for each channel. It acts on what is
+  // heard through headphones only, never on a render. With `alone`, the room is left out too,
+  // so that only what those speakers are given is heard.
+  void listenTo(unsigned channels, bool alone) {
+    heard_ = channels;
+    heardAlone_ = alone;
+  }
+  // Starts the integrated loudness and the range afresh.
+  void forgetLoudness() { live_.forget(); }
+
   // The sound as a thing in space, all of it off until asked for. `facing` is where its front
   // points, in radians from the line to the listener, and `opening` the full angle it radiates
   // into at its own level: 2 pi or more is all round. `muffle`, 0 to 1, is something in the way
@@ -177,7 +187,14 @@ class Engine {
   // two ears is the same (0 to 1, or -1 in silence), then the energy that came from each
   // direction, kSectors of them counted anticlockwise from straight ahead.
   static constexpr int kSectors = 36;
-  static constexpr int kReadings = 2 + kSectors;
+  // Then short-term and integrated loudness in LUFS and the loudness range in LU, then the RMS
+  // level of what each speaker of the layout was given, in dBFS.
+  static constexpr int kLoudness = 2 + kSectors;
+  static constexpr int kSpeakerLevels = kLoudness + 3;
+  // Then, for each sound, the level it gains or loses when its speakers are folded to stereo, in
+  // dB; 0 where it is not heard from speakers.
+  static constexpr int kFold = kSpeakerLevels + SpeakerPanner::kChannels;
+  static constexpr int kReadings = kFold + kMaxSources;
   void takeReadings(float* out);
 
   // Give Way listens to its lead ahead of the song. While keyAhead() of a sound is not negative,
@@ -651,5 +668,9 @@ class Engine {
   giveway::Key keys_[kMaxSources];
   int keyBlocks_[kMaxSources];   // how far ahead each sound is listened to, or -1
   LoudnessMeter live_{true};
+  unsigned heard_ = ~0u;
+  bool heardAlone_ = false;
+  float speakerEnergy_[SpeakerPanner::kSpeakers] = {};
+  float foldedLevel(const Source& s) const;
   TruePeak peakLeft_, peakRight_;
 };

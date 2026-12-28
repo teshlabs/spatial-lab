@@ -131,11 +131,11 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [x] Optional Doppler and object muffling, off by default
 
 ## 11. Monitoring
-- [ ] Solo and mute per speaker, height layer, surrounds
-- [ ] A meter per speaker
-- [ ] One-tap 7.1.4, 5.1.4, 5.1, stereo, headphones at matched loudness
-- [ ] Short-term and integrated loudness, range, correlation while playing
-- [ ] Warnings naming sounds that drop in a stereo fold
+- [x] Solo and mute per speaker, height layer, surrounds
+- [x] A meter per speaker
+- [x] One-tap 7.1.4, 5.1.4, 5.1, stereo, headphones at matched loudness
+- [x] Short-term and integrated loudness, range, correlation while playing
+- [x] Warnings naming sounds that drop in a stereo fold
 - [ ] Multichannel USB output, named pink-noise checks, per-speaker delay, level, EQ
 - [ ] Head tracking (Android head tracker sensor, OSC)
 

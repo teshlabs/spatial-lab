@@ -11,7 +11,8 @@ Filter 2: ON PK Fc 8800 Hz Gain 5.1 dB Q 1.42
 
 export default async function ({ page, shot }) {
   await newSong(page, [file('vox.wav', wav({ frames: 48000 * 8, sample: tone(220, 0.2) }))]);
-  await screen(page, 'Ears');
+  await screen(page, 'Listen');
+  await page.getByRole('button', { name: 'Your ears' }).click();
   const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('ears')));
 
   await page.getByRole('button', { name: 'Head B' }).click();

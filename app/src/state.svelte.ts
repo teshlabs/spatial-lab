@@ -17,7 +17,7 @@ import { Player, STOPPED, type Transport } from './audio/player.ts';
 import { engineAssets, stretchAsset } from './audio/assets.ts';
 import { chooseTake, madeId, originalOf, phrase, replaced, reshape, shapeOf, type Shape as TakeShape, type Span } from './clip/phrase.ts';
 import type { ShapeReply, ShapeRequest } from './clip/worker.ts';
-import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
+import { type Layout, instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/engine.ts';
 import { finished, verdict, type Answer, type BlindTest } from './blind/test.ts';
 import { closeDecision, decisionFile, glance, setStanding, track } from './decisions.ts';
 import { DEMO_PARTS } from './demo.ts';
@@ -127,6 +127,11 @@ export const app = $state({
   more: null as { kind: More; done: number; file: File | null; report?: Report } | null,
   /** The place the mix is being heard in, by its id. */
   place: null as string | null,
+  /** The setup the mix is heard as, when not as the song has it. Renders keep the song's. */
+  listenAs: null as Layout | null,
+  /** Speaker channels of the heard setup that are muted or heard alone, a bit each. */
+  muted: 0,
+  soloed: 0,
   /** How the Stage shows the song. */
   stage: {
     mode: 'room' as 'room' | 'above', view: 3, heat: true, turn: turnOf() as readonly number[], zoom: 1, panX: 0, panY: 0,
@@ -241,13 +246,47 @@ let unmatched = true;
 
 const current = () => copy(app.project) as Project;
 
+let heardLayout: Layout = 'free';
+
+/** The song as it is being listened to. */
+function heard(): Project {
+  const project = current();
+  if (app.listenAs) project.layout = app.listenAs;
+  return project;
+}
+
+/** Hears the mix as this setup, at the loudness of the stereo mix; null is the song's own. */
+export function listenAs(layout: Layout | null) {
+  app.listenAs = layout;
+  cutSpeakers(0, 0);
+  forgetExport();
+  waitingForMatch = true;
+  matcher.update(heard);
+  hear();
+}
+
+export function loudnessAgain() {
+  player.loudnessAgain();
+}
+
+export function cutSpeakers(muted: number, soloed: number) {
+  app.muted = muted;
+  app.soloed = soloed;
+  player.speakers(soloed || ~muted, soloed !== 0);
+}
+
 /** The audio the player was last given, to notice when a change calls for other audio. */
 let loaded = '';
 const audioOf = (project: Project) => JSON.stringify(tracks(project));
 
 function hear() {
   if (!app.project) return;
-  const project = current();
+  const project = heard();
+  // The bits of a cut mean other speakers in another setup.
+  if (project.layout !== heardLayout) {
+    heardLayout = project.layout;
+    if (app.muted || app.soloed) cutSpeakers(0, 0);
+  }
   // Freezing, unfreezing and undoing either swap a sound's audio.
   if (audioOf(project) !== loaded) return void reload();
   player.apply(project, app.side, app.trim[app.side], new Set(app.writing));
@@ -570,7 +609,7 @@ function changed() {
   hear();
   follow();
   save();
-  matcher.update(current);
+  matcher.update(heard);
   void refreshTravel();
 }
 
@@ -733,7 +772,7 @@ export async function exportSong(inPage = false) {
   app.problems = [];
   player.pause();
   app.transport.playing = false;
-  const trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
+  const trim = app.match.done === 1 && !app.listenAs ? { space: app.match.space, stereo: app.match.stereo } : null;
   // Said before anything is waited for: whoever asked takes no export to mean it was given up.
   app.export = { done: 0, files: [] };
   try {
@@ -903,7 +942,7 @@ export async function exportMore(kind: More, keep = true, inPage = false): Promi
     await prepareFollow(current());
     const project = current();
     const work = workFor(project);
-    let trim = app.match.done === 1 ? { space: app.match.space, stereo: app.match.stereo } : null;
+    let trim = app.match.done === 1 && !app.listenAs ? { space: app.match.space, stereo: app.match.stereo } : null;
     const stems = project.sounds.map((sound) => ({
       name: sound.name,
       channels: sound.channels,
@@ -989,7 +1028,7 @@ export async function checkDelivery(): Promise<void> {
     const project = current();
     const work = workFor(project);
     const { wasm, filters } = await engineAssets();
-    let trim = app.match.done === 1 ? app.match.space : null;
+    let trim = app.match.done === 1 && !app.listenAs ? app.match.space : null;
     if (trim === null) {
       const job = (measuringMore = measureTrims(
         { projectId: work.projectId, wasm, filters, tracks: work.tracks, length: work.length, space: work.space, stereo: work.stereo },
@@ -1138,13 +1177,15 @@ async function loadAudio(project: Project): Promise<boolean> {
   } catch (error) {
     app.problems.push(`playback is not available: ${(error as Error).message}`);
   }
-  matcher.update(current);
+  matcher.update(heard);
   return kept;
 }
 
 async function show(project: Project) {
   forgetHistory();
   forgetMore();
+  app.listenAs = null;
+  cutSpeakers(0, 0);
   matcher.stop();
   app.screen = 'session';
   app.editing = null;

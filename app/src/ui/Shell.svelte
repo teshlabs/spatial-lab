@@ -28,7 +28,7 @@
   import Transport from './Transport.svelte';
   import { undoTap } from './undo-tap.ts';
 
-  const names = { session: 'Session', stage: 'Stage', console: 'Console', rack: 'Rack', ears: 'Ears', notes: 'Notes' };
+  const names = { session: 'Session', stage: 'Stage', console: 'Console', rack: 'Rack', ears: 'Listen', notes: 'Notes' };
 
   let timing = $state(false);
   let rendering = $state(false);

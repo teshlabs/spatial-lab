@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -32,6 +33,14 @@ class LoudnessMeter {
         if (step_ >= 4) {
           last_ = (steps_[0] + steps_[1] + steps_[2] + steps_[3]) / 4;
           if (!live_) windows_.push_back(last_);
+          else tally(momentary_, last_);
+        }
+        if (live_) {
+          // The last three seconds, for the short-term level and the loudness range.
+          const double newest = steps_[(step_ - 1) % 4];
+          shortSum_ += newest - shorts_[step_ % kShort];
+          shorts_[step_ % kShort] = newest;
+          if (step_ >= kShort) tally(short_, std::max(0.0, shortSum_) / kShort);
         }
       }
     }
@@ -44,6 +53,39 @@ class LoudnessMeter {
     sum_ = 0;
     count_ = step_ = 0;
     last_ = 0;
+    for (double& v : shorts_) v = 0;
+    shortSum_ = 0;
+  }
+
+  // Forgets what a live meter has counted towards the integrated level and the range.
+  void forget() {
+    for (auto& n : momentary_) n = 0;
+    for (auto& n : short_) n = 0;
+  }
+
+  // Of a live meter: loudness of the last 3 s, or of as much as there has been.
+  double shortTerm() const {
+    return lufs(std::max(0.0, shortSum_) / std::max(1, std::min(step_, kShort)));
+  }
+  // Integrated loudness of a live meter since forget(), to within the 0.1 LU of its counts.
+  double running() const {
+    const double gate = lufs(meanOf(momentary_, 0)) - 10;
+    return lufs(meanOf(momentary_, bin(gate)));
+  }
+  // Loudness range (EBU Tech 3342): short-term levels between the 10th and 95th percentile of
+  // those within 20 LU of their mean.
+  double range() const {
+    const int from = bin(lufs(meanOf(short_, 0)) - 20);
+    long total = 0;
+    for (int i = from; i < kBins; ++i) total += short_[i];
+    if (!total) return 0;
+    auto at = [&](double share) {
+      long seen = 0;
+      for (int i = from; i < kBins; ++i)
+        if ((seen += short_[i]) > long(share * double(total - 1))) return i;
+      return kBins - 1;
+    };
+    return (at(0.95) - at(0.10)) * kBinWidth;
   }
 
   // LUFS of everything pushed so far. -infinity if nothing is above the absolute gate.
@@ -55,6 +97,30 @@ class LoudnessMeter {
 
  private:
   static constexpr int kStep = 4800;   // 100 ms
+
+  static constexpr int kShort = 30;    // 3 s
+  static constexpr int kBins = 900;    // -70 to +20 LUFS
+  static constexpr double kBinWidth = 0.1;
+
+  static int bin(double level) {
+    if (!(level > -70)) return 0;
+    return std::min(kBins - 1, int((level + 70) / kBinWidth));
+  }
+  // Levels under the absolute gate are not counted at all.
+  static void tally(unsigned (&to)[kBins], double p) {
+    const double level = lufs(p);
+    if (level > -70) ++to[bin(level)];
+  }
+  static double meanOf(const unsigned (&of)[kBins], int from) {
+    double total = 0;
+    long n = 0;
+    for (int i = from; i < kBins; ++i) {
+      if (!of[i]) continue;
+      total += of[i] * power(-70 + (i + 0.5) * kBinWidth);
+      n += of[i];
+    }
+    return n ? total / double(n) : 0;
+  }
 
   static double lufs(double p) { return -0.691 + 10 * std::log10(p); }
   static double power(double l) { return std::pow(10.0, (l + 0.691) / 10); }
@@ -83,6 +149,10 @@ class LoudnessMeter {
 
   double state_[6][4] = {}, steps_[4] = {}, sum_ = 0;
   int count_ = 0, step_ = 0;
+  double shorts_[kShort] = {};
+  double shortSum_ = 0;
+  unsigned momentary_[kBins] = {};
+  unsigned short_[kBins] = {};
   std::vector<double> windows_;
   double last_ = 0;
   bool live_ = false;

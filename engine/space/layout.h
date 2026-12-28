@@ -27,6 +27,10 @@ class SpeakerPanner {
     int count;
     int point[kChannels];
   };
+  // Where a virtual speaker stands, in degrees.
+  struct Point { float azimuth, elevation; };
+  static const Point& speaker(int i) { return point(i); }
+
   static const Set& set(Layout layout) {
     // Named for the points below. WAV's order where its channel mask can say it; 22.2 in the
     // order of BS.2051.
@@ -184,8 +188,6 @@ class SpeakerPanner {
     bool covered = false;  // speakers above, and none at the very top
   };
 
-  struct Point { float azimuth, elevation; };
-  static const Point& speaker(int i) { return point(i); }
 
   static const Point& point(int i) {
     static const Point points[kSpeakers] = {

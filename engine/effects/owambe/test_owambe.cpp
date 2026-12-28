@@ -58,7 +58,7 @@ static Out render(const HeadData& head, const std::vector<float>& x, F change, i
   e->setSource(0, channels, p);
   change(*e, 0);
   Out out;
-  float l[kBlock], r[kBlock], readings[38];
+  float l[kBlock], r[kBlock], readings[Engine::kReadings];
   const int blocks = int(x.size()) / channels / kBlock;
   for (int b = 0; b < blocks; ++b) {
     if (b) change(*e, b);

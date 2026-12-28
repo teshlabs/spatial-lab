@@ -36,6 +36,9 @@ export type ToWorklet =
   /** The part to play round and round, or nothing to stop at the end of the song. */
   | { type: 'loop'; from: number; to: number; on: boolean }
   | { type: 'short'; on: boolean }
+  /** Which speaker channels are heard, a bit each; `alone` leaves the room out. */
+  | { type: 'speakers'; channels: number; alone: boolean }
+  | { type: 'loudness-again' }
   /** A plugin's screen: fill the buffer with what that sound's plugin is doing (-1 for none). */
   | { type: 'draw'; index: number; fx: FxType; buffer: Float32Array }
   | { type: 'listen'; index: number; band: number };

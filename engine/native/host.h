@@ -24,7 +24,7 @@ constexpr int kChunk = 12000;
 constexpr int kSlots = 4;
 constexpr int kSources = 129;   // as Engine::kMaxSources
 constexpr int kLevels = kSources + 4;
-constexpr int kReadings = 38;
+constexpr int kReadings = 194;
 constexpr int kSpectrum = 8192;
 
 struct Report {

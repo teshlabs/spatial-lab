@@ -754,6 +754,29 @@ void Engine::heard(float azimuth, float energy) {
   mix().sectors[(at + kSectors) % kSectors] += energy;
 }
 
+// What a sound's speaker gains come to as a stereo fold-down (ITU-R BS.775, the heights taken as
+// the surrounds are), against what they were. Each point of the sound adds by power.
+float Engine::foldedLevel(const Source& s) const {
+  double whole = 0, folded = 0;
+  for (int point = 0; point < kPoints; ++point) {
+    double left = 0, right = 0;
+    for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) {
+      const double g = s.now.speaker[point][k];
+      if (g == 0) continue;
+      whole += g * g;
+      const SpeakerPanner::Point& at = SpeakerPanner::speaker(k);
+      const bool middle = at.azimuth == 0 || std::fabs(at.azimuth) == 180;
+      const bool front = at.elevation == 0 && std::fabs(at.azimuth) <= 60;
+      const double share = middle ? (at.azimuth == 0 ? std::sqrt(0.5) : 0.5) : front ? 1 : std::sqrt(0.5);
+      if (middle || at.azimuth > 0) left += share * g;
+      if (middle || at.azimuth < 0) right += share * g;
+    }
+    folded += left * left + right * right;
+  }
+  if (whole <= 1e-12) return 0;
+  return float(10 * std::log10(std::max(folded / whole, 1e-6)));
+}
+
 void Engine::takeReadings(float* out) {
   out[0] = bus_.takeReduction();
   const double power = std::sqrt(ears_[1] * ears_[2]);
@@ -762,6 +785,19 @@ void Engine::takeReadings(float* out) {
     out[2 + i] = heardBlocks_ ? mix().sectors[i] / float(heardBlocks_ * kBlock) : 0.f;
     mix().sectors[i] = 0;
   }
+  const auto floored = [](double db) { return float(db > -200 ? db : -200); };
+  out[kLoudness] = floored(live_.shortTerm());
+  out[kLoudness + 1] = floored(live_.running());
+  out[kLoudness + 2] = float(live_.range());
+  const SpeakerPanner::Set& set = SpeakerPanner::set(layout_);
+  for (int c = 0; c < SpeakerPanner::kChannels; ++c) {
+    const int k = c < set.count ? set.point[c] : -1;
+    out[kSpeakerLevels + c] =
+        floored(k < 0 || !heardBlocks_ ? -200 : 10 * std::log10(speakerEnergy_[k] / float(heardBlocks_ * kBlock) + 1e-30));
+  }
+  for (int i = 0; i < kMaxSources; ++i)
+    out[kFold + i] = bySpeakers() && sources_[i].active ? foldedLevel(sources_[i]) : 0.f;
+  std::fill_n(speakerEnergy_, SpeakerPanner::kSpeakers, 0.f);
   heardBlocks_ = 0;
 }
 
@@ -1552,14 +1588,20 @@ void Engine::renderVoice(Point& point, const float* signal, float now, float tar
 
 // Feeds the voices of the virtual speakers with what the sounds gave them.
 void Engine::renderSpeakers() {
+  bool cut[SpeakerPanner::kSpeakers] = {};
+  const SpeakerPanner::Set& set = SpeakerPanner::set(layout_);
+  for (int c = 0; c < set.count; ++c)
+    if (set.point[c] >= 0) cut[set.point[c]] = !(heard_ >> c & 1);
   for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) {
+    for (int i = 0; mix().speakerFed[k] && i < kBlock; ++i) speakerEnergy_[k] += mix().speakerBus[k][i] * mix().speakerBus[k][i];
     if (mix().speakerFed[k]) {
       if (speakerQuiet_[k] > Head::kParts) voices_.silence(VoicePool::fixed(k));
       speakerQuiet_[k] = 0;
     } else if (speakerQuiet_[k] <= Head::kParts) {
       ++speakerQuiet_[k];
     }
-    if (speakerQuiet_[k] <= Head::kParts)
+    if (cut[k]) voices_.silence(VoicePool::fixed(k));
+    else if (speakerQuiet_[k] <= Head::kParts)
       voices_.add(fft_, head_, VoicePool::fixed(k), mix().speakerBus[k], speakerDirection_[k]);
   }
 }
@@ -1944,7 +1986,8 @@ void Engine::process(float* left, float* right) {
   if (heads()) renderSpeakers();
   const SpeakerPanner::Set& set = SpeakerPanner::set(layout_);
   const bool subwoofer = std::find(set.point, set.point + set.count, SpeakerPanner::kLfe) != set.point + set.count;
-  if (filterBass() && subwoofer) {
+  const int low = int(std::find(set.point, set.point + set.count, SpeakerPanner::kLfe) - set.point);
+  if (filterBass() && subwoofer && (heard_ >> low & 1)) {
     // A room plays its low channel 10 dB up (ITU-R BS.775), shared here between the ears.
     constexpr float kRoomGain = 2.2361f;
     for (int i = 0; i < kBlock; ++i) {
@@ -1959,7 +2002,8 @@ void Engine::process(float* left, float* right) {
   const bool late = late_ && heads();
   const int roomBank = heads() && shortTail_ ? kShortBank : bank;
   const int roomParts = late ? LateRoom::kStart / kBlock : roomBank == kShortBank ? kShortTail / kBlock : room_.partitions();
-  if (convolve(room_, fft_, mix().roomBus, quietRoom_)) room_.accumulate(roomBank, spectrum, roomParts);
+  const bool alone = heardAlone_ && bySpeakers();
+  if (convolve(room_, fft_, mix().roomBus, quietRoom_) && !alone) room_.accumulate(roomBank, spectrum, roomParts);
   float filtered[2][kBlock];
   voices_.finish(fft_, spectrum, filtered[0], filtered[1]);
   // The head's filters are stored at their level; the field's are raised here.

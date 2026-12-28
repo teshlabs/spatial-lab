@@ -125,7 +125,7 @@ static Heard hear(const HeadData& head, const std::vector<float>& x, F change, M
   p.room = 0;
   e->setSource(0, 1, p);
   Heard out;
-  float l[kBlock], r[kBlock], readings[38];
+  float l[kBlock], r[kBlock], readings[Engine::kReadings];
   for (int b = 0; b < int(x.size()) / kBlock; ++b) {
     change(*e, b);
     std::copy_n(x.data() + b * kBlock, kBlock, e->input(0, 0));

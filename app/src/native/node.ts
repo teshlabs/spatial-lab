@@ -129,6 +129,12 @@ export class Encoder {
       case 'listen':
         engine.contourListen(message.index, message.band);
         break;
+      case 'speakers':
+        engine.listenTo(message.channels, message.alone);
+        break;
+      case 'loudness-again':
+        engine.forgetLoudness();
+        break;
       case 'play':
         if (this.baking) this.playing = true;
         else out.record(OP.play);
