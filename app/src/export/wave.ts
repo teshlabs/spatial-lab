@@ -62,11 +62,21 @@ export function waveParts(wave: Wave): { head: Uint8Array<ArrayBuffer>; tail: Ui
     info,
   ]);
   const size = 4 + before.reduce((n, p) => n + p.length, 0) + 8 + bytes + tail.length;
-  if (size > 0xffffffff) throw new Error('the song is too long for one WAV file');
-  const head = join([ascii('RIFF'), new Uint8Array(4), ascii('WAVE'), ...before, ascii('data'), new Uint8Array(4)]);
+  // Past what 32 bits can count, the sizes go in a ds64 chunk ahead of the rest (EBU Tech 3306;
+  // ITU-R BS.2088 calls the same thing BW64 when it carries ADM).
+  const long = size > 0xffffffff;
+  const ds64 = long ? chunk('ds64', new Uint8Array(28)) : null;
+  if (ds64) {
+    const v = new DataView(ds64.buffer, 8);
+    v.setBigUint64(0, BigInt(size + ds64.length), true);
+    v.setBigUint64(8, BigInt(bytes), true);
+    v.setBigUint64(16, BigInt(wave.frames), true);
+  }
+  const form = !long ? 'RIFF' : wave.axml ? 'BW64' : 'RF64';
+  const head = join([ascii(form), new Uint8Array(4), ascii('WAVE'), ...(ds64 ? [ds64] : []), ...before, ascii('data'), new Uint8Array(4)]);
   const v = new DataView(head.buffer);
-  v.setUint32(4, size, true);
-  v.setUint32(head.length - 4, bytes, true);
+  v.setUint32(4, long ? 0xffffffff : size, true);
+  v.setUint32(head.length - 4, long ? 0xffffffff : bytes, true);
   return { head, tail };
 }
 
