@@ -21,10 +21,17 @@ foreach(src ${tests})
     FILTER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/obr"
     HEAD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/sadie")
   add_test(NAME ${name} COMMAND ${name})
+  if(name STREQUAL test_allocentric)
+    target_compile_definitions(${name} PRIVATE GOLDEN="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/panner.txt")
+  endif()
   if(name STREQUAL test_importer)
     target_compile_definitions(${name} PRIVATE SOUNDS="${CMAKE_CURRENT_SOURCE_DIR}/../app/e2e/sounds")
   endif()
 endforeach()
+
+# For tools/check_panner.py's dense comparison with ear.
+add_executable(panner_tool tests/panner_tool.cpp)
+target_include_directories(panner_tool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 find_package(Threads REQUIRED)
 target_link_libraries(test_lanes PRIVATE Threads::Threads)
