@@ -12,6 +12,8 @@ let read: ReadAudio | null = null;
 // Buffers the audio thread has finished with, kept so that none are freed over there.
 const spare = new Map<number, Float32Array<ArrayBuffer>[]>();
 let queue = Promise.resolve();
+/** The load last asked for. An earlier one that is slower to open must not replace it. */
+let latest = 0;
 
 async function send(index: number, forGeneration: number) {
   if (forGeneration !== generation || !port) return;
@@ -51,10 +53,12 @@ self.onmessage = async (event: MessageEvent<ToReader>) => {
     return;
   }
   try {
-    generation = message.generation;
+    latest = message.generation;
+    const opened = await openAudio(message.projectId, message.tracks);
+    if (latest !== message.generation) return;
+    // Together, so that no piece is ever put together from one song's tracks and another's audio.
+    [generation, tracks, read] = [message.generation, message.tracks, opened];
     spare.clear();
-    tracks = message.tracks;
-    read = await openAudio(message.projectId, tracks);
     self.postMessage({ type: 'loaded', generation } satisfies FromReader);
   } catch (error) {
     self.postMessage({ type: 'failed', reason: (error as Error).message } satisfies FromReader);
