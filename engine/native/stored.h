@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -25,6 +26,21 @@ inline void put(Kind k, uint8_t* to, float v) {
   to[0] = uint8_t(whole);
   to[1] = uint8_t(whole >> 8);
   if (k == Kind::kPacked) to[2] = uint8_t(whole >> 16);
+}
+
+// An open recording: the imported one of this name if there is one, else the page's float one.
+struct File {
+  std::FILE* file = nullptr;
+  Kind kind = Kind::kFloat;
+};
+
+inline File open(const std::string& imported, const std::string& own, const std::string& id) {
+  if (!imported.empty()) {
+    for (const Kind k : {Kind::kShort, Kind::kPacked, Kind::kFloat}) {
+      if (std::FILE* f = std::fopen((imported + "/" + id + extension(k)).c_str(), "rb")) return {f, k};
+    }
+  }
+  return {std::fopen((own + "/" + id).c_str(), "rb"), Kind::kFloat};
 }
 
 // `count` samples as floats.

@@ -3,7 +3,7 @@
 // recordings are read and written a piece at a time.
 import { crc32, header } from '../export/zip.ts';
 import { VERSION, type Project } from '../project.ts';
-import { audioFile, audioHandle, deleteProject, listAudio, loadProject, saveProject } from '../storage/opfs.ts';
+import { audioBlob, audioHandle, deleteProject, listAudio, loadProject, saveProject } from '../storage/opfs.ts';
 import { upgrade } from '../upgrade.ts';
 import { pack, unpack } from './pack.ts';
 
@@ -81,7 +81,7 @@ export async function sessionFile(project: Project, progress: (done: number) => 
   const files: [string, Blob][] = [];
   for (const [n, id] of ids.entries()) {
     progress(n / ids.length);
-    const audio = await audioFile(project.id, id);
+    const audio = await audioBlob(project.id, id);
     const count = channels(id);
     const packed = count ? await pack(audio, count) : null;
     files.push(packed ? [`audio/${id}.flac`, packed] : [`audio/${id}.f32`, audio]);

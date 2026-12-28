@@ -2,12 +2,15 @@
 #include <jni.h>
 #include <oboe/Oboe.h>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
+#include <unistd.h>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 #include "../../../../../engine/native/host.h"
+#include "../../../../../engine/native/importer.h"
 
 namespace {
 
@@ -140,13 +143,35 @@ jbyteArray bytes(JNIEnv* env, const float* v, size_t n) {
   return out;
 }
 
+// One file being imported, from the call that opens it to the one that closes it.
+struct Import {
+  explicit Import(const std::string& base) : writer(base), base(base) {}
+  import::Writer writer;
+  std::string base;
+  std::atomic<float> done{0};
+};
+
+Import* held(jlong handle) { return reinterpret_cast<Import*>(handle); }
+
+// Ends an import: the waveform's blocks go beside the recording, and Java hears what was made.
+std::string finished(Import& it) {
+  const import::Result r = it.writer.finish();
+  std::FILE* peaks = std::fopen((it.base + ".u8").c_str(), "wb");
+  if (peaks) {
+    std::fwrite(r.peaks.data(), 1, r.peaks.size(), peaks);
+    std::fclose(peaks);
+  }
+  return "{\"channels\":" + std::to_string(r.channels) + ",\"frames\":" + std::to_string(r.frames) + ",\"ext\":\"" +
+         (stored::extension(r.kind) + 1) + "\"}";
+}
+
 }  // namespace
 
 #define NATIVE(type, name) extern "C" JNIEXPORT type JNICALL Java_com_teshlabs_spatiallab_Native_##name
 
-NATIVE(void, create)(JNIEnv* env, jclass, jstring audio) {
+NATIVE(void, create)(JNIEnv* env, jclass, jstring audio, jstring imported) {
   if (host) return;
-  host = std::make_unique<native::Host>(text(env, audio));
+  host = std::make_unique<native::Host>(text(env, audio), text(env, imported));
   output = std::make_shared<Output>(*host);
 }
 
@@ -226,4 +251,79 @@ NATIVE(jfloatArray, offline)(JNIEnv* env, jclass, jstring audio, jbyteArray reco
 
 NATIVE(jstring, stream)(JNIEnv* env, jclass) {
   return env->NewStringUTF(output ? output->describe().c_str() : "{\"open\":false}");
+}
+
+// Importing. Each handle is used by one thread at a time, but for its progress.
+
+NATIVE(jlong, importOpen)(JNIEnv* env, jclass, jstring base) { return reinterpret_cast<jlong>(new Import(text(env, base))); }
+
+NATIVE(void, importClose)(JNIEnv*, jclass, jlong handle) { delete held(handle); }
+
+NATIVE(jfloat, importProgress)(JNIEnv*, jclass, jlong handle) { return held(handle)->done.load(); }
+
+// A whole WAV from an open file, which stays the caller's. Answers with JSON, or the reason in words.
+NATIVE(jstring, importWav)(JNIEnv* env, jclass, jlong handle, jint fd) {
+  Import& it = *held(handle);
+  std::FILE* file = fdopen(dup(fd), "rb");
+  std::string out;
+  try {
+    if (!file) throw import::Failed("the file could not be read");
+    import::readWav(file, it.writer, [&it](float done) { it.done = done; });
+    out = finished(it);
+  } catch (const std::exception& e) {
+    out = e.what();
+  }
+  if (file) std::fclose(file);
+  return env->NewStringUTF(out.c_str());
+}
+
+// Samples from one of Android's decoders: begin, any number of pushes, finish. Each answers ''
+// or the reason it failed, finish with JSON when it did not.
+NATIVE(jstring, importBegin)(JNIEnv* env, jclass, jlong handle, jint rate, jint channels, jint bits) {
+  try {
+    held(handle)->writer.begin(rate, channels, bits > 16 ? stored::Kind::kPacked : stored::Kind::kShort);
+  } catch (const std::exception& e) {
+    return env->NewStringUTF(e.what());
+  }
+  return env->NewStringUTF("");
+}
+
+NATIVE(jstring, importPush)(JNIEnv* env, jclass, jlong handle, jfloatArray samples, jint frames) {
+  float* p = env->GetFloatArrayElements(samples, nullptr);
+  std::string error;
+  try {
+    held(handle)->writer.push(p, frames);
+  } catch (const std::exception& e) {
+    error = e.what();
+  }
+  env->ReleaseFloatArrayElements(samples, p, JNI_ABORT);
+  return env->NewStringUTF(error.c_str());
+}
+
+NATIVE(jstring, importFinish)(JNIEnv* env, jclass, jlong handle) {
+  std::string out;
+  try {
+    out = finished(*held(handle));
+  } catch (const std::exception& e) {
+    out = e.what();
+  }
+  return env->NewStringUTF(out.c_str());
+}
+
+// Part of an imported recording as the page reads recordings: float, from byte `from` to `to` of
+// that form, both multiples of four.
+NATIVE(jbyteArray, readStored)(JNIEnv* env, jclass, jstring path, jlong from, jlong to) {
+  const std::string name = text(env, path);
+  const auto ends = [&name](const char* e) { return name.size() > 4 && !name.compare(name.size() - 4, 4, e); };
+  const stored::Kind kind = ends(".s16") ? stored::Kind::kShort : ends(".s24") ? stored::Kind::kPacked : stored::Kind::kFloat;
+  const size_t width = size_t(stored::width(kind)), first = size_t(from) / 4;
+  std::vector<float> out(size_t(std::max<jlong>(0, to - from)) / 4);
+  std::vector<uint8_t> raw(out.size() * width);
+  size_t got = 0;
+  if (std::FILE* file = std::fopen(name.c_str(), "rb")) {
+    if (!fseeko(file, off_t(first * width), SEEK_SET)) got = std::fread(raw.data(), width, out.size(), file);
+    std::fclose(file);
+  }
+  stored::get(kind, raw.data(), out.data(), got);
+  return bytes(env, out.data(), got);
 }

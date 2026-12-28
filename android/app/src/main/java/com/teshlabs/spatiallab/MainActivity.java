@@ -25,7 +25,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -40,6 +43,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
     private MediaSession session;
     private AudioFocusRequest focus;
     private Updater updater;
+    Imports imports;
 
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
         @Override
@@ -59,7 +63,8 @@ public class MainActivity extends Activity implements Bridge.Stream {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         updater = new Updater(this, () -> tell("spatial-update"));
-        web.addJavascriptInterface(new Bridge(this, this, updater), "SpatialNative");
+        imports = new Imports(this);
+        web.addJavascriptInterface(new Bridge(this, this, updater, imports), "SpatialNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -134,6 +139,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
         if (!url.toString().startsWith(HOME)) return missing();
         String path = url.getPath() == null ? "" : url.getPath().substring(1);
         if (path.isEmpty()) path = "index.html";
+        if (path.startsWith("stored/")) return recording(path.substring(7), url);
         String type = path.endsWith(".html") ? "text/html"
                 : path.endsWith(".js") ? "text/javascript"
                 : path.endsWith(".css") ? "text/css"
@@ -153,6 +159,28 @@ public class MainActivity extends Activity implements Bridge.Stream {
         } catch (IOException e) {
             return missing();
         }
+    }
+
+    /** An imported recording, or the part of it from byte `from` to `to` of its float form. */
+    private WebResourceResponse recording(String name, Uri url) {
+        File file = new File(imports.folder(), name);
+        if (!name.matches("[A-Za-z0-9-]{1,64}\\.(s16|s24|f32|u8)") || !file.isFile()) return missing();
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cross-Origin-Resource-Policy", "same-origin");
+        headers.put("Cache-Control", "no-store");
+        InputStream body;
+        if (name.endsWith(".u8")) {
+            try {
+                body = new FileInputStream(file);
+            } catch (IOException e) {
+                return missing();
+            }
+        } else {
+            String from = url.getQueryParameter("from"), to = url.getQueryParameter("to");
+            if (from == null || to == null) return missing();
+            body = new ByteArrayInputStream(Native.readStored(file.getAbsolutePath(), Long.parseLong(from), Long.parseLong(to)));
+        }
+        return new WebResourceResponse("application/octet-stream", null, 200, "OK", headers, body);
     }
 
     private static WebResourceResponse missing() {
@@ -205,6 +233,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
                 files = new Uri[] {data.getData()};
             }
         }
+        imports.picked(files);
         chosen.onReceiveValue(files);
         chosen = null;
         updater.away(false);
@@ -237,6 +266,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
     @Override
     protected void onDestroy() {
         updater.close();
+        imports.close();
         unregisterReceiver(unplugged);
         Native.stop();
         session.release();

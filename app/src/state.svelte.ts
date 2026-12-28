@@ -7,6 +7,7 @@ import type { Report } from './export/report.ts';
 import { turnOf } from './stage/room.ts';
 import { addSession, SESSION_TYPE, sessionFile } from './session/file.ts';
 import { asWav } from './import/decode.ts';
+import { importNatively } from './import/native.ts';
 import { fileSetup } from './setups.ts';
 import { copy } from './copy.ts';
 import { Player, STOPPED, type Transport } from './audio/player.ts';
@@ -1133,13 +1134,24 @@ async function importFiles(projectId: string, files: File[], on: (reply: ImportR
   // before taking the next, so no more decoded audio is in hand than there are lanes. The songs'
   // sounds stand in the files' order, so a file that finishes early waits for those before it to
   // be told.
-  const waiting = [...byId];
   const finished = new Map<string, ImportReply>();
   const order = [...byId.keys()];
   let told = 0;
   const tell = () => {
     for (let reply; told < order.length && (reply = finished.get(order[told]!)); told++) on(reply, order[told]!, byId.get(order[told]!)!);
   };
+  // What the Android app takes it imports itself; the page converts the rest.
+  const native = bridge();
+  const left = native
+    ? await importNatively(native, projectId, byId, (reply) => {
+        if (reply.type === 'finished') return;
+        if (reply.type === 'progress') return on(reply, reply.id, byId.get(reply.id)!);
+        finished.set(reply.id, reply);
+        tell();
+      })
+    : null;
+  const waiting = [...byId].filter(([id]) => left?.has(id) ?? true);
+  if (!waiting.length) return;
   const spare = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1, waiting.length));
   const workers = Array.from({ length: spare }, () => new Worker(new URL('./import/worker.ts', import.meta.url), { type: 'module' }));
   /** Converts one decoded file and settles when the worker has no more to say about it. */

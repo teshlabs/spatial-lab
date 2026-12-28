@@ -30,7 +30,11 @@ android {
     buildFeatures { prefab true }
 
     // The web screens, as `npm run build` leaves them.
-    sourceSets { main { assets.srcDirs += ['../../app/dist'] } }
+    // The emulator tests import the same sound files the browser's do.
+    sourceSets {
+        main { assets.srcDirs += ['../../app/dist'] }
+        androidTest { assets.srcDirs += ['../../app/e2e/sounds'] }
+    }
 
     // One key for every build from one machine; CI keeps it between runs.
     signingConfigs { debug { if (findProperty('keystore')) storeFile file(findProperty('keystore')) } }

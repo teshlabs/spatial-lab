@@ -41,8 +41,9 @@ struct Report {
 
 class Host {
  public:
-  // `audio` is the folder of the stored recordings, one file of interleaved floats each.
-  explicit Host(std::string audio);
+  // `audio` is the folder of the page's recordings, one file of interleaved floats each, and
+  // `imported` that of the files the app imported itself (stored.h).
+  explicit Host(std::string audio, std::string imported = "");
   ~Host();
   Host(const Host&) = delete;
 

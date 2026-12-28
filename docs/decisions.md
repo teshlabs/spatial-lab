@@ -891,6 +891,23 @@ four-core cloud machine: 15.1 s before, 9.6 s after (`app/e2e/bench-import.mjs`)
 been timed. The mono test already stopped at the first sample that differs, so a stereo file cost
 it next to nothing and it was left alone.
 
+## Importing on Android
+The app imports the picked files itself (`Imports.java`, `engine/native/importer.h`), four at once,
+with one reading and one copy of each, where the page converted each file to 32-bit float and then
+copied it to the engine as base64. The page matches a file to what the chooser answered by name and
+size, which is all a page is told of it.
+- A 16-bit file at 48 kHz is kept as 16 bits and a 24-bit one as 24, byte for byte. A file at
+  another rate is converted once, by the same converter as before, and kept in 24 bits: at most
+  half a 24-bit step from the converter's own output. Float files stay float.
+- The mono test is made on that one reading. What was written as mono is written again as two
+  channels if they part later on.
+- Android's decoders take FLAC, MP3 and AAC. Apple Lossless has none on Android, and a 24-bit file
+  a decoder will only give 16 bits of would lose the rest: the page converts both, as before.
+- What a lossy format decodes to can differ between Android's decoder and the browser's.
+- The song keeps a small note of each such recording; the page reads it through the app, as floats,
+  so rendering, waveforms and session files work unchanged. Songs made earlier are not touched.
+  A song with these recordings opens only in the app, or anywhere as a session file.
+
 ## Saving to Downloads
 The fault: `Bridge.save()` kept one output for every save, so a second press while a render was
 still saving itself sent both files' pieces to one stream. Reproduced with the old logic and two

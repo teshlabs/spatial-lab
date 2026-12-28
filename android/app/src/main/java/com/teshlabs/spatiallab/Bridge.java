@@ -47,8 +47,10 @@ final class Bridge {
     static volatile java.io.ByteArrayOutputStream log;
 
     private final Updater updater;
+    private final Imports imports;
 
-    Bridge(Context context, Stream stream, Updater updater) {
+    Bridge(Context context, Stream stream, Updater updater, Imports imports) {
+        this.imports = imports;
         this.updater = updater;
         this.context = context;
         this.stream = stream;
@@ -58,7 +60,7 @@ final class Bridge {
         audio = new File(context.getFilesDir(), "audio");
         //noinspection ResultOfMethodCallIgnored
         audio.mkdirs();
-        Native.create(audio.getAbsolutePath());
+        Native.create(audio.getAbsolutePath(), imports.folder().getAbsolutePath());
     }
 
     @JavascriptInterface
@@ -190,6 +192,24 @@ final class Bridge {
             //noinspection ResultOfMethodCallIgnored
             if (!wanted.contains(file.getName())) file.delete();
         }
+    }
+
+    // Files imported by the app itself (Imports).
+
+    /** False when this file is the page's to convert. */
+    @JavascriptInterface
+    public boolean importSound(String name, double size, String id) {
+        return imports.start(name, (long) size, id);
+    }
+
+    @JavascriptInterface
+    public String importState(String id) {
+        return imports.state(id);
+    }
+
+    @JavascriptInterface
+    public void forget(String id) {
+        imports.forget(id);
     }
 
     // Saving to Downloads. Each call answers with JSON, holding "error" in words when it failed.

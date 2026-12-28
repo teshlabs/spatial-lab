@@ -35,6 +35,14 @@ export interface Bridge {
   phone(): string;
   /** Keeps the screen on. */
   awake(on: boolean): void;
+  /**
+   * Has the app import the picked file of this name and size itself, as recording `id`. False
+   * when the page is to convert it.
+   */
+  importSound?(name: string, size: number, id: string): boolean;
+  /** How far that has come, as JSON (see import/native.ts). */
+  importState(id: string): string;
+  forget(id: string): void;
   /** How many bytes of a recording the app's storage holds, -1 for none. */
   has(id: string): number;
   write(id: string, data: string, first: boolean): void;
@@ -114,9 +122,10 @@ export function nativeAudio(native: Bridge, filters: FilterSet) {
         native.keep(ids.join());
         for (const id of ids) {
           const file = await audioFile(message.projectId, id);
-          if (native.has(id) === file.size) continue;
+          // The engine reads what the app imported where it already is.
+          if (file.imported || native.has(id) === file.size) continue;
           for (let at = 0; at === 0 || at < file.size; at += PIECE) {
-            native.write(id, await read(file.slice(at, at + PIECE)), at === 0);
+            native.write(id, await read(file.slice(at, at + PIECE) as Blob), at === 0);
           }
           if (native.has(id) !== file.size) throw new Error('the phone has no room left');
         }

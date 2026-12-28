@@ -7,6 +7,7 @@
 #include "../wasm/api.cpp"
 #include "monitor.h"
 #include "protocol.h"
+#include "stored.h"
 #include "workers.h"
 
 namespace native {
@@ -102,7 +103,7 @@ double fadeAt(const Clip& c, double frame) {
 }  // namespace
 
 struct Host::Impl {
-  explicit Impl(std::string folder) : audio(std::move(folder)) {
+  Impl(std::string folder, std::string other) : audio(std::move(folder)), imported(std::move(other)) {
     sl_create();
     engine->setHelpers(workers.helpers());
     reader = std::thread([this] { read(); });
@@ -123,7 +124,7 @@ struct Host::Impl {
 
   // ---- the control thread ----
 
-  const std::string audio;
+  const std::string audio, imported;
   size_t audioBytes = 0;
   Ring<Command*, 8192> incoming;
   Ring<Command*, 8192> spent;
@@ -151,23 +152,27 @@ struct Host::Impl {
     }
   }
 
-  void compose(const Track& track, int index, std::vector<float>& out, std::map<std::string, FILE*>& files) {
+  void compose(const Track& track, int index, std::vector<float>& out, std::map<std::string, stored::File>& files) {
     std::fill(out.begin(), out.end(), 0.f);
     const double from = double(index) * kChunk;
     const int channels = track.channels;
     std::vector<float> data;
+    std::vector<uint8_t> raw;
     for (const Clip& clip : track.clips) {
       const double begin = std::max(from, clip.start);
       const double end = std::min(from + kChunk, clip.start + clip.length);
       if (end <= begin) continue;
       auto found = files.find(clip.audio);
-      if (found == files.end()) found = files.emplace(clip.audio, std::fopen((audio + "/" + clip.audio).c_str(), "rb")).first;
-      FILE* file = found->second;
-      if (!file) continue;
+      if (found == files.end()) found = files.emplace(clip.audio, stored::open(imported, audio, clip.audio)).first;
+      const stored::File& recording = found->second;
+      if (!recording.file) continue;
+      const size_t width = size_t(stored::width(recording.kind));
       const size_t wanted = size_t(end - begin);
       data.resize(wanted * channels);
-      if (std::fseek(file, long((clip.offset + begin - clip.start) * channels * 4), SEEK_SET)) continue;
-      const size_t got = std::fread(data.data(), 4 * channels, wanted, file);
+      raw.resize(wanted * channels * width);
+      if (std::fseek(recording.file, long((clip.offset + begin - clip.start) * channels * width), SEEK_SET)) continue;
+      const size_t got = std::fread(raw.data(), width * channels, wanted, recording.file);
+      stored::get(recording.kind, raw.data(), data.data(), got * channels);
       const double into = begin - clip.start;
       for (size_t i = 0; i < got; ++i) {
         const double gain = clip.gain * fadeAt(clip, into + double(i));
@@ -179,7 +184,7 @@ struct Host::Impl {
     }
   }
 
-  void fill(Song& s, Slot& slot, int index, std::map<std::string, FILE*>& files) {
+  void fill(Song& s, Slot& slot, int index, std::map<std::string, stored::File>& files) {
     slot.have.store(-1, std::memory_order_release);
     for (size_t t = 0; t < s.tracks.size(); ++t) compose(s.tracks[t], index, slot.data[t], files);
     slot.have.store(index, std::memory_order_release);
@@ -189,7 +194,7 @@ struct Host::Impl {
     while (!quit) {
       {
         std::lock_guard<std::mutex> lock(readerLock);
-        std::map<std::string, FILE*> files;
+        std::map<std::string, stored::File> files;
         if (Song* s = published.load(std::memory_order_acquire)) {
           for (Slot& slot : s->slots) {
             const int want = slot.want.load(std::memory_order_acquire);
@@ -197,7 +202,7 @@ struct Host::Impl {
           }
         }
         for (auto& f : files)
-          if (f.second) std::fclose(f.second);
+          if (f.second.file) std::fclose(f.second.file);
       }
       std::this_thread::sleep_for(std::chrono::milliseconds(3));
     }
@@ -227,7 +232,7 @@ struct Host::Impl {
     size_t samples = 0;
     for (const Track& t : s->tracks) samples += size_t(t.channels) * kChunk * kSlots;
     audioBytes = samples * sizeof(float);
-    std::map<std::string, FILE*> files;
+    std::map<std::string, stored::File> files;
     const int first = int(std::max(0.0, position)) / kChunk;
     for (int k = 0; k < kSlots; ++k) {
       Slot& slot = s->slots[k];
@@ -237,7 +242,7 @@ struct Host::Impl {
       fill(*s, slot, first + k, files);
     }
     for (auto& f : files)
-      if (f.second) std::fclose(f.second);
+      if (f.second.file) std::fclose(f.second.file);
     return s;
   }
 
@@ -876,7 +881,7 @@ struct Host::Impl {
   }
 };
 
-Host::Host(std::string audio) : impl_(std::make_unique<Impl>(std::move(audio))) {}
+Host::Host(std::string audio, std::string imported) : impl_(std::make_unique<Impl>(std::move(audio), std::move(imported))) {}
 Host::~Host() = default;
 
 void Host::send(const uint8_t* data, size_t size) { impl_->send(data, size); }

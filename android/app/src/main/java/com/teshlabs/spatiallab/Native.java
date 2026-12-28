@@ -6,7 +6,7 @@ final class Native {
         System.loadLibrary("spatial");
     }
 
-    static native void create(String audioFolder);
+    static native void create(String audioFolder, String importedFolder);
     static native void send(byte[] records);
     static native String poll();
     static native byte[] recent();
@@ -17,6 +17,23 @@ final class Native {
     /** The stream to the headphones as JSON: its buffer, rate and how often it has run dry. */
     static native String stream();
     static native float[] offline(String audioFolder, byte[] records, int frames);
+
+    /** The import calls of jni.cpp. A handle is closed once, whatever became of it. */
+    static native long importOpen(String base);
+
+    static native void importClose(long handle);
+
+    static native float importProgress(long handle);
+
+    static native String importWav(long handle, int fd);
+
+    static native String importBegin(long handle, int rate, int channels, int bits);
+
+    static native String importPush(long handle, float[] samples, int frames);
+
+    static native String importFinish(long handle);
+
+    static native byte[] readStored(String path, long from, long to);
 
     private Native() {}
 }
