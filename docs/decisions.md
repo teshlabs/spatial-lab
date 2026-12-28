@@ -1143,3 +1143,10 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
   one place that makes files. The window's choices are equal, so none of them is filled amber.
 - `app/e2e/design.test.mjs` measures text size, control size, contrast and cut text on the main
   screens at 915 by 412 and 780 by 340.
+
+## Silent voices
+
+A voice whose input has been under -240 dB for longer than its filters are long is not filtered.
+The threshold is not zero because the engine leaves a trace of about 10^-19 in a sound to keep its
+filters out of denormal numbers. Effects on a silent sound still run: echoes and reverbs ring, and
+moving effects keep time with the song.

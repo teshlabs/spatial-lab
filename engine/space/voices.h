@@ -5,6 +5,7 @@
 // into sound and cross-faded, so the whole pool needs four inverse FFTs however many move.
 #include <atomic>
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include "../core/lanes.h"
 #include "convolver.h"
@@ -28,6 +29,12 @@ class VoicePool {
   }
 
   int used() const { return used_.load(std::memory_order_relaxed); }
+  // Blocks of silent voices left out since the pool was made, for tests.
+  long skipped() const {
+    long sum = 0;
+    for (long n : skipped_) sum += n;
+    return sum;
+  }
 
   // How many blocks of each head filter are used: 2 for all 256 taps, 1 for the first 128,
   // which saves half the work of a moving voice.
@@ -73,6 +80,16 @@ class VoicePool {
   // between the ears is added to a voice that carries what they share.
   void add(const RealFft& fft, const Head& head, int index, const float* in, int direction, float right = 1) {
     Voice& v = voices_[size_t(index)];
+    // Once every block its filters still reach is silent it adds nothing that can be heard, so
+    // none of the work is done. Silent here is under -240 dB, which takes in the trace the
+    // engine leaves to keep its filters out of denormal numbers.
+    const bool silent = std::all_of(in, in + kBlock, [](float x) { return std::fabs(x) < kSilent; });
+    v.quiet = silent ? std::min(v.quiet + 1, Head::kParts + 2) : 0;
+    if (v.quiet > Head::kParts + 1) {
+      v.direction = direction;
+      ++skipped_[tlsLane];
+      return;
+    }
     float block[kFftSize];
     std::copy(v.last, v.last + kBlock, block);
     std::copy(in, in + kBlock, block + kBlock);
@@ -155,6 +172,7 @@ class VoicePool {
     float last[kBlock] = {};
     int newest = 0;
     int direction = -1;   // where it was last block; -1 before its first
+    int quiet = 0;        // silent blocks in a row
   };
 
   // What a lane's voices give each ear this block, as spectra.
@@ -180,6 +198,9 @@ class VoicePool {
     }
   }
 
+  static constexpr float kSilent = 1e-12f;
+
+  long skipped_[kLanes] = {};
   std::vector<Voice> voices_;
   std::vector<std::atomic<bool>> taken_;
   std::atomic<int> used_{0};

@@ -74,7 +74,8 @@ the code it describes.
 ## 5. Playback
 - [x] Workers mix ahead into a lock-free queue (about 200 ms); callback only copies; about 40 ms
       while dragging, without clicks
-- [ ] Whole sounds per thread for longer stretches; silent sounds skipped
+- [x] Silent sounds' head filters skipped (their effects still run, since many keep time or ring)
+- [ ] Whole sounds per thread for longer stretches
 - [x] Performance Hint API where available; cores not pinned
 - [ ] Costly unchanged effects frozen in the background, invisibly and reversibly
 - [x] Meters, playhead and movement corrected for output delay; device changes survived (the delay the
