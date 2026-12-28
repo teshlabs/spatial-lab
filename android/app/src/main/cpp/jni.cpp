@@ -152,6 +152,8 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
     if (!stream_) return "{\"open\":false" + audio + "}";
     const auto late = stream_->getXRunCount();
     return "{\"open\":true,\"xruns\":" + number(late ? late.value() : -1) + ",\"mixGaps\":" + std::to_string(ahead_.gaps()) +
+           ",\"mixed\":" + std::to_string(ahead_.written()) + ",\"handed\":" + std::to_string(ahead_.handed()) +
+           ",\"state\":" + std::to_string(int(stream_->getState())) +
            ",\"bufferFrames\":" + number(stream_->getBufferSizeInFrames()) +
            ",\"burstFrames\":" + number(stream_->getFramesPerBurst()) +
            ",\"capacityFrames\":" + number(stream_->getBufferCapacityInFrames()) +

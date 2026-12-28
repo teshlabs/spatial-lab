@@ -53,7 +53,12 @@ public class DemoTest extends AppTest {
         stage("loaded the demo, " + loaded.length + " bytes of records");
 
         js("document.querySelector('[aria-label=Play]').click()");
-        until("+document.querySelector('[data-testid=transport]').dataset.frame > " + 8 * RATE, 120);
+        try {
+            until("+document.querySelector('[data-testid=transport]').dataset.frame > " + 8 * RATE, 120);
+        } catch (AssertionError stopped) {
+            // What the audio did, to tell an engine that fell behind from a device that took nothing.
+            throw new AssertionError("audio " + Native.stream() + "; " + stopped.getMessage());
+        }
         assertEquals("\"0\"", js("document.querySelector('[data-testid=transport]').dataset.stalls"));
         js("document.querySelector('[aria-label=Pause]').click()");
         stage("played eight seconds");
