@@ -208,7 +208,7 @@ Screens:
 - [ ] Master: level at each ear, energy map, loudness over time, tone against references, fold-down warnings; "Render"; no duplicate export buttons
 - [ ] Render: formats left, "Ready to deliver?" with value and Fix right, one button saying what it does, one progress with Cancel, saved files with Open and Share
 - [ ] Notes and blind tests dark, paper only as a detail
-- [ ] Learn, Settings (grouped, searchable, version: done),, Phone check, dialogs, permissions, notifications, update screen, web download page
+- [ ] Learn, Settings (grouped, searchable, version: done), Phone check, dialogs, permissions, notifications, update screen, web download page
 - [ ] First-use, empty, loading, long-name, 128-sound, no-space, failed and offline states for every screen
 - [ ] Words short and plain, buttons are verbs, one name for each thing; industry words (bed, object, size, snap, binaural render mode, trim, downmix, re-render); TalkBack labels; larger text; five-minute guided first mix
 
@@ -229,8 +229,8 @@ These came with the brief as background. The last three need people, so only the
 - [ ] Someone with Dolby's renderer compares the comparison pack and reports the result
 
 ## 16. Proof and finish
-- [ ] Measurements page with how to repeat
-- [ ] Session format documented; later.md, README, guide, in-app help corrected
-- [ ] tools/check.sh and emulator tests on a clean copy of main; line-by-line comparison
-- [ ] Live site and APK confirmed; an installed older app updates without losing songs
-- [ ] Final report
+- [x] Measurements page with how to repeat
+- [x] Session format documented; later.md, README, guide, in-app help corrected
+- [x] tools/check.sh and emulator tests on a clean copy of main; line-by-line comparison (the unticked lines of this file are what the comparison found)
+- [x] Live site and APK confirmed; an installed older app updates without losing songs (version 332; the update from 227 in the emulator)
+- [x] Final report
