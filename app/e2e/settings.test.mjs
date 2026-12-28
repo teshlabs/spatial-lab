@@ -8,6 +8,14 @@ export default async function ({ page, shot }) {
   await screen(page, 'Session');
   await menu(page, 'Settings');
   await shot('settings');
+  const search = page.getByRole('searchbox', { name: 'Search settings' });
+  await search.fill('loudness');
+  assert.ok(await page.getByRole('checkbox', { name: /Loudness in the top bar/ }).isVisible());
+  assert.equal(await page.getByRole('checkbox', { name: /Names on the Stage/ }).isVisible(), false);
+  assert.equal(await page.getByRole('heading', { name: 'Touch', exact: true }).isVisible(), false);
+  await search.fill('qqqq');
+  await page.getByText('No setting has those words.').waitFor();
+  await search.fill('');
   await page.getByRole('checkbox', { name: /Loudness in the top bar/ }).uncheck();
   await page.getByRole('button', { name: 'Done' }).click();
   assert.equal(await page.getByText('LUFS').count(), 0);

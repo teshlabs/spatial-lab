@@ -10,8 +10,26 @@
   let { onclose }: { onclose: () => void } = $props();
   let help = $state(false);
 
+  let found = $state(true);
+  let box: HTMLDialogElement;
+
   function open(dialog: HTMLDialogElement) {
+    box = dialog;
     dialog.showModal();
+  }
+
+  /** Leaves the settings whose words, or whose group's name, hold what was typed. */
+  function sift(typed: string) {
+    const wanted = typed.trim().toLowerCase();
+    const holds = (element: Element) => element.textContent.toLowerCase().includes(wanted);
+    found = false;
+    for (const group of box.querySelectorAll('section')) {
+      const [name, ...rows] = group.children;
+      const whole = holds(name!);
+      for (const row of rows) (row as HTMLElement).hidden = !(whole || holds(row));
+      group.hidden = rows.every((row) => (row as HTMLElement).hidden);
+      found ||= !group.hidden;
+    }
   }
 </script>
 
@@ -29,12 +47,17 @@
     <button onclick={onclose}>Done</button>
   </header>
   {#if help}<Help onclose={() => (help = false)} />{/if}
+  <input type="search" aria-label="Search settings" placeholder="Search settings" oninput={(e) => sift(e.currentTarget.value)} />
+  {#if !found}<p class="none">No setting has those words.</p>{/if}
 
   {#if bridge()}
-    <h3>Updates</h3>
+    <section>
+    <h3>Updates and version</h3>
     <UpdateStatus full />
+    </section>
   {/if}
 
+  <section>
   <h3>Appearance</h3>
   <label class="row">
     <span><b>Touch feedback</b><small>A light tap at centre, 0 dB, snap points and when a render ends.</small></span>
@@ -48,12 +71,15 @@
       <option value="off">Off</option>
     </select>
   </label>
-
+  </section>
+  <section>
   <h3>Screen</h3>
   {@render toggle('names', 'Names on the Stage', 'Each sound is labelled where it stands.')}
   {@render toggle('loudness', 'Loudness in the top bar', 'The running LUFS reading.')}
   {@render toggle('awake', 'Keep the screen on', 'While the song is playing.')}
-
+  {@render toggle('notices', 'Performance notices', 'A small message if the device cannot keep up. Swipe it away.')}
+  </section>
+  <section>
   <h3>Touch</h3>
   <label class="row">
     <span><b>Press and hold</b><small>How long before a sound's options open.</small></span>
@@ -63,15 +89,16 @@
       <option value="800">Long</option>
     </select>
   </label>
-
+  </section>
+  <section>
   <h3>Keeping work safe</h3>
   <Safety onrestored={onclose} />
-
+  </section>
+  <section>
   <h3>Controllers</h3>
   <Controllers />
-
-  <h3>Notices</h3>
-  {@render toggle('notices', 'Performance notices', 'A small message if the device cannot keep up. Swipe it away.')}
+  </section>
+  <section>
   <h3>Licences</h3>
   <p class="licences">
     <a href="filters/LICENSE.txt">Renderer licence</a>
@@ -80,6 +107,7 @@
     <a href="licences/lamejs.txt">MP3 encoder licence</a>
     <a href="licences/rooms.txt">Room recordings</a>
   </p>
+  </section>
 </dialog>
 
 <style>
@@ -117,13 +145,25 @@
     font-size: 14px;
     color: var(--muted);
   }
-  input {
+  input[type='checkbox'] {
     width: 24px;
     height: 24px;
     accent-color: var(--amber);
   }
   select {
     width: 130px;
+  }
+  :global(section[hidden]),
+  section :global([hidden]) {
+    display: none !important;
+  }
+  .none {
+    color: var(--muted);
+  }
+  input[type='search'] {
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--control);
   }
   .licences {
     display: flex;

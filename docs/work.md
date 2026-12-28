@@ -207,7 +207,7 @@ Screens:
 - [ ] Master: level at each ear, energy map, loudness over time, tone against references, fold-down warnings; "Render"; no duplicate export buttons
 - [ ] Render: formats left, "Ready to deliver?" with value and Fix right, one button saying what it does, one progress with Cancel, saved files with Open and Share
 - [ ] Notes and blind tests dark, paper only as a detail
-- [ ] Learn, Settings (grouped, searchable, version), Phone check, dialogs, permissions, notifications, update screen, web download page
+- [ ] Learn, Settings (grouped, searchable, version: done),, Phone check, dialogs, permissions, notifications, update screen, web download page
 - [ ] First-use, empty, loading, long-name, 128-sound, no-space, failed and offline states for every screen
 - [ ] Words short and plain, buttons are verbs, one name for each thing; industry words (bed, object, size, snap, binaural render mode, trim, downmix, re-render); TalkBack labels; larger text; five-minute guided first mix
 
