@@ -105,7 +105,8 @@ double fadeAt(const Clip& c, double frame) {
 struct Host::Impl {
   Impl(std::string folder, std::string other) : audio(std::move(folder)), imported(std::move(other)) {
     sl_create();
-    engine->setHelpers(workers.helpers());
+    own = engine;
+    own->setHelpers(workers.helpers());
     reader = std::thread([this] { read(); });
   }
 
@@ -118,13 +119,17 @@ struct Host::Impl {
     delete lanes;
     for (Command* c : rooms) delete c;
     delete hearing;
-    delete engine;
+    delete own;
     engine = nullptr;
   }
 
   // ---- the control thread ----
 
   const std::string audio, imported;
+  // This host's engine, taken up by whichever thread is about to use it.
+  Engine* own = nullptr;
+  // A render: the song is not left at its end, and nothing waits for a device.
+  bool offline = false;
   size_t audioBytes = 0;
   Ring<Command*, 8192> incoming;
   Ring<Command*, 8192> spent;
@@ -327,6 +332,7 @@ struct Host::Impl {
 
   void drain() {
     while (atWork.test_and_set(std::memory_order_acquire)) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    engine = own;
     take();
     atWork.clear(std::memory_order_release);
     collect();
@@ -481,7 +487,8 @@ struct Host::Impl {
 
   // A room's parts hold its channels one after the other; two go in each block.
   void takeRooms() {
-    int left = 2;
+    // A render hears each room from its first frame.
+    int left = offline ? 1 << 30 : 2;
     for (int space = 0; space < 3 && left; ++space) {
       Command* c = rooms[space];
       if (!c) continue;
@@ -750,6 +757,11 @@ struct Host::Impl {
       std::fill(std::begin(fed), std::end(fed), 0);
     }
     if (!song || song->length == 0 || song->tracks.empty()) return silence();
+    // Past its end a render goes on with nothing going in, as app/src/audio/offline.ts does.
+    if (offline && position >= song->length) {
+      position += kBlock;
+      return silence();
+    }
     request();
     const float target = playing && seekTo < 0 ? 1.f : 0.f;
     waiting = false;
@@ -775,7 +787,7 @@ struct Host::Impl {
     }
     const int end = endOf(position);
     position += kBlock;
-    if (position >= end) {
+    if (position >= end && !offline) {
       if (looping) {
         position = int(loopFrom) + (position - end) % int(loopTo - loopFrom);
         wrapped = true;
@@ -806,6 +818,7 @@ struct Host::Impl {
 
   void block() {
     const auto before = std::chrono::steady_clock::now();
+    engine = own;
     take();
     const double time = seekTo >= 0 && fade == 0 ? seekTo : position;
     sl_set_time(time / kRate);
@@ -931,7 +944,29 @@ void Host::render(float* left, float* right, int frames) {
 
 size_t Host::audioBytes() const { return impl_->audioBytes; }
 
+void Host::offline() {
+  impl_->offline = true;
+  engine = impl_->own;
+  sl_set_high_quality(1);
+}
+
+int Host::latency() const { return impl_->own->latency(); }
+
 void Host::waitForAudio() {
+  // A render composes what is wanted itself, not to wait on the reader's clock.
+  if (impl_->offline) {
+    std::lock_guard<std::mutex> lock(impl_->readerLock);
+    std::map<std::string, stored::File> files;
+    if (Song* s = impl_->published.load()) {
+      for (Slot& slot : s->slots) {
+        const int want = slot.want.load();
+        if (want >= 0 && slot.have.load() != want) impl_->fill(*s, slot, want, files);
+      }
+    }
+    for (auto& f : files)
+      if (f.second.file) std::fclose(f.second.file);
+    return;
+  }
   for (int tries = 0; tries < 1000; ++tries) {
     bool all = true;
     if (Song* song = impl_->published.load())

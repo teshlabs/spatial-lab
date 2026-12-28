@@ -17,6 +17,8 @@ export class Encoder {
   private tracks: Track[] = [];
   private sources = 0;
   private length = 0;
+  /** Frames past the song's end that lanes and movements are still wanted for, in a render. */
+  tail = 0;
   private tilt = 0;
   private generation = 0;
   /** Set when something a lane reads or writes has changed. */
@@ -194,7 +196,7 @@ export class Encoder {
   settle(): void {
     if (!this.stale) return;
     this.stale = false;
-    const job: BakeJob = { state: this.state, channels: this.tracks.map((t) => t.channels), length: this.length, tilt: this.tilt };
+    const job: BakeJob = { state: this.state, channels: this.tracks.map((t) => t.channels), length: this.length + this.tail, tilt: this.tilt };
     const key = bakeKey(job);
     if (key === this.baked) return;
     this.baked = key;

@@ -9,6 +9,7 @@ import { spectrum, SIZE } from '../spectrum.ts';
 import { audioFile } from '../storage/opfs.ts';
 import { PIECE } from '../save/queue.ts';
 import { Encoder } from './node.ts';
+import type { Track } from '../project.ts';
 
 export interface Bridge {
   /** Records for the engine, in base64. */
@@ -35,6 +36,12 @@ export interface Bridge {
   phone(): string;
   /** A render with this title is this far along, 0 to 100, or with '' none is being made. */
   rendering?(title: string, percent: number): void;
+  /** Renders by the app's own engine: made, sent the song, started, watched and closed. */
+  renderNew?(): number;
+  renderSend?(handle: number, records: string): void;
+  renderStart?(handle: number, frames: number, name: string): void;
+  renderPoll?(handle: number): string;
+  renderClose?(handle: number): void;
   /** Keeps the screen on. */
   awake(on: boolean): void;
   /**
@@ -84,6 +91,21 @@ export const read = (piece: Blob) =>
     reader.readAsDataURL(piece);
   });
 
+/** Puts a song's recordings where the app's engine reads them, and drops what it no longer needs. */
+export async function stageAudio(native: Bridge, projectId: string, tracks: readonly Track[]): Promise<void> {
+  const ids = [...new Set(tracks.flatMap((t) => t.clips.map((c) => c.audio)))];
+  native.keep(ids.join());
+  for (const id of ids) {
+    const file = await audioFile(projectId, id);
+    // The engine reads what the app imported where it already is.
+    if (file.imported || native.has(id) === file.size) continue;
+    for (let at = 0; at === 0 || at < file.size; at += PIECE) {
+      native.write(id, await read(file.slice(at, at + PIECE) as Blob), at === 0);
+    }
+    if (native.has(id) !== file.size) throw new Error('the phone has no room left');
+  }
+}
+
 export function nativeAudio(native: Bridge, filters: FilterSet) {
   const worker = new Worker(new URL('./bake.worker.ts', import.meta.url), { type: 'module' });
   const waiting = new Map<number, () => void>();
@@ -125,17 +147,7 @@ export function nativeAudio(native: Bridge, filters: FilterSet) {
     async postMessage(message: ToReader) {
       if (message.type !== 'load') return;
       try {
-        const ids = [...new Set(message.tracks.flatMap((t) => t.clips.map((c) => c.audio)))];
-        native.keep(ids.join());
-        for (const id of ids) {
-          const file = await audioFile(message.projectId, id);
-          // The engine reads what the app imported where it already is.
-          if (file.imported || native.has(id) === file.size) continue;
-          for (let at = 0; at === 0 || at < file.size; at += PIECE) {
-            native.write(id, await read(file.slice(at, at + PIECE) as Blob), at === 0);
-          }
-          if (native.has(id) !== file.size) throw new Error('the phone has no room left');
-        }
+        await stageAudio(native, message.projectId, message.tracks);
         encoder.setTracks(message.tracks);
         this.onmessage?.({ data: { type: 'loaded', generation: message.generation } });
       } catch (error) {

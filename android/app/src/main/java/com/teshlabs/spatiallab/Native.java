@@ -35,5 +35,16 @@ final class Native {
 
     static native byte[] readStored(String path, long from, long to);
 
+    /** The render calls of jni.cpp. A handle is closed once, finished or not. */
+    static native long renderNew(String audioFolder, String importedFolder);
+
+    static native void renderSend(long handle, byte[] records);
+
+    static native void renderStart(long handle, long frames, String path);
+
+    static native String renderPoll(long handle);
+
+    static native void renderClose(long handle);
+
     private Native() {}
 }

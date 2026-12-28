@@ -145,6 +145,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
         String path = url.getPath() == null ? "" : url.getPath().substring(1);
         if (path.isEmpty()) path = "index.html";
         if (path.startsWith("stored/")) return recording(path.substring(7), url);
+        if (path.startsWith("renders/")) return rendered(path.substring(8));
         String type = path.endsWith(".html") ? "text/html"
                 : path.endsWith(".js") ? "text/javascript"
                 : path.endsWith(".css") ? "text/css"
@@ -186,6 +187,20 @@ public class MainActivity extends Activity implements Bridge.Stream {
             body = new ByteArrayInputStream(Native.readStored(file.getAbsolutePath(), Long.parseLong(from), Long.parseLong(to)));
         }
         return new WebResourceResponse("application/octet-stream", null, 200, "OK", headers, body);
+    }
+
+    private WebResourceResponse rendered(String name) {
+        File file = new File(Bridge.renders(this), name);
+        if (!name.matches("[a-z]{1,16}\\.wav") || !file.isFile()) return missing();
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        headers.put("Cross-Origin-Resource-Policy", "same-origin");
+        headers.put("Content-Length", Long.toString(file.length()));
+        try {
+            return new WebResourceResponse("audio/wav", null, 200, "OK", headers, new FileInputStream(file));
+        } catch (IOException e) {
+            return missing();
+        }
     }
 
     private static WebResourceResponse missing() {

@@ -1,4 +1,6 @@
 // The stream to the headphones, by Oboe, and the calls Java makes on the host.
+#include <sys/resource.h>
+#include <utility>
 #include <jni.h>
 #include <oboe/Oboe.h>
 #include <algorithm>
@@ -8,10 +10,12 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 #include "../../../../../engine/native/host.h"
 #include "../../../../../engine/native/flac.h"
 #include "../../../../../engine/native/importer.h"
+#include "../../../../../engine/native/render.h"
 
 namespace {
 
@@ -166,6 +170,39 @@ std::string finished(Import& it) {
          (stored::extension(r.kind) + 1) + "\"}";
 }
 
+// A render away from the speaker, on a thread and an engine of its own.
+struct Rendering {
+  std::unique_ptr<native::Host> host;
+  std::thread thread;
+  std::atomic<float> done{0};
+  std::atomic<bool> cancel{false}, over{false};
+  std::string path, result;   // result is the thread's until `over`
+
+  ~Rendering() {
+    cancel = true;
+    if (thread.joinable()) thread.join();
+  }
+
+  void run(long long frames) {
+    setpriority(PRIO_PROCESS, 0, 0);
+    std::FILE* file = path.empty() ? nullptr : std::fopen(path.c_str(), "wb");
+    try {
+      if (!path.empty() && !file) throw std::runtime_error("the file could not be made");
+      const render::Report r = render::stereo(*host, frames, file, done, cancel);
+      if (file && std::fclose(std::exchange(file, nullptr))) throw std::runtime_error("the phone has no room left");
+      result = "{\"done\":1,\"lufs\":" + number(r.lufs) + ",\"peak\":" + number(r.peak) + "}";
+    } catch (const std::exception& e) {
+      if (file) std::fclose(file);
+      if (!path.empty()) std::remove(path.c_str());
+      result = std::string("{\"done\":1,\"failed\":\"") + e.what() + "\"}";
+    }
+    host.reset();   // the song's audio and the engine are not held until the page asks
+    over = true;
+  }
+};
+
+Rendering* rendering(jlong handle) { return reinterpret_cast<Rendering*>(handle); }
+
 }  // namespace
 
 #define NATIVE(type, name) extern "C" JNIEXPORT type JNICALL Java_com_teshlabs_spatiallab_Native_##name
@@ -253,6 +290,41 @@ NATIVE(jfloatArray, offline)(JNIEnv* env, jclass, jstring audio, jbyteArray reco
 NATIVE(jstring, stream)(JNIEnv* env, jclass) {
   return env->NewStringUTF(output ? output->describe().c_str() : "{\"open\":false}");
 }
+
+// Rendering: new, any number of sends, start, poll until done, close. Closing gives up a render
+// that is still going.
+
+NATIVE(jlong, renderNew)(JNIEnv* env, jclass, jstring audio, jstring imported) {
+  auto it = std::make_unique<Rendering>();
+  it->host = std::make_unique<native::Host>(text(env, audio), text(env, imported));
+  it->host->offline();
+  return reinterpret_cast<jlong>(it.release());
+}
+
+NATIVE(void, renderSend)(JNIEnv* env, jclass, jlong handle, jbyteArray records) {
+  Rendering& it = *rendering(handle);
+  const jsize n = env->GetArrayLength(records);
+  std::vector<uint8_t> data(static_cast<size_t>(n));
+  env->GetByteArrayRegion(records, 0, n, reinterpret_cast<jbyte*>(data.data()));
+  if (it.host) it.host->send(data.data(), data.size());
+}
+
+// Renders the song, `frames` long, to a WAV at `path`, or with '' only measures it.
+NATIVE(void, renderStart)(JNIEnv* env, jclass, jlong handle, jlong frames, jstring path) {
+  Rendering& it = *rendering(handle);
+  if (it.thread.joinable() || !it.host) return;
+  it.path = text(env, path);
+  it.thread = std::thread([&it, frames] { it.run(frames); });
+}
+
+NATIVE(jstring, renderPoll)(JNIEnv* env, jclass, jlong handle) {
+  Rendering& it = *rendering(handle);
+  if (it.over) return env->NewStringUTF(it.result.c_str());
+  const std::string out = "{\"done\":" + number(std::min(0.999f, it.done.load())) + "}";
+  return env->NewStringUTF(out.c_str());
+}
+
+NATIVE(void, renderClose)(JNIEnv*, jclass, jlong handle) { delete rendering(handle); }
 
 // Importing. Each handle is used by one thread at a time, but for its progress.
 

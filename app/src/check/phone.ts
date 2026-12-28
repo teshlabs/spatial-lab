@@ -149,11 +149,14 @@ export async function phoneCheck(length: 'quick' | 'full', say: (line: string) =
       }
       note();
     };
-    await render('binaural and stereo', async () => {
-      await exportSong();
+    const twoChannels = async (inPage: boolean) => {
+      await exportSong(inPage);
       if (app.export?.done !== 1) throw new Error(app.problems.join(' ') || 'not rendered');
       return app.export.files.reduce((sum, f) => sum + f.file.size, 0);
-    });
+    };
+    // The way renders were made before the app's engine made them, timed on the same phone.
+    if (native.renderNew) await render('binaural and stereo, the old way', () => twoChannels(true));
+    await render('binaural and stereo', () => twoChannels(false));
     for (const kind of RENDERS) {
       await render(kind, async () => {
         await exportMore(kind, false);

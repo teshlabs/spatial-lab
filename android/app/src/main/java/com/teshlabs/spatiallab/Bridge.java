@@ -255,6 +255,44 @@ final class Bridge {
         stream.rendering(title, percent);
     }
 
+    // Renders made by the app's own engine: the page hands over the song as records, the file
+    // is written under renders/ and read back from there.
+
+    static File renders(Context context) {
+        File folder = new File(context.getCacheDir(), "renders");
+        //noinspection ResultOfMethodCallIgnored
+        folder.mkdirs();
+        return folder;
+    }
+
+    @JavascriptInterface
+    public double renderNew() {
+        return Native.renderNew(audio.getAbsolutePath(), imports.folder().getAbsolutePath());
+    }
+
+    @JavascriptInterface
+    public void renderSend(double handle, String records) {
+        Native.renderSend((long) handle, Base64.decode(records, Base64.DEFAULT));
+    }
+
+    /** With a name, renders/&lt;name&gt;.wav is written; with '' the song is only measured. */
+    @JavascriptInterface
+    public void renderStart(double handle, double frames, String name) {
+        if (!name.isEmpty() && !name.matches("[a-z]{1,16}")) return;
+        String path = name.isEmpty() ? "" : new File(renders(context), name + ".wav").getAbsolutePath();
+        Native.renderStart((long) handle, (long) frames, path);
+    }
+
+    @JavascriptInterface
+    public String renderPoll(double handle) {
+        return Native.renderPoll((long) handle);
+    }
+
+    @JavascriptInterface
+    public void renderClose(double handle) {
+        Native.renderClose((long) handle);
+    }
+
     // Saving to Downloads. Each call answers with JSON, holding "error" in words when it failed.
 
     @JavascriptInterface

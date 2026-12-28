@@ -34,6 +34,8 @@ import { PEAK_BLOCK } from './session/peaks.ts';
 import type { AutoMode } from './write.ts';
 import type { ImportReply, ImportRequest } from './import/worker.ts';
 import { measureTrims, type Measuring } from './export/trims.ts';
+import { trims } from './match/loudness.ts';
+import { nativeRender } from './native/render.ts';
 import { FILES, type ExportReply, type ExportRequest } from './export/worker.ts';
 import { Matcher, workFor, type Matched } from './match/matcher.ts';
 import { followed, prepareFollow } from './follow.ts';
@@ -47,7 +49,7 @@ import { headAsset, useHead } from './audio/assets.ts';
 import { MORE, type More, type MoreReply, type MoreRequest } from './export/more.worker.ts';
 import type { HeadName } from './audio/filters.ts';
 import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
-  isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, type AudioRef, type Kind, type Project, type Side, type Sound, type SpaceSlot,
+  isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, trimmed, type AudioRef, type Kind, type Project, type Render, type Side, type Sound, type SpaceSlot,
 } from './project.ts';
 import {
   audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject,
@@ -651,7 +653,8 @@ export async function playBurst({ head, azimuth }: Trial): Promise<void> {
 }
 let burstModule: WebAssembly.Module | undefined;
 
-export async function exportSong() {
+/** `inPage` keeps to the web layer's renderer on Android too, for the phone check to time. */
+export async function exportSong(inPage = false) {
   forgetExport();
   app.problems = [];
   player.pause();
@@ -660,7 +663,8 @@ export async function exportSong() {
   // Said before anything is waited for: whoever asked takes no export to mean it was given up.
   app.export = { done: 0, files: [] };
   try {
-    await renderSong(trim);
+    const native = bridge();
+    await (native?.renderNew && !inPage ? renderNatively(native, trim) : renderSong(trim));
   } catch (error) {
     forgetExport();
     app.problems.push(`not exported: ${(error as Error).message}`);
@@ -716,6 +720,42 @@ async function renderSong(trim: typeof app.trim | null) {
   app.trim = trim;
   hear();
   app.export = { done: 1, files };
+}
+
+/** As renderSong, by the app's own engine. */
+async function renderNatively(native: Bridge, trim: typeof app.trim | null) {
+  await prepareFollow(current());
+  const work = workFor(current());
+  const { filters } = await engineAssets();
+  if (!app.export) return;
+  const song = { projectId: work.projectId, filters, tracks: work.tracks, length: work.length };
+  const sides = [work.space, work.stereo];
+  const measuring = trim ? 0 : 0.5;
+  /** Renders both sides at once, each on a core or more of its own. */
+  const both = async (renders: Render[], names: string[], from: number, share: number) => {
+    const done = [0, 0];
+    const jobs = renders.map((render, i) =>
+      nativeRender(native, song, render, names[i]!, (part) => {
+        done[i] = part;
+        app.export = { done: from + Math.min(0.99, (done[0]! + done[1]!) / 2) * share, files: [] };
+      }),
+    );
+    exporting = jobs;
+    const made = await Promise.all(jobs.map((job) => job.result));
+    return exporting === jobs ? made : null;
+  };
+  if (!trim) {
+    const measured = await both(sides, ['', ''], 0, measuring);
+    if (!measured) return;
+    trim = trims(measured[0]!.lufs, measured[1]!.lufs);
+  }
+  const made = await both([trimmed(sides[0]!, trim.space), trimmed(sides[1]!, trim.stereo)], [...FILES], measuring, 1 - measuring);
+  if (!made) return;
+  exporting = [];
+  // What is heard from here on is what was written.
+  app.trim = trim;
+  hear();
+  app.export = { done: 1, files: FILES.map((kind, i) => ({ kind, file: made[i]!.file!, report: { lufs: made[i]!.lufs, peak: made[i]!.peak, turned: 0, channels: 2 } })) };
 }
 
 /** Saves a two-channel render in the chosen format, encoding it first where that is not WAV. */

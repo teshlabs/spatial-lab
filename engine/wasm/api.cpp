@@ -14,13 +14,14 @@
 #endif
 
 namespace {
-Engine* engine;
-float output[2][kBlock];
-PathPoint pathScratch[Engine::kMaxPathPoints];
-float environmentScratch[Engine::kEnvironment];
-float sendScratch[SpeakerPanner::kChannels];
-float effectScratch[kFxTypes * (2 + kFxParams)];
-float tapScratch[Engine::kTapValues];
+// Each thread has its own: the Android app plays with one engine while it renders with others.
+thread_local Engine* engine;
+thread_local float output[2][kBlock];
+thread_local PathPoint pathScratch[Engine::kMaxPathPoints];
+thread_local float environmentScratch[Engine::kEnvironment];
+thread_local float sendScratch[SpeakerPanner::kChannels];
+thread_local float effectScratch[kFxTypes * (2 + kFxParams)];
+thread_local float tapScratch[Engine::kTapValues];
 
 // The late part of the room, for the thread that works it out.
 struct Late {

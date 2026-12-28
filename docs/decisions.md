@@ -910,10 +910,23 @@ size, which is all a page is told of it.
   so rendering, waveforms and session files work unchanged. Songs made earlier are not touched.
   A song with these recordings opens only in the app, or anywhere as a session file.
 
+## Rendering natively on Android
+The binaural and stereo renders are made by the app's own engine (`engine/native/render.h`): the
+page writes the song down as the records playback sends, and each side is rendered by a host and
+engine of its own, on its own thread, at the same quality as before. The engine's C interface keeps
+its state per thread so that these can run beside the one playing. A test renders the demo both
+ways: the files are at most 3 steps of 24 bits apart (-126 dB below the mix) and two native renders
+are identical. The difference is float arithmetic compiled two ways. The web layer's renderer stays
+for browsers, and for the phone check to time beside the new one.
+
+Loudness is still measured before rendering when the background match has not finished, now by the
+engine too. It cannot be folded into the render: the match sets the level going into the master
+limiter, so where the limiter works, applying it afterwards would not give the same file.
+
 ## Renders with the screen off
 A render starts a foreground service (`RenderService`) that holds a wake lock, keeps the page's
 process important and shows a notification with the progress and Cancel. The render is still made
-by the page: the service only keeps Android from stopping it. Android 14 and older run it as data
+by the page or, for the two-channel renders, by the engine: the service keeps Android from stopping it. Android 14 and older run it as data
 sync work, 15 and later as media processing. The notification needs leave from Android 13, asked
 at the first render; refused, the render still carries on. An emulator test leaves the app, turns
 the screen off and waits for the file.

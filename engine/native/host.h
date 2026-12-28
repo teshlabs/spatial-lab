@@ -59,6 +59,11 @@ class Host {
   void render(float* left, float* right, int frames);
   // For renders without a device: waits until the pieces needed next have been read.
   void waitForAudio();
+  // Makes this host a render: at high quality, running on past the song's end so that tails ring
+  // out, and reading the song itself. Call before send().
+  void offline();
+  // Frames the output runs behind, from the limiter looking ahead.
+  int latency() const;
   // The bytes of audio held for the song last sent. For the control thread.
   size_t audioBytes() const;
 
