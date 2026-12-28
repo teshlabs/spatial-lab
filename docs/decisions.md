@@ -883,6 +883,14 @@ second is far more than the reader takes to fetch the next piece from the phone'
 samples are the same: a piece is composed the same way whatever its length. The browser's version
 keeps two-second pieces. `engine/tests/test_host.cpp` holds the figure under 60 MB.
 
+## Decoding several files at once in the browser
+Compressed files were decoded one after another before any was converted, to keep only one decoded
+file in hand. Each converting worker now takes a file, decodes it and converts it before taking the
+next, so as many are in hand as there are workers, four at most. Eight three-minute MP3 files on a
+four-core cloud machine: 15.1 s before, 9.6 s after (`app/e2e/bench-import.mjs`). A phone has not
+been timed. The mono test already stopped at the first sample that differs, so a stereo file cost
+it next to nothing and it was left alone.
+
 ## Saving to Downloads
 The fault: `Bridge.save()` kept one output for every save, so a second press while a render was
 still saving itself sent both files' pieces to one stream. Reproduced with the old logic and two

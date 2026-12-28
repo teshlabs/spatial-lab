@@ -1129,47 +1129,48 @@ async function importFiles(projectId: string, files: File[], on: (reply: ImportR
     byId.set(id, file);
     on({ type: 'progress', id, done: 0 }, id, file);
   }
-  // One at a time: a decoded file is large.
-  for (const [id, file] of byId) {
-    try {
-      request.files.push({ id, file: await asWav(file) });
-    } catch (error) {
-      on({ type: 'failed', id, reason: (error as Error).message }, id, file);
-    }
-  }
-  // Several at once, as many as there are cores to spare, each taking the next file as it is
-  // ready. The songs' sounds stand in the files' order, so a file that finishes early waits for
-  // those before it to be told.
-  const waiting = [...request.files];
+  // Several at once, as many as there are cores to spare. Each lane decodes a file and converts it
+  // before taking the next, so no more decoded audio is in hand than there are lanes. The songs'
+  // sounds stand in the files' order, so a file that finishes early waits for those before it to
+  // be told.
+  const waiting = [...byId];
   const finished = new Map<string, ImportReply>();
-  const order = request.files.map((f) => f.id);
+  const order = [...byId.keys()];
   let told = 0;
   const tell = () => {
     for (let reply; told < order.length && (reply = finished.get(order[told]!)); told++) on(reply, order[told]!, byId.get(order[told]!)!);
   };
   const spare = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1, waiting.length));
   const workers = Array.from({ length: spare }, () => new Worker(new URL('./import/worker.ts', import.meta.url), { type: 'module' }));
+  /** Converts one decoded file and settles when the worker has no more to say about it. */
+  const converted = (worker: Worker, id: string, file: Blob) =>
+    new Promise<void>((resolve, reject) => {
+      worker.onerror = (e) => reject(new Error(e.message));
+      worker.onmessage = (event: MessageEvent<ImportReply>) => {
+        const reply = event.data;
+        if (reply.type === 'finished') return resolve();
+        if (reply.type === 'progress') return on(reply, reply.id, byId.get(reply.id)!);
+        finished.set(reply.id, reply);
+        tell();
+      };
+      worker.postMessage({ ...request, files: [{ id, file }] } satisfies ImportRequest);
+    });
   try {
     await Promise.all(
-      workers.map(
-        (worker) =>
-          new Promise<void>((resolve, reject) => {
-            const next = () => {
-              const file = waiting.shift();
-              if (!file) return resolve();
-              worker.postMessage({ ...request, files: [file] } satisfies ImportRequest);
-            };
-            worker.onerror = (e) => reject(new Error(e.message));
-            worker.onmessage = (event: MessageEvent<ImportReply>) => {
-              const reply = event.data;
-              if (reply.type === 'finished') return next();
-              if (reply.type === 'progress') return on(reply, reply.id, byId.get(reply.id)!);
-              finished.set(reply.id, reply);
-              tell();
-            };
-            next();
-          }),
-      ),
+      workers.map(async (worker) => {
+        for (let next; (next = waiting.shift()); ) {
+          const [id, file] = next;
+          let wav: Blob;
+          try {
+            wav = await asWav(file);
+          } catch (error) {
+            finished.set(id, { type: 'failed', id, reason: (error as Error).message });
+            tell();
+            continue;
+          }
+          await converted(worker, id, wav);
+        }
+      }),
     );
   } finally {
     for (const worker of workers) worker.terminate();
