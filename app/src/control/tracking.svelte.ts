@@ -3,6 +3,7 @@
 import { bridge } from '../native/device.ts';
 import { turnHead } from '../state.svelte.ts';
 import { heading, type Flips } from './heading.ts';
+import { hearOsc, unhearOsc } from './listen.ts';
 import { orientationOf, parseOsc, type Orientation } from './osc.ts';
 
 const still = (): Orientation => ({ yaw: 0, pitch: 0, roll: 0 });
@@ -30,8 +31,7 @@ function apply() {
   turnHead(tracking.at.yaw, tracking.at.pitch, tracking.at.roll);
 }
 
-function hear(event: Event) {
-  const bytes = Uint8Array.from(atob((event as CustomEvent<string>).detail), (c) => c.charCodeAt(0));
+function hear(bytes: Uint8Array) {
   let next: Orientation | null = null;
   for (const message of parseOsc(bytes)) next = orientationOf(message, next ?? raw) ?? next;
   if (!next) return;
@@ -43,13 +43,10 @@ function hear(event: Event) {
 }
 
 export function track(on: boolean): void {
-  const native = bridge();
-  removeEventListener('osc', hear);
-  native?.stopOsc?.();
-  tracking.problem = on ? (native?.listenOsc?.(tracking.port) ?? 'head tracking needs the Android app') : '';
+  unhearOsc('head');
+  tracking.problem = on ? hearOsc('head', tracking.port, hear) : '';
   tracking.on = on && !tracking.problem;
   tracking.arriving = false;
-  if (tracking.on) addEventListener('osc', hear);
   raw = still();
   centre = still();
   apply();

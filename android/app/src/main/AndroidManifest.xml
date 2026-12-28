@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Controllers are used where there are any; the app needs none. -->
+    <uses-feature android:name="android.software.midi" android:required="false" />
     <application
         android:label="Spatial Lab"
         android:icon="@mipmap/icon"

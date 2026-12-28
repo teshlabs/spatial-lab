@@ -2,6 +2,7 @@
   import { choose, settings, type Settings } from '../settings.svelte.ts';
 
   import { bridge } from '../native/device.ts';
+  import Controllers from './Controllers.svelte';
   import Help from './Help.svelte';
   import UpdateStatus from './UpdateStatus.svelte';
 
@@ -61,6 +62,9 @@
       <option value="800">Long</option>
     </select>
   </label>
+
+  <h3>Controllers</h3>
+  <Controllers />
 
   <h3>Notices</h3>
   {@render toggle('notices', 'Performance notices', 'A small message if the device cannot keep up. Swipe it away.')}

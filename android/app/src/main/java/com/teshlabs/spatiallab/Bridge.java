@@ -56,6 +56,18 @@ final class Bridge {
     private final Imports imports;
 
     private final Osc osc;
+    private final Midi midi;
+
+    /** Hears every MIDI device; returns why not, or an empty string. */
+    @JavascriptInterface
+    public String listenMidi() {
+        return midi.listen();
+    }
+
+    @JavascriptInterface
+    public void stopMidi() {
+        midi.stop();
+    }
 
     /** Listens for OSC on the port; returns why not, or an empty string. */
     @JavascriptInterface
@@ -97,7 +109,8 @@ final class Bridge {
         osc.stop();
     }
 
-    Bridge(Context context, Stream stream, Updater updater, Imports imports, Osc osc) {
+    Bridge(Context context, Stream stream, Updater updater, Imports imports, Osc osc, Midi midi) {
+        this.midi = midi;
         this.osc = osc;
         this.imports = imports;
         this.updater = updater;

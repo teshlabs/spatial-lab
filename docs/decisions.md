@@ -1086,3 +1086,8 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
 - Dialogue loudness is measured on the voices alone rather than by detecting speech in the whole
   mix: the song already knows which sounds are voices, and BS.1770's gate leaves out the pauses.
 - The film is copied into the song's own storage, so that it opens with the song.
+
+## Controllers
+
+- What a control moves is kept on the phone, not in the song, since it belongs to the hardware.
+- Android's own MIDI service is used; the web view has no Web MIDI. No permission is needed for it.

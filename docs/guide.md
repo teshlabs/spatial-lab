@@ -274,6 +274,13 @@ ear" plays a change both ways without saying which is which. A blind test does t
 listeners, at matched loudness, with identical pairs mixed in; the names stay hidden until all have
 answered, then it shows counts with exact intervals and saves them as JSON or CSV.
 
+## Controllers
+
+Under Settings, **Controllers** listens to MIDI devices and, in the Android app, to OSC on the port
+set for head tracking. Choose what to control, press **Learn**, and move a knob, fader or key: the
+level, direction, height or distance of a sound, the master's loudness, or play and pause. A knob
+turn is one step back in the history. An OSC message's first number is read as 0 to 1.
+
 ## Keyboard
 
 On a keyboard, space plays, R records, Z undoes, L loops and 1 to 6 change screen.

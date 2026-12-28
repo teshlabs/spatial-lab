@@ -153,7 +153,7 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [ ] 96 kHz sessions
 - [ ] DAWproject and AAF import, listing what was not carried
 - [ ] IAMF objects if public tools support version 2, else unchanged
-- [ ] MIDI and OSC control with learn
+- [x] MIDI and OSC control with learn
 - [ ] Microphone and instrument recording, permission asked only when used
 
 ## 14. Keeping work safe

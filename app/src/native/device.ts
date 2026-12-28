@@ -23,6 +23,9 @@ export interface Bridge {
   /** Whether the page is loading, saving, rendering or recording. No update goes in meanwhile. */
   working(working: boolean): void;
   /** Listens for OSC on the port; why not, or ''. */
+  /** Opens every MIDI device and keeps watch for more; returns why not, or an empty string. */
+  listenMidi?(): string;
+  stopMidi?(): void;
   listenOsc?(port: number): string;
   stopOsc?(): void;
   /** Wired outputs with more than two channels, as JSON of `Output[]`. */
