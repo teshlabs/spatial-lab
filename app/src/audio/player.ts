@@ -6,6 +6,7 @@ import type { Place } from '../ears/places.ts';
 import type { HeadFilters } from './filters.ts';
 import { followed } from '../follow.ts';
 import { bridge, nativeAudio } from '../native/device.ts';
+import { Held } from './held.ts';
 import type { Encoder } from '../native/node.ts';
 import type { FxType, RoomRef } from '../effects.ts';
 import { pack } from '../motion.ts';
@@ -65,6 +66,7 @@ export class Player {
   private native: Encoder | null = null;
   private generation = 0;
   private samples = new Float32Array(2048);
+  private held = new Held();
   private monitor: GainNode | null = null;
   private speakerCut = { channels: -1, alone: false };
   private headphones = { gain: 1, mono: false };
@@ -329,13 +331,17 @@ export class Player {
     this.lastFrame = { frame, at: performance.now(), running: message.playing && !message.waiting };
     const press = this.pressed;
     if (press && (message.playing === press.playing || performance.now() - press.since > 500)) this.pressed = null;
+    // The Android engine has already held its meters back for the device's delay.
+    if (!message.playing) this.held.clear();
+    const delay = this.native ? 0 : 1000 * ((this.context?.outputLatency ?? 0) + (this.context?.baseLatency ?? 0));
+    const heard = this.held.read({ ears, truePeak: 20 * Math.log10(Math.max(message.truePeak, 1e-6)) }, performance.now(), delay);
     this.onTransport({
       ...message,
       frame,
       playing: this.pressed ? this.pressed.playing : message.playing,
-      peakDb: Math.max(...ears),
-      ears,
-      truePeak: 20 * Math.log10(Math.max(message.truePeak, 1e-6)),
+      peakDb: Math.max(...heard.ears),
+      ears: heard.ears,
+      truePeak: heard.truePeak,
     });
   }
 

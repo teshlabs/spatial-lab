@@ -77,7 +77,8 @@ the code it describes.
 - [ ] Whole sounds per thread for longer stretches; silent sounds skipped
 - [x] Performance Hint API where available; cores not pinned
 - [ ] Costly unchanged effects frozen in the background, invisibly and reversibly
-- [ ] Meters, playhead and movement corrected for output delay; device changes survived
+- [x] Meters, playhead and movement corrected for output delay; device changes survived (the delay the
+  system reports; a phone over Bluetooth is not tested)
 - [x] Struggling notice gone from normal use; every gap and step-down in the Phone check log
 - [ ] NEON optimisation of the costliest parts, sound unchanged
 - [x] Proof: stress tests with artificial delays, and the allocation test
