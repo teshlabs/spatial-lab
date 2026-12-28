@@ -30,7 +30,10 @@
 ## What it does
 
 - **Imports** WAV, FLAC, MP3 and M4A (AAC or Apple Lossless) stems, up to 128 sounds in a song.
-- **Opens** ADM BWF masters, with each object's position and movement.
+- **Opens** ADM BWF masters, with each object's position and movement, 5.1, 7.1.4 and ambisonic
+  files, and DAWproject and AAF mixes, listing what is not carried over.
+- **Records** from a microphone or instrument onto the timeline.
+- **Keeps** earlier versions of each song, and backs songs up to a folder you choose on Android.
 - **Places** each sound in three dimensions, by dragging it or choosing an exact position, with its
   distance, width and height.
 - **Moves** sounds along ready pans, shapes, drawn paths or live recordings, in time with the song.
@@ -51,7 +54,7 @@ All audio is rendered at 48 kHz. WAV and FLAC are 24-bit.
 | Stereo | WAV, FLAC or 320 kbps MP3, 2 channels | Ordinary release |
 | ADM BWF | WAV with ADM metadata (ITU-R BS.2076), 7.1.2 bed and up to 118 object channels | Immersive delivery through a distributor |
 | Ambisonics | WAV, 16 channels, third order AmbiX (ACN, SN3D) | 360 and VR work |
-| IAMF | 7.1.4 channel audio, 24-bit PCM, with loudness for stereo and 7.1.4 | The open immersive format of the Alliance for Open Media |
+| IAMF | 7.1.4 channel audio or, in version 2, each sound as an object; 24-bit PCM | The open immersive format of the Alliance for Open Media |
 | Speakers | WAV, one channel per speaker | Studios and speaker systems |
 | Stems | ZIP of WAVs, each with its effects | Any DAW |
 | Session | `.spatiallab` | Backup, or moving a song between devices |
@@ -84,7 +87,8 @@ the layout.
 4. Press **Render**.
 
 It works offline after the first visit. **How to use**, on the first screen, explains the steps and the
-terms; the [user guide](docs/guide.md) covers each screen.
+terms; the [user guide](docs/guide.md) covers each screen, [measurements](docs/measurements.md) what has been
+measured, and [session format](docs/session-format.md) how a song is stored.
 
 The Android app needs a 64-bit Arm phone with Android 10 or later. It works with no network and
 updates itself; Android asks once to let it install its own updates.
@@ -121,7 +125,7 @@ gives the same bytes, and that the audio thread does not allocate.
 - The ADM file is read by the EBU ADM Renderer. It has not been tried with Dolby's tools or a
   distributor, and another renderer may measure its loudness a little differently.
 - Speaker renders have been checked by their channels, not by ear on a speaker system.
-- IAMF is written (7.1.4, lossless PCM) and was checked against FFmpeg's decoder, but not against players or distributors. ADM masters are opened at 48 kHz and 24-bit; other immersive formats are not.
+- IAMF is written (7.1.4, lossless PCM) and was checked against FFmpeg's decoder, but not against players or distributors. Songs are worked in at 48 kHz.
 - A single WAV file is limited to 4 GB.
 
 ## Build and test
