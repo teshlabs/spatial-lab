@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { CHUNK, type Chunk } from '../src/audio/chunks.ts';
 import { BLOCK, Engine } from '../src/audio/engine.ts';
 import { readFilters } from '../src/audio/filters.ts';
+import { inPieces, SPAN, toBase64 } from '../src/native/device.ts';
 import { pack } from '../src/motion.ts';
 import { bedded, exportSurround, settle } from '../src/export/surround.ts';
 import { fileSetup } from '../src/setups.ts';
@@ -255,4 +256,13 @@ test('the native speaker and ADM renders of the demo are the web ones', { skip: 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('records too long for one Java string cross the bridge in pieces that decode alone', () => {
+  const records = new Uint8Array(3 * SPAN).map((_, i) => i * 7);
+  const got: [string, boolean][] = [];
+  inPieces(toBase64(records), (piece, more) => got.push([piece, more]));
+  assert.ok(got.every(([piece]) => piece.length <= SPAN));
+  assert.deepEqual(got.map(([, more]) => more), [true, true, true, false]);
+  assert.ok(Buffer.concat(got.map(([piece]) => Buffer.from(piece, 'base64'))).equals(records));
 });

@@ -13,7 +13,7 @@ import type { Track } from '../project.ts';
 
 export interface Bridge {
   /** Records for the engine, in base64. */
-  send(records: string): void;
+  send(records: string, more: boolean): void;
   /** Where the app's own updating stands, as JSON (see `AppUpdate` in update.svelte.ts). */
   update(): string;
   checkUpdate(): void;
@@ -38,7 +38,7 @@ export interface Bridge {
   rendering?(title: string, percent: number): void;
   /** Renders by the app's own engine: made, sent the song, started, watched and closed. */
   renderNew?(): number;
-  renderSend?(handle: number, records: string): void;
+  renderSend?(handle: number, records: string, more: boolean): void;
   renderStart?(handle: number, frames: number, name: string): void;
   renderSurround?(handle: number, frames: number, spec: string, gain: number, head: string, tail: string, name: string): boolean;
   renderPoll?(handle: number): string;
@@ -116,18 +116,34 @@ async function stage(native: Bridge, projectId: string, tracks: readonly Track[]
   }
 }
 
+/** The most base64 handed across at once: whole groups of four, so each piece decodes alone. */
+export const SPAN = 1 << 20;
+
+/**
+ * Hands records across in pieces. A song with movement has tens of megabytes of timed calls, and
+ * as one Java string that is more than Android lets an app hold at once.
+ */
+export function inPieces(records: string, send: (piece: string, more: boolean) => void): void {
+  let at = 0;
+  do {
+    const next = at + SPAN;
+    send(records.slice(at, next), next < records.length);
+    at = next;
+  } while (at < records.length);
+}
+
 export function nativeAudio(native: Bridge, filters: FilterSet) {
   const worker = new Worker(new URL('./bake.worker.ts', import.meta.url), { type: 'module' });
   const waiting = new Map<number, () => void>();
   let jobs = 0;
   worker.onmessage = (event: MessageEvent<{ id: number; records: string }>) => {
-    native.send(event.data.records);
+    inPieces(event.data.records, (piece, more) => native.send(piece, more));
     waiting.get(event.data.id)?.();
     waiting.delete(event.data.id);
   };
   const encoder = new Encoder(
     filters,
-    (bytes) => native.send(toBase64(bytes)),
+    (bytes) => inPieces(toBase64(bytes), (piece, more) => native.send(piece, more)),
     (job, done) => {
       waiting.set(++jobs, done);
       worker.postMessage({ ...job, id: jobs, filters });

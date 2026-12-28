@@ -7,7 +7,8 @@ final class Native {
     }
 
     static native void create(String audioFolder, String importedFolder);
-    static native void send(byte[] records);
+    /** A piece of the records; they are read once a piece says there is no more. */
+    static native void send(byte[] records, boolean more);
     static native String poll();
     static native byte[] recent();
     static native String drawn();
@@ -38,7 +39,7 @@ final class Native {
     /** The render calls of jni.cpp. A handle is closed once, finished or not. */
     static native long renderNew(String audioFolder, String importedFolder);
 
-    static native void renderSend(long handle, byte[] records);
+    static native void renderSend(long handle, byte[] records, boolean more);
 
     static native void renderStart(long handle, long frames, String path);
 

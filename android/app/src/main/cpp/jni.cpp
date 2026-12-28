@@ -252,6 +252,15 @@ std::string finished(Import& it) {
          (stored::extension(r.kind) + 1) + "\"}";
 }
 
+// Records arrive from Java in pieces (device.ts) and are read once whole.
+void append(JNIEnv* env, jbyteArray piece, std::vector<uint8_t>& to) {
+  const jsize n = env->GetArrayLength(piece);
+  const size_t at = to.size();
+  to.resize(at + static_cast<size_t>(n));
+  env->GetByteArrayRegion(piece, 0, n, reinterpret_cast<jbyte*>(to.data() + at));
+}
+std::vector<uint8_t> pieces;   // the speaker's; only the page's thread sends
+
 // A render away from the speaker, on a thread and an engine of its own.
 struct Rendering {
   std::unique_ptr<native::Host> host;
@@ -259,6 +268,7 @@ struct Rendering {
   std::atomic<float> done{0};
   std::atomic<bool> cancel{false}, over{false};
   std::string path, result;   // result is the thread's until `over`
+  std::vector<uint8_t> pieces;
   std::unique_ptr<render::Surround> surround;   // a pass for speakers or of objects, or a two-channel render
 
   ~Rendering() {
@@ -302,11 +312,11 @@ NATIVE(void, create)(JNIEnv* env, jclass, jstring audio, jstring imported) {
   output = std::make_shared<Output>(*host);
 }
 
-NATIVE(void, send)(JNIEnv* env, jclass, jbyteArray records) {
-  const jsize n = env->GetArrayLength(records);
-  std::vector<uint8_t> data(static_cast<size_t>(n));
-  env->GetByteArrayRegion(records, 0, n, reinterpret_cast<jbyte*>(data.data()));
-  if (host) host->send(data.data(), data.size());
+NATIVE(void, send)(JNIEnv* env, jclass, jbyteArray records, jboolean more) {
+  append(env, records, pieces);
+  if (more) return;
+  if (host) host->send(pieces.data(), pieces.size());
+  std::vector<uint8_t>().swap(pieces);
 }
 
 NATIVE(jstring, poll)(JNIEnv* env, jclass) {
@@ -390,12 +400,12 @@ NATIVE(jlong, renderNew)(JNIEnv* env, jclass, jstring audio, jstring imported) {
   return reinterpret_cast<jlong>(it.release());
 }
 
-NATIVE(void, renderSend)(JNIEnv* env, jclass, jlong handle, jbyteArray records) {
+NATIVE(void, renderSend)(JNIEnv* env, jclass, jlong handle, jbyteArray records, jboolean more) {
   Rendering& it = *rendering(handle);
-  const jsize n = env->GetArrayLength(records);
-  std::vector<uint8_t> data(static_cast<size_t>(n));
-  env->GetByteArrayRegion(records, 0, n, reinterpret_cast<jbyte*>(data.data()));
-  if (it.host) it.host->send(data.data(), data.size());
+  append(env, records, it.pieces);
+  if (more) return;
+  if (it.host) it.host->send(it.pieces.data(), it.pieces.size());
+  std::vector<uint8_t>().swap(it.pieces);
 }
 
 // Renders the song, `frames` long, to a WAV at `path`, or with '' only measures it.

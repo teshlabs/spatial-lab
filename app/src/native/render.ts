@@ -10,7 +10,7 @@ import { FEEDS } from '../audio/engine.ts';
 import { MASTER } from '../effects.ts';
 import { pack } from '../motion.ts';
 import type { Render, Track } from '../project.ts';
-import { stageAudio, toBase64, type Bridge } from './device.ts';
+import { inPieces, stageAudio, toBase64, type Bridge } from './device.ts';
 import { Encoder } from './node.ts';
 
 export interface NativeRender {
@@ -59,7 +59,7 @@ function job(native: Bridge, song: NativeSong, render: Render, progress: (done: 
     const rooms = await Promise.all(render.rooms.map((ref) => (ref ? readRoom(song.projectId, ref) : null)));
     if (stopped) throw new Error('cancelled');
     handle = native.renderNew!();
-    const send = (records: string) => handle !== null && native.renderSend!(handle, records);
+    const send = (records: string) => inPieces(records, (piece, more) => handle !== null && native.renderSend!(handle, piece, more));
     // The lanes are worked out on a thread of their own, as for playback.
     let baking: Promise<void> | null = null;
     const encoder = new Encoder(

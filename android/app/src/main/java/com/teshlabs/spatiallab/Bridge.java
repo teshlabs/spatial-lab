@@ -67,11 +67,11 @@ final class Bridge {
     }
 
     @JavascriptInterface
-    public void send(String records) {
+    public void send(String records, boolean more) {
         byte[] bytes = Base64.decode(records, Base64.DEFAULT);
         java.io.ByteArrayOutputStream kept = log;
         if (kept != null) kept.write(bytes, 0, bytes.length);
-        Native.send(bytes);
+        Native.send(bytes, more);
     }
 
     /** Where the app's own updating stands, as JSON. */
@@ -271,8 +271,8 @@ final class Bridge {
     }
 
     @JavascriptInterface
-    public void renderSend(double handle, String records) {
-        Native.renderSend((long) handle, Base64.decode(records, Base64.DEFAULT));
+    public void renderSend(double handle, String records, boolean more) {
+        Native.renderSend((long) handle, Base64.decode(records, Base64.DEFAULT), more);
     }
 
     /** With a name, renders/&lt;name&gt;.wav is written; with '' the song is only measured. */

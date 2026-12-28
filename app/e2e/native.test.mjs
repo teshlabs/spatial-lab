@@ -11,14 +11,18 @@ export function stand() {
   const seen = (globalThis.seen = { ops: [], files: new Map(), saved: [], running: false, working: [], asked: [], offer });
   let frame = 0;
   let playing = false;
+  let pieces = '';
   globalThis.SpatialNative = {
     update: () => JSON.stringify(offer),
     checkUpdate: () => seen.asked.push('check'),
     downloadUpdate: () => seen.asked.push('download'),
     installUpdate: () => seen.asked.push('install'),
     working: (working) => seen.working.push(working),
-    send(text) {
-      const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    send(piece, more) {
+      pieces += atob(piece);
+      if (more) return;
+      const bytes = Uint8Array.from(pieces, (c) => c.charCodeAt(0));
+      pieces = '';
       const view = new DataView(bytes.buffer);
       for (let at = 0; at < bytes.length; at += 8 + view.getInt32(at + 4, true)) {
         const op = view.getInt32(at, true);
