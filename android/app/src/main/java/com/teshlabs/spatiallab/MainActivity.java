@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -175,6 +176,14 @@ public class MainActivity extends Activity implements Bridge.Stream {
         updater.playing(true);
         getSystemService(AudioManager.class).requestAudioFocus(focus);
         runOnUiThread(() -> state(true));
+    }
+
+    @Override
+    public void awake(boolean on) {
+        runOnUiThread(() -> {
+            if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
     }
 
     @Override

@@ -6,11 +6,14 @@
   import { settings } from './settings.svelte.ts';
   import Opening from './ui/Opening.svelte';
   import LoadStems from './ui/LoadStems.svelte';
+  import PhoneCheck from './ui/PhoneCheck.svelte';
   import PowerOn from './ui/PowerOn.svelte';
   import SaveStatus from './ui/SaveStatus.svelte';
   import Shell from './ui/Shell.svelte';
 
   let checking = $state(false);
+  /** The phone check opens and closes songs as it goes, so it stands over every other screen. */
+  let phone = $state(false);
   let opening = $state(settings.opening !== 'off');
   const supported = !!navigator.storage?.getDirectory && !!window.AudioWorkletNode;
 
@@ -30,8 +33,9 @@
   {:else if checking}
     <Check onclose={() => (checking = false)} />
   {:else}
-    <PowerOn oncheck={() => (checking = true)} />
+    <PowerOn oncheck={() => (checking = true)} onphone={() => (phone = true)} />
   {/if}
+  {#if phone}<PhoneCheck onclose={() => (phone = false)} />{/if}
 
   <div class="saving"><SaveStatus /></div>
 

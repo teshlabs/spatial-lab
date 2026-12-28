@@ -258,7 +258,11 @@ export class Player {
     this.node?.port.postMessage(message);
   }
 
+  /** What a block has taken to make over the last window, or null before the first. */
+  lastLoad: Load | null = null;
+
   private keepUp(load: Load) {
+    this.lastLoad = load;
     const next = judgeLoad(load, this.clock !== null);
     if (next === 'time it' && performance.now() >= this.timeAgain) {
       // The clock runs long enough to cover the window now starting. One found to be fine is

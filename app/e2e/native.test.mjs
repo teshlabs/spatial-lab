@@ -6,7 +6,7 @@ import { screen, transport } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 import { newSong } from './app.mjs';
 
-function stand() {
+export function stand() {
   const offer = { installed: '1.1', available: '', size: 0, done: 0, state: 'current', waiting: false, message: '' };
   const seen = (globalThis.seen = { ops: [], files: new Map(), saved: [], running: false, working: [], asked: [], offer });
   let frame = 0;
@@ -39,6 +39,12 @@ function stand() {
     start: () => (seen.running = true),
     stop: () => (seen.running = false),
     latency: () => 0.02,
+    awake: (on) => seen.asked.push('awake ' + on),
+    phone: () =>
+      JSON.stringify({
+        model: 'Stand in', android: '15', version: '1', cores: 8, totalMb: 6000, availableMb: 3000, appMb: 200, thermal: 0, batteryC: 30,
+        stream: { open: true, xruns: 0, bufferFrames: 960, burstFrames: 192, capacityFrames: 1920, rate: 48000, lowLatency: false },
+      }),
     has: (id) => seen.files.get(id) ?? -1,
     write: (id, data, first) => seen.files.set(id, (first ? 0 : seen.files.get(id)) + atob(data).length),
     keep() {},

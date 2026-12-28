@@ -139,6 +139,11 @@ export.
 "Engine check" runs thirty-two moving sounds for ten minutes and reports the time per block and any
 gaps in the sound, to show whether a device can mix with the full room.
 
+The Android app has "Phone check" on the first screen instead. One tap makes a test song, loads it,
+renders it every way, plays it for ten minutes and saves a report to Downloads with the times, any
+gaps, memory, temperature and the size of the audio buffer. Send that file when reporting that a
+phone is slow. Your own songs are not touched.
+
 ## Master and Render
 
 Master, reached from the Console or the loudness reading, shows the level at each ear and how much the

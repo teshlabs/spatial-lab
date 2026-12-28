@@ -2,6 +2,7 @@
 #include <jni.h>
 #include <oboe/Oboe.h>
 #include <algorithm>
+#include <cstdio>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -9,6 +10,14 @@
 #include "../../../../../engine/native/host.h"
 
 namespace {
+
+std::string number(double v) {
+  // JSON has no infinities.
+  if (!(v > -1e30 && v < 1e30)) v = -200;
+  char out[32];
+  std::snprintf(out, sizeof out, "%.6g", v);
+  return out;
+}
 
 class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
  public:
@@ -57,6 +66,19 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
     return oboe::DataCallbackResult::Continue;
   }
 
+  // What the phone gave the stream and how often it has run dry, for the phone check.
+  std::string describe() {
+    std::lock_guard<std::mutex> lock(lock_);
+    if (!stream_) return "{\"open\":false}";
+    const auto late = stream_->getXRunCount();
+    return "{\"open\":true,\"xruns\":" + number(late ? late.value() : -1) +
+           ",\"bufferFrames\":" + number(stream_->getBufferSizeInFrames()) +
+           ",\"burstFrames\":" + number(stream_->getFramesPerBurst()) +
+           ",\"capacityFrames\":" + number(stream_->getBufferCapacityInFrames()) +
+           ",\"rate\":" + number(stream_->getSampleRate()) +
+           ",\"lowLatency\":" + (stream_->getPerformanceMode() == oboe::PerformanceMode::LowLatency ? "true" : "false") + "}";
+  }
+
   // Earphones plugged in or the like: the stream is opened again on whatever there is now.
   void onErrorAfterClose(oboe::AudioStream*, oboe::Result) override {
     std::lock_guard<std::mutex> lock(lock_);
@@ -101,14 +123,6 @@ std::string text(JNIEnv* env, jstring s) {
   const char* chars = env->GetStringUTFChars(s, nullptr);
   const std::string out = chars ? chars : "";
   if (chars) env->ReleaseStringUTFChars(s, chars);
-  return out;
-}
-
-std::string number(double v) {
-  // JSON has no infinities.
-  if (!(v > -1e30 && v < 1e30)) v = -200;
-  char out[32];
-  std::snprintf(out, sizeof out, "%.6g", v);
   return out;
 }
 
@@ -207,4 +221,8 @@ NATIVE(jfloatArray, offline)(JNIEnv* env, jclass, jstring audio, jbyteArray reco
   jfloatArray result = env->NewFloatArray(jsize(out.size()));
   env->SetFloatArrayRegion(result, 0, jsize(out.size()), out.data());
   return result;
+}
+
+NATIVE(jstring, stream)(JNIEnv* env, jclass) {
+  return env->NewStringUTF(output ? output->describe().c_str() : "{\"open\":false}");
 }

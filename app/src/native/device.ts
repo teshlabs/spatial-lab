@@ -31,6 +31,10 @@ export interface Bridge {
   start(): void;
   stop(): void;
   latency(): number;
+  /** The phone's memory, temperature and audio stream as JSON (see `PhoneFigures`). */
+  phone(): string;
+  /** Keeps the screen on. */
+  awake(on: boolean): void;
   /** How many bytes of a recording the app's storage holds, -1 for none. */
   has(id: string): number;
   write(id: string, data: string, first: boolean): void;

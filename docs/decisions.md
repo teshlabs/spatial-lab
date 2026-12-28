@@ -866,6 +866,16 @@ the emulator installs it, imports a song, installs the new build over it, and re
 open with the same settings and to render the same within -90 dB. It runs only where CI has the
 signing key, which is restored from the cache and never leaves the runner.
 
+## The phone check
+It runs inside the app and calls the same functions the screens do, so what it times is what a
+person waits for; a separate benchmark path would drift from the app. It makes its own song (half
+mono and half stereo 24-bit stems, 24 of 30 s, or 8 of 10 s when the automated test asks), so two
+runs on two builds load the same bytes. Renders are timed with the loudness still unmeasured, as a
+first render is. The song is deleted afterwards. Memory is that of the app's own process and the
+phone's free memory: Android gives no way to read the page's process from inside it. When a new
+loading or rendering path replaces an old one, the old one stays callable from here only, and both
+are timed in the same run.
+
 ## Saving to Downloads
 The fault: `Bridge.save()` kept one output for every save, so a second press while a render was
 still saving itself sent both files' pieces to one stream. Reproduced with the old logic and two

@@ -28,12 +28,12 @@ the code it describes.
       the same
 
 ## 1. Saving
-- [ ] Each save has its own handle; saves queue; a repeat press for a file being saved is ignored
-- [ ] IS_PENDING until complete, size checked, partial files deleted
-- [ ] Progress, then "Saved to Downloads" with Open and Share; failures give the real reason
-- [ ] A taken name gets a new one; works in airplane mode
-- [ ] Unit tests: overlapping, cancelled and full-storage saves
-- [ ] Emulator: 20 saves across every format, each reopened and checked
+- [x] Each save has its own handle; saves queue; a repeat press for a file being saved is ignored
+- [x] IS_PENDING until complete, size checked, partial files deleted
+- [x] Progress, then "Saved to Downloads" with Open and Share; failures give the real reason
+- [x] A taken name gets a new one; works in airplane mode
+- [x] Unit tests: overlapping, cancelled and full-storage saves
+- [x] Emulator: 20 saves across every format, each reopened and checked
 
 ## 2. Phone check
 - [ ] One tap: stem loading, every render type, long playback on a built-in generated song
@@ -160,6 +160,14 @@ the code it describes.
 - [ ] 40 px touch targets on the S21 FE, larger text, tablet and desktop, TalkBack labels
 - [ ] Five-minute guided first mix; main path uncrowded
 - [ ] Screenshots reviewed at phone, tablet and desktop sizes
+
+## Added by the road-to-standard notes
+These came with the brief as background. The last three need people, so only they can tick them.
+- [ ] Load stems suggests bed or object from each file's name (with step 15)
+- [ ] Layouts that suit a folding phone (with step 15)
+- [ ] Five working mixers finish a first mix without help
+- [ ] One finished reference mix from stems cleared for this use
+- [ ] Someone with Dolby's renderer compares the comparison pack and reports the result
 
 ## 16. Proof and finish
 - [ ] Measurements page with how to repeat

@@ -14,6 +14,8 @@ final class Native {
     static native void start();
     static native void stop();
     static native double latency();
+    /** The stream to the headphones as JSON: its buffer, rate and how often it has run dry. */
+    static native String stream();
     static native float[] offline(String audioFolder, byte[] records, int frames);
 
     private Native() {}

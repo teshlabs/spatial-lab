@@ -1,8 +1,14 @@
 package com.teshlabs.spatiallab;
 
+import android.app.ActivityManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.PowerManager;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.util.Base64;
@@ -26,6 +32,8 @@ final class Bridge {
     interface Stream {
         void started();
         void stopped();
+
+        void awake(boolean on);
     }
 
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9._-]{1,80}");
@@ -113,6 +121,39 @@ final class Bridge {
     public void stop() {
         Native.stop();
         stream.stopped();
+    }
+
+    /** The phone's figures for the phone check, as JSON. */
+    @JavascriptInterface
+    public String phone() {
+        try {
+            android.os.Debug.MemoryInfo own = new android.os.Debug.MemoryInfo();
+            android.os.Debug.getMemoryInfo(own);
+            ActivityManager.MemoryInfo system = new ActivityManager.MemoryInfo();
+            context.getSystemService(ActivityManager.class).getMemoryInfo(system);
+            Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            return new JSONObject()
+                    .put("model", Build.MANUFACTURER + " " + Build.MODEL)
+                    .put("android", Build.VERSION.RELEASE)
+                    .put("version", context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName)
+                    .put("cores", Runtime.getRuntime().availableProcessors())
+                    .put("totalMb", system.totalMem >> 20)
+                    .put("availableMb", system.availMem >> 20)
+                    // This process only. The page runs in a process of its own, seen in availableMb.
+                    .put("appMb", own.getTotalPss() >> 10)
+                    .put("thermal", context.getSystemService(PowerManager.class).getCurrentThermalStatus())
+                    .put("batteryC", battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -10) / 10.0)
+                    .put("stream", new JSONObject(Native.stream()))
+                    .toString();
+        } catch (JSONException | PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Keeps the screen on while the phone check runs. */
+    @JavascriptInterface
+    public void awake(boolean on) {
+        stream.awake(on);
     }
 
     @JavascriptInterface

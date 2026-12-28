@@ -22,7 +22,7 @@
   let choosing = $state(false);
 
   let learning = $state(false);
-  let { oncheck }: { oncheck: () => void } = $props();
+  let { oncheck, onphone }: { oncheck: () => void; onphone: () => void } = $props();
 
   let confirming = $state('');
 
@@ -148,6 +148,8 @@
       {#if !bridge()}
         <button class="plain" onclick={oncheck}>Engine check</button>
         <a href="android.html">Android app</a>
+      {:else}
+        <button class="plain" onclick={onphone}>Phone check</button>
       {/if}
       <a href="filters/LICENSE.txt">Renderer licence</a>
       <a href="filters/PATENTS.txt">Patent licence</a>

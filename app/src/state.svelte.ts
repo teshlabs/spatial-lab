@@ -244,6 +244,12 @@ function takeTrim() {
   hear();
 }
 
+/** Forgets what has been measured, so that the next render measures again. For the phone check. */
+export function unmeasure() {
+  matcher.stop();
+  app.match = { done: 0, space: 0, stereo: 0 };
+}
+
 const matcher = new Matcher(
   (match) => {
     app.match = match;
@@ -744,7 +750,7 @@ function forgetMore() {
 const savedAs = (kind: More) => (kind === 'speakers' ? fileSetup(current().layout).name : kind === 'adm' ? 'ADM' : kind === 'ambisonics' ? 'AmbiX' : kind === 'iamf' ? '7.1.4' : 'stems');
 
 /** Makes stems, a file for the speakers or an ADM file, and saves it once it is whole. */
-export async function exportMore(kind: More): Promise<void> {
+export async function exportMore(kind: More, keep = true): Promise<void> {
   forgetMore();
   app.problems = [];
   player.pause();
@@ -793,7 +799,7 @@ export async function exportMore(kind: More): Promise<void> {
       worker.terminate();
       making = null;
       app.more = { kind, done: 1, file, report: reply.report };
-      saveMore();
+      if (keep) saveMore();
     };
     const length = work.length + (kind === 'stems' ? FROZEN_TAIL : 0);
     // An IAMF file always holds 7.1.4, whatever speakers the song is being worked on for.
