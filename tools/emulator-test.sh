@@ -57,6 +57,9 @@ if [ "$status" -eq 0 ]; then
 fi
 
 kill "$log" 2>/dev/null
+# The times the phone check took, old way beside new, printed whether or not the run passed.
+echo "--- what the tests measured"
+grep -E "I/DemoTest" logcat.txt
 if [ "$status" -ne 0 ]; then
     grep -E "DemoTest|UpgradeTest|TestRunner|AndroidRuntime|DEBUG|chromium|spatiallab|lowmemory|Fatal signal" logcat.txt | tail -150
     echo "--- last lines from the device"
