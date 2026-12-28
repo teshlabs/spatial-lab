@@ -8,6 +8,7 @@ import { turnOf } from './stage/room.ts';
 import { addSession, SESSION_TYPE, sessionFile } from './session/file.ts';
 import { asWav } from './import/decode.ts';
 import { importNatively } from './import/native.ts';
+import { megabytes, storedBytes } from './import/space.ts';
 import { fileSetup } from './setups.ts';
 import { copy } from './copy.ts';
 import { Player, STOPPED, type Transport } from './audio/player.ts';
@@ -142,6 +143,8 @@ export const app = $state({
   writing: [] as string[],
   /** A short word about what just happened under the hand. */
   hint: '',
+  /** About how much room the files last picked take once stored. */
+  needed: 0,
   /** Set while the Load stems screen is up, with what has been picked. */
   stems: null as Import[] | null,
   projects: [] as Project[],
@@ -1097,6 +1100,11 @@ export async function openFile([file]: File[]): Promise<void> {
 }
 
 export async function close() {
+  // What is still arriving would be lost.
+  if (app.busy.startsWith('Loading')) {
+    app.problems = ['Wait until the stems have loaded before leaving the song.'];
+    return;
+  }
   player.stop();
   matcher.stop();
   forgetExport();
@@ -1189,6 +1197,14 @@ async function importFiles(projectId: string, files: File[], on: (reply: ImportR
   }
 }
 
+/** Room left for songs: the phone's own figure in the app, the browser's allowance elsewhere. */
+async function freeBytes(): Promise<number> {
+  const native = bridge();
+  if (native?.freeBytes) return native.freeBytes();
+  const { quota = Infinity, usage = 0 } = (await navigator.storage.estimate?.()) ?? {};
+  return quota - usage;
+}
+
 const byName = (files: File[]) => [...files].sort((a, b) => a.name.localeCompare(b.name));
 
 /** Brings files into the open song, showing each on the Load stems screen. */
@@ -1198,23 +1214,43 @@ async function bring(files: File[]) {
   app.stems ??= [];
   const room = MAX_SOUNDS - project.sounds.length;
   if (files.length > room) app.problems.push(`A song holds ${MAX_SOUNDS} sounds. The rest were left out.`);
+  const taken = byName(files).slice(0, room);
   app.busy = 'Loading';
   try {
-    await importFiles(project.id, byName(files).slice(0, room), (reply, id, file) => {
+    // Said, and checked, before anything is written.
+    app.needed = (await Promise.all(taken.map((f) => storedBytes(f, !!bridge())))).reduce((a, b) => a + b, 0);
+    const free = await freeBytes();
+    if (app.needed * 1.05 > free) {
+      app.problems.push(`Not loaded: these files need about ${megabytes(app.needed)} and there is ${megabytes(free)} free. Make room, or load fewer.`);
+      return;
+    }
+    let waiting = taken.length;
+    await importFiles(project.id, taken, (reply, id, file) => {
       // Left for the songs list while the files were still coming.
-      if (app.project?.id !== project.id || !app.stems) return;
-      let entry = app.stems.find((e) => e.id === id);
-      if (!entry) {
+      if (app.project?.id !== project.id) return;
+      // Gone once the song has been opened; what still comes goes straight into it.
+      let entry = app.stems?.find((e) => e.id === id);
+      if (app.stems && !entry) {
         app.stems.push({ id, file: file.name, done: 0 });
         entry = app.stems.at(-1)!;
       }
-      if (reply.type === 'progress') entry.done = reply.done;
-      else if (reply.type === 'failed') entry.refused = reply.reason;
-      else if (reply.type === 'done') {
-        entry.done = 1;
+      if (reply.type === 'progress') {
+        if (entry) entry.done = reply.done;
+        return;
+      }
+      waiting--;
+      if (!app.stems) app.busy = waiting ? `Loading ${waiting} more` : '';
+      if (reply.type === 'failed') {
+        if (entry) entry.refused = reply.reason;
+        else app.problems.push(`${file.name} not loaded: ${reply.reason}`);
+      } else if (reply.type === 'done') {
+        if (entry) entry.done = 1;
         const sounds = app.project.sounds;
         sounds.push(newSound(reply, cleanName(file.name), sounds.length, file.name));
-        save();
+        if (app.stems) return save();
+        // Into the open song. Undo starts again, or it would take the arrival back.
+        forgetHistory();
+        changed();
       }
     });
   } catch (error) {
@@ -1311,6 +1347,7 @@ export function setKind(sound: Sound, kind: Kind) {
 /** Leaves the Load stems screen for the song. */
 export async function openSession() {
   await flush();
+  if (app.busy === 'Loading') app.busy = 'Loading the rest';
   app.stems = null;
   app.problems = [];
   await show(current());

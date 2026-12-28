@@ -44,7 +44,7 @@ public class SaveTest extends AppTest {
             app = ActivityScenario.launch(MainActivity.class);
             until("!!document.querySelector('[data-testid=new-song]')", 120);
             js(IMPORT);
-            until("!!document.querySelector('.load button.open:not([disabled])')", 240);
+            until("!!document.querySelector('.load button.open:not([disabled])') && !document.querySelector('.load li.pending:not(.refused)')", 240);
             js("document.querySelector('.load button.open').click()");
             until("!!document.querySelector('[data-testid=timeline]')", 240);
             click("Render", "button.render");

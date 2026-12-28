@@ -212,6 +212,11 @@ final class Bridge {
         imports.forget(id);
     }
 
+    @JavascriptInterface
+    public double freeBytes() {
+        return context.getFilesDir().getUsableSpace();
+    }
+
     // Saving to Downloads. Each call answers with JSON, holding "error" in words when it failed.
 
     @JavascriptInterface

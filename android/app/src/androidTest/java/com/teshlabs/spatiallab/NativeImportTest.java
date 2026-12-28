@@ -71,7 +71,7 @@ public class NativeImportTest extends AppTest {
                 + "t.items.add(new File([new Uint8Array(" + dual.length() + ")], 'native dual.wav'));"
                 + "const i = document.querySelector('[data-testid=new-song]'); i.files = t.files;"
                 + "i.dispatchEvent(new Event('change', { bubbles: true })); })()");
-        until("!!document.querySelector('.load button.open:not([disabled])')", 240);
+        until("!!document.querySelector('.load button.open:not([disabled])') && !document.querySelector('.load li.pending:not(.refused)')", 240);
         js("document.querySelector('.load button.open').click()");
         until("!!document.querySelector('[data-testid=timeline]')", 240);
         click("Render", "button.render");

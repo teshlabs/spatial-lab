@@ -6,6 +6,7 @@
   import { addSounds, app, close, openSession, save, seconds, setKind } from '../state.svelte.ts';
   import FileButton from './FileButton.svelte';
   import Mark from './Mark.svelte';
+  import { megabytes } from '../import/space.ts';
   import { goSideways } from './screen.svelte.ts';
 
   const kindName: Record<Kind, string> = { voice: 'Voice', drum: 'Drum', bass: 'Bass', keys: 'Keys', string: 'String', effect: 'Effect' };
@@ -35,9 +36,10 @@
     <header>
       <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={34} /></button>
       <h1>Load stems</h1>
-      <p>{count}, all start together, {seconds(songFrames(app.project))}</p>
+      <p>{count}, all start together, {seconds(songFrames(app.project))}{app.needed ? `, about ${megabytes(app.needed)} stored` : ''}</p>
       {#if sounds.length < MAX_SOUNDS}<FileButton label="Add files" multiple testid="add-files" onfiles={addSounds} />{/if}
-      <button class="primary open" disabled={!!app.busy || !sounds.length} onclick={enter}>Open session</button>
+      <!-- Open as soon as there is one sound; the rest arrive in the song. -->
+      <button class="primary open" disabled={!sounds.length} onclick={enter}>Open session</button>
     </header>
 
     <ul class="files">

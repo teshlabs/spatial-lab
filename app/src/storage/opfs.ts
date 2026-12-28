@@ -49,8 +49,13 @@ async function importedRef(projectId: string, soundId: string): Promise<Imported
 }
 
 export async function audioFile(projectId: string, soundId: string): Promise<Recording> {
-  const ref = await importedRef(projectId, soundId);
-  if (!ref) return (await audioHandle(projectId, soundId)).getFile();
+  let ref: Imported | null = null;
+  try {
+    return await (await audioHandle(projectId, soundId)).getFile();
+  } catch (error) {
+    ref = await importedRef(projectId, soundId);
+    if (!ref) throw error;
+  }
   const size = ref.frames * ref.channels * 4;
   const slice = (from: number, to: number) => {
     const [a, b] = [Math.min(from, size), Math.min(to, size)];

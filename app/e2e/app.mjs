@@ -15,6 +15,9 @@ export const saved = (page) =>
 export async function newSong(page, files) {
   await page.getByTestId('new-song').setInputFiles(files);
   // The home screen has an "Open session" of its own, so the new song's screen is waited for.
+  // The song can be opened before every stem is in; the tests want them all.
+  await page.locator('.load button.open:not([disabled])').waitFor();
+  await page.locator('.load li.pending:not(.refused)').first().waitFor({ state: 'detached' });
   await page.locator('.load button.open').click();
   await page.getByTestId('timeline').waitFor();
   await screen(page, 'Stage');
