@@ -57,7 +57,8 @@ public class NativeImportTest extends AppTest {
 
         for (File lossy : new File[] {files[4], files[5]}) {
             JSONObject made = bring(files, lossy, "t-" + lossy.getName().substring(0, 3));
-            assertEquals(lossy.getName(), 2, made.getInt("channels"));
+            // The MP3 has the same sound on both sides, so one is kept; the AAC's sides differ.
+            assertEquals(lossy.getName(), lossy == files[4] ? 1 : 2, made.getInt("channels"));
             assertTrue(lossy.getName() + " " + made, Math.abs(made.getInt("frames") - 24000) < 2500);
         }
         // Android cannot decode Apple Lossless, so that one is left to the page.
