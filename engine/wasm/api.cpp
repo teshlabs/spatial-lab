@@ -52,6 +52,7 @@ void SL_EXPORT(sl_set_head)(const float* directions, int count, const int16_t* t
   engine->setHead(directions, count, taps, scale, field);
 }
 float* SL_EXPORT(sl_environment_params)() { return environmentScratch; }
+void SL_EXPORT(sl_set_room_parts)(int index, float early, float tail) { engine->setRoomParts(index, early, tail); }
 void SL_EXPORT(sl_set_environment)(int on) { engine->setEnvironment(on ? environmentScratch : nullptr); }
 // 0 is the head filters and 1 the earlier field renderer.
 void SL_EXPORT(sl_set_renderer)(int renderer) {

@@ -9,7 +9,7 @@ export const BLOCK = 128;
 export const RATE = 48000;
 export const MAX_SOUNDS = 128;
 /** The numbers that describe an environment, as `Engine::kEnvironment`. */
-export const ENVIRONMENT = 9;
+export const ENVIRONMENT = 16;
 /** The sounds, and the stereo mix they are compared with. */
 export const MAX_SOURCES = MAX_SOUNDS + 1;
 /**
@@ -72,6 +72,8 @@ export interface SourceSettings extends Placement {
    * away (`cartesian` in export/adm.ts), at a level that does not change with distance.
    */
   box?: Boxed;
+  /** The shares of the room's reflections and tail, where not 1 and 1. */
+  parts?: readonly [number, number];
 }
 
 /** Zone control: which speakers a sound may use, in the order the engine numbers them. */
@@ -145,6 +147,7 @@ export interface Exports {
   sl_sends_buffer(): number;
   sl_set_sends(index: number, bass: number, count: number): void;
   sl_set_box(index: number, on: number, size: number, snap: number, zones: number): void;
+  sl_set_room_parts(index: number, early: number, tail: number): void;
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
   sl_latency(): number;
@@ -413,6 +416,7 @@ export class Engine {
     const b = s.box;
     // Further than the room is across, so that snap finds a speaker from anywhere.
     this.wasm.sl_set_box(index, b ? 1 : 0, b?.size ?? 0, b?.snap ? 4 : -1, b ? ZONES.indexOf(b.zones) : 0);
+    this.wasm.sl_set_room_parts(index, s.parts?.[0] ?? 1, s.parts?.[1] ?? 1);
   }
 
   removeSource(index: number): void {

@@ -94,21 +94,22 @@ class Tail {
 
   // One second-order section of an edge.
   struct Edge {
-    float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, s1 = 0, s2 = 0;
+    // In double, so that the browser and the phone make the same tail to the last bit of a float.
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, s1 = 0, s2 = 0;
     void set(double hz, double quality, bool high) {
       const double k = std::tan(3.14159265358979323846 * std::min(hz, 0.45 * 48000) / 48000), q = 1 / quality;
       const double norm = 1 / (1 + q * k + k * k);
-      b0 = float((high ? 1 : k * k) * norm);
-      b1 = float(high ? -2 * b0 : 2 * b0);
+      b0 = (high ? 1 : k * k) * norm;
+      b1 = high ? -2 * b0 : 2 * b0;
       b2 = b0;
-      a1 = float(2 * (k * k - 1) * norm);
-      a2 = float((1 - q * k + k * k) * norm);
+      a1 = 2 * (k * k - 1) * norm;
+      a2 = (1 - q * k + k * k) * norm;
     }
     void lowpass(double hz, double quality) { set(hz, quality, false); }
     void highpass(double hz, double quality) { set(hz, quality, true); }
-    float tick(float x) {
-      const float y = b0 * x + s1;
-      s1 = b1 * x - a1 * y + s2 + 1e-20f;
+    double tick(double x) {
+      const double y = b0 * x + s1;
+      s1 = b1 * x - a1 * y + s2 + 1e-30;
       s2 = b2 * x - a2 * y;
       return y;
     }
@@ -150,8 +151,9 @@ class Tail {
       cuts[2].lowpass(2828, 0.5412), cuts[3].lowpass(2828, 1.3066);
       double sum = 0;
       for (float v : x) {
-        for (Edge& cut : cuts) v = cut.tick(v);
-        sum += double(v) * v;
+        double y = v;
+        for (Edge& cut : cuts) y = cut.tick(y);
+        sum += y * y;
       }
       return sum;
     };
@@ -351,7 +353,9 @@ class Tail {
         for (int i = 0; i < length; ++i) {
           seed[side] ^= seed[side] << 13, seed[side] ^= seed[side] >> 17, seed[side] ^= seed[side] << 5;
           float x = float(int32_t(seed[side])) / 2147483648.f;
-          for (Edge& cut : cuts) x = cut.tick(x);
+          double y = x;
+          for (Edge& cut : cuts) y = cut.tick(y);
+          x = float(y);
           if (i < start) {
             out[size_t(i)] = 0;
             continue;

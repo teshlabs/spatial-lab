@@ -426,6 +426,12 @@ struct Host::Impl {
         sl_set_box(index, on, size, snap, r.i());
         break;
       }
+      case wire::kRoomParts: {
+        const int index = r.i();
+        const float early = r.f();
+        sl_set_room_parts(index, early, r.f());
+        break;
+      }
       case wire::kRemoveSource:
         sl_remove_source(r.i());
         break;

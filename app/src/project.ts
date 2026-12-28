@@ -113,6 +113,9 @@ export interface Sound {
   mode: Mode;
   /** Multiplies the mode's share of the room. */
   room: number;
+  /** The sound's share of the room's first reflections and of its tail, each 1 as the room has it. */
+  early?: number;
+  tail?: number;
   lockLevel: boolean;
   /** Speakers it comes from in place of where it stands: a percentage for each, by name. */
   sends?: Record<string, number>;
@@ -249,6 +252,8 @@ export interface Project {
    * do (ITU-R BS.2127), otherwise by angle and distance. Songs from before this have none.
    */
   panner?: Panner;
+  /** 2: the second room model. Songs from before it have none, and sound as they did. */
+  rooms?: 2;
   /** The space the Space side is heard in. */
   environment: EnvironmentId;
   /** Whole mixes kept under A, B, C and D. */
@@ -265,6 +270,7 @@ export interface Project {
 export interface Mix {
   layout: Layout;
   panner?: Panner;
+  rooms?: 2;
   environment: EnvironmentId;
   returns: Return[];
   groups: Group[];
@@ -279,7 +285,7 @@ export interface Mix {
 
 const MIXED = [
   'group', 'azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'room', 'lockLevel', 'mute', 'solo',
-  'motion', 'through', 'effects', 'sends', 'lfe', 'size', 'snap', 'zones', 'bed',
+  'motion', 'through', 'effects', 'sends', 'lfe', 'size', 'snap', 'zones', 'bed', 'early', 'tail',
 ] as const;
 
 export const WHOLE_SONG = { on: true, from: 0, to: 0 };
@@ -306,6 +312,7 @@ export function emptyProject(name: string): Project {
     reference: null,
     layout: 'free',
     panner: 'standard',
+    rooms: 2,
     environment: 'small-studio',
     snapshots: [null, null, null, null],
     decisions: [],
@@ -319,6 +326,7 @@ export function captureMix(p: Project): Mix {
   return copy({
     layout: p.layout,
     panner: p.panner,
+    rooms: p.rooms,
     environment: p.environment,
     returns: p.returns,
     groups: p.groups,
@@ -336,6 +344,7 @@ export function applyMix(p: Project, mix: Mix): void {
   const kept = copy(mix);
   p.layout = kept.layout;
   p.panner = kept.panner;
+  p.rooms = kept.rooms;
   p.environment = kept.environment ?? p.environment;
   p.master = kept.master;
   p.giveWay = kept.giveWay;
@@ -643,6 +652,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
           { ...PLAIN, gain: s.channels === 1 ? gain * Math.SQRT2 : gain },
     );
     if (space) Object.assign(settings.at(-1)!, sent(s, p.layout));
+    if (space && ((s.early ?? 1) !== 1 || (s.tail ?? 1) !== 1)) settings.at(-1)!.parts = [s.early ?? 1, s.tail ?? 1];
     if (space && isStandard(p)) settings.at(-1)!.box = { size: s.size ?? 0, snap: !!s.snap, zones: s.zones ?? 'all' };
     // A frozen sound's inserts are already in its audio. A send's level includes its return's.
     const frozen = isFrozen(p, s);
@@ -709,7 +719,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
   return {
     bed: p.sounds.map((s) => !!s.bed),
     layout: space ? p.layout : 'free',
-    environment: space ? spaceOfEnvironment(p.environment) : null,
+    environment: space ? spaceOfEnvironment(p.environment, p.rooms === 2) : null,
     settings,
     paths,
     through: p.sounds.map((s) => s.through),

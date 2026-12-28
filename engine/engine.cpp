@@ -169,6 +169,13 @@ float Engine::tailShareAt(float distance) const {
   return std::exp(-0.02f * (distance - from) / std::max(space_.mid, 0.02f));
 }
 
+void Engine::setRoomParts(int index, float early, float tail) {
+  if (index < 0 || index >= kMaxSources) return;
+  const auto share = [](float v) { return std::isfinite(v) ? std::min(4.f, std::max(0.f, v)) : 1.f; };
+  sources_[size_t(index)].earlyShare = share(early);
+  sources_[size_t(index)].tailShare = share(tail);
+}
+
 void Engine::setEnvironment(const float* p) {
   const bool had = environment_;
   environment_ = p != nullptr;
@@ -1377,13 +1384,13 @@ void Engine::render(Source& s, int index) {
     float send = s.tailSend;
     if (jump) {
       const float first = starting ? before.fader * blended * roomShare * (p.lockLevel ? near : 1.f) : level;
-      send = first * far;
-      early.begin(space_, s.pos, first, target, surfaces);
+      send = first * far * s.tailShare;
+      early.begin(space_, s.pos, first * s.earlyShare, target, surfaces);
     }
-    early.aim(space_, s.pos, level, target, surfaces);
+    early.aim(space_, s.pos, level * s.earlyShare, target, surfaces);
     if (!fixedResponse()) early.process(mono, mix().earlyBus, mix().earlyUsed);
-    addGlide(mono, send, level * far, mix().tailIn);
-    s.tailSend = level * far;
+    addGlide(mono, send, level * far * s.tailShare, mix().tailIn);
+    s.tailSend = level * far * s.tailShare;
   }
   sends(s, signal, now.azimuth, elevation, distance, now.fader, starting ? before.fader : -1);
   space(s, index, signal, now.fader, p.lockLevel ? 1.f : 1.f / near, starting ? before.fader : -1);

@@ -147,6 +147,8 @@ class Engine {
   // its car. The last six are the finishes of the surfaces (environment::material).
   static constexpr int kEnvironment = 16;
   void setEnvironment(const float* p);
+  // A sound's share of the room's first reflections and of its tail, each 1 as the room has it.
+  void setRoomParts(int index, float early, float tail);
   // What the head in use hears of a diffuse field, as the second room model's tails are shaped.
   const rooms::HeadShape& headShape() const { return headShape_; }
 
@@ -324,6 +326,7 @@ class Engine {
     float pos[3] = {1, 0, 0};
     // Standard mode: the speakers take the sound by its place in a room box.
     bool boxed = false;
+    float earlyShare = 1, tailShare = 1;
     float size = 0, snap = -1;
     int zones = 0;
     // The last gains worked out for each point of a sound with a size, which costs enough to keep.

@@ -239,29 +239,33 @@ class Early {
       const Tap& to = next_[i];
       const float* read = line + ((start - from.delay) & (kSize - 1));
       float dulled[kBlock];
-      if (from.high < 0.999f) read = dull(read, from.high, state_[i], dulled);
+      if (from.high < 0.999f) read = dull(line, start - from.delay, from.high, dulled);
       if (!changed_) {
         add(read, from.gain, 0, buses[from.bus]);
         used[from.bus] = used[from.bus] || from.gain != 0;
         continue;
       }
       add(read, from.gain, -from.gain / kBlock, buses[from.bus]);
-      float other[kBlock], kept = state_[i];
+      float other[kBlock];
       const float* next = line + ((start - to.delay) & (kSize - 1));
-      if (to.high < 0.999f) next = dull(next, to.high, kept, other);
+      if (to.high < 0.999f) next = dull(line, start - to.delay, to.high, other);
       add(next, 0, to.gain / kBlock, buses[to.bus]);
-      state_[i] = kept;
       used[from.bus] = used[to.bus] = true;
     }
     if (changed_) std::copy(next_, next_ + kReflections, taps_), changed_ = false;
   }
 
  private:
-  // What is above about 1.5 kHz is brought down to `high` of itself.
-  static const float* dull(const float* in, float high, float& state, float* out) {
-    for (int i = 0; i < kBlock; ++i) {
-      state += 0.178f * (in[i] - state) + 1e-20f;
-      out[i] = state + high * (in[i] - state);
+  // The block of the line starting at `from`, with what is above about 1.5 kHz brought down to
+  // `high` of itself. The filter is run in over the samples before, and keeps nothing between
+  // blocks, so that a block is the same however the playing came to it.
+  static const float* dull(const float* line, int from, float high, float* out) {
+    constexpr int kRunIn = 48;   // by which what came earlier is 80 dB down
+    float low = line[(from - kRunIn) & (kSize - 1)];
+    for (int i = 1 - kRunIn; i < kBlock; ++i) {
+      const float x = line[(from + i) & (kSize - 1)];
+      low += 0.178f * (x - low) + 1e-20f;
+      if (i >= 0) out[i] = low + high * (x - low);
     }
     return out;
   }
@@ -277,7 +281,6 @@ class Early {
   int write_ = 0;
   Tap taps_[kReflections], next_[kReflections];
   float at_[3] = {}, gain_ = 0, target_ = -1;
-  float state_[kReflections] = {};
   bool fresh_ = true, changed_ = false;
 };
 
