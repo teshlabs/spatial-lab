@@ -6,6 +6,7 @@
   import { FORMATS, type Format } from '../export/compressed.ts';
   import { lines, type Report } from '../export/report.ts';
   import type { More } from '../export/more.worker.ts';
+  import Delivery from './Delivery.svelte';
   import SaveStatus from './SaveStatus.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -90,7 +91,7 @@
     {#each OTHERS as [kind, name, what]}
       {const made = $derived(app.more?.kind === kind ? app.more : null)}
       <li>
-        <div><b>{name}</b><span>{what}</span>{@render check(name, made?.report, kind === 'adm')}</div>
+        <div><b>{name}</b><span>{what}</span>{#if kind === 'adm'}<Delivery />{/if}{@render check(name, made?.report, kind === 'adm')}</div>
         <button class="primary" aria-label="Render {name}" disabled={making} onclick={() => (made?.file ? saveMore() : void exportMore(kind))}>
           {made?.file ? 'Save' : made ? `${Math.floor(made.done * 100)}%` : 'Render'}
         </button>
@@ -165,7 +166,7 @@
     border: 0;
   }
   .good {
-    color: #9fd38a;
+    color: var(--good);
   }
   .formats {
     display: flex;

@@ -40,6 +40,7 @@
   const shares = $derived(app.project!.rooms === 2 && room?.second && sound.mode !== 'dry'
     ? ([['early', 'Early reflections'], ['tail', 'Room tail']] as const).filter(([key]) => key === 'tail' || room.second!.model === 1)
     : []);
+  const HEARD = { off: 'Off', near: 'Near', mid: 'Mid', far: 'Far' } as const;
   const percent = (v: number) => `${Math.round(Math.abs(v) * 100)}%`;
 
   /** Moves the sound along one side of the room. A recorded movement is taken off. */
@@ -196,6 +197,13 @@
           <input type="range" aria-label={name} min="0" max="2" step="0.05" value={sound[key] ?? 1} oninput={(e) => edit((p) => (p.sounds[index]![key] = +e.currentTarget.value === 1 ? undefined : +e.currentTarget.value), `${key}:${index}`, 1000)} />
         </label>
       {/each}
+      {#if layout !== 'free'}
+        <label class="level">Headphones, in an ADM file
+          <select value={sound.binaural ?? 'mid'} onchange={(e) => edit((p) => (p.sounds[index]!.binaural = e.currentTarget.value === 'mid' ? undefined : (e.currentTarget.value as keyof typeof HEARD)), `binaural:${index}`, 1000)}>
+            {#each Object.entries(HEARD) as [value, said] (value)}<option {value}>{said}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <h4>Put it exactly</h4>
       <div class="three">
         {#each PLACES_EXACT as [name, azimuth, elevation] (name)}

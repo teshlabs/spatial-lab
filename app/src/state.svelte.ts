@@ -46,6 +46,11 @@ import { PLACES } from './ears/places.ts';
 import { loadEars, saveEars, type Ears } from './ears/store.ts';
 import type { Trial } from './ears/trials.ts';
 import { headAsset, useHead } from './audio/assets.ts';
+import { DELIVERY_SETTINGS } from './delivery.ts';
+import { deliveryChecks, type Check, type Fix } from './export/delivery-check.ts';
+import type { LoudnessReply, LoudnessRequest } from './export/loudness.worker.ts';
+import type { Loudness } from './export/surround.ts';
+import { TAIL } from './export/render.ts';
 import { MORE, type More, type MoreReply, type MoreRequest } from './export/more.worker.ts';
 import type { HeadName } from './audio/filters.ts';
 import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom, isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, trimmed, type AudioRef, type Kind, type Project, type Render, type Side, type Sound, type SpaceSlot, COLOURS, KINDS } from './project.ts';
@@ -110,6 +115,9 @@ export const app = $state({
   /** The head, the check's answers and the headphone correction, kept on this device. */
   ears: loadEars(),
   /** Stems, 7.1.4 or ADM being made, or made last. */
+  /** The delivery check: how far it has got, then what it found. */
+  checking: null as number | null,
+  checks: null as Check[] | null,
   more: null as { kind: More; done: number; file: File | null; report?: Report } | null,
   /** The place the mix is being heard in, by its id. */
   place: null as string | null,
@@ -804,6 +812,7 @@ let making: Worker | { stop(): void } | null = null;
 let measuringMore: Measuring | null = null;
 
 function forgetMore() {
+  app.checking = null;
   measuringMore?.stop();
   measuringMore = null;
   if (making instanceof Worker) making.terminate();
@@ -895,6 +904,80 @@ export async function exportMore(kind: More, keep = true, inPage = false): Promi
     forgetMore();
     app.problems.push(`not exported: ${(error as Error).message}`);
   }
+}
+
+let checked: { found: Loudness; frames: number } | null = null;
+
+/** Measures the song as an ADM delivery, without writing anything, and lists what would be turned away. */
+export async function checkDelivery(): Promise<void> {
+  forgetMore();
+  app.problems = [];
+  app.checks = null;
+  player.pause();
+  app.transport.playing = false;
+  app.checking = 0;
+  try {
+    await prepareFollow(current());
+    const project = current();
+    const work = workFor(project);
+    const { wasm, filters } = await engineAssets();
+    let trim = app.match.done === 1 ? app.match.space : null;
+    if (trim === null) {
+      const job = (measuringMore = measureTrims(
+        { projectId: work.projectId, wasm, filters, tracks: work.tracks, length: work.length, space: work.space, stereo: work.stereo },
+        (done) => (app.checking = done / 2),
+      ));
+      trim = (await job.result).space;
+      if (measuringMore !== job) return;
+      measuringMore = null;
+    }
+    const matched = trimmed(work.space, trim);
+    const found = await new Promise<Loudness>((resolve, reject) => {
+      const worker = (making = new Worker(new URL('./export/loudness.worker.ts', import.meta.url), { type: 'module' }));
+      worker.onerror = (e) => reject(new Error(e.message));
+      worker.onmessage = (event: MessageEvent<LoudnessReply>) => {
+        worker.terminate();
+        making = null;
+        if (event.data.type === 'failed') reject(new Error(event.data.reason));
+        else resolve(event.data);
+      };
+      const job = { setup: fileSetup(work.space.layout), render: matched, channels: work.tracks.map((t) => t.channels), length: work.length, names: project.sounds.map((s) => s.name), song: project.name };
+      worker.postMessage({ projectId: work.projectId, wasm, filters, tracks: work.tracks, job } satisfies LoudnessRequest);
+    });
+    app.checks = deliveryChecks({
+      found,
+      level: project.delivery?.level ?? 0,
+      headphones: project.sounds.filter((_, i) => (matched.settings[i]?.gain ?? 0) > 0).map((s) => s.binaural ?? 'mid'),
+      // Both files run for the song and the same tail after it.
+      frames: work.length + TAIL,
+      stereoFrames: work.length + TAIL,
+    });
+    checked = { found, frames: work.length + TAIL };
+  } catch (error) {
+    app.problems.push(`not checked: ${(error as Error).message}`);
+  }
+  app.checking = null;
+}
+
+/** Makes the change a failed check asks for, and marks it mended without measuring again. */
+export function mendDelivery(fix: Fix): void {
+  edit((p) => {
+    const delivery = { ...DELIVERY_SETTINGS, ...p.delivery };
+    if (fix.kind === 'quieter') p.delivery = { ...delivery, level: (delivery.level ?? 0) - fix.db };
+    else if (fix.kind === 'headphones') for (const s of p.sounds) delete s.binaural;
+    else for (const s of p.sounds) if (s.lfe) s.lfe /= 2;
+  });
+  forgetMore();
+  // The low channel has to be heard again; the rest follows from what was measured.
+  if (fix.kind === 'low') return void checkDelivery();
+  const project = current();
+  app.checks = deliveryChecks({
+    found: checked!.found,
+    level: project.delivery?.level ?? 0,
+    headphones: project.sounds.map((s) => s.binaural ?? 'mid'),
+    frames: checked!.frames,
+    stereoFrames: checked!.frames,
+  });
 }
 
 export function saveMore(): void {

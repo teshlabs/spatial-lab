@@ -66,6 +66,16 @@ export default async function ({ page, shot }) {
   assert.match(await page.getByRole('list', { name: 'Delivery check, Binaural' }).innerText(), /Loudness -[\d.]+ LUFS/);
   await delivery.scrollIntoViewIfNeeded();
   await shot('delivery');
+  // The check before rendering measures the song as it stands, and each failure mends at a press.
+  await page.getByRole('button', { name: 'Check for delivery' }).click();
+  const checks = page.getByRole('list', { name: 'Check before rendering' });
+  await checks.waitFor({ timeout: 60000 });
+  for (const name of ['Loudness', 'True peak', 'Length', 'Format', 'Low channel', 'Headphones']) assert.match(await checks.innerText(), new RegExp(name));
+  while (await checks.getByRole('button').count()) await checks.getByRole('button').first().click();
+  assert.doesNotMatch(await checks.innerText(), /✗/, 'every failure was mended');
+  await shot('delivery-check');
+  const undo = page.getByRole('button', { name: 'Undo', exact: true }).last();
+  if (await undo.isVisible()) await undo.click();
   const sphere = await make('Render Ambisonics');
   assert.match(sphere.name, /AmbiX\.wav$/);
   assert.equal(sphere.bytes.readUInt16LE(22), 16);

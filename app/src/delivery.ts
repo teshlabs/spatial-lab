@@ -2,6 +2,8 @@
 import { FRAME_RATES, type FrameRate, type Programme } from './export/dbmd.ts';
 
 export interface Delivery extends Programme {
+  /** How far the ADM file is turned down, in dB, as the check before rendering set it. */
+  level?: number;
   /** The timecode of the first sample, as HH:MM:SS:FF at the frame rate. */
   start: string;
 }

@@ -8,6 +8,7 @@ import { renderBlocks } from '../audio/offline.ts';
 import type { Render } from '../project.ts';
 import type { Setup } from '../setups.ts';
 import { AMBISONIC_CHANNELS, encoder } from './ambisonics.ts';
+import { DELIVERY } from './delivery-check.ts';
 import { envelope, gainAt, SEGMENT } from './limiter.ts';
 import { adm, BED_CHANNELS, MOST_OBJECTS, type AdmObject, type Block } from './adm.ts';
 import { TAIL } from './render.ts';
@@ -18,8 +19,7 @@ import { putSample, waveParts } from './wave.ts';
 const AS_BED = [0, 1, 2, 3, 6, 7, 4, 5, 8, 9];
 /** A speaker file is turned down as far as this needs, since no limiter stands before it. */
 const CEILING = 10 ** (-1 / 20);
-/** What an immersive delivery may not exceed, and a little under it for the file to be turned to. */
-export const DELIVERY = { lufs: -18, peak: -1 };
+/** How far under a delivery's limits a file over them is turned. */
 const MARGIN = 0.05;
 /** How often an object's place is written down. */
 const STEP = 2400;
@@ -81,18 +81,22 @@ export interface Loudness {
   peak: number;
   /** The true peak of the 5.1 version in each segment. */
   peaks?: number[];
+  /** The highest sample of the low channel. */
+  lfe?: number;
 }
 
 /** The loudness and true peak of the song as 5.1, which is what a delivery is measured on. */
 export async function measured(engine: Engine, job: Surround, progress: (done: number) => void): Promise<Loudness> {
   const meter = engine.delivery();
   const peaks: number[] = [];
+  let lfe = 0;
   await pass(engine, job, 'check', (position) => {
+    for (const v of engine.feed(3)) lfe = Math.max(lfe, Math.abs(v));
     meter.add(true);
     const k = Math.floor(position / SEGMENT);
     peaks[k] = Math.max(peaks[k] ?? 0, meter.takePeak());
   }, progress);
-  return { lufs: meter.lufs(), peak: meter.peak(), peaks };
+  return { lufs: meter.lufs(), peak: meter.peak(), peaks, lfe };
 }
 
 /** Adds where a channel is from `frame` on, when that is somewhere new. */
@@ -227,7 +231,12 @@ export function settle(job: Pick<Surround, 'render' | 'channels' | 'length' | 's
   const objects = kind === 'adm';
   // An ADM file is turned down only for loudness; its peaks are held by the linked limiter.
   let gain = !objects && held.peak > CEILING ? CEILING / held.peak : 1;
-  if (objects && found.lufs - DELIVERY.lufs > -MARGIN) gain = 10 ** (-(found.lufs - DELIVERY.lufs + MARGIN) / 20);
+  if (objects) {
+    // The level set for delivery, and further down if the file would still be too loud.
+    const level = Math.min(0, job.render.delivery?.level ?? 0);
+    const over = found.lufs + level - DELIVERY.lufs;
+    gain = 10 ** ((level - (over > -MARGIN ? over + MARGIN : 0)) / 20);
+  }
   const frames = job.length + TAIL;
   const placed: AdmObject[] = held.objects.map(({ source, blocks }) => ({
     name: job.names[source]!,
@@ -274,3 +283,5 @@ export function settle(job: Pick<Surround, 'render' | 'channels' | 'length' | 's
   };
   return { gain, limiter, sources, head, tail, report };
 }
+
+export { DELIVERY };
