@@ -137,7 +137,8 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [x] Short-term and integrated loudness, range, correlation while playing
 - [x] Warnings naming sounds that drop in a stereo fold
 - [ ] Multichannel USB output, named pink-noise checks, per-speaker delay, level, EQ
-- [ ] Head tracking (Android head tracker sensor, OSC)
+- [x] Head tracking from OSC trackers
+- [ ] Head tracking from earphones through Android's sensor: Android lets only the system read it (docs/decisions.md)
 
 ## 12. Effects
 - [ ] Gate/expander with filtered detector

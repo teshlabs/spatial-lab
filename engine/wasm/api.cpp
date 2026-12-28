@@ -54,6 +54,7 @@ void SL_EXPORT(sl_set_head)(const float* directions, int count, const int16_t* t
 float* SL_EXPORT(sl_environment_params)() { return environmentScratch; }
 void SL_EXPORT(sl_listen_to)(int channels, int alone) { engine->listenTo(unsigned(channels), alone != 0); }
 void SL_EXPORT(sl_forget_loudness)() { engine->forgetLoudness(); }
+void SL_EXPORT(sl_set_listener)(float yaw, float pitch, float roll) { engine->setListener(yaw, pitch, roll); }
 void SL_EXPORT(sl_set_body)(int index, float facing, float opening, float muffle, int doppler, int near) {
   engine->setBody(index, facing, opening, muffle, doppler != 0, near != 0);
 }

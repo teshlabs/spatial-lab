@@ -22,6 +22,9 @@ export interface Bridge {
   installUpdate(): void;
   /** Whether the page is loading, saving, rendering or recording. No update goes in meanwhile. */
   working(working: boolean): void;
+  /** Listens for OSC on the port; why not, or ''. */
+  listenOsc?(port: number): string;
+  stopOsc?(): void;
   /** The latest meters as JSON; see `Report` in engine/native/host.h. */
   poll(): string;
   /** The last SIZE samples of the two ears' sum, as floats in base64. */

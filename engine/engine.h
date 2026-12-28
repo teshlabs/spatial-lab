@@ -19,6 +19,7 @@
 #include "effects/meters/true_peak.h"
 #include "effects/reverb/room_reverb.h"
 #include "space/body.h"
+#include "space/listener.h"
 #include "space/convolver.h"
 #include "space/encode.h"
 #include <memory>
@@ -158,6 +159,9 @@ class Engine {
     heard_ = channels;
     heardAlone_ = alone;
   }
+  // Which way the head is turned (space/listener.h), for what is heard on headphones. A render
+  // is never turned.
+  void setListener(float yaw, float pitch, float roll);
   // Starts the integrated loudness and the range afresh.
   void forgetLoudness() { live_.forget(); }
 
@@ -341,6 +345,7 @@ class Engine {
     int quiet = 0;            // blocks of silence fed to the voice since it last sounded
     int direction = 0;
     float azimuth = 1e9f, elevation = 0;   // what `direction` was found for
+    unsigned turn = 0;                     // and which turn of the head
   };
 
   struct Source {
@@ -669,6 +674,15 @@ class Engine {
   int keyBlocks_[kMaxSources];   // how far ahead each sound is listened to, or -1
   LoudnessMeter live_{true};
   unsigned heard_ = ~0u;
+  Listener listener_;
+  unsigned turns_ = 0;
+  float yawNow_ = 0;        // the yaw the field was last turned by
+  // The head filter for a direction in the room.
+  int filterToward(float x, float y, float z) const {
+    listener_.seen(x, y, z);
+    return head_.nearest(x, y, z);
+  }
+  void aimSpeakers();
   bool heardAlone_ = false;
   float speakerEnergy_[SpeakerPanner::kSpeakers] = {};
   float foldedLevel(const Source& s) const;

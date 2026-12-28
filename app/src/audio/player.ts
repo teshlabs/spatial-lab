@@ -256,6 +256,10 @@ export class Player {
     this.send({ type: 'speakers', channels, alone });
   }
 
+  listener(yaw: number, pitch: number, roll: number): void {
+    this.send({ type: 'listener', yaw, pitch, roll });
+  }
+
   loudnessAgain(): void {
     this.send({ type: 'loudness-again' });
   }

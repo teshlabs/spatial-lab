@@ -1045,3 +1045,12 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
 - The stereo fold warning is worked out from the speaker gains by ITU-R BS.775, the heights taken
   down 3 dB as the surrounds are. It is about placement; it does not look for a stereo file whose
   two sides cancel each other.
+
+## Head tracking
+
+- Android has a head tracker sensor type, but since Android 13 only the system's own audio
+  processes may read it (the access check is in AOSP's SensorService), so an app cannot use
+  earphones' trackers that way. The system applies it to its own spatialiser, which takes
+  multichannel audio, not a binaural mix made by an app. So tracking here is from OSC trackers.
+- A voice with its own head filter turns in all three axes. The quiet sounds and reflections
+  that share a field turn with the yaw alone.

@@ -52,7 +52,21 @@ final class Bridge {
     private final Updater updater;
     private final Imports imports;
 
-    Bridge(Context context, Stream stream, Updater updater, Imports imports) {
+    private final Osc osc;
+
+    /** Listens for OSC on the port; returns why not, or an empty string. */
+    @JavascriptInterface
+    public String listenOsc(int port) {
+        return osc.listen(port);
+    }
+
+    @JavascriptInterface
+    public void stopOsc() {
+        osc.stop();
+    }
+
+    Bridge(Context context, Stream stream, Updater updater, Imports imports, Osc osc) {
+        this.osc = osc;
         this.imports = imports;
         this.updater = updater;
         this.context = context;

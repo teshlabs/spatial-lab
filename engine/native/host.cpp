@@ -438,6 +438,11 @@ struct Host::Impl {
         break;
       }
       case wire::kForgetLoudness: sl_forget_loudness(); break;
+      case wire::kListener: {
+        const float yaw = r.f(), pitch = r.f();
+        sl_set_listener(yaw, pitch, r.f());
+        break;
+      }
       case wire::kBody: {
         const int index = r.i();
         const float facing = r.f(), opening = r.f(), muffle = r.f();

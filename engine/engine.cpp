@@ -118,10 +118,7 @@ void Engine::setHead(const float* directions, int count, const int16_t* taps, fl
     }
   const float gain = levelFor(taps + size_t(source) * 2 * Head::kTaps, scale);
   head_.scale(gain);
-  for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) {
-    const float az = SpeakerPanner::speakerAzimuth(i), el = SpeakerPanner::speakerElevation(i);
-    speakerDirection_[i] = head_.nearest(std::cos(az) * std::cos(el), std::sin(az) * std::cos(el), std::sin(el));
-  }
+  aimSpeakers();
   std::vector<float> block(kFieldHeadTaps);
   for (int ear = 0; ear < 2; ++ear)
     for (int c = 0; c < kField; ++c) {
@@ -244,11 +241,27 @@ void Engine::designRoom() {
   else diffuse_->design(shape, decay_, space_.volume());
 }
 
+void Engine::aimSpeakers() {
+  if (!head_.loaded()) return;
+  for (int i = 0; i < SpeakerPanner::kSpeakers; ++i) {
+    const float az = SpeakerPanner::speakerAzimuth(i), el = SpeakerPanner::speakerElevation(i);
+    speakerDirection_[i] = filterToward(std::cos(az) * std::cos(el), std::sin(az) * std::cos(el), std::sin(el));
+  }
+}
+
+void Engine::setListener(float yaw, float pitch, float roll) {
+  if (yaw == listener_.yaw && pitch == listener_.pitch && roll == listener_.roll) return;
+  listener_ = {yaw, pitch, roll};
+  ++turns_;
+  aimSpeakers();
+  aimEnvironment();
+}
+
 void Engine::aimEnvironment() {
   if (!head_.loaded()) return;
   for (int k = 0; k < environment::kDirections; ++k) {
     const float* d = environment::direction(k);
-    earlyDirection_[k] = head_.nearest(d[0], d[1], d[2]);
+    earlyDirection_[k] = filterToward(d[0], d[1], d[2]);
   }
 }
 
@@ -1577,11 +1590,12 @@ void Engine::renderVoice(Point& point, const float* signal, float now, float tar
   const float step = (target - now) / kBlock;
   for (int i = 0; i < kBlock; ++i) in[i] = signal[i] * (now + step * float(i + 1));
   // A silent voice stays where it was: its last direction is still ringing.
-  if (target != 0 && (azimuth != point.azimuth || elevation != point.elevation)) {
+  if (target != 0 && (azimuth != point.azimuth || elevation != point.elevation || point.turn != turns_)) {
     point.azimuth = azimuth;
     point.elevation = elevation;
-    point.direction = head_.nearest(std::cos(azimuth) * std::cos(elevation),
-                                    std::sin(azimuth) * std::cos(elevation), std::sin(elevation));
+    point.turn = turns_;
+    point.direction = filterToward(std::cos(azimuth) * std::cos(elevation),
+                                   std::sin(azimuth) * std::cos(elevation), std::sin(elevation));
   }
   voices_.add(fft_, head_, point.voice, in, point.direction, right);
 }
@@ -1996,6 +2010,14 @@ void Engine::process(float* left, float* right) {
     }
   }
 
+  // What reaches the ears as a field turns with the head too.
+  if (listener_.yaw != 0 || yawNow_ != 0) {
+    // By the short way round.
+    const float end = yawNow_ + std::remainder(listener_.yaw - yawNow_, 2 * kPi);
+    Listener::turnField(mix().directBus, yawNow_, end);
+    Listener::turnField(mix().roomBus, yawNow_, end);
+    yawNow_ = listener_.yaw;
+  }
   const int bank = int(heads() ? Renderer::Heads : Renderer::Field);
   float spectrum[2][2 * kPadded] = {};
   if (convolve(direct_, fft_, mix().directBus, quietDirect_)) direct_.accumulate(bank, spectrum, direct_.partitions());

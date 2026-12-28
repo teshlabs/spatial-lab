@@ -179,6 +179,12 @@ speaker has a meter, which reads what it is given even while it is muted. Beside
 momentary, short-term and integrated loudness, the loudness range and the true peak while the song
 plays, and the names of sounds that would be more than 2 dB quieter folded to stereo.
 
+**Head tracking** takes a tracker that sends OSC to the phone over Wi-Fi (port 8000 unless you
+change it): `/ypr`, `/yaw`, `/pitch`, `/roll` in degrees, or quaternions as head-tracking plugins
+send them. What you hear on headphones turns against your head, so sounds and speakers stay where
+they are in the room. The first message is taken as facing front; **This is the front** sets it
+again. It is in the Android app only, and never in a render.
+
 **Your ears**, on the same screen, helps with the listening end. Its check plays short noise bursts through four measured heads
 and asks where each one was, then says which head placed them best. It takes headphone correction
 (three trims, and a parametric EQ file as AutoEq writes it) and can imitate a car, a phone speaker,

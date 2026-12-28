@@ -265,6 +265,11 @@ export function listenAs(layout: Layout | null) {
   hear();
 }
 
+/** Turns what is heard on headphones with the head. */
+export function turnHead(yaw: number, pitch: number, roll: number) {
+  player.listener(yaw, pitch, roll);
+}
+
 export function loudnessAgain() {
   player.loudnessAgain();
 }

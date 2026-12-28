@@ -132,6 +132,9 @@ export class Encoder {
       case 'speakers':
         engine.listenTo(message.channels, message.alone);
         break;
+      case 'listener':
+        engine.setListener(message.yaw, message.pitch, message.roll);
+        break;
       case 'loudness-again':
         engine.forgetLoudness();
         break;

@@ -171,6 +171,7 @@ export interface Exports {
   sl_set_room_parts(index: number, early: number, tail: number): void;
   sl_listen_to(channels: number, alone: number): void;
   sl_forget_loudness(): void;
+  sl_set_listener(yaw: number, pitch: number, roll: number): void;
   sl_set_body(index: number, facing: number, opening: number, muffle: number, doppler: number, near: number): void;
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
@@ -568,6 +569,11 @@ export class Engine {
   /** Which speaker channels are listened to, a bit each; `alone` leaves the room out. */
   listenTo(channels: number, alone: boolean): void {
     this.wasm.sl_listen_to(channels, alone ? 1 : 0);
+  }
+
+  /** Which way the head is turned, in degrees: yaw to the left, pitch up, roll right ear down. */
+  setListener(yaw: number, pitch: number, roll: number): void {
+    this.wasm.sl_set_listener(yaw * RADIANS, pitch * RADIANS, roll * RADIANS);
   }
 
   forgetLoudness(): void {

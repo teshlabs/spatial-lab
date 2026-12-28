@@ -6,7 +6,7 @@ import { ENVIRONMENT, type Exports } from '../audio/engine.ts';
 
 export const OP = {
   filters: 1, head: 2, source: 3, removeSource: 4, effects: 5, path: 6, layout: 7, reverb: 8, space: 9,
-  removeSpace: 10, master: 11, room: 12, shortFilters: 13, contourListen: 14, environment: 15, sends: 16, box: 17, roomParts: 18, body: 19, listenTo: 20, forgetLoudness: 21,
+  removeSpace: 10, master: 11, room: 12, shortFilters: 13, contourListen: 14, environment: 15, sends: 16, box: 17, roomParts: 18, body: 19, listenTo: 20, forgetLoudness: 21, listener: 22,
   load: 32, clips: 33, play: 34, pause: 35, seek: 36, loop: 37, level: 38, timeline: 39,
   monitor: 64, hearing: 65, once: 66, draw: 67,
 } as const;
@@ -164,6 +164,7 @@ export class Calls {
         this.call(OP.box, () => this.out.int(index).int(on).float(size).float(snap).int(zones)),
       sl_listen_to: (channels, alone) => this.call(OP.listenTo, () => this.out.int(channels).int(alone)),
       sl_forget_loudness: () => this.call(OP.forgetLoudness, () => {}),
+      sl_set_listener: (yaw, pitch, roll) => this.call(OP.listener, () => this.out.float(yaw).float(pitch).float(roll)),
       sl_set_body: (index, facing, opening, muffle, doppler, near) =>
         this.call(OP.body, () => this.out.int(index).float(facing).float(opening).float(muffle).int(doppler).int(near)),
       sl_set_room_parts: (index, early, tail) => this.call(OP.roomParts, () => this.out.int(index).float(early).float(tail)),

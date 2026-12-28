@@ -39,6 +39,8 @@ export type ToWorklet =
   /** Which speaker channels are heard, a bit each; `alone` leaves the room out. */
   | { type: 'speakers'; channels: number; alone: boolean }
   | { type: 'loudness-again' }
+  /** Which way the head is turned, in degrees. */
+  | { type: 'listener'; yaw: number; pitch: number; roll: number }
   /** A plugin's screen: fill the buffer with what that sound's plugin is doing (-1 for none). */
   | { type: 'draw'; index: number; fx: FxType; buffer: Float32Array }
   | { type: 'listen'; index: number; band: number };

@@ -76,6 +76,9 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'speakers':
         this.engine.listenTo(message.channels, message.alone);
         break;
+      case 'listener':
+        this.engine.setListener(message.yaw, message.pitch, message.roll);
+        break;
       case 'loudness-again':
         this.engine.forgetLoudness();
         break;

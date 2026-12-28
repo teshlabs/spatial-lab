@@ -45,6 +45,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
     private MediaSession session;
     private AudioFocusRequest focus;
     private Updater updater;
+    private final Osc osc = new Osc(this::heard);
     Imports imports;
 
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
@@ -69,7 +70,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
         RenderService.cancelled = () -> tell("spatial-cancel-render");
         updater = new Updater(this, () -> tell("spatial-update"));
         imports = new Imports(this);
-        web.addJavascriptInterface(new Bridge(this, this, updater, imports), "SpatialNative");
+        web.addJavascriptInterface(new Bridge(this, this, updater, imports, osc), "SpatialNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -207,6 +208,12 @@ public class MainActivity extends Activity implements Bridge.Stream {
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
     }
 
+    /** Hands an OSC packet to the page, in base64. */
+    private void heard(byte[] packet) {
+        String text = android.util.Base64.encodeToString(packet, android.util.Base64.NO_WRAP);
+        runOnUiThread(() -> web.evaluateJavascript("window.dispatchEvent(new CustomEvent('osc',{detail:'" + text + "'}))", null));
+    }
+
     private void tell(String event) {
         runOnUiThread(() -> web.evaluateJavascript("window.dispatchEvent(new Event('" + event + "'))", null));
     }
@@ -301,6 +308,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
     @Override
     protected void onDestroy() {
         updater.close();
+        osc.stop();
         RenderService.cancelled = null;
         RenderService.stop(this);
         imports.close();
