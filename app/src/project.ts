@@ -435,6 +435,11 @@ export const wholeClip = (ref: AudioRef): Clip =>
  * Every sound starts in front at one metre, so that each placement is the mixer's own
  * and never a default the app chose.
  */
+/** Whether a file's name sounds like something usually mixed into the bed: ambience and wide
+ *  layers rather than a part with a place of its own. Only ever offered, never applied. */
+export const suggestsBed = (name: string): boolean =>
+  /\b(room|rooms|overheads?|oh|amb|ambien\w*|pads?|reverb|verb|crowd|audience|atmos\w*|drone)\b/i.test(cleanName(name));
+
 export function newSound(ref: AudioRef, name: string, number = 0, file = name): Sound {
   return {
     id: ref.id,

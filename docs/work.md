@@ -221,7 +221,7 @@ Proof:
 
 ## Added by the road-to-standard notes
 These came with the brief as background. The last three need people, so only they can tick them.
-- [ ] Load stems suggests bed or object from each file's name (with step 15)
+- [x] Load stems suggests bed or object from each file's name (with step 15)
 - [ ] Layouts that suit a folding phone (with step 15)
 - [ ] Five working mixers finish a first mix without help
 - [ ] One finished reference mix from stems cleared for this use

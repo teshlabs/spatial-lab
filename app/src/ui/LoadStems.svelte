@@ -2,7 +2,7 @@
   // What has just been brought in: each sound's number, name, colour and type, before the song
   // opens. Nothing is placed here: every sound starts in front at one metre.
   import { MAX_SOUNDS } from '../audio/engine.ts';
-  import { COLOURS, KINDS, songFrames, type Kind, type Sound } from '../project.ts';
+  import { COLOURS, KINDS, songFrames, suggestsBed, type Kind, type Sound } from '../project.ts';
   import { addSounds, app, close, openSession, save, seconds, setKind } from '../state.svelte.ts';
   import FileButton from './FileButton.svelte';
   import Mark from './Mark.svelte';
@@ -75,6 +75,14 @@
               <button aria-pressed={sound.kind === kind} onclick={() => setKind(sound, kind)}>{kindName[kind]}</button>
             {/each}
           </div>
+        </div>
+        <div class="group" role="group" aria-label="In an Atmos file">
+          <span>In an Atmos file</span>
+          <div class="kinds">
+            <button aria-pressed={!sound.bed} onclick={() => change((s) => (s.bed = false))}>Object</button>
+            <button aria-pressed={!!sound.bed} onclick={() => change((s) => (s.bed = true))}>Bed</button>
+          </div>
+          {#if !sound.bed && suggestsBed(sound.file)}<small>Its name suggests the bed.</small>{/if}
         </div>
         <div class="group" role="group" aria-label="Colour">
           <span>Colour</span>

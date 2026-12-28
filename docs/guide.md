@@ -2,6 +2,8 @@
 
 [Back to the README](../README.md)
 
+Load stems says when a file's name suggests the bed; you choose.
+
 The rail down the left side goes to Session, Stage, Console, Rack and Listen, and **Render** at its
 foot makes files from any of them. The mark above it opens Songs, Notes, Learn and Settings.
 
