@@ -21,6 +21,9 @@ foreach(src ${tests})
     FILTER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/obr"
     HEAD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/sadie")
   add_test(NAME ${name} COMMAND ${name})
+  if(name STREQUAL test_importer)
+    target_compile_definitions(${name} PRIVATE SOUNDS="${CMAKE_CURRENT_SOURCE_DIR}/../app/e2e/sounds")
+  endif()
 endforeach()
 
 find_package(Threads REQUIRED)

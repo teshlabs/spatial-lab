@@ -25,7 +25,7 @@ final class Native {
 
     static native float importProgress(long handle);
 
-    static native String importWav(long handle, int fd);
+    static native String importFile(long handle, int fd, boolean flac);
 
     static native String importBegin(long handle, int rate, int channels, int bits);
 

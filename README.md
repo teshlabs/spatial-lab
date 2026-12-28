@@ -151,6 +151,7 @@ assembleDebug`.
 - The measured room comes from Google's [Open Binaural Renderer](third_party/obr), with its licences.
 - The listener on the Stage is posed from the [MakeHuman](third_party/makehuman) body, CC0.
 - MP3 files are written with [lamejs](third_party/lamejs), LGPL 3.0.
+- The Android app reads FLAC with [dr_flac](third_party/dr_flac), public domain.
 - The Android app plays through Google's [Oboe](https://github.com/google/oboe), Apache 2.0.
 
 A Tesh Labs project. Copyright Daniel Olumide Omotesho, all rights reserved; the third-party parts keep

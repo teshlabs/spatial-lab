@@ -112,11 +112,12 @@ final class Imports {
         if (!wav && starts(head, 4, "ftyp") && !isAac(uri)) return false;
         Job job = new Job();
         jobs.put(id, job);
-        pool.execute(() -> run(job, uri, head, wav, id));
+        final boolean flac = starts(head, 0, "fLaC");
+        pool.execute(() -> run(job, uri, wav, flac, id));
         return true;
     }
 
-    /** {"done": 0..1}, and once ended what was made, {"error": why} or {"web": true}. */
+    /** {"done": 0..1}, and once ended what was made or {"error": why}. */
     String state(String id) {
         Job job = jobs.get(id);
         try {
@@ -152,17 +153,17 @@ final class Imports {
         pool.shutdownNow();
     }
 
-    private void run(Job job, Uri uri, byte[] head, boolean wav, String id) {
+    private void run(Job job, Uri uri, boolean wav, boolean flac, String id) {
         long handle = Native.importOpen(new File(folder, id).getAbsolutePath());
         job.handle = handle;
         String result;
         try {
-            if (wav) {
+            if (wav || flac) {
                 try (ParcelFileDescriptor file = context.getContentResolver().openFileDescriptor(uri, "r")) {
-                    result = Native.importWav(handle, file.getFd());
+                    result = Native.importFile(handle, file.getFd(), flac);
                 }
             } else {
-                result = decode(job, uri, head);
+                result = decode(job, uri);
             }
         } catch (IOException | RuntimeException e) {
             result = "not a sound file the app can read (WAV, FLAC, MP3, M4A)";
@@ -174,17 +175,14 @@ final class Imports {
         job.result = result;
     }
 
-    /** A compressed file through Android's decoder for it, into the writer as it comes out. */
-    private String decode(Job job, Uri uri, byte[] head) throws IOException {
-        // A FLAC says how many bits it holds; what a lossy format gives back is kept as 16.
-        int bits = starts(head, 0, "fLaC") ? (((head[20] & 1) << 4 | (head[21] & 255) >> 4) + 1) : 16;
+    /** A lossy file through Android's decoder for it, into the writer as it comes out, in 16 bits. */
+    private String decode(Job job, Uri uri) throws IOException {
         MediaExtractor from = new MediaExtractor();
         MediaCodec codec = null;
         try {
             from.setDataSource(context, uri, null);
             MediaFormat format = audioTrack(from);
             if (format == null) throw new IOException("no audio track");
-            if (bits > 16) format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT);
             long length = format.containsKey(MediaFormat.KEY_DURATION) ? format.getLong(MediaFormat.KEY_DURATION) : 0;
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME));
             codec.configure(format, null, null, 0);
@@ -221,9 +219,7 @@ final class Imports {
                         channels = made.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
                         floating = made.containsKey(MediaFormat.KEY_PCM_ENCODING)
                                 && made.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT;
-                        // A decoder that gives 16 bits of a 24-bit file would lose the rest; the page's keeps it.
-                        if (bits > 16 && !floating) return "{\"web\":true}";
-                        String refused = Native.importBegin(job.handle, made.getInteger(MediaFormat.KEY_SAMPLE_RATE), channels, bits);
+                        String refused = Native.importBegin(job.handle, made.getInteger(MediaFormat.KEY_SAMPLE_RATE), channels, 16);
                         if (!refused.isEmpty()) return refused;
                         begun = true;
                     }
@@ -279,7 +275,7 @@ final class Imports {
     private byte[] head(Uri uri) {
         try (InputStream in = ContentResolver.SCHEME_FILE.equals(uri.getScheme())
                 ? new FileInputStream(uri.getPath()) : context.getContentResolver().openInputStream(uri)) {
-            byte[] head = new byte[42];
+            byte[] head = new byte[12];
             for (int at = 0; at < head.length; ) {
                 int n = in.read(head, at, head.length - at);
                 if (n < 0) break;

@@ -901,8 +901,10 @@ size, which is all a page is told of it.
   half a 24-bit step from the converter's own output. Float files stay float.
 - The mono test is made on that one reading. What was written as mono is written again as two
   channels if they part later on.
-- Android's decoders take FLAC, MP3 and AAC. Apple Lossless has none on Android, and a 24-bit file
-  a decoder will only give 16 bits of would lose the rest: the page converts both, as before.
+- Android's decoders take MP3 and AAC. Apple Lossless has none on Android, so the page converts it
+  as before.
+- FLAC is decoded by dr_flac (`third_party/dr_flac`, public domain). Android's own reading of a
+  24-bit FLAC hands back 16 bits of it, which an emulator test caught.
 - What a lossy format decodes to can differ between Android's decoder and the browser's.
 - The song keeps a small note of each such recording; the page reads it through the app, as floats,
   so rendering, waveforms and session files work unchanged. Songs made earlier are not touched.

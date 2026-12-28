@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 #include "check.h"
+#include "native/flac.h"
 #include "native/importer.h"
 
 namespace {
@@ -95,6 +96,21 @@ int main() {
       worst = std::max(worst, std::fabs(got[2 * i + c] - std::max(-1.f, std::min(8388607.f / 8388608.f, out[i]))));
   }
   near("the furthest a converted sample is from the converter's own, in 24-bit steps", worst * 8388608, 0, 0.51);
+
+  // FLAC of 24 bits gives what a WAV of the same samples gives. The sounds are the browser tests'.
+  {
+    const std::string sounds = SOUNDS;
+    const import::Result wav = bring(sounds + "/flac.wav", "ref");
+    std::FILE* f = std::fopen((sounds + "/flac.flac").c_str(), "rb");
+    import::Writer writer("flac");
+    import::readFlac(f, writer, [](float) {});
+    std::fclose(f);
+    const import::Result flac = writer.finish();
+    expect(flac.kind == stored::Kind::kPacked && flac.channels == wav.channels && flac.frames == wav.frames, "a 24-bit FLAC is kept in 24 bits");
+    const std::vector<float> a = samples("ref", wav.kind), b = samples("flac", flac.kind);
+    expect(!a.empty() && a == b, "its samples are the WAV's");
+    std::remove("ref.s24"), std::remove("flac.s24");
+  }
 
   // A file that is not audio leaves nothing.
   std::FILE* bad = std::fopen("bad.wav", "wb");

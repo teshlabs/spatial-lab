@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include "../../../../../engine/native/host.h"
+#include "../../../../../engine/native/flac.h"
 #include "../../../../../engine/native/importer.h"
 
 namespace {
@@ -261,14 +262,18 @@ NATIVE(void, importClose)(JNIEnv*, jclass, jlong handle) { delete held(handle); 
 
 NATIVE(jfloat, importProgress)(JNIEnv*, jclass, jlong handle) { return held(handle)->done.load(); }
 
-// A whole WAV from an open file, which stays the caller's. Answers with JSON, or the reason in words.
-NATIVE(jstring, importWav)(JNIEnv* env, jclass, jlong handle, jint fd) {
+// A whole WAV or FLAC from an open file, which stays the caller's. Answers with JSON, or the reason in words.
+NATIVE(jstring, importFile)(JNIEnv* env, jclass, jlong handle, jint fd, jboolean flac) {
   Import& it = *held(handle);
   std::FILE* file = fdopen(dup(fd), "rb");
   std::string out;
   try {
     if (!file) throw import::Failed("the file could not be read");
-    import::readWav(file, it.writer, [&it](float done) { it.done = done; });
+    const auto told = [&it](float done) { it.done = done; };
+    if (flac)
+      import::readFlac(file, it.writer, told);
+    else
+      import::readWav(file, it.writer, told);
     out = finished(it);
   } catch (const std::exception& e) {
     out = e.what();

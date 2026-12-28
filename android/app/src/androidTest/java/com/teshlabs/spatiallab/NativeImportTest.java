@@ -97,7 +97,7 @@ public class NativeImportTest extends AppTest {
             app.onActivity(activity -> state[0] = activity.imports.state(id));
             JSONObject now = new JSONObject(state[0]);
             if (now.getDouble("done") >= 1) {
-                assertTrue(file.getName() + ": " + now, !now.has("error") && !now.has("web"));
+                assertTrue(file.getName() + ": " + now, !now.has("error"));
                 return now;
             }
             assertTrue(file.getName() + " never ended", System.currentTimeMillis() < end);

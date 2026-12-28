@@ -6,7 +6,7 @@ import type { ImportReply } from './worker.ts';
 
 const LOOK_MS = 100;
 
-type State = { done: number; error?: string; web?: boolean } & Partial<Imported>;
+type State = { done: number; error?: string } & Partial<Imported>;
 
 /**
  * Imports those of the files the app will take, telling `on` how each goes, and answers with the
@@ -33,8 +33,7 @@ export async function importNatively(
         continue;
       }
       under.delete(id);
-      if (state.web) left.add(id);
-      else if (state.error) on({ type: 'failed', id, reason: state.error });
+      if (state.error) on({ type: 'failed', id, reason: state.error });
       else {
         const made = { ext: state.ext!, channels: state.channels!, frames: state.frames! };
         await saveImported(projectId, id, made);
