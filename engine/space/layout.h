@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include "allocentric.h"
 #include "encode.h"
 
 // Speaker layouts heard through the sound field. A sound is shared between the speakers of the
@@ -79,6 +80,67 @@ class SpeakerPanner {
         for (int h = 0; h < 16; ++h) out[h] += share[i] * field_[i][h];
   }
 
+  // Where a speaker stands in the room as a box, as BS.2127's Cartesian panner has them
+  // (third_party/ear). The wides of 9.1 are at BS.2051's 60 degrees as 22.2 has them there.
+  static allocentric::Position inBox(int i) {
+    constexpr double W = 0.414214;
+    static const allocentric::Position places[kSpeakers] = {
+        {0, 1, 0},   {-1, 1, 0},  {1, 1, 0},  {-1, 1, 0},  {1, 1, 0},  {-1, W, 0},  {1, W, 0},  {-1, 0, 0},  {1, 0, 0},
+        {-1, -1, 0}, {1, -1, 0},  {-1, -1, 0}, {1, -1, 0}, {0, -1, 0},
+        {-1, 1, 1},  {1, 1, 1},   {-1, -1, 1}, {1, -1, 1}, {-1, 0, 1}, {1, 0, 1},
+        {0, 1, 1},   {-1, 1, 1},  {1, 1, 1},   {-1, 1, 1}, {1, 1, 1},  {-1, 0, 1},  {1, 0, 1},  {-1, -1, 1},
+        {1, -1, 1},  {-1, -1, 1}, {1, -1, 1},  {0, -1, 1},
+        {0, 0, 1},   {0, 1, -1},  {-1, 1, -1}, {1, 1, -1}};
+    return places[i];
+  }
+
+  // Zone control: which speakers a sound may not use.
+  enum Zones { kAllZones, kNoBack, kNoSides, kScreenOnly, kSurroundOnly, kNoHeights };
+
+  // How much of a sound at this place in the room each speaker of the layout plays. `size` is 0
+  // for a point to 1 for the whole room; `snap` is how near a speaker must be to take all of it,
+  // or below 0 for never.
+  void room(Layout layout, const allocentric::Position& place, double size, double snap, int zones,
+            float out[kSpeakers]) const {
+    std::fill(out, out + kSpeakers, 0.f);
+    const Set& s = set(layout);
+    allocentric::Position at[kChannels];
+    int point[kChannels], rank[kChannels], n = 0;
+    bool shut[kChannels];
+    for (int c = 0; c < s.count; ++c) {
+      const int i = s.point[c];
+      if (i < 0) continue;
+      point[n] = i;
+      const allocentric::Position p = at[n] = inBox(i);
+      shut[n] = (zones == kNoBack && p.y == -1) || (zones == kNoSides && std::fabs(p.x) == 1 && std::fabs(p.y) != 1) ||
+                (zones == kScreenOnly && p.y != 1) || (zones == kSurroundOnly && p.y == 1) || (zones == kNoHeights && p.z > 0);
+      ++n;
+    }
+    // Speakers equally near are taken in BS.2127's order: the lower and more central first.
+    for (int i = 0; i < n; ++i) {
+      const Point& mine = speaker(point[i]);
+      rank[i] = 0;
+      for (int k = 0; k < n; ++k) {
+        const Point& other = speaker(point[k]);
+        const float a[4] = {std::fabs(other.elevation), other.elevation, std::fabs(other.azimuth), other.azimuth};
+        const float b[4] = {std::fabs(mine.elevation), mine.elevation, std::fabs(mine.azimuth), mine.azimuth};
+        rank[i] += std::lexicographical_compare(a, a + 4, b, b + 4);
+      }
+    }
+    const allocentric::Position p = snap < 0 ? place : allocentric::snap(at, n, shut, rank, place, snap);
+    double gain[kChannels];
+    allocentric::gains(at, n, shut, p, size, size, size, gain);
+    for (int i = 0; i < n; ++i) out[point[i]] += float(gain[i]);
+  }
+
+  // The field gains of speakers playing these shares.
+  void field(const float share[kSpeakers], float out[16]) const {
+    for (int h = 0; h < 16; ++h) out[h] = 0;
+    for (int i = 0; i < kSpeakers; ++i)
+      if (share[i] != 0)
+        for (int h = 0; h < 16; ++h) out[h] += share[i] * field_[i][h];
+  }
+
   // How much of a sound at this direction each speaker of the layout plays.
   void speakers(Layout layout, float azimuth, float elevation, float out[kSpeakers]) const {
     std::fill(out, out + kSpeakers, 0.f);
@@ -123,6 +185,8 @@ class SpeakerPanner {
   };
 
   struct Point { float azimuth, elevation; };
+  static const Point& speaker(int i) { return point(i); }
+
   static const Point& point(int i) {
     static const Point points[kSpeakers] = {
         // Ear height: C, L R at 30, at 45, wides at 60, sides, 5.1 surrounds, rears, back centre.

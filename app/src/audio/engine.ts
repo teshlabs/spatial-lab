@@ -67,6 +67,25 @@ export interface SourceSettings extends Placement {
   sends?: readonly number[];
   /** The level at which it also goes to the low channel. */
   bass?: number;
+  /** Standard mode: where the sound is in the room as a box. Its direction and distance are then not used. */
+  box?: BoxPlace;
+}
+
+/** Zone control: which speakers a sound may use, in the order the engine numbers them. */
+export const ZONES = ['all', 'no-back', 'no-sides', 'screen', 'surround', 'no-heights'] as const;
+export type Zone = (typeof ZONES)[number];
+
+/** A place in the room box of BS.2127's Cartesian coordinates, as ADM writes them. */
+export interface BoxPlace {
+  /** Right, front and up, each -1 to 1. */
+  x: number;
+  y: number;
+  z: number;
+  /** 0 for a point to 1 for the whole room. */
+  size: number;
+  /** Takes the nearest speaker alone. */
+  snap: boolean;
+  zones: Zone;
 }
 
 export interface Delivery {
@@ -127,6 +146,7 @@ export interface Exports {
   ): void;
   sl_sends_buffer(): number;
   sl_set_sends(index: number, bass: number, count: number): void;
+  sl_set_box(index: number, on: number, front: number, left: number, up: number, size: number, snap: number, zones: number): void;
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
   sl_latency(): number;
@@ -392,6 +412,9 @@ export class Engine {
     const count = s.sends?.length ?? 0;
     for (let i = 0; i < count; i++) this.sendBuffer[i] = s.sends![i]!;
     this.wasm.sl_set_sends(index, s.bass ?? 0, count);
+    const b = s.box;
+    // The engine's axes are front and left; further than the room is across, so that snap finds a speaker from anywhere.
+    this.wasm.sl_set_box(index, b ? 1 : 0, b?.y ?? 0, b ? -b.x : 0, b?.z ?? 0, b?.size ?? 0, b?.snap ? 4 : -1, b ? ZONES.indexOf(b.zones) : 0);
   }
 
   removeSource(index: number): void {

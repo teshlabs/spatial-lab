@@ -229,6 +229,8 @@ class Engine {
   void setBedded(int index) { bedded_[index] = true; }
   const float* object(int index, int channel) const { return objectOut_[index][channel]; }
   // Azimuth and elevation in degrees, as of the last block.
+  // Azimuth and elevation in degrees; then 1 if the object was placed in the room, and where:
+  // ADM's X (right), Y (front) and Z (up).
   const float* objectPlace(int index, int channel) const { return objectAt_[index][channel]; }
 
   // Of the output: loudness over the last 400 ms, and the highest true peak since last asked.
@@ -247,6 +249,11 @@ class Engine {
   // A sound with a path follows it instead of its azimuth, elevation and distance.
   // Times must rise. A count of 0 removes the path.
   void setPath(int index, const PathPoint* points, int count, bool through = false);
+  // Standard mode for a sound that has been set: its place in a room box (front, left and up,
+  // each -1 to 1), its size 0 to 1, how near a speaker it snaps to (below 0, never) and the
+  // speakers it may use (SpeakerPanner::Zones). Its direction and distance are then not used,
+  // and a movement path is in box places. `on` false puts it back.
+  void setBox(int index, bool on, float front, float left, float up, float size, float snap, int zones);
 
   // Where in the song the next block starts, which is where paths are read.
   void setTime(double seconds) { time_ = seconds; }
@@ -308,6 +315,18 @@ class Engine {
     float bass = 0, bassNow = 0;
     SourceParams params;
     float pos[3] = {1, 0, 0};
+    // Placed in the room as a box (Standard mode): pos is then the direction of boxAt, a metre
+    // away, for what is heard of a room.
+    bool boxed = false;
+    float box[3] = {1, 0, 0}, boxAt[3] = {1, 0, 0};   // front, left and up, -1 to 1
+    float size = 0, snap = -1;
+    int zones = 0;
+    // The last gains worked out for each point of a sound with a size, which costs enough to keep.
+    struct Sized {
+      float place[3] = {9, 9, 9}, size = -1, snap = -1;
+      int zones = -1, layout = -1;
+      float share[SpeakerPanner::kSpeakers] = {};
+    } sized[kPoints];
     float mix[4] = {0, 1, 0, 0};   // how much of each mode is in force
     float wide = 0;                // how far a mono sound is widened
     float tailSend = 0;            // the level its environment's tail last heard it at
@@ -391,7 +410,13 @@ class Engine {
   };
 
   template <int N>
-  void aimPoint(const Placed<N>& placed, PlaceGains<N>& to, int i, float azimuth, float elevation, float gain);
+  void aimPoint(const Source& s, const Placed<N>& placed, PlaceGains<N>& to, int i, float azimuth, float elevation, float gain);
+  // The speakers' shares and the field gains of something a sound puts in this direction, by the
+  // sound's own way of placing.
+  bool inBox(const Source& s) const { return s.boxed && placedIn() != Layout::Free; }
+  void shares(const Source& s, float azimuth, float elevation, float out[SpeakerPanner::kSpeakers]) const;
+  void encodeFor(const Source& s, float azimuth, float elevation, float out[kField]) const;
+  void roomShares(Source& s, int point, const float place[3], float out[SpeakerPanner::kSpeakers]);
   template <int N>
   bool claim(Placed<N>& placed, const PlaceGains<N>& to);
   template <int N>
@@ -496,7 +521,7 @@ class Engine {
   bool bedded_[kMaxSources] = {};
   float feedOut_[speakers::kChannels][kBlock] = {};
   float objectOut_[kMaxSources][2][kBlock] = {};
-  float objectAt_[kMaxSources][2][2] = {};
+  float objectAt_[kMaxSources][2][6] = {};
   int speakerQuiet_[SpeakerPanner::kSpeakers] = {};
   int speakerDirection_[SpeakerPanner::kSpeakers] = {};
   // Lows, Air and Width, eased towards their settings a block at a time.

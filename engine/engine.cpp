@@ -222,6 +222,34 @@ void Engine::setSource(int index, int channels, const SourceParams& params) {
   if (began) findLeads();
 }
 
+void Engine::setBox(int index, bool on, float front, float left, float up, float size, float snap, int zones) {
+  Source& s = sources_[index];
+  if (!std::isfinite(front + left + up + size + snap)) return;
+  const auto within = [](float v) { return std::min(1.f, std::max(-1.f, v)); };
+  s.boxed = on;
+  s.box[0] = within(front);
+  s.box[1] = within(left);
+  s.box[2] = within(up);
+  s.size = std::min(1.f, std::max(0.f, size));
+  s.snap = snap;
+  s.zones = zones;
+}
+
+void Engine::shares(const Source& s, float azimuth, float elevation, float out[SpeakerPanner::kSpeakers]) const {
+  if (!inBox(s)) return panner_.speakers(placedIn(), azimuth, elevation, out);
+  // The direction carried out to the nearest wall, floor or ceiling of the room.
+  const float d[3] = {std::cos(azimuth) * std::cos(elevation), std::sin(azimuth) * std::cos(elevation), std::sin(elevation)};
+  const float most = std::max({std::fabs(d[0]), std::fabs(d[1]), std::fabs(d[2]), 1e-6f});
+  panner_.room(placedIn(), {-d[1] / most, d[0] / most, d[2] / most}, 0, -1, s.zones, out);
+}
+
+void Engine::encodeFor(const Source& s, float azimuth, float elevation, float out[kField]) const {
+  if (!inBox(s)) return panner_.encode(placedIn(), azimuth, elevation, out);
+  float share[SpeakerPanner::kSpeakers];
+  shares(s, azimuth, elevation, share);
+  panner_.field(share, out);
+}
+
 void Engine::setSends(int index, float bass, const float* levels, int count) {
   Source& s = sources_[index];
   const auto level = [](float v) { return std::isfinite(v) ? std::min(1.f, std::max(0.f, v)) : 0.f; };
@@ -364,18 +392,18 @@ void Engine::releasePoints(Placed<N>& placed) {
 
 // Where point `i` is to be heard from by the end of this block, at what level.
 template <int N>
-void Engine::aimPoint(const Placed<N>& placed, PlaceGains<N>& to, int i, float azimuth, float elevation,
+void Engine::aimPoint(const Source& s, const Placed<N>& placed, PlaceGains<N>& to, int i, float azimuth, float elevation,
                       float gain) {
   const bool own = heads() && !bySpeakers();
   const bool speakers = bySpeakers();
   float g[kField];
-  panner_.encode(placedIn(), azimuth, elevation, g);
+  encodeFor(s, azimuth, elevation, g);
   const bool voiced = own && !placed.points[i].field;
   for (int h = 0; h < kField; ++h) to.direct[i][h] = voiced || speakers ? 0.f : g[h] * gain;
   to.head[i] = voiced ? gain : 0.f;
   to.seen[i] = gain;
   if (speakers) {
-    panner_.speakers(placedIn(), azimuth, elevation, to.speaker[i]);
+    shares(s, azimuth, elevation, to.speaker[i]);
     for (float& share : to.speaker[i]) share *= gain;
   }
   to.azimuth[i] = azimuth;
@@ -882,17 +910,44 @@ void Engine::addGlide(const float* signal, float& now, float target, float* out)
   now = target;
 }
 
+// The speakers' shares for one point of a sound placed in the room. A size is costly to work
+// out, so what was found is kept while the sound stays where it is.
+void Engine::roomShares(Source& s, int point, const float place[3], float out[SpeakerPanner::kSpeakers]) {
+  const allocentric::Position at = {place[0], place[1], place[2]};
+  const int layout = int(placedIn());
+  if (s.size <= 0) return panner_.room(placedIn(), at, 0, s.snap, s.zones, out);
+  Source::Sized& kept = s.sized[point];
+  if (kept.size != s.size || kept.snap != s.snap || kept.zones != s.zones || kept.layout != layout ||
+      std::fabs(kept.place[0] - place[0]) + std::fabs(kept.place[1] - place[1]) + std::fabs(kept.place[2] - place[2]) > 0.004f) {
+    panner_.room(placedIn(), at, s.size, s.snap, s.zones, kept.share);
+    std::copy_n(place, 3, kept.place);
+    kept.size = s.size;
+    kept.snap = s.snap;
+    kept.zones = s.zones;
+    kept.layout = layout;
+  }
+  std::copy_n(kept.share, SpeakerPanner::kSpeakers, out);
+}
+
 void Engine::render(Source& s, int index) {
   const SourceParams& p = s.params;
   float want[3] = {p.distance * std::cos(p.azimuth) * std::cos(p.elevation),
                    p.distance * std::sin(p.azimuth) * std::cos(p.elevation),
                    p.distance * std::sin(p.elevation)};
+  if (s.boxed) std::copy_n(s.box, 3, want);
   if (s.pathCount) pathAt(s.path, s.pathCount, time_, s.pathThrough, want);
   // A sound that starts playing begins where it is put. One added mid-play fades in.
   const bool jump = s.fresh;
   const float posStep = jump ? 1.f : smoothing(kPositionSeconds);
   const float modeStep = jump ? 1.f : smoothing(kModeSeconds);
-  for (int i = 0; i < 3; ++i) s.pos[i] += posStep * (want[i] - s.pos[i]);
+  if (s.boxed) {
+    // The room's places are what glide; what a room hears is a metre away in that direction.
+    for (int i = 0; i < 3; ++i) s.boxAt[i] += posStep * (want[i] - s.boxAt[i]);
+    const float length = std::sqrt(s.boxAt[0] * s.boxAt[0] + s.boxAt[1] * s.boxAt[1] + s.boxAt[2] * s.boxAt[2]);
+    for (int i = 0; i < 3; ++i) s.pos[i] = length > 1e-3f ? s.boxAt[i] / length : (i == 0 ? 1.f : 0.f);
+  } else {
+    for (int i = 0; i < 3; ++i) s.pos[i] += posStep * (want[i] - s.pos[i]);
+  }
   for (int m = 0; m < 4; ++m) {
     const float to = int(p.mode) == m ? 1.f : 0.f;
     s.mix[m] += modeStep * (to - s.mix[m]);
@@ -966,6 +1021,7 @@ void Engine::render(Source& s, int index) {
     float whole = 0;
     PlaceGains<keke::kVoices> trio = {};
     float ears[keke::kVoices][2] = {};
+    float room[kPoints][3] = {};   // each point's place in a room box: ADM's X, Y and Z
   };
   // With a head, a freely placed point has a voice of its own, and a speaker layout is heard as
   // fixed voices where its speakers stand.
@@ -1010,8 +1066,24 @@ void Engine::render(Source& s, int index) {
     aim.fader = gain;
 
     auto place = [&](int point, float offset, float directGain, float roomGain) {
-      float g[kField];
-      panner_.encode(placedIn(), azimuth + offset, elevation, g);
+      float g[kField], share[SpeakerPanner::kSpeakers];
+      if (inBox(s)) {
+        // A side of a stereo or widened sound stands to the left or right of its place; what
+        // turns the sound (Give Way, wander) turns that about the listener.
+        const float turn = azimuth - std::atan2(s.pos[1], s.pos[0]);
+        const float left = s.boxAt[1] + offset * 2 / kPi;
+        const float front = s.boxAt[0] * std::cos(turn) - left * std::sin(turn);
+        const float across = s.boxAt[0] * std::sin(turn) + left * std::cos(turn);
+        float* at = aim.room[point];
+        at[0] = std::min(1.f, std::max(-1.f, -across));
+        at[1] = std::min(1.f, std::max(-1.f, front));
+        at[2] = s.boxAt[2];
+        roomShares(s, point, at, share);
+        panner_.field(share, g);
+      } else {
+        panner_.encode(placedIn(), azimuth + offset, elevation, g);
+        if (speakers) panner_.speakers(placedIn(), azimuth + offset, elevation, share);
+      }
       const bool voiced = own && !s.points[point].field;
       for (int h = 0; h < kField; ++h) {
         to.direct[point][h] = voiced || speakers ? 0.f : g[h] * directGain;
@@ -1019,10 +1091,8 @@ void Engine::render(Source& s, int index) {
       }
       to.head[point] = voiced ? directGain : 0.f;
       to.seen[point] = directGain;
-      if (speakers) {
-        panner_.speakers(placedIn(), azimuth + offset, elevation, to.speaker[point]);
-        for (float& share : to.speaker[point]) share *= directGain;
-      }
+      if (speakers)
+        for (int k = 0; k < SpeakerPanner::kSpeakers; ++k) to.speaker[point][k] = share[k] * directGain;
       aim.at[point] = azimuth + offset;
     };
     const float side = std::sin(azimuth) * std::cos(elevation);   // +1 hard left, -1 hard right
@@ -1064,12 +1134,12 @@ void Engine::render(Source& s, int index) {
       // The two sides of a mono band add up to it where they are alike, and to its power where
       // the blur has made them unlike.
       const float level = p == 0 || stereo ? 1.f : 0.5f * (1 + 0.414f * fan->amount[band]);
-      aimPoint(fan->placed, aim.fan, p, around, up, fanned ? directGain * level : 0.f);
+      aimPoint(s, fan->placed, aim.fan, p, around, up, fanned ? directGain * level : 0.f);
     }
     for (int v = 0; trio && v < keke::kVoices; ++v) {
       // Keke's voices stand either side of the sound and on it.
       const float around = azimuth + float(v - 1) * trio->dsp.orbit();
-      aimPoint(trio->placed, aim.trio, v, around, elevation, directGain);
+      aimPoint(s, trio->placed, aim.trio, v, around, elevation, directGain);
       const float theta = (1.f - std::sin(around) * std::cos(elevation)) * kPi / 4;
       aim.ears[v][0] = level * dryMix * std::cos(theta);
       aim.ears[v][1] = level * dryMix * std::sin(theta);
@@ -1174,6 +1244,8 @@ void Engine::render(Source& s, int index) {
       s.objectLevel[v] = target;
       objectAt_[index][v][0] = std::remainder(now.at[v], 2 * kPi) * 180 / kPi;
       objectAt_[index][v][1] = elevation * 180 / kPi;
+      objectAt_[index][v][2] = inBox(s) ? 1.f : 0.f;
+      std::copy_n(now.room[v], 3, objectAt_[index][v] + 3);
     }
     for (int k = 0; !object && k < SpeakerPanner::kSpeakers; ++k) {
       float& level = s.now.speaker[v][k];
@@ -1393,7 +1465,7 @@ void Engine::echoes(Source& s, const FxSlot& delay, const float* mono, float azi
     e.head = head;
     float to[kField] = {};
     if (!own || point.field) {
-      panner_.encode(placedIn(), az, el, to);
+      encodeFor(s, az, el, to);
       for (float& g : to) g *= gain;
     }
     addField(out[k], s.echo[k], to, mix().directBus);

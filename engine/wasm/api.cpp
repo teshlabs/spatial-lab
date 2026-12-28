@@ -116,6 +116,11 @@ void SL_EXPORT(sl_set_sends)(int index, float bass, int count) {
   if (index >= 0 && index < Engine::kMaxSources) engine->setSends(index, bass, sendScratch, count);
 }
 
+// Standard mode for a source already set: its place in the room box, size, snap and zones.
+void SL_EXPORT(sl_set_box)(int index, int on, float front, float left, float up, float size, float snap, int zones) {
+  if (index >= 0 && index < Engine::kMaxSources) engine->setBox(index, on != 0, front, left, up, size, snap, zones);
+}
+
 void SL_EXPORT(sl_remove_source)(int index) {
   if (index >= 0 && index < Engine::kMaxSources) engine->removeSource(index);
 }
