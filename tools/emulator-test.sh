@@ -36,7 +36,14 @@ upgrade() {
 }
 # Takes all cores but the first offline (0) or brings them back (1).
 cores() {
-    adb root > /dev/null && adb wait-for-device
+    # The daemon restarts to become root, and the device can stay offline past wait-for-device.
+    for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        adb root > /dev/null
+        adb wait-for-device
+        [ "$(adb shell id -u | tr -d '\r')" = 0 ] && break
+        adb reconnect offline > /dev/null
+        sleep 5
+    done
     # Becoming root restarts the daemon, which ends the log being written.
     kill "$log" 2>/dev/null
     adb logcat -v time >> logcat.txt &
