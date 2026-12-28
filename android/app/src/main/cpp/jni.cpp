@@ -147,11 +147,16 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
 
   // What the phone gave the stream and how often it has run dry, for the phone check.
   std::string describe() {
+    const native::Report r = host_.report();
+    const std::string engine = ",\"playing\":" + std::to_string(int(r.playing)) + ",\"waiting\":" + std::to_string(int(r.waiting)) +
+                               ",\"stalls\":" + std::to_string(int(r.stalls)) + ",\"frame\":" + number(r.frame) +
+                               ",\"heard\":" + number(ahead_.heard()) + ",\"changes\":" + std::to_string(host_.changes()) +
+                               ",\"peak\":" + number(r.truePeak);
     const std::string audio = ",\"audioBytes\":" + std::to_string(host_.audioBytes());
     std::lock_guard<std::mutex> lock(lock_);
     if (!stream_) return "{\"open\":false" + audio + "}";
     const auto late = stream_->getXRunCount();
-    return "{\"open\":true,\"xruns\":" + number(late ? late.value() : -1) + ",\"mixGaps\":" + std::to_string(ahead_.gaps()) +
+    return "{\"open\":true" + engine + ",\"xruns\":" + number(late ? late.value() : -1) + ",\"mixGaps\":" + std::to_string(ahead_.gaps()) +
            ",\"mixed\":" + std::to_string(ahead_.written()) + ",\"handed\":" + std::to_string(ahead_.handed()) +
            ",\"state\":" + std::to_string(int(stream_->getState())) +
            ",\"bufferFrames\":" + number(stream_->getBufferSizeInFrames()) +

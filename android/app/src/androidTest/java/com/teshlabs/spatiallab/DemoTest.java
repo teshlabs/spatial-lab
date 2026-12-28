@@ -57,7 +57,9 @@ public class DemoTest extends AppTest {
             until("+document.querySelector('[data-testid=transport]').dataset.frame > " + 8 * RATE, 120);
         } catch (AssertionError stopped) {
             // What the audio did, to tell an engine that fell behind from a device that took nothing.
-            throw new AssertionError("audio " + Native.stream() + "; " + stopped.getMessage());
+            String attributes = js("JSON.stringify(Object.assign({}, document.querySelector('[data-testid=transport]').dataset))");
+            String button = js("[...document.querySelectorAll('[aria-label=Play], [aria-label=Pause]')].map(b => b.getAttribute('aria-label') + (b.disabled ? ' off' : '')).join()");
+            throw new AssertionError("audio " + Native.stream() + "; transport " + attributes + "; button " + button + "; " + stopped.getMessage());
         }
         assertEquals("\"0\"", js("document.querySelector('[data-testid=transport]').dataset.stalls"));
         js("document.querySelector('[aria-label=Pause]').click()");
