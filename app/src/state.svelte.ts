@@ -1422,8 +1422,13 @@ export async function close() {
   await refresh();
 }
 
+/** A deletion under way, so that a new song does not count the one going. */
+let removing: Promise<unknown> = Promise.resolve();
+
 export async function remove(id: string) {
-  await deleteProject(id);
+  const gone = deleteProject(id);
+  removing = gone.catch(() => {});
+  await gone;
   await refresh();
 }
 
@@ -1568,6 +1573,7 @@ async function bring(files: File[]) {
 /** The first "Song N" no kept song has, since songs can be deleted from anywhere in the list. */
 async function freeName(): Promise<string> {
   // Read from storage: the list on screen may not have caught up with a deletion.
+  await removing;
   const taken = new Set((await listProjects()).map((p) => p.name));
   let n = 1;
   while (taken.has(`Song ${n}`)) n++;
