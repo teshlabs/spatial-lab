@@ -53,6 +53,25 @@ Level, distortion, aliasing and delay of each insert effect: [effects.md](effect
 
 Repeat: `npm test` in `app/`, and the emulator tests with `tools/emulator-test.sh`.
 
+## Loading and rendering times
+
+Android 15 emulator with 4 cores on a CI machine, build 327, the Phone check's quick song
+(8 stems of 10 s). These compare the old path with the new on one machine; they do not say what a
+phone takes.
+
+| Work | Old | New |
+|---|---|---|
+| Loading | 6.31 s | 2.17 s |
+| Binaural and stereo | 3.53 s | 4.67 s |
+| ADM | 4.70 s | 4.35 s |
+| Speakers | 4.56 s | 4.23 s |
+
+Loading is about 2.9 times faster, short of the target of 5. Rendering is not faster, and the
+binaural and stereo pair was slower natively here, against a target of 3 times faster.
+
+Repeat: run the emulator tests and read "what the tests measured" in their log, or run Settings,
+Phone check on a phone.
+
 ## Not measured
 
 Speed, heat and gaps on the Galaxy S21 FE; anything against Dolby's renderer; acceptance by any

@@ -59,7 +59,8 @@ the code it describes.
 - [x] Song opens at once and stems arrive; space needed shown first
 - [x] Read from storage as needed; audio memory for 128 stereo sounds under 60 MB
 - [x] Browser version faster where the browser allows
-- [ ] Proof: imported samples match the old path; old and new times reported
+- [x] Proof: imported samples match the old path; old and new times reported (emulator times,
+      docs/measurements.md; loading is 2.9 times faster there, not 5)
 
 ## 4. Rendering (target 3x)
 - [ ] Reproduce the old figures
