@@ -180,7 +180,7 @@ the same on every screen, changeable. Each room tints the Stage slightly without
 
 Frame:
 - [ ] 915x412 base; main actions near lower corners and side edges; destructive never beside common
-- [ ] One rail (Session, Stage, Console, Rack, Listen, Render), on the Stage too; the mark opens Songs, Notes, Learn, Settings
+- [x] One rail (Session, Stage, Console, Rack, Listen, Render), on the Stage too; the mark opens Songs, Notes, Learn, Settings
 - [ ] One top bar: song and format, time and bar, transport, Undo, Redo, Hear; no transport elsewhere
 - [ ] Tablet and desktop show Stage with Console or Session with Stage
 - [ ] Wood on rail and Home only, brushed metal on Console only, light from top left, no gloss on text

@@ -1,7 +1,7 @@
 // Lays out a song on the session screen: tempo, sections, a loop, cuts and moves, a lane,
 // zooming and a folded group, checking what is saved and what is heard.
 import assert from 'node:assert/strict';
-import { saved, screen, transport } from './app.mjs';
+import { saved, screen, transport, menu } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 const RATE = 48000;
@@ -203,7 +203,7 @@ export default async function ({ page, context, size, shot }) {
   // ---- A group is one row until tapped. Nothing makes groups yet, so one is put in storage.
   await screen(page, 'Stage');
   await screen(page, 'Session');
-  await page.getByRole('button', { name: 'Back to songs' }).click();
+  await menu(page, 'Songs');
   await page.evaluate(async () => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('projects');
     for await (const [, dir] of root.entries()) {

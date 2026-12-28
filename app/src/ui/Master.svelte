@@ -9,7 +9,6 @@
   import { addBands, BANDS, centre, shape, suggest, together } from '../tone.ts';
   import FileButton from './FileButton.svelte';
   import Knob from './Knob.svelte';
-  import RenderDialog from './RenderDialog.svelte';
   import Snapshots from './Snapshots.svelte';
   import SongRoom from './SongRoom.svelte';
   import Transport from './Transport.svelte';
@@ -137,7 +136,6 @@
 
   const level = (v: number) => (v > -100 ? v.toFixed(1) : '--');
   const version = $derived(master.side === 'B' ? ', limiter B' : '');
-  let rendering = $state(false);
 </script>
 
 <div class="master">
@@ -154,7 +152,6 @@
         disabled={!moves}
         onclick={match}>Match</button
       >
-      <button class="primary" onclick={() => (rendering = true)}>Render</button>
     </header>
 
     <section class="panel ears" aria-label="Meters">
@@ -220,7 +217,6 @@
 </div>
 
 {#if rooms}<SongRoom onclose={() => (rooms = false)} />{/if}
-{#if rendering}<RenderDialog onclose={() => (rendering = false)} />{/if}
 
 <style>
   .master {

@@ -25,7 +25,6 @@
   import GroupPanel from './GroupPanel.svelte';
   import ObjectList from './ObjectList.svelte';
   import Reasons from './Reasons.svelte';
-  import RenderDialog from './RenderDialog.svelte';
   import Switch from './Switch.svelte';
   import SoundMenu from './SoundMenu.svelte';
   import Transport from './Transport.svelte';
@@ -52,7 +51,6 @@
   const view = $derived(app.stage.view);
   const above = $derived(app.stage.mode === 'above');
   let pathOpen = $state(false);
-  let rendering = $state(false);
   // Looking level, from behind and from the right, a finger moves a sound across and up and down.
   const ANGLES = turnOf();
   const FROM_BEHIND = turnOf(0, 0);
@@ -705,7 +703,6 @@
         onwheel={wheel}
       ></canvas>
       {#if menu && sounds[menu.index]}<SoundMenu {...menu} onclose={() => (menu = null)} />{/if}
-      {#if rendering}<RenderDialog onclose={() => (rendering = false)} />{/if}
       {#if typing}
         <NumberPad control={TYPED[typing]} value={now[typing]} onchange={(v) => typeIn(typing!, v)} onclose={() => (typing = null)} />
       {/if}
@@ -713,7 +710,6 @@
 
     <!-- Every control stands outside the room, so that nothing covers it. -->
     <div class="corner bar">
-      <button aria-label="Leave the Stage" onclick={() => (app.screen = 'session')}>‹ Back</button>
       <button disabled={!app.undoable} onclick={undo}>Undo</button>
       <button aria-pressed={app.stage.list} onclick={() => (app.stage.list = !app.stage.list)}>Sounds</button>
       <button class="who" aria-pressed={app.stage.details} onclick={() => (app.stage.details = !app.stage.details)}>
@@ -748,7 +744,6 @@
         {app.stage.locked ? 'Locked' : 'Lock'}
       </button>
       <button aria-expanded={app.stage.options} onclick={() => (app.stage.options = !app.stage.options)}>Setup</button>
-      <button class="render" onclick={() => (rendering = true)}>Render</button>
       {#if pathOpen && sound.motion && !inMovement(sound) && !app.recording}
         <div class="paths menu" role="group" aria-label="Recorded path">
           <button onclick={() => setPath(smooth)}>Smooth</button>
@@ -950,11 +945,6 @@
     /* Never narrower than a finger, however short the word. */
     min-width: var(--control);
     padding: 0 8px;
-  }
-  .bar > .render {
-    color: #1c1205;
-    font-weight: 700;
-    background: var(--amber);
   }
   .flat {
     display: grid;

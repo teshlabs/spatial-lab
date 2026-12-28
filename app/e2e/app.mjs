@@ -23,19 +23,22 @@ export async function newSong(page, files) {
   await screen(page, 'Stage');
 }
 
-/** Session, Stage, Console, Rack, or Master by way of the console. */
+/** Chooses Songs, Notes, Learn or Settings from the menu behind the mark. */
+export async function menu(page, name) {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('group', { name: 'Menu' }).getByRole('button', { name }).click();
+}
+
+/** Session, Stage, Console, Rack, Notes, or Master by way of the console. */
 export async function screen(page, name) {
-  // The Stage has the whole window, and one way off it.
-  const leave = page.getByRole('button', { name: 'Leave the Stage' });
-  if (await leave.count()) await leave.click();
+  if (name === 'Notes') return menu(page, name);
   const nav = page.getByRole('navigation', { name: 'Screens' });
   await nav.getByRole('button', { name: name === 'Master' ? 'Console' : name }).click();
   if (name === 'Master') await page.getByRole('button', { name: /^Master/ }).click();
 }
 
-/** Opens the Render window from the Master screen. */
+/** Opens the Render window from the rail. */
 export async function renderWindow(page) {
-  await screen(page, 'Master');
   await page.getByRole('button', { name: 'Render', exact: true }).click();
   return page.getByRole('dialog', { name: 'Render' });
 }
@@ -58,7 +61,7 @@ export const setLevel = (page, name, db) =>
 
 /** Takes a sound in hand: from the rack's menu, or the list beside the other screens. */
 export async function pick(page, sound) {
-  const onStage = await page.getByRole('button', { name: 'Leave the Stage' }).count();
+  const onStage = await page.getByRole('button', { name: 'Sounds', exact: true }).count();
   if (onStage) {
     await sounds(page);
     await page.getByRole('list', { name: 'Objects' }).getByRole('button', { name: sound }).click();

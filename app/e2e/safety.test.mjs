@@ -1,7 +1,7 @@
 // Nothing already saved is lost when the page is killed while loading, editing or rendering, and a
 // song can be put back as it was.
 import assert from 'node:assert/strict';
-import { newSong, screen } from './app.mjs';
+import { newSong, screen, menu } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 export const sizes = [{ width: 915, height: 412 }];
@@ -91,7 +91,7 @@ export default async function ({ page: first, context, url }) {
   const muted = (await still('reopening')).sounds.find((s) => s.name === 'Vox').mute;
   await page.getByRole('button', { name: 'Mute Vox' }).click();
   await page.waitForTimeout(600);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await menu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
   // The oldest kept is the song as it was first left: nothing muted.
   await settings.getByRole('button', { name: /^Restore the version of/ }).last().click();

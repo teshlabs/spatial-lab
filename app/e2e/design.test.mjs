@@ -1,7 +1,7 @@
 // The design rules held on every main screen, at both phone sizes: no text under 14 px, no control
 // under 40 real px, nothing faint and nothing cut short.
 import assert from 'node:assert/strict';
-import { screen } from './app.mjs';
+import { screen, menu } from './app.mjs';
 import { measure } from './rules.mjs';
 
 export const sizes = [
@@ -28,7 +28,7 @@ export default async function ({ page, shot }) {
   await page.getByRole('button', { name: 'Render', exact: true }).click();
   await check('render');
   await page.getByRole('button', { name: 'Done' }).click();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await menu(page, 'Settings');
   await check('settings');
   assert.deepEqual([...new Set(broken)], []);
 }

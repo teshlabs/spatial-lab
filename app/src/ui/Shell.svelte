@@ -10,6 +10,7 @@
   import Icon from './Icon.svelte';
   import LastBusStop from './faces/LastBusStop.svelte';
   import Ears from './Ears.svelte';
+  import Help from './Help.svelte';
   import Mark from './Mark.svelte';
   import Master from './Master.svelte';
   import Loudness from './Loudness.svelte';
@@ -28,7 +29,25 @@
   import Transport from './Transport.svelte';
   import { undoTap } from './undo-tap.ts';
 
-  const names = { session: 'Session', stage: 'Stage', console: 'Console', rack: 'Rack', ears: 'Listen', notes: 'Notes' };
+  // The rail's screens. Notes, with the songs, lessons and settings, is behind the mark.
+  const RAIL = ['session', 'stage', 'console', 'rack', 'ears'] as const;
+  const names = { session: 'Session', stage: 'Stage', console: 'Console', rack: 'Rack', ears: 'Listen' };
+  let menu = $state(false);
+  let learning = $state(false);
+
+  function go(screen: (typeof SCREENS)[number]) {
+    app.screen = screen;
+    app.face = null;
+    app.bay = false;
+    app.space = null;
+    app.giveWay = null;
+    app.glue = null;
+    app.limiter = false;
+    menu = false;
+  }
+
+  /** The menu's choices put it away as they are made. */
+  const pick = (what: () => unknown) => () => ((menu = false), what());
 
   let timing = $state(false);
   let rendering = $state(false);
@@ -92,6 +111,7 @@
     const at = e.target as HTMLElement;
     if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=range]), select, textarea, dialog, [role=dialog]')) return;
     const screen = SCREENS[Number(e.key) - 1];
+    if (e.key === 'Escape') menu = false;
     // A button reached with the keyboard keeps space, to be pressed.
     if (e.key === ' ' && !at.closest('button, a')) toggle();
     else if (e.key === 'r') record();
@@ -109,34 +129,38 @@
 {#if app.project}
   {const desk = $derived(['console', 'motion', 'master', 'ears', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
   {#if history}<HistoryList onclose={() => (history = false)} />{/if}
-  <div class={['shell', { desk, full: app.screen === 'stage' }]} {@attach undoTap(undo)}>
+  <div class={['shell', { desk: desk || app.screen === 'stage' }]} {@attach undoTap(undo)}>
     <div class="wood">
-      <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
+      <button class="home" aria-label="Menu" aria-expanded={menu} onclick={() => (menu = !menu)}><Mark width={32} /></button>
       <nav aria-label="Screens">
-        {#each SCREENS as screen}
+        {#each RAIL as screen}
           <button
             aria-current={app.screen === screen || (screen === 'console' && app.screen === 'master') || (screen === 'stage' && app.screen === 'motion')}
-            onclick={() => {
-              app.screen = screen;
-              app.face = null;
-              app.bay = false;
-              app.space = null;
-              app.giveWay = null;
-              app.glue = null;
-              app.limiter = false;
-            }}
+            onclick={() => go(screen)}
           >
             <Icon name={screen === 'ears' ? 'listen' : screen} />
             {names[screen]}
           </button>
         {/each}
+        <button class="render" onclick={() => (rendering = true)}>
+          <Icon name="render" />
+          Render
+        </button>
       </nav>
-      <button class="gear" aria-label="Settings" onclick={() => (choosing = true)}>
-        <Icon name="settings" />
-      </button>
     </div>
 
-    <!-- The Stage keeps the whole window for the space. The console, Motion, Master, Ears, the notebook and the patch bay have their own bars, and the whole height. -->
+    {#if menu}
+      <button class="shade" aria-label="Close menu" onclick={() => (menu = false)}></button>
+      <div class="menu" role="group" aria-label="Menu">
+        <button disabled={!!app.busy} onclick={pick(close)}><Icon name="songs" />Songs</button>
+        <button aria-current={app.screen === 'notes'} onclick={() => go('notes')}><Icon name="notes" />Notes</button>
+        <button onclick={pick(() => (learning = true))}><Icon name="learn" />Learn</button>
+        <button onclick={pick(() => (choosing = true))}><Icon name="settings" />Settings</button>
+      </div>
+    {/if}
+    {#if learning}<Help onclose={() => (learning = false)} />{/if}
+
+    <!-- The Stage, console, Motion, Master, Ears, notebook and patch bay have their own bars, and the whole height. -->
     {#if !desk && app.screen !== 'stage'}
       <header class="bar">
         <div class="title">
@@ -181,7 +205,6 @@
         {/if}
         {#if settings.loudness}<div class="lufs"><Loudness /></div>{/if}
         <Switch />
-        <button class="render" onclick={() => (rendering = true)}>Render</button>
       </header>
     {/if}
 
@@ -235,14 +258,6 @@
     width: 100%;
     height: 100%;
   }
-  .render {
-    flex: none;
-    padding: 0 10px;
-    font-weight: 600;
-    color: #14100a;
-    background: var(--amber);
-    border-color: var(--amber);
-  }
   .wood {
     grid-row: 1 / 3;
     z-index: 3;
@@ -277,6 +292,46 @@
     border: 0;
     border-radius: 7px;
     box-shadow: none;
+  }
+  nav .render {
+    margin-top: 2px;
+    font-weight: 700;
+    color: #14100a;
+    background: var(--amber);
+  }
+  .shade {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: #0008;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .menu {
+    position: absolute;
+    top: 6px;
+    left: 60px;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 180px;
+    padding: 8px;
+    background: #221d17;
+    border-radius: 10px;
+    box-shadow: 0 6px 18px #000, inset 0 1px 0 #5a5044;
+  }
+  .menu button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 48px;
+    padding: 0 14px;
+    font-size: 16px;
+  }
+  .menu button[aria-current='true'] {
+    color: var(--amber);
   }
   nav button[aria-current='true'] {
     color: #ffc46b;
@@ -402,28 +457,6 @@
     /* Only the notices themselves take a touch. */
     pointer-events: none;
   }
-  .gear {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 40px;
-    margin: 2px 4px;
-    padding: 0;
-    color: var(--muted);
-    background: none;
-    border: 0;
-    box-shadow: none;
-  }
-  /* The Stage alone, edge to edge. */
-  .full main {
-    grid-area: 1 / 1 / -1 / -1;
-  }
-  .full .bar,
-  .full .wood {
-    display: none;
-  }
-  /* Room in the bar for Render beside what was there. */
   .bar {
     gap: 5px;
   }

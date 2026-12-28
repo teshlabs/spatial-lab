@@ -2,7 +2,7 @@
 // second time.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { newSong, screen, renderWindow } from './app.mjs';
+import { newSong, screen, renderWindow, menu } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 export default async function ({ page, shot }) {
@@ -38,7 +38,7 @@ export default async function ({ page, shot }) {
   assert.equal(stereo.bytes.readUInt16LE(22), 2);
   assert.ok(stereo.bytes.includes('Spatial Lab by Tesh Labs'));
 
-  // The same window from the top bar gives the same files.
+  // The same window from the rail on another screen gives the same files.
   await page.getByRole('button', { name: 'Done' }).click();
   await screen(page, 'Session');
   await page.getByRole('button', { name: 'Render', exact: true }).click();
@@ -98,7 +98,7 @@ export default async function ({ page, shot }) {
   const session = await make('Save session file');
   assert.match(session.name, /\.spatiallab$/);
   await page.getByRole('button', { name: 'Done' }).click();
-  await page.getByRole('button', { name: 'Back to songs' }).click();
+  await menu(page, 'Songs');
   await page.getByTestId('open-file').setInputFiles({ name: session.name, mimeType: 'application/zip', buffer: session.bytes });
   await page.getByTestId('timeline').waitFor();
   await page.getByRole('button', { name: 'Render', exact: true }).click();
@@ -106,7 +106,7 @@ export default async function ({ page, shot }) {
 
   // The master itself opens as a song, a sound for each channel that holds any.
   await page.getByRole('button', { name: 'Done' }).click();
-  await page.getByRole('button', { name: 'Back to songs' }).click();
+  await menu(page, 'Songs');
   await page.getByTestId('new-song').setInputFiles({ name: master.name, mimeType: 'audio/wav', buffer: master.bytes });
   await page.locator('.load button.open').click();
   await page.getByTestId('timeline').waitFor();

@@ -2,7 +2,7 @@
 // second.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { newSong, screen } from './app.mjs';
+import { newSong, screen, menu } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 export default async function ({ page, shot }) {
@@ -10,7 +10,7 @@ export default async function ({ page, shot }) {
     await newSong(page, [file(name, wav({ frames: 48000 * 2, sample: tone(hz, 0.2) }))]);
     await screen(page, 'Session');
     await page.waitForTimeout(800);
-    await page.getByRole('button', { name: 'Back to songs' }).click();
+    await menu(page, 'Songs');
   }
   await page.getByRole('button', { name: 'Album' }).click();
   const dialog = page.getByRole('dialog', { name: 'Album' });

@@ -2,6 +2,9 @@
 
 [Back to the README](../README.md)
 
+The rail down the left side goes to Session, Stage, Console, Rack and Listen, and **Render** at its
+foot makes files from any of them. The mark above it opens Songs, Notes, Learn and Settings.
+
 ## Starting a song
 
 The app is made for a phone held sideways and also works in a desktop browser. Import stems takes a WAV, FLAC, MP3 or M4A
