@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -45,6 +46,22 @@ abstract class AppTest {
             if (in.getInt(at) == operation) return true;
         }
         return false;
+    }
+
+    /**
+     * The records with `operation`, which takes nothing, added after the last whole one. A copy
+     * taken between two pieces of a large send ends in half a record, and anything added after
+     * that would be read as the rest of it.
+     */
+    static byte[] then(byte[] records, int operation) {
+        ByteBuffer in = ByteBuffer.wrap(records).order(ByteOrder.LITTLE_ENDIAN);
+        int whole = 0;
+        while (whole + 8 <= records.length && in.getInt(whole + 4) <= records.length - whole - 8) {
+            whole += 8 + in.getInt(whole + 4);
+        }
+        byte[] out = Arrays.copyOf(records, whole + 8);
+        ByteBuffer.wrap(out, whole, 8).order(ByteOrder.LITTLE_ENDIAN).putInt(operation).putInt(0);
+        return out;
     }
 
     static void stage(String reached) {

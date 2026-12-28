@@ -9,9 +9,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.util.Arrays;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -74,9 +71,7 @@ public class DemoTest extends AppTest {
         stage("exported in the browser engine");
 
         // The records that loaded the song, then play.
-        ByteBuffer play = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(PLAY).putInt(0);
-        byte[] records = Arrays.copyOf(loaded, loaded.length + 8);
-        System.arraycopy(play.array(), 0, records, loaded.length, 8);
+        byte[] records = then(loaded, PLAY);
         loaded = null;
         int frames = Math.min(web.length / 2, 57 * RATE);
         File audio = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(), "audio");

@@ -14,9 +14,6 @@ import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.util.Arrays;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -101,8 +98,7 @@ public class UpgradeTest extends AppTest {
         js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Session').click()");
         Thread.sleep(3000);
         byte[] loaded = Bridge.log.toByteArray();
-        byte[] records = Arrays.copyOf(loaded, loaded.length + 8);
-        System.arraycopy(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(PLAY).putInt(0).array(), 0, records, loaded.length, 8);
+        byte[] records = then(loaded, PLAY);
         File audio = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(), "audio");
         return Native.offline(audio.getAbsolutePath(), records, FRAMES);
     }
