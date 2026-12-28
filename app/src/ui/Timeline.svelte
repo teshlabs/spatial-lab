@@ -11,7 +11,7 @@
   import { laneRange, laneText, laneValue, trackRows } from '../session/lanes.ts';
   import { onPeaks, peaksOf } from '../session/load-peaks.ts';
   import {
-    barAt, beatFrames, cut, drawPoints, laneOf, putPoint, setPoints, snapStep, snapTo, trimEnd, trimStart,
+    barAt, cut, drawPoints, gridLines, laneOf, putPoint, setPoints, snapFrame, snapStep, trimEnd, trimStart,
   } from '../session/view.ts';
   import { app, edit, player } from '../state.svelte.ts';
   import SectionDialog from './SectionDialog.svelte';
@@ -41,7 +41,9 @@
   const rows = $derived(trackRows(project, view, app.selected));
   const fit = $derived(Math.max(length, 10 * RATE) / width);
   const perPx = $derived(view.perPx || fit);
-  const step = $derived(snapStep(project.tempo, project.tempo.bpm ? view.snap : view.timeSnap));
+  const kind = $derived(project.tempo.bpm ? view.snap : view.timeSnap);
+  const step = $derived(snapStep(project.tempo, kind));
+  const snapped = (frame: number) => snapFrame(project.tempo, kind, frame);
 
   const x = (frame: number) => (frame - view.left) / perPx;
   const frameAt = (px: number) => view.left + px * perPx;
@@ -184,7 +186,7 @@
         if (!drag || drag.moved) return;
         const old = project.sections.find((s) => s.id === hit.section);
         // Held on a section's own name, it is that one that is meant.
-        section = old && px < x(old.start) + 60 ? { id: old.id, start: old.start } : { id: null, start: snapTo(frameAt(px), step) };
+        section = old && px < x(old.start) + 60 ? { id: old.id, start: old.start } : { id: null, start: snapped(frameAt(px)) };
         // The dialog takes the screen, so this finger will not be seen to lift.
         fingers.delete(drag.pointer);
         drag = null;
@@ -242,7 +244,7 @@
     }
     if (d.doing === 'pan') scrollTo(d.left - dx * perPx, d.top - dy);
     else if (d.doing === 'loop' && d.hit.kind === 'handle') {
-      const at = Math.min(snapTo(frameAt(px), step), length);
+      const at = Math.min(snapped(frameAt(px)), length);
       const { end } = d.hit;
       // The grips stop short of each other.
       const least = step || RATE / 10;
@@ -261,15 +263,15 @@
       const frames = s.takes.find((t) => t.id === clip.audio)!.frames;
       const shift = dx * perPx;
       const next =
-        edge < 0 ? trimStart(clip, snapTo(clip.start + shift, step))
-        : edge > 0 ? trimEnd(clip, snapTo(clip.start + clip.length + shift, step), frames)
-        : { ...clip, start: snapTo(clip.start + shift, step) };
+        edge < 0 ? trimStart(clip, snapped(clip.start + shift))
+        : edge > 0 ? trimEnd(clip, snapped(clip.start + clip.length + shift), frames)
+        : { ...clip, start: snapped(clip.start + shift) };
       preview = { sound, clip: next };
     } else if (d.doing === 'point' && d.hit.kind === 'point') {
       const row = rowOf(d.y);
       const old = d.points[d.hit.at]!;
       const others = d.points.filter((p) => p !== old);
-      const point = { ...old, t: snapTo(frameAt(px), step), v: laneV(row, py, d.hit.control) };
+      const point = { ...old, t: snapped(frameAt(px)), v: laneV(row, py, d.hit.control) };
       lane(d.hit, putPoint(others, point));
     } else if (d.doing === 'freehand' && d.hit.kind === 'lane') {
       const point = drawnAt(px, py, d);
@@ -309,7 +311,7 @@
     const { hit, x: px, y: py } = d;
     if (hit.kind === 'ruler') {
       const old = project.sections.find((s) => s.id === hit.section);
-      const at = old && px < x(old.start) + 60 ? old.start : snapTo(frameAt(px), step);
+      const at = old && px < x(old.start) + 60 ? old.start : snapped(frameAt(px));
       app.transport.frame = Math.min(at, length);
       player.seek(app.transport.frame);
     } else if (hit.kind === 'group') {
@@ -318,7 +320,7 @@
       app.selected = hit.sound;
       view.clip = hit.clip.id;
       if (view.tool !== 'cut') return;
-      const at = snapTo(frameAt(px), step);
+      const at = snapped(frameAt(px));
       const parts = cut(copy(hit.clip) as Clip, at, crypto.randomUUID());
       if (!parts) return;
       edit((p) => {
@@ -333,7 +335,7 @@
       } else lastTap = { at: now, point: hit.at };
     } else if (hit.kind === 'lane') {
       if (view.tool !== 'draw') return;
-      const point: Point = { t: snapTo(frameAt(px), step), v: laneV(rowOf(py), py, hit.control), join: 'line' };
+      const point: Point = { t: snapped(frameAt(px)), v: laneV(rowOf(py), py, hit.control), join: 'line' };
       lane(hit, putPoint(d.points, point, 2 * perPx));
     } else if (hit.kind === 'empty') {
       view.clip = null;
@@ -544,16 +546,16 @@
   /** Lines at the beats and bars, or at round times when there is no tempo. */
   function grid(g: CanvasRenderingContext2D) {
     const { tempo } = project;
-    const gap = tempo.bpm
-      ? [1, tempo.beats, 4 * tempo.beats, 16 * tempo.beats].map((n) => n * beatFrames(tempo.bpm!)).find((f) => f / perPx >= 12)
-      : [0.1, 0.5, 1, 5, 10, 60].map((s) => s * RATE).find((f) => f / perPx >= 28);
-    if (!gap) return;
-    const bar = tempo.bpm ? beatFrames(tempo.bpm) * tempo.beats : 0;
+    let lines: { frame: number; strong: boolean }[] = [];
+    if (tempo.bpm) lines = gridLines({ ...tempo, bpm: tempo.bpm }, view.left, frameAt(width), 12 * perPx);
+    else {
+      const gap = [0.1, 0.5, 1, 5, 10, 60].map((s) => s * RATE).find((f) => f / perPx >= 28);
+      for (let k = Math.ceil(view.left / gap!); gap && k * gap < frameAt(width); k++) lines.push({ frame: k * gap, strong: false });
+    }
     g.lineWidth = 1;
-    for (let k = Math.ceil(view.left / gap); k * gap < frameAt(width); k++) {
-      const px = Math.round(x(k * gap)) + 0.5;
-      const strong = bar && Math.abs((k * gap) / bar - Math.round((k * gap) / bar)) < 1e-6;
-      g.strokeStyle = strong ? '#3a3228' : '#241f19';
+    for (const line of lines) {
+      const px = Math.round(x(line.frame)) + 0.5;
+      g.strokeStyle = line.strong ? '#3a3228' : '#241f19';
       g.beginPath();
       g.moveTo(px, RULER);
       g.lineTo(px, height);
@@ -568,15 +570,17 @@
     const { sections, tempo } = project;
     if (!sections.length) {
       // Until there are sections, the ruler says where in the song it is.
-      const bar = tempo.bpm ? beatFrames(tempo.bpm) * tempo.beats : 0;
-      const gap = bar
-        ? [1, 2, 4, 8, 16, 32].map((n) => n * bar).find((f) => f / perPx >= 30)
-        : [1, 5, 10, 30, 60, 300].map((s) => s * RATE).find((f) => f / perPx >= 36);
       g.fillStyle = '#8d8272';
-      for (let k = Math.ceil(view.left / gap!); gap && k * gap < frameAt(width); k++) {
-        const s = (k * gap) / RATE;
-        const text = bar ? String(barAt({ ...tempo, bpm: tempo.bpm! }, k * gap)) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-        g.fillText(text, x(k * gap) + 3, RULER - 8);
+      if (tempo.bpm) {
+        for (const line of gridLines({ ...tempo, bpm: tempo.bpm }, view.left, frameAt(width), 30 * perPx, false)) {
+          g.fillText(String(line.bar), x(line.frame) + 3, RULER - 8);
+        }
+      } else {
+        const gap = [1, 5, 10, 30, 60, 300].map((s) => s * RATE).find((f) => f / perPx >= 36);
+        for (let k = Math.ceil(view.left / gap!); gap && k * gap < frameAt(width); k++) {
+          const s = (k * gap) / RATE;
+          g.fillText(`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, x(k * gap) + 3, RULER - 8);
+        }
       }
     }
     sections.forEach((s, i) => {

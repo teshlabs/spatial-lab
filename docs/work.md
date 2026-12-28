@@ -120,10 +120,10 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [x] Redo and history list
 - [x] Multiple selection; group move, turn, spread, scale
 - [x] Linked and mirrored pairs
-- [ ] Search and filter
-- [ ] Templates
-- [ ] Timed glides between snapshots
-- [ ] Tempo and time signature changes
+- [x] Search and filter
+- [x] Templates
+- [x] Timed glides between snapshots
+- [x] Tempo and time signature changes
 
 ## 10. Sound in space
 - [ ] Direction and opening angle per sound

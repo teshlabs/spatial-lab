@@ -6,7 +6,8 @@
   import { songFrames, type Sound } from '../project.ts';
   import AutoMode from './AutoMode.svelte';
   import { laneChoices, laneName, trackRows } from '../session/lanes.ts';
-  import { SNAPS, TIME_SNAPS, beatFrames, snapStep, snapTo } from '../session/view.ts';
+  import { found } from '../find.ts';
+  import { SNAPS, TIME_SNAPS, beatFrames, snapFrame, spanAt } from '../session/view.ts';
   import { clearPart, app, edit, openClip } from '../state.svelte.ts';
   import Overview from './Overview.svelte';
   import SelectedPanel from './SelectedPanel.svelte';
@@ -20,7 +21,9 @@
   const view = $derived(app.timeline);
   const project = $derived(app.project!);
   const sounds = $derived(project.sounds);
-  const rows = $derived(trackRows(project, view, app.selected));
+  const rows = $derived(
+    trackRows(project, view, app.selected).filter((row) => row.kind === 'group' || !app.find.trim() || found(project, sounds[row.index]!, app.find)),
+  );
   const perPx = $derived(view.perPx || Math.max(songFrames(project), 10 * RATE) / timelineWidth);
   const snap = $derived(project.tempo.bpm ? view.snap : view.timeSnap);
   const picked = $derived(
@@ -53,10 +56,11 @@
   /** Marks four bars, or eight seconds, from the playhead to go round; pressed again, unmarks. */
   function part() {
     if (project.loop.to) return clearPart();
-    const { bpm, beats } = project.tempo;
-    const long = bpm ? beatFrames(bpm) * beats * 4 : 8 * RATE;
+    const { bpm } = project.tempo;
+    const here = bpm ? spanAt({ ...project.tempo, bpm }, app.transport.frame) : null;
+    const long = here ? beatFrames(here.bpm) * here.beats * 4 : 8 * RATE;
     const end = songFrames(project);
-    const from = Math.max(0, Math.min(snapTo(app.transport.frame, snapStep(project.tempo, snap)), end - long));
+    const from = Math.max(0, Math.min(snapFrame(project.tempo, snap, app.transport.frame), end - long));
     edit((p) => (p.loop = { on: true, from, to: Math.min(end, from + long) }));
   }
 
@@ -84,7 +88,7 @@
 
 <div class="session">
   <div class="heads">
-    <div class="heading"><span>Objects</span><span>{sounds.length}</span></div>
+    <div class="heading"><input type="search" aria-label="Find sounds" placeholder="Objects" bind:value={app.find} /><span>{sounds.length}</span></div>
     <div class="list">
       <ul aria-label="Objects" style:translate="0 {-view.top}px">
         {#each rows as row (row.kind === 'group' ? row.id : `${row.kind}:${sounds[row.index]!.id}`)}
@@ -162,6 +166,11 @@
     min-height: 0;
     background: #1f1b16;
     box-shadow: 3px 0 6px #0009;
+  }
+  .heading input {
+    width: 130px;
+    height: 34px;
+    border: 0;
   }
   .heading {
     display: flex;

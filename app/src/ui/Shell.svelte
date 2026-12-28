@@ -3,7 +3,7 @@
   // What every screen of an open song shares: the navigation, the bar across the top with the
   // transport, and what is said when playback or the song needs attention.
   import { RATE } from '../audio/engine.ts';
-  import { barAt } from '../session/view.ts';
+  import { barAt, spanAt } from '../session/view.ts';
   import { clearPart, app, close, dearest, edit, freezeSound, length, player, record, redo, SCREENS, seconds, toggle, undo } from '../state.svelte.ts';
   import Console from './Console.svelte';
   import HistoryList from './HistoryList.svelte';
@@ -165,7 +165,7 @@
           </div>
           <button class="tempo" aria-label="Tempo and key" onclick={() => (timing = true)}>
             {#if tempo?.bpm}
-              <span>bar {barAt({ ...tempo, bpm: tempo.bpm }, app.transport.frame)}</span><span>{tempo.bpm} BPM</span>
+              <span>bar {barAt({ ...tempo, bpm: tempo.bpm }, app.transport.frame)}</span><span>{spanAt({ ...tempo, bpm: tempo.bpm }, app.transport.frame).bpm} BPM</span>
             {:else}
               <span>of {seconds(length())}</span><span>Set tempo</span>
             {/if}

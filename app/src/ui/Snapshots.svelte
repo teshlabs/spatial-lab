@@ -2,6 +2,7 @@
   // Whole mixes held for quick comparison. Tap an empty letter to keep the mix there, tap a full
   // one to go back to it, hold it to replace it.
   import { copy } from '../copy.ts';
+  import { GLIDES } from '../glide.ts';
   import { captureMix, sameMix, type Mix, type Project } from '../project.ts';
   import { app, keepSnapshot, recallSnapshot } from '../state.svelte.ts';
 
@@ -54,6 +55,9 @@
         onclick={() => tap(slot)}>{letter}</button
       >
     {/each}
+    <select aria-label="Glide time" bind:value={app.glide}>
+      {#each GLIDES as s}<option value={s}>{s ? `${s} s` : 'At once'}</option>{/each}
+    </select>
   </div>
 {/if}
 
@@ -61,6 +65,9 @@
   .snapshots {
     display: flex;
     gap: 2px;
+  }
+  select {
+    width: 76px;
   }
   button {
     width: 40px;

@@ -56,9 +56,71 @@ export function snapStep(tempo: Tempo, snap: Snap | TimeSnap): number {
 export const snapTo = (frame: number, step: number): number =>
   Math.max(0, Math.round(step ? Math.round(frame / step) * step : frame));
 
+/** A stretch of the song in one tempo and time signature, from the bar line it starts on. */
+export interface Span {
+  frame: number;
+  bar: number;
+  bpm: number;
+  beats: number;
+  unit: number;
+}
+
+/** The stretches of a song with a tempo: the one it starts in, then each change. */
+export function spans(tempo: Tempo & { bpm: number }): Span[] {
+  const found: Span[] = [{ frame: 0, bar: 1, bpm: tempo.bpm, beats: tempo.beats, unit: tempo.unit }];
+  for (const change of tempo.changes ?? []) {
+    const last = found.at(-1)!;
+    if (change.bar > last.bar) found.push({ ...change, frame: last.frame + (change.bar - last.bar) * last.beats * beatFrames(last.bpm) });
+  }
+  return found;
+}
+
+export const spanAt = (tempo: Tempo & { bpm: number }, frame: number): Span =>
+  spans(tempo).filter((s) => s.frame <= frame + 0.5).at(-1) ?? spans(tempo)[0]!;
+
 /** The bar a frame is in, from 1. */
-export const barAt = (tempo: Tempo & { bpm: number }, frame: number): number =>
-  Math.floor(frame / (beatFrames(tempo.bpm) * tempo.beats) + 1e-6) + 1;
+export function barAt(tempo: Tempo & { bpm: number }, frame: number): number {
+  const span = spanAt(tempo, frame);
+  return span.bar + Math.floor((frame - span.frame) / (beatFrames(span.bpm) * span.beats) + 1e-6);
+}
+
+/** The nearest place on the grid: counted from the last change, and never past the next one. */
+export function snapFrame(tempo: Tempo, snap: Snap | TimeSnap, frame: number): number {
+  if (!tempo.bpm || snap === 'off' || snap === '1 s' || snap === '0.1 s') return snapTo(frame, snapStep(tempo, snap));
+  const all = spans({ ...tempo, bpm: tempo.bpm });
+  const i = Math.max(0, all.filter((s) => s.frame <= frame).length - 1);
+  const span = all[i]!;
+  const to = span.frame + snapTo(frame - span.frame, snapStep({ ...tempo, ...span }, snap));
+  return Math.round(Math.min(to, all[i + 1]?.frame ?? Infinity));
+}
+
+export interface GridLine {
+  frame: number;
+  bar: number;
+  /** It begins a bar. */
+  strong: boolean;
+}
+
+/**
+ * The beat and bar lines between two frames, thinned until neighbours are at least `least` frames
+ * apart: beats, then bars, then every fourth or sixteenth bar.
+ */
+export function gridLines(tempo: Tempo & { bpm: number }, from: number, to: number, least: number, beats = true): GridLine[] {
+  const lines: GridLine[] = [];
+  const all = spans(tempo);
+  all.forEach((span, i) => {
+    const beat = beatFrames(span.bpm);
+    const bar = beat * span.beats;
+    const gap = [...(beats ? [beat] : []), bar, 2 * bar, 4 * bar, 8 * bar, 16 * bar, 32 * bar].find((g) => g >= least) ?? 64 * bar;
+    const end = Math.min(to, all[i + 1]?.frame ?? to);
+    for (let k = Math.max(0, Math.ceil((from - span.frame) / gap)); span.frame + k * gap < end; k++) {
+      const bars = (k * gap) / bar;
+      const strong = Math.abs(bars - Math.round(bars)) < 1e-6;
+      lines.push({ frame: span.frame + k * gap, bar: span.bar + Math.floor(bars + 1e-6), strong });
+    }
+  });
+  return lines;
+}
 
 /** The shortest a clip can be trimmed or cut to, 10 ms. */
 export const SHORTEST = RATE / 100;

@@ -1,5 +1,6 @@
 <script lang="ts">
   // The sounds of the song down the side, by number and colour, to pick the one in hand.
+  import { found } from '../find.ts';
   import { app, pick, pickSeveral } from '../state.svelte.ts';
 
   const modeName = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
@@ -12,8 +13,9 @@
     <span>Objects {sounds.length}</span>
     <button class="several" aria-pressed={app.picking} onclick={() => pickSeveral(!app.picking)}>Several</button>
   </li>
+  <li class="find"><input type="search" aria-label="Find sounds" placeholder="Find" bind:value={app.find} /></li>
   {#each sounds as s, i (s.id)}
-    <li>
+    <li hidden={!found(app.project!, s, app.find)}>
       <button aria-pressed={app.picking ? app.picked.includes(s.id) : i === chosen} onclick={() => (app.picking ? pick(s.id) : (app.selected = i))}>
         <span class="number" style:background={s.colour}>{i + 1}</span>
         <span class="name">{s.name}</span>
@@ -55,6 +57,13 @@
     border-bottom: 1px solid #0d0b09;
     border-radius: 0;
     box-shadow: none;
+  }
+  .find input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    font-size: 15px;
+    border-radius: 0;
   }
   button.several {
     justify-content: center;

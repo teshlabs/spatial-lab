@@ -1013,3 +1013,13 @@ Peaks in an ADM file are held by one limiter for the bed and every object, so th
 The LFE is what the sounds send to it, through a fourth-order low-pass at 120 Hz.
 
 The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated sounds, their positions, the ADM file and the 7.1.4 file. It is a script and not a button, since it is for testing the app and not for making songs. The EBU's `ear` renderer (2.1.0) given the pack's ADM file came within 0.55 dB of the 7.1.4 file on every channel, 0.31 dB of which is the ADM file being turned down to -18 LUFS. `ear` warns that the bed's low channel carries the Atmos profile's speaker label and no frequency element, and pans it as a full-range channel; the profile's shape is kept, and this is one thing to hear in Dolby's renderer.
+
+## Mixing tools
+
+- A tempo change sits at the start of a bar. The grid, bar numbers, snapping and the length of a
+  move follow it. Effects set in note values and recorded movements keep to the starting tempo:
+  following a change would move sound that songs already made depend on.
+- A glide moves places, levels and widths. Effect settings change on arrival, since a switch or a
+  choice has no half way.
+- Templates stay on the phone or computer, with the app's settings. They carry no audio, lanes or
+  movements.

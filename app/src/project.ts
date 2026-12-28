@@ -210,11 +210,20 @@ export function sendsTo(effect: Effect): SpaceSlot | null {
   return goes === 1 || goes === 2 ? ((goes - 1) as SpaceSlot) : null;
 }
 
+export interface TempoChange {
+  bar: number;
+  bpm: number;
+  beats: number;
+  unit: number;
+}
+
 export interface Tempo {
   /** Beats a minute, or null until the mixer has said. Audio is never moved to fit it. */
   bpm: number | null;
   beats: number;
   unit: number;
+  /** Where it changes, each at the start of a bar, in order. */
+  changes?: TempoChange[];
 }
 
 export type Panner = 'free' | 'standard';

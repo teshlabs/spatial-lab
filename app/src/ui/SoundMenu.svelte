@@ -6,7 +6,7 @@
   import { describe, fromXyz } from '../motion.ts';
   import { MOVES, movePath, ride, startOf, type Move } from '../moves.ts';
   import { fresh, PLACES_EXACT } from '../places.ts';
-  import { laneOf, setPoints } from '../session/view.ts';
+  import { laneOf, setPoints, spanAt } from '../session/view.ts';
   import { SETUPS } from '../setups.ts';
   import { speakersOf } from '../speakers.ts';
   import { MOST_OBJECTS } from '../export/adm.ts';
@@ -21,7 +21,8 @@
   const sound = $derived(app.project!.sounds[index]!);
   const spot = $derived(fromXyz(...whereAt(app.project!, sound, app.transport.frame)));
   const level = $derived(shown(app.project!, sound.id, 'gain', app.transport.frame));
-  const beats = $derived(app.project!.tempo.beats);
+  // The tempo and bar where the playhead is.
+  const here = $derived(spanAt({ ...app.project!.tempo, bpm: app.project!.tempo.bpm ?? 120 }, app.transport.frame));
   let bars = $state(2);
   let tab = $state<'place' | 'move' | 'speakers'>('place');
   const layout = $derived(app.project!.layout);
@@ -52,7 +53,7 @@
   }
 
   /** How long a move takes, in seconds: whole bars at the song's tempo. */
-  const length = $derived((bars * beats * 60) / (app.project!.tempo.bpm ?? 120));
+  const length = $derived((bars * here.beats * 60) / here.bpm);
 
   const RIDES = [
     ['in', 'Fade in', -36, 0],

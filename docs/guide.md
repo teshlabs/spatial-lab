@@ -24,6 +24,13 @@ the download and **Check now**, and says why if an install did not go through. S
 
 ## Session
 
+The box above the track names narrows the list to what you type: a name, a kind, a group, a mode,
+or "muted".
+
+Tap the tempo to set it. **Change tempo or time** puts a new tempo or time signature on the bar the
+playhead is in; the grid, bar numbers and snapping follow. Movements and effects set in note values
+keep to the tempo the song starts with.
+
 **Undo** takes back the last change and **Redo** puts it back. Hold Undo for the list of steps, each
 named for what it changed, and tap one to go there. Two fingers tapped together also undo.
 
@@ -88,6 +95,9 @@ without changing its height; from the front, it moves it sideways and up or down
 wheel raises or lowers the sound in hand.
 
 ## Console
+
+**Templates** keeps this song's setup by name (space, master, groups and how each sound is set) and
+puts it on another song, matching sounds by name and then by kind.
 
 Console is a desk: a strip for each sound, group and return, swiped along sideways, with its effects,
 position, headphone mode, fader, meter, mute and solo. Tap a name to rename it or put it in a group,
@@ -168,6 +178,9 @@ gaps, memory, temperature and the size of the audio buffer. Send that file when 
 phone is slow. Your own songs are not touched.
 
 ## Master and Render
+
+Beside the snapshot letters, **Glide time** makes going to a snapshot a move over that many
+seconds: places, levels and widths travel, and everything else changes on arrival.
 
 Master, reached from the Console or the loudness reading, shows the level at each ear and how much the
 two share, where the energy comes from, loudness and true peak, and the mix's tone beside the songs you

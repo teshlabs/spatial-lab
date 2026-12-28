@@ -1,3 +1,4 @@
+import { glideStep } from './glide.ts';
 import { bringAlong, paired } from './group-move.ts';
 import type { Format } from './export/compressed.ts';
 import type { EncodeReply, EncodeRequest } from './export/compressed.worker.ts';
@@ -149,6 +150,10 @@ export const app = $state({
   /** The sound the screens are about. */
   selected: 0,
   /** Several sounds are being taken at once, and which: by id. */
+  /** How long going to a snapshot takes, in seconds. */
+  glide: 0,
+  /** What the lists of sounds are narrowed to. */
+  find: '',
   picking: false,
   picked: [] as string[],
   /** Armed to record a movement: the next drag on the stage is written as the song plays. */
@@ -588,6 +593,7 @@ export function edit(change: (project: Project) => void, key = '', within?: numb
 
 export function undo() {
   if (!app.project) return;
+  stopGlide();
   const now = JSON.stringify(current());
   let previous = history.undo();
   // Undoing a stretch would leave the editor's span where the stretch put it.
@@ -642,7 +648,28 @@ export function keepSnapshot(slot: number) {
 
 export function recallSnapshot(slot: number) {
   const mix = current().snapshots[slot];
-  if (mix) edit((p) => applyMix(p, mix));
+  stopGlide();
+  if (!mix) return;
+  if (!app.glide) return edit((p) => applyMix(p, mix));
+  const from = captureMix(current());
+  const began = performance.now();
+  // One step to undo, however long it takes.
+  const key = `glide:${++glides}`;
+  gliding = setInterval(() => {
+    const share = Math.min(1, (performance.now() - began) / (1000 * app.glide));
+    if (share < 1) return edit((p) => glideStep(p, from, mix, share), key, Infinity);
+    stopGlide();
+    edit((p) => applyMix(p, mix), key, Infinity);
+  }, 50);
+}
+
+let glides = 0;
+let gliding: ReturnType<typeof setInterval> | undefined;
+
+/** Leaves a glide where it has got to. */
+function stopGlide() {
+  clearInterval(gliding);
+  gliding = undefined;
 }
 
 /** Whatever is at work on an export, so that it can be given up. */
@@ -1131,6 +1158,8 @@ async function show(project: Project) {
   app.selected = 0;
   app.picking = false;
   app.picked = [];
+  app.find = '';
+  stopGlide();
   app.recording = false;
   app.writing = [];
   app.side = 'space';

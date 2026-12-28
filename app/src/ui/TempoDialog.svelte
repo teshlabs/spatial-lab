@@ -3,6 +3,7 @@
   // audio is ever moved to fit it.
   import { onMount } from 'svelte';
   import { songLevels } from '../session/levels.ts';
+  import { barAt, spans } from '../session/view.ts';
   import { estimateTempo, Taps } from '../session/tempo.ts';
   import { KEYS } from '../effects.ts';
   import { app, edit } from '../state.svelte.ts';
@@ -17,6 +18,24 @@
   let from = $state('the drums');
 
   const tempo = $derived(app.project!.tempo);
+  const changes = $derived(tempo.changes ?? []);
+  // A change goes on the bar the playhead is in, the second at the earliest.
+  const next = $derived(tempo.bpm ? Math.max(2, barAt({ ...tempo, bpm: tempo.bpm }, app.transport.frame)) : 0);
+
+  function addChange() {
+    const before = spans({ ...tempo, bpm: tempo.bpm! }).filter((s) => s.bar <= next).at(-1)!;
+    const change = { bar: next, bpm: before.bpm, beats: before.beats, unit: before.unit };
+    edit((p) => (p.tempo.changes = [...(p.tempo.changes ?? []).filter((c) => c.bar !== next), change].sort((a, b) => a.bar - b.bar)));
+  }
+
+  function changeAt(bar: number, key: 'bpm' | 'beats' | 'unit', value: number) {
+    if (key === 'bpm' && !(value >= 30 && value <= 300)) return;
+    edit((p) => (p.tempo.changes!.find((c) => c.bar === bar)![key] = value), `tempo:${bar}:${key}`);
+  }
+
+  function removeChange(bar: number) {
+    edit((p) => (p.tempo.changes = p.tempo.changes!.filter((c) => c.bar !== bar)));
+  }
 
   function set(bpm: number | null) {
     typed = bpm?.toString() ?? '';
@@ -92,6 +111,25 @@
       </select>
     </label>
   </div>
+  {#if tempo.bpm}
+    <ul aria-label="Changes">
+      {#each changes as c (c.bar)}
+        <li class="row">
+          <span>Bar {c.bar}</span>
+          <input inputmode="decimal" aria-label="Beats a minute from bar {c.bar}" value={c.bpm} onchange={(e) => changeAt(c.bar, 'bpm', Number(e.currentTarget.value))} />
+          <select aria-label="Beats in a bar from bar {c.bar}" value={c.beats} onchange={(e) => changeAt(c.bar, 'beats', Number(e.currentTarget.value))}>
+            {#each [2, 3, 4, 5, 6, 7, 9, 12] as beats}<option value={beats}>{beats}</option>{/each}
+          </select>
+          <select aria-label="Note from bar {c.bar}" value={c.unit} onchange={(e) => changeAt(c.bar, 'unit', Number(e.currentTarget.value))}>
+            <option value={4}>quarter</option>
+            <option value={8}>eighth</option>
+          </select>
+          <button aria-label="Remove the change at bar {c.bar}" onclick={() => removeChange(c.bar)}>✕</button>
+        </li>
+      {/each}
+    </ul>
+    <button onclick={addChange}>Change tempo or time at bar {next}</button>
+  {/if}
   <div class="actions">
     {#if tempo.bpm}<button onclick={() => set(null)}>Forget the tempo</button>{/if}
     <button class="primary" onclick={onclose}>Done</button>
@@ -100,7 +138,32 @@
 
 <style>
   dialog {
-    width: 340px;
+    width: 380px;
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  li span {
+    flex: none;
+  }
+  li input {
+    width: 72px;
+    font-size: 16px;
+  }
+  li select {
+    width: auto;
+    min-width: 0;
+  }
+  li button {
+    flex: none;
   }
   .row {
     display: flex;

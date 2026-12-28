@@ -5,6 +5,7 @@
   import { levelText, OFF, toTravel } from '../console/fader.ts';
   import { SLOT_COLOURS } from '../console/slots.ts';
   import { membersOf, strips } from '../console/strips.ts';
+  import { found } from '../find.ts';
   import { openDecision } from '../decisions.ts';
   import { EFFECTS } from '../effects.ts';
   import { sendsTo, SPACES, type Group, type Return, type Sound, type SpaceSlot } from '../project.ts';
@@ -20,13 +21,21 @@
   import FileButton from './FileButton.svelte';
   import Reasons from './Reasons.svelte';
   import Switch from './Switch.svelte';
+  import Templates from './Templates.svelte';
   import Transport from './Transport.svelte';
 
   /** Slots drawn on a strip; more effects than this are counted in the last. */
   const SHOWN = 4;
   const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
 
-  const list = $derived(app.project ? strips(app.project, app.console.open) : []);
+  // Narrowed, the desk shows only the sounds found, whatever group they are in.
+  const list = $derived(
+    !app.project ? []
+    : app.find.trim()
+      ? app.project.sounds.flatMap((s, index) => (found(app.project!, s, app.find) ? [{ key: s.id, kind: 'sound' as const, index }] : []))
+      : strips(app.project, app.console.open),
+  );
+  let templating = $state(false);
   const open = $derived(app.project ? openDecision(app.project) : undefined);
   /** How many sounds send to the room (-1) or a space return. */
   const senders = (space: number) =>
@@ -216,6 +225,8 @@
         {/if}
       {/each}
       <li class="add">
+        <input type="search" aria-label="Find sounds" placeholder="Find" bind:value={app.find} />
+        <button onclick={() => (templating = true)}>Templates</button>
         <FileButton label="Add sounds" multiple testid="add-sounds" onfiles={addSounds} />
         <FileButton
           label={app.project.reference ? 'Replace stereo mix' : 'Add stereo mix'}
@@ -274,6 +285,7 @@
   {#if grouped !== null}
     <GroupDialog id={grouped} onclose={() => (grouped = null)} />
   {/if}
+  {#if templating}<Templates onclose={() => (templating = false)} />{/if}
   {#if why}
     <dialog class="why" {@attach (d: HTMLDialogElement) => d.showModal()} onclose={() => (why = false)} aria-label="Reasons">
       <Reasons />
