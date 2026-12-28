@@ -43,6 +43,9 @@ export interface Bridge {
   /** How far that has come, as JSON (see import/native.ts). */
   importState(id: string): string;
   forget(id: string): void;
+  /** For the phone check: writes a piece of a file for the app's import to read. */
+  offer?(name: string, data: string, first: boolean): void;
+  offered?(on: boolean): void;
   /** Bytes free for the app's songs. */
   freeBytes?(): number;
   /** How many bytes of a recording the app's storage holds, -1 for none. */

@@ -27,7 +27,8 @@ public class PhoneCheckTest extends AppTest {
 
         assertEquals("quick", report.getString("length"));
         assertEquals(report.toString(), 0, report.getJSONArray("problems").length());
-        assertTrue(report.getJSONObject("load").getDouble("seconds") > 0);
+        JSONObject load = report.getJSONObject("load");
+        assertTrue(load.toString(), load.getDouble("seconds") > 0 && load.getDouble("oldSeconds") > 0);
         JSONArray renders = report.getJSONArray("renders");
         assertEquals(renders.toString(), 9, renders.length());
         for (int i = 0; i < renders.length(); i++) {

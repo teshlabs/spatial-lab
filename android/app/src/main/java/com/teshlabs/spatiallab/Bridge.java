@@ -217,6 +217,36 @@ final class Bridge {
         return context.getFilesDir().getUsableSpace();
     }
 
+    /**
+     * For the phone check, whose song is made in the page: writes a piece of one of its files, so
+     * that the app's own import has something to read.
+     */
+    @JavascriptInterface
+    public void offer(String name, String data, boolean first) {
+        File folder = new File(context.getCacheDir(), "check");
+        //noinspection ResultOfMethodCallIgnored
+        folder.mkdirs();
+        try (OutputStream out = new FileOutputStream(new File(folder, new File(name).getName()), !first)) {
+            out.write(Base64.decode(data, Base64.DEFAULT));
+        } catch (IOException e) {
+            // The import finds the file short and says so.
+        }
+    }
+
+    /** Puts the offered files where picked ones are looked for; false clears and deletes them. */
+    @JavascriptInterface
+    public void offered(boolean on) {
+        File folder = new File(context.getCacheDir(), "check");
+        File[] files = folder.listFiles();
+        Uri[] uris = new Uri[on && files != null ? files.length : 0];
+        for (int i = 0; i < uris.length; i++) uris[i] = Uri.fromFile(files[i]);
+        imports.picked(uris);
+        if (!on && files != null) {
+            //noinspection ResultOfMethodCallIgnored
+            for (File file : files) file.delete();
+        }
+    }
+
     // Saving to Downloads. Each call answers with JSON, holding "error" in words when it failed.
 
     @JavascriptInterface

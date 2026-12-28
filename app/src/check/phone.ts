@@ -1,7 +1,8 @@
 // The phone check: one run that loads a generated song, renders it every way and plays it for a
 // while, timing each and noting memory, temperature, the audio buffer and any gaps. It uses the
 // app's own paths, so that what it times is what the person waits for.
-import { bridge } from '../native/device.ts';
+import { bridge, read } from '../native/device.ts';
+import { PIECE } from '../save/queue.ts';
 import { app, close, createSong, edit, exportMore, exportSong, openSession, player, saveText, toggle, unmeasure } from '../state.svelte.ts';
 import { sessionFile } from '../session/file.ts';
 import { deleteProject } from '../storage/opfs.ts';
@@ -29,7 +30,8 @@ export interface PhoneReport {
   length: 'quick' | 'full';
   phone: Omit<PhoneFigures, 'stream' | 'availableMb' | 'appMb' | 'thermal' | 'batteryC'>;
   song: { stems: number; seconds: number; bytes: number };
-  load: { seconds: number } | null;
+  /** Until the song plays: by the app's own import, and the way it was done before it. */
+  load: { seconds: number; oldSeconds?: number } | null;
   renders: { kind: string; seconds: number; bytes: number; error?: string }[];
   playback: {
     seconds: number;
@@ -103,15 +105,34 @@ export async function phoneCheck(length: 'quick' | 'full', say: (line: string) =
     const song: CheckSong = checkSong(plan.stems, plan.seconds);
     report.song.bytes = song.bytes;
 
+    let start = 0;
+    // From the files being picked until the song is open with its audio ready to play.
+    const load = async () => {
+      start = performance.now();
+      await createSong(song.files);
+      project = app.project?.id ?? '';
+      const loaded = app.project?.sounds.length ?? 0;
+      if (loaded !== plan.stems) report.problems.push(`${loaded} of ${plan.stems} stems loaded. ${app.problems.join(' ')}`);
+      app.project!.name = 'Phone check';
+      await openSession();
+      return round((performance.now() - start) / 1000, 2);
+    };
+    let oldSeconds: number | undefined;
+    if (native.offer) {
+      say(`Loading ${plan.stems} stems the old way`);
+      native.offered!(false);
+      oldSeconds = await load();
+      await close();
+      await deleteProject(project);
+      for (const file of song.files) {
+        for (let at = 0; at < file.size; at += PIECE) native.offer(file.name, await read(file.slice(at, at + PIECE)), at === 0);
+        note();
+      }
+      native.offered!(true);
+    }
     say(`Loading ${plan.stems} stems`);
-    let start = performance.now();
-    await createSong(song.files);
-    project = app.project?.id ?? '';
-    const loaded = app.project?.sounds.length ?? 0;
-    report.load = { seconds: round((performance.now() - start) / 1000, 2) };
-    if (loaded !== plan.stems) report.problems.push(`${loaded} of ${plan.stems} stems loaded. ${app.problems.join(' ')}`);
-    app.project!.name = 'Phone check';
-    await openSession();
+    report.load = { seconds: await load(), ...(oldSeconds === undefined ? {} : { oldSeconds }) };
+    native.offered?.(false);
 
     // Renders are timed as a first render is: with the loudness still to be measured.
     const render = async (kind: string, work: () => Promise<number>) => {
@@ -215,7 +236,9 @@ function encoded(wav: File, format: 'flac' | 'mp3'): Promise<number> {
 export function summary(r: PhoneReport): string[] {
   const lines = [
     `${r.phone.model}, Android ${r.phone.android}, ${r.phone.cores} cores, version ${r.phone.version} (${r.length} check)`,
-    r.load ? `Loading ${r.song.stems} stems of ${r.song.seconds} s: ${r.load.seconds} s` : 'Loading: not done',
+    r.load
+      ? `Loading ${r.song.stems} stems of ${r.song.seconds} s: ${r.load.seconds} s${r.load.oldSeconds === undefined ? '' : ` (the old way ${r.load.oldSeconds} s)`}`
+      : 'Loading: not done',
     ...r.renders.map((x) => (x.error ? `${x.kind}: failed, ${x.error}` : `${x.kind}: ${x.seconds} s`)),
   ];
   const p = r.playback;
