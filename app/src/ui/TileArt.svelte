@@ -45,6 +45,11 @@
     <ellipse cx="155" cy="12" rx="29" ry="6" fill="#f6e4bf" />
   {:else if type === 'oriki'}
     <path d="M96 50h20q4 0 4-10t6-10h20q4 0 4 12t6 12h28" stroke="#ffcf6e" stroke-width="4" fill="none" />
+  {:else if type === 'gate'}
+    <path d="M96 62H122V20H166V62H190" stroke="#cfe6f5" stroke-width="4" fill="none" />
+  {:else if type === 'deesser'}
+    <path d="M96 40Q112 12 128 40T160 40" stroke="#e6dcff" stroke-width="4" fill="none" />
+    <path d="M164 30l4 20 4-24 4 30 4-18 4 10" stroke="#ffb000" stroke-width="2.5" fill="none" />
   {:else if type === 'keke'}
     {#each [112, 142, 172] as cx}
       <circle {cx} cy="40" r="15" fill="#c9c2b4" stroke="#171514" stroke-width="7" />

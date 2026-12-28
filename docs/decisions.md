@@ -1061,3 +1061,14 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
   is what the file holds, before any loudness lift.
 - The trims belong to the room, not the song: they are kept on the phone by setup.
 - It has been tested on the engine's output only. No multichannel interface has been connected.
+
+## Effects, dither and the bed
+
+- Dither is triangular, of one step, made from each sample's place in the file rather than from a
+  random source, so renders stay repeatable. Old songs have it off, so that they render as before.
+- The bed is linked by giving every sound in it the same EQ, which for a filter is EQ on their sum,
+  and one compressor detector. It is not a separate bus: each sound keeps its own place. The bed's
+  compressor takes the place of a group's on a sound in both, as a sound has one detector to follow.
+- Tape's bias stays at 48 kHz although twice a tone above 12 kHz beats with it (-22 dB against a
+  -12 dBFS tone at 15 kHz). Raising it means running the tape at twice the rate, which would cost
+  twice the work and change how songs made earlier sound.

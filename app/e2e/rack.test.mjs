@@ -9,9 +9,9 @@ export default async function ({ page, shot }) {
   await screen(page, 'Rack');
   await pick(page, /Vox/);
   // The three made for recording voices wait behind More.
-  assert.equal(await page.locator('.tile:not(.more)').count(), 13);
+  assert.equal(await page.locator('.tile:not(.more)').count(), 15);
   await page.getByRole('button', { name: /^More/ }).click();
-  assert.equal(await page.locator('.tile:not(.more)').count(), 16);
+  assert.equal(await page.locator('.tile:not(.more)').count(), 18);
   const chosen = page.getByRole('button', { name: 'Effects on Vox' });
   const back = page.getByRole('button', { name: 'Back to the rack' });
   const refused = page.getByRole('status');

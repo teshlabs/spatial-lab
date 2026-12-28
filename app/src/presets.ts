@@ -67,7 +67,28 @@ const goslow = (name: string, steps: string, ...p: number[]): Preset => ({ name,
 /** Sub, low, mid, high and air width, lift, centre below, blur. */
 const owambe = (name: string, ...p: number[]): Preset => ({ name, p });
 
+/** In the order of the Gate's controls: threshold, ratio, range, attack, hold, release, listens above and below. */
+const gate = (name: string, ...p: number[]): Preset => ({ name, p });
+/** Frequency, threshold, most taken, listen. */
+const ess = (name: string, ...p: number[]): Preset => ({ name, p });
+
 export const PRESETS: Partial<Record<FxType, Preset[]>> = {
+  gate: [
+    gate('Vocal between lines', -45, 2, 18, 2, 80, 200, 80, 20000),
+    gate('Kick, shut tight', -30, 20, 40, 0.3, 30, 90, 20, 2000),
+    gate('Snare without the hats', -28, 12, 35, 0.3, 40, 100, 150, 4000),
+    gate('Toms', -32, 10, 45, 0.5, 120, 300, 60, 5000),
+    gate('Hiss under a take', -55, 2, 12, 5, 50, 300, 20, 20000),
+    gate('Gentle expander', -40, 1.5, 15, 10, 50, 250, 20, 20000),
+  ],
+  deesser: [
+    ess('Lead vocal', 6500, -30, 6, 0),
+    ess('Bright vocal', 7500, -32, 9, 0),
+    ess('Deep voice', 4800, -30, 7, 0),
+    ess('Backing stack', 6000, -36, 10, 0),
+    ess('Harsh cymbals', 9000, -28, 6, 0),
+    ess('Light touch', 6500, -24, 3, 0),
+  ],
   owambe: [
     owambe('Whole hall', 14, 45, 81, 126, 171, 20, 120, 0.5),
     owambe('Low stays home', 0, 0, 60, 120, 150, 10, 200, 0.4),

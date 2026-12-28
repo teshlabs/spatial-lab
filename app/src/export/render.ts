@@ -39,7 +39,7 @@ export async function exportWav(
       for (let i = 0; i < BLOCK; i++) {
         const frame = position + i - late[e]!;
         if (frame < 0 || frame >= frames) continue;
-        putFrame(buffers[e]!, filled[e]!, engine.left[i]!, engine.right[i]!);
+        putFrame(buffers[e]!, filled[e]!, engine.left[i]!, engine.right[i]!, renders[e]!.dither ? frame : -1);
         filled[e]! += 6;
         if (filled[e] === buffers[e]!.length) {
           write(e, buffers[e]!);

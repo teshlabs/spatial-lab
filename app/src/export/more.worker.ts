@@ -52,7 +52,7 @@ self.onmessage = async (event: MessageEvent<MoreRequest>) => {
     };
     if (kind === 'stems') {
       engine.setHighQuality(true);
-      await exportStems(engine, stems, length, (i) => composed(projectId, stems[i]!.track, length), write, progress);
+      await exportStems(engine, stems, length, (i) => composed(projectId, stems[i]!.track, length), write, progress, space.dither);
     } else {
       const channels = tracks.map((t) => t.channels);
       const load = await storedChunks(projectId, tracks);

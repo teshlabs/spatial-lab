@@ -86,6 +86,7 @@ function job(native: Bridge, song: NativeSong, render: Render, progress: (done: 
     encoder.post({ type: 'load', generation: 1, channels: song.tracks.map((t) => t.channels), length: song.length });
     encoder.post({ type: 'master', reverb: render.reverb, master: render.master, spaces: render.spaces });
     encoder.post({ type: 'layout', layout: render.layout });
+    encoder.post({ type: 'dither', on: !!render.dither });
     encoder.post({ type: 'environment', space: render.environment });
     rooms.forEach((channels, space) => channels && encoder.post({ type: 'room', space, channels }));
     encoder.post({ type: 'sources', settings: render.settings });

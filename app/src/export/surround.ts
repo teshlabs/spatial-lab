@@ -13,6 +13,7 @@ import { envelope, gainAt, SEGMENT } from './limiter.ts';
 import { adm, BED_CHANNELS, MOST_OBJECTS, type AdmObject, type Block } from './adm.ts';
 import { TAIL } from './render.ts';
 import type { Report } from './report.ts';
+import { dither } from './dither.ts';
 import { putSample, waveParts } from './wave.ts';
 
 /** For each channel of an ADM bed, which has the sides before the backs, the engine's 7.1.2 one. */
@@ -168,7 +169,9 @@ async function ambisonics(
     const count = Math.min(BLOCK, frames - position);
     const bytes = new Uint8Array(count * AMBISONIC_CHANNELS * 3);
     let at = 0;
-    for (let i = 0; i < count; i++) for (const x of mix) at = putSample(bytes, at, x[i]! * gain);
+    for (let i = 0; i < count; i++) {
+      for (const [c, x] of mix.entries()) at = putSample(bytes, at, x[i]! * gain, job.render.dither ? dither(position + i, c) : 0);
+    }
     write(bytes);
   }, (done) => progress((1 + done) / 2));
   write(tail);
@@ -214,7 +217,9 @@ export async function exportSurround(
     if (filled + count * channels * 3 > buffer.length) flush();
     for (let i = 0; i < count; i++) {
       const g = limiter ? gain * gainAt(limiter, position + i) : gain;
-      for (const x of block) filled = putSample(buffer, filled, x[i]! * g);
+      for (const [c, x] of block.entries()) {
+        filled = putSample(buffer, filled, x[i]! * g, job.render.dither ? dither(position + i, c) : 0);
+      }
     }
   }, (done) => progress((1 + done) / 2));
   flush();

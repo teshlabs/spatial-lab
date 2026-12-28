@@ -149,6 +149,10 @@ beside its code in `engine/effects`.
   the lead does. It goes on one sound, a group or the whole mix.
 - **Limiter** sits on the whole mix: push, a slow and a quick stage, a ceiling held between samples,
   and Clear, Warm or Loud. It is opened from Master or the Console.
+- **Gate and expander** turns a sound down when it falls under the threshold, by a ratio and no
+  further than its range. The detector has its own low and high cut, so it can listen for the part
+  that should open it.
+- **De-esser** turns down the top of a voice only while an S is there. Listen plays what it hears.
 - **Multiband saturator** has a heat for each of three bands, four curves and a second harmonic to add.
 - **Tape** solves its magnetisation sample by sample.
 - **Transient shaper** shapes the strike and the ring of drums.
@@ -162,6 +166,10 @@ beside its code in `engine/effects`.
   of itself, in time with its tempo.
 - **Pitch correction** corrects towards the notes of the song's key and draws the phrase as sung and as
   heard.
+
+The **bed** of an Atmos file has its own EQ and compressor, under Bed on the Console. Every sound
+sent to the bed gets the same EQ, and one detector hears them together, so the bed moves as one. What
+each effect does to level, timing and distortion is measured in [effects.md](effects.md).
 
 The patch bay, reached from the rack or a face, moves controls by themselves: two waves, the
 loudness of any sound, a sixteen-step pattern, a slow random drift, four macro knobs and the tip of
@@ -206,6 +214,10 @@ gaps, memory, temperature and the size of the audio buffer. Send that file when 
 phone is slow. Your own songs are not touched.
 
 ## Master and Render
+
+Dither to 24 bits, in the Render window, adds the noise of one step before a sample is cut to 24
+bits. New songs have it on; songs made before it keep it off and render the same bytes as they did.
+Two renders of a song are identical either way.
 
 Beside the snapshot letters, **Glide time** makes going to a snapshot a move over that many
 seconds: places, levels and widths travel, and everything else changes on arrival.

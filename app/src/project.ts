@@ -280,6 +280,10 @@ export interface Project {
   near?: true;
   /** What a delivery file says besides its sound (delivery.ts); the usual where there is none. */
   delivery?: Delivery;
+  /** EQ and a compressor over the bed: one setting, and one detector, for every sound in it. */
+  bedBus?: { eq?: Effect; glue?: Effect };
+  /** Renders are dithered to 24 bits; new songs are, and songs made before keep their bytes. */
+  dither?: boolean;
   /** The space the Space side is heard in. */
   environment: EnvironmentId;
   /** Whole mixes kept under A, B, C and D. */
@@ -298,6 +302,7 @@ export interface Mix {
   panner?: Panner;
   rooms?: 2;
   near?: true;
+  bedBus?: Project['bedBus'];
   environment: EnvironmentId;
   returns: Return[];
   groups: Group[];
@@ -341,6 +346,7 @@ export function emptyProject(name: string): Project {
     panner: 'standard',
     rooms: 2,
     near: true,
+    dither: true,
     environment: 'small-studio',
     snapshots: [null, null, null, null],
     decisions: [],
@@ -356,6 +362,7 @@ export function captureMix(p: Project): Mix {
     panner: p.panner,
     rooms: p.rooms,
     near: p.near,
+    bedBus: p.bedBus,
     environment: p.environment,
     returns: p.returns,
     groups: p.groups,
@@ -375,6 +382,7 @@ export function applyMix(p: Project, mix: Mix): void {
   p.panner = kept.panner;
   p.rooms = kept.rooms;
   p.near = kept.near;
+  p.bedBus = kept.bedBus;
   p.environment = kept.environment ?? p.environment;
   p.master = kept.master;
   p.giveWay = kept.giveWay;
@@ -584,6 +592,7 @@ export interface Render {
   /** How each source is heard on headphones, and what else the delivery file says. */
   headphones?: HeadphoneMode[];
   delivery?: Delivery;
+  dither?: boolean;
 }
 
 export interface SpaceRender {
@@ -655,6 +664,9 @@ export function trimmed(r: Render, db: number): Render {
   };
 }
 
+/** The engine's group for the bed's compressor: past any a song makes. */
+export const BED_GROUP = 128;
+
 export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<string>, followed: Uint8Array | null = null): Render {
   const soloed = p.sounds.some((s) => s.solo) || p.groups.some((g) => g.solo);
   const trim = dbToGain(trimDb);
@@ -715,7 +727,11 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     const give = space ? giveWayOf(p, s) : null;
     if (give) effects.at(-1)!.push({ ...give, p: [...give.p, p.sounds.findIndex((x) => x.id === give.lead)] });
     // Third Mainland is heard on both sides, like the inserts. The engine takes the group by its place.
-    if (group?.glue) effects.at(-1)!.push({ ...group.glue, p: [...group.glue.p, p.groups.indexOf(group)] });
+    // The bed's compressor takes the place of a group's on a sound that is in both.
+    const bed = space && s.bed ? p.bedBus : undefined;
+    if (bed?.eq?.on) effects.at(-1)!.push(bed.eq);
+    if (bed?.glue?.on) effects.at(-1)!.push({ ...bed.glue, p: [...bed.glue.p, BED_GROUP] });
+    else if (group?.glue) effects.at(-1)!.push({ ...group.glue, p: [...group.glue.p, p.groups.indexOf(group)] });
     const movement = space ? movementOf(p.movements, s.id) : undefined;
     const lanes = p.lanes
       .filter((l) => l.target === s.id && !held?.has(`${l.target}/${l.control}`))
@@ -756,6 +772,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     bed: p.sounds.map((s) => !!s.bed),
     headphones: p.sounds.map((s) => s.binaural ?? 'mid'),
     delivery: p.delivery ?? DELIVERY_SETTINGS,
+    dither: !!p.dither,
     layout: space ? p.layout : 'free',
     environment: space ? spaceOfEnvironment(p.environment, p.rooms === 2) : null,
     settings,

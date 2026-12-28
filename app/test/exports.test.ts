@@ -52,6 +52,8 @@ const tone = (f: number, seconds: number) => Float32Array.from({ length: seconds
 /** A sound hard left, one above behind on the right, and a dry one. */
 function song() {
   const p = emptyProject('Test & <song>');
+  // What the files hold is read back to the sample; dither has its own test.
+  delete p.dither;
   p.sounds.push(
     newSound({ id: 'a', channels: 1, frames: 2 * RATE }, 'left'),
     newSound({ id: 'b', channels: 1, frames: 2 * RATE }, 'up'),

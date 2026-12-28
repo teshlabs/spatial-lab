@@ -39,6 +39,8 @@ export type ToWorklet =
   /** Which speaker channels are heard, a bit each; `alone` leaves the room out. */
   | { type: 'speakers'; channels: number; alone: boolean }
   | { type: 'loudness-again' }
+  /** For a render in the Android app: its samples are dithered to 24 bits. */
+  | { type: 'dither'; on: boolean }
   /** Which way the head is turned, in degrees. */
   | { type: 'listener'; yaw: number; pitch: number; roll: number }
   /** A plugin's screen: fill the buffer with what that sound's plugin is doing (-1 for none). */

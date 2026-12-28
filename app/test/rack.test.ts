@@ -1,4 +1,4 @@
-// What the rack promises of its sixteen: each plugin has presets, told apart by name, with
+// What the rack promises of its eighteen: each plugin has presets, told apart by name, with
 // every number inside its control's range.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -7,7 +7,7 @@ import { LIMIT_PRESETS, PRESETS } from '../src/presets.ts';
 import { TILES } from '../src/ui/tiles.ts';
 
 test('every plugin in the rack has six to ten presets', () => {
-  assert.equal(TILES.length, 16);
+  assert.equal(TILES.length, 18);
   assert.ok(LIMIT_PRESETS.length >= 6 && LIMIT_PRESETS.length <= 10);
   for (const { type, name } of TILES) {
     if (type === 'limiter') continue;

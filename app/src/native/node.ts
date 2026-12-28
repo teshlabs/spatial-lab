@@ -135,6 +135,9 @@ export class Encoder {
       case 'listener':
         engine.setListener(message.yaw, message.pitch, message.roll);
         break;
+      case 'dither':
+        out.record(OP.dither, () => out.int(message.on ? 1 : 0));
+        break;
       case 'loudness-again':
         engine.forgetLoudness();
         break;

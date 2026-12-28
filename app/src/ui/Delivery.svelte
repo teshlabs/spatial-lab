@@ -30,6 +30,7 @@
   {#if delivery.level}
     <p>The ADM file is turned down {(-delivery.level).toFixed(1)} dB. <button onclick={() => set({ level: 0 })}>Undo</button></p>
   {/if}
+  <button aria-pressed={!!app.project!.dither} onclick={() => edit((p) => (p.dither = !p.dither))}>Dither to 24 bits</button>
   <details>
     <summary>Delivery settings</summary>
     <label>Frame rate

@@ -41,7 +41,7 @@ export function applyTemplate(p: Project, t: Template): number {
   let text = JSON.stringify(t.mix);
   for (const [old, now] of found) text = text.replaceAll(`"${old}"`, `"${now}"`);
   const mix = JSON.parse(text) as Mix;
-  Object.assign(p, { layout: mix.layout, panner: mix.panner, rooms: mix.rooms, near: mix.near, environment: mix.environment, master: mix.master, giveWay: mix.giveWay });
+  Object.assign(p, { layout: mix.layout, panner: mix.panner, rooms: mix.rooms, near: mix.near, bedBus: mix.bedBus, environment: mix.environment, master: mix.master, giveWay: mix.giveWay });
   for (const group of mix.groups) {
     const now = p.groups.find((g) => g.id === group.id);
     if (now) Object.assign(now, group);

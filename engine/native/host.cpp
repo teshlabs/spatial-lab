@@ -363,6 +363,7 @@ struct Host::Impl {
   int fifoAt = kBlock;
   // Above two, the loudspeakers' channels; `fifo` then holds their fold, for the meters.
   int speakers = 0;
+  bool dithered = false;
   float fed_out[kOutputs][kBlock] = {};
 
   // What the control thread reads. The audio thread only ever tries the lock.
@@ -453,6 +454,7 @@ struct Host::Impl {
         break;
       }
       case wire::kSpeakerCheck: sl_check_speaker(r.i()); break;
+      case wire::kDither: dithered = r.i() != 0; break;
       case wire::kBody: {
         const int index = r.i();
         const float facing = r.f(), opening = r.f(), muffle = r.f();
@@ -1033,6 +1035,8 @@ void Host::render(float* const* out, int channels, int frames) {
 }
 
 size_t Host::audioBytes() const { return impl_->audioBytes; }
+
+bool Host::dithered() const { return impl_->dithered; }
 
 void Host::offline() {
   impl_->offline = true;

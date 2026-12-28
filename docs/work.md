@@ -141,11 +141,11 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [ ] Head tracking from earphones through Android's sensor: Android lets only the system read it (docs/decisions.md)
 
 ## 12. Effects
-- [ ] Gate/expander with filtered detector
-- [ ] De-esser with listen
-- [ ] Linked EQ and compression across the bed
-- [ ] Dither with an off switch
-- [ ] Every effect tested for response, distortion, aliasing, delay; results published; failures fixed
+- [x] Gate/expander with filtered detector
+- [x] De-esser with listen
+- [x] Linked EQ and compression across the bed
+- [x] Dither with an off switch
+- [x] Every effect tested for response, distortion, aliasing, delay; results published; failures fixed
 
 ## 13. Film, formats and creation
 - [ ] Video in sync, timecode, dialogue loudness

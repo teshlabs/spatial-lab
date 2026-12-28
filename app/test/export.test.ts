@@ -62,6 +62,8 @@ const rooms: Record<string, Float32Array[]> = {
 // inserts, sends, both kinds of Harmattan with a loaded room, a speaker layout and making space.
 function song(): Project {
   const p = emptyProject('song');
+  // Compared sample for sample, so without the dither that only a render has.
+  delete p.dither;
   p.sounds = [1, 2].map((channels, i) => newSound({ id: `${i}`, channels: channels as 1 | 2, frames }, `s${i}`));
   Object.assign(p.sounds[0]!, { mode: 'room', elevation: 20 });
   p.sounds[0]!.motion = [{ t: 0, x: 0, y: 1.5, z: 0 }, { t: 1.2, x: -1.5, y: 0, z: 0.5 }, { t: 2.4, x: 0, y: -1.5, z: 0 }];
@@ -188,4 +190,20 @@ test('the export is what playback plays', async () => {
 test('the same project gives the same file', async () => {
   const [a, b] = await Promise.all([exported(song()), exported(song())]);
   assert.deepEqual(new Uint8Array(await a.arrayBuffer()), new Uint8Array(await b.arrayBuffer()));
+});
+
+test('a dithered render is within a step of the plain one, and the same every time', async () => {
+  const dithered = { ...song(), dither: true };
+  const [plain, one, two] = await Promise.all([exported(song()), exported(dithered), exported(dithered)]);
+  const [a, b, c] = await Promise.all([plain, one, two].map(async (w) => new Uint8Array(await w.arrayBuffer())));
+  assert.deepEqual(b, c);
+  const info = await readWavHeader(plain);
+  let apart = 0;
+  for (let at = info.dataStart; at < info.dataStart + info.frames * 6; at += 3) {
+    const value = (x: Uint8Array) => ((x[at]! | (x[at + 1]! << 8) | (x[at + 2]! << 16)) << 8) >> 8;
+    const step = Math.abs(value(a!) - value(b!));
+    assert.ok(step <= 1, `${step} steps apart`);
+    apart += step;
+  }
+  assert.ok(apart > 0);
 });

@@ -21,6 +21,7 @@
   import FileButton from './FileButton.svelte';
   import Reasons from './Reasons.svelte';
   import Switch from './Switch.svelte';
+  import BedDialog from './BedDialog.svelte';
   import Templates from './Templates.svelte';
   import Transport from './Transport.svelte';
 
@@ -36,6 +37,7 @@
       : strips(app.project, app.console.open),
   );
   let templating = $state(false);
+  let bedding = $state(false);
   const open = $derived(app.project ? openDecision(app.project) : undefined);
   /** How many sounds send to the room (-1) or a space return. */
   const senders = (space: number) =>
@@ -227,6 +229,7 @@
       <li class="add">
         <input type="search" aria-label="Find sounds" placeholder="Find" bind:value={app.find} />
         <button onclick={() => (templating = true)}>Templates</button>
+        <button aria-pressed={!!(app.project!.bedBus?.eq?.on || app.project!.bedBus?.glue?.on)} onclick={() => (bedding = true)}>Bed</button>
         <FileButton label="Add sounds" multiple testid="add-sounds" onfiles={addSounds} />
         <FileButton
           label={app.project.reference ? 'Replace stereo mix' : 'Add stereo mix'}
@@ -285,6 +288,7 @@
   {#if grouped !== null}
     <GroupDialog id={grouped} onclose={() => (grouped = null)} />
   {/if}
+  {#if bedding}<BedDialog onclose={() => (bedding = false)} />{/if}
   {#if templating}<Templates onclose={() => (templating = false)} />{/if}
   {#if why}
     <dialog class="why" {@attach (d: HTMLDialogElement) => d.showModal()} onclose={() => (why = false)} aria-label="Reasons">

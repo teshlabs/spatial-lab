@@ -1,4 +1,4 @@
-// The sixteen effects as the rack lists them.
+// The effects as the rack lists them.
 import type { FxType } from '../effects.ts';
 
 /** The limiter is the whole mix's, not one of a sound's effects. */
@@ -17,6 +17,8 @@ export const TILES: { type: Tile; name: string; kind: string }[] = [
   { type: 'festac', name: 'Tape', kind: 'Two-track warmth' },
   { type: 'gangan', name: 'Transient shaper', kind: 'Strike and ring' },
   { type: 'oriki', name: 'Pitch correction', kind: 'Pitch' },
+  { type: 'gate', name: 'Gate and expander', kind: 'Quiet between' },
+  { type: 'deesser', name: 'De-esser', kind: 'Tame the esses' },
   { type: 'keke', name: 'Chorus and rotary', kind: 'Chorus to rotary' },
   { type: 'harmattan', name: 'Directional reverb', kind: 'Reverb with direction' },
   { type: 'delay', name: 'Delay', kind: 'Spatial delay' },

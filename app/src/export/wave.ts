@@ -100,8 +100,8 @@ export function waveParts(wave: Wave): { head: Uint8Array<ArrayBuffer>; tail: Ui
 }
 
 /** Writes samples as 24-bit at `at`, on the scale that import reads; returns where the next go. */
-export function putSample(out: Uint8Array, at: number, x: number): number {
-  const v = Math.max(-8388608, Math.min(8388607, Math.round(x * 8388608)));
+export function putSample(out: Uint8Array, at: number, x: number, noise = 0): number {
+  const v = Math.max(-8388608, Math.min(8388607, Math.round(x * 8388608 + noise)));
   out[at] = v;
   out[at + 1] = v >> 8;
   out[at + 2] = v >> 16;

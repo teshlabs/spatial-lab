@@ -7,6 +7,8 @@
 #include "lagoon/lagoon.h"
 #include "palmwine/palmwine.h"
 #include "cut/cut.h"
+#include "deesser/deesser.h"
+#include "gate/gate.h"
 #include "eq/eq.h"
 #include "festac/festac.h"
 #include "gangan/gangan.h"
@@ -19,8 +21,8 @@
 // The effects a sound can have, at most one of each. Delay, reverb and Harmattan are sends taken
 // after the inserts, Third Mainland hears a group together, and Give Way, Owambe and Keke act
 // where the sound is placed. The rest are inserts and run in the order they are listed.
-enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan, Owambe, Keke, Festac, GoSlow, Oriki };
-constexpr int kFxTypes = 20;
+enum class Fx { Eq, Cut, Compressor, Saturator, Delay, Reverb, Contour, Danfo, Lagoon, Harmattan, GiveWay, Mainland, Suya, Palmwine, Gangan, Owambe, Keke, Festac, GoSlow, Oriki, Gate, DeEsser, BedEq };
+constexpr int kFxTypes = 23;
 // Contour, with sixteen bands, has the most numbers.
 constexpr int kFxParams = contour::kParams;
 inline bool isSend(int type) {
@@ -145,6 +147,12 @@ class Chain {
           for (int c = 0; c < channels; ++c)
             for (int k = 0; k < n; ++k) x[c][k] += blend(k) * (eq_[c].tick(x[c][k]) - x[c][k]);
           break;
+        case Fx::BedEq:
+          // The same EQ on every sound of the bed, which for a filter is EQ on their sum.
+          if (idle) break;
+          for (int c = 0; c < channels; ++c)
+            for (int k = 0; k < n; ++k) x[c][k] += blend(k) * (bed_[c].tick(x[c][k]) - x[c][k]);
+          break;
         case Fx::Cut:
           if (idle) break;
           for (int c = 0; c < channels; ++c)
@@ -191,6 +199,12 @@ class Chain {
           break;
         case Fx::Gangan:
           gangan_.process(x, channels, n, factor, tables.filters, s.on);
+          break;
+        case Fx::Gate:
+          if (!idle) fade(x, channels, n, from, to, [&] { gate_.process(x, channels, n); });
+          break;
+        case Fx::DeEsser:
+          if (!idle) fade(x, channels, n, from, to, [&] { deesser_.process(x, channels, n); });
           break;
         case Fx::Festac:
           festac_.process(x, channels, n, tables.filters, s.on);
@@ -290,6 +304,11 @@ class Chain {
                 limit(p[1], -18, 18), limit(p[8], 20, 20000), limit(p[9], 0.1f, 12), limit(p[7], -18, 18),
                 limit(p[6], 1000, 20000), limit(p[3], -18, 18));
         break;
+      case Fx::BedEq:
+        for (auto& e : bed_)
+          e.set(48000, 120, limit(p[0], -18, 18), limit(p[2], 100, 10000), 0.7f, limit(p[1], -18, 18), 3000, 2, 0, 8000,
+                limit(p[3], -18, 18));
+        break;
       case Fx::Cut: {
         const int slope = int(limit(p[2], 12, 48));
         lowCutOn_ = p[0] > 20;
@@ -318,6 +337,8 @@ class Chain {
       case Fx::Palmwine: palmwine_.set(p); break;
       case Fx::Gangan: gangan_.set(p); break;
       case Fx::Festac: festac_.set(p); break;
+      case Fx::Gate: gate_.set(p); break;
+      case Fx::DeEsser: deesser_.set(p); break;
       case Fx::GoSlow: slow_.set(p); break;
       case Fx::Oriki: if (tune_) tune_->set(p); break;
       case Fx::Saturator:
@@ -332,6 +353,7 @@ class Chain {
     wet_[int(type) % kFxTypes] = 0;
     switch (type) {
       case Fx::Eq: for (auto& e : eq_) e.clear(); break;
+      case Fx::BedEq: for (auto& e : bed_) e.clear(); break;
       case Fx::Cut: for (int c = 0; c < 2; ++c) { lowCut_[c].clear(); highCut_[c].clear(); } break;
       case Fx::Compressor: comp_.fast = comp_.slow = comp_.lastOut = 0; break;
       case Fx::Contour: contour_.clear(); break;
@@ -341,6 +363,8 @@ class Chain {
       case Fx::Palmwine: palmwine_.clear(); break;
       case Fx::Gangan: gangan_.clear(); break;
       case Fx::Festac: festac_.clear(); break;
+      case Fx::Gate: gate_.clear(); break;
+      case Fx::DeEsser: deesser_.clear(); break;
       case Fx::GoSlow: slow_.clear(); break;
       case Fx::Oriki: if (tune_) tune_->clear(); break;
       case Fx::Saturator:
@@ -356,7 +380,7 @@ class Chain {
   bool present_[kFxTypes] = {};
   bool fresh_ = true;
   float wet_[kFxTypes] = {};
-  Eq eq_[2];
+  Eq eq_[2], bed_[2];
   Cut lowCut_[2], highCut_[2];
   bool lowCutOn_ = false, highCutOn_ = false;
   Compressor comp_;
@@ -367,6 +391,8 @@ class Chain {
   palmwine::Palmwine palmwine_;
   gangan::Gangan gangan_;
   festac::Tape festac_;
+  Gate gate_;
+  DeEsser deesser_;
   goslow::Slow slow_;
   oriki::Oriki* tune_ = nullptr;
   float makeup_ = 1;

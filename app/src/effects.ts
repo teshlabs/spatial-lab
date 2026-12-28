@@ -3,7 +3,7 @@
 
 import { bandAt, BANDS, CHANNELS, FIELDS, isCut, moves, REST, TILT, TYPES, type Field } from './contour.ts';
 
-export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow', 'oriki'] as const;
+export const FX = ['eq', 'cut', 'compressor', 'saturator', 'delay', 'reverb', 'contour', 'danfo', 'lagoon', 'harmattan', 'giveway', 'mainland', 'suya', 'palmwine', 'gangan', 'owambe', 'keke', 'festac', 'goslow', 'oriki', 'gate', 'deesser', 'bedeq'] as const;
 export type FxType = (typeof FX)[number];
 /** Contour, with sixteen bands, has the most numbers. */
 export const PARAMS = BANDS * FIELDS.length;
@@ -351,6 +351,40 @@ export const EFFECTS: Record<FxType, { name: string; controls: Control[] }> = {
       { label: 'Bass skip', min: 20, max: 500, step: 1, initial: 90, log: true, format: (v) => (v <= 20 ? 'off' : hz(v)) },
       { label: 'Mix', min: 0, max: 1, step: 0.01, initial: 1, shown: 100, format: percent },
       { label: 'Each its own', min: 0, max: 1, step: 0.01, initial: 0, shown: 100, format: percent },
+    ],
+  },
+  // In the order of engine/effects/gate/gate.h.
+  gate: {
+    name: 'Gate and expander',
+    controls: [
+      { label: 'Threshold', min: -80, max: 0, step: 0.5, initial: -45, format: db },
+      { label: 'Ratio', min: 1, max: 20, step: 0.5, initial: 4, format: (v) => `1 : ${v}` },
+      { label: 'Range', min: 0, max: 80, step: 1, initial: 30, format: db },
+      { label: 'Attack', min: 0.05, max: 100, step: 0.05, initial: 1, log: true, format: (v) => `${v < 10 ? v.toFixed(1) : Math.round(v)} ms` },
+      { label: 'Hold', min: 0, max: 1000, step: 5, initial: 50, format: (v) => `${Math.round(v)} ms` },
+      { label: 'Release', min: 5, max: 2000, step: 1, initial: 150, log: true, format: (v) => `${Math.round(v)} ms` },
+      { label: 'Listens above', min: 20, max: 4000, step: 1, initial: 20, log: true, format: (v) => (v <= 20 ? 'all' : hz(v)) },
+      { label: 'Listens below', min: 200, max: 20000, step: 1, initial: 20000, log: true, format: (v) => (v >= 20000 ? 'all' : hz(v)) },
+    ],
+  },
+  // In the order of engine/effects/deesser/deesser.h.
+  deesser: {
+    name: 'De-esser',
+    controls: [
+      { label: 'Frequency', min: 2000, max: 12000, step: 10, initial: 6000, log: true, format: hz },
+      { label: 'Threshold', min: -60, max: 0, step: 0.5, initial: -30, format: db },
+      { label: 'Most taken', min: 0, max: 24, step: 0.5, initial: 8, format: db },
+      {
+        label: 'Listen', min: 0, max: 1, step: 1, initial: 0,
+        choices: ['The sound', 'The detector'].map((label, value) => ({ value, label })), format: String,
+      },
+    ],
+  },
+  // Put on every sound of the bed by render(); never one of a sound's own.
+  bedeq: {
+    name: 'Bed EQ',
+    controls: [
+      gain('Low'), gain('Mid'), freq('Mid frequency', 100, 10000, 1000), gain('High'),
     ],
   },
   suya: {

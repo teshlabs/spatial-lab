@@ -1,4 +1,5 @@
 // Reads WAV headers and samples from slices of a file, so a whole song is never in memory.
+import { dither } from '../export/dither.ts';
 
 export interface WavInfo {
   format: 'int' | 'float';
@@ -85,10 +86,14 @@ export function decodeChannel(info: WavInfo, bytes: ArrayBuffer, channel: number
   return frames;
 }
 
-/** Writes one stereo frame as 24-bit samples at `at`, on the scale that import reads. */
-export function putFrame(out: Uint8Array, at: number, left: number, right: number): void {
-  for (const x of [left, right]) {
-    const v = Math.max(-8388608, Math.min(8388607, Math.round(x * 8388608)));
+/**
+ * Writes one stereo frame as 24-bit samples at `at`, on the scale that import reads; dithered
+ * where the frame's place in the file is given.
+ */
+export function putFrame(out: Uint8Array, at: number, left: number, right: number, frame = -1): void {
+  for (const [c, x] of [left, right].entries()) {
+    const noise = frame < 0 ? 0 : dither(frame, c);
+    const v = Math.max(-8388608, Math.min(8388607, Math.round(x * 8388608 + noise)));
     out[at++] = v;
     out[at++] = v >> 8;
     out[at++] = v >> 16;

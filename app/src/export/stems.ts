@@ -5,6 +5,7 @@ import type { Lane } from '../automation.ts';
 import type { Effect } from '../effects.ts';
 import { freeze } from '../freeze/render.ts';
 import type { Wire } from '../patch.ts';
+import { dither } from './dither.ts';
 import { putSample, waveParts } from './wave.ts';
 import { Zip } from './zip.ts';
 
@@ -31,6 +32,7 @@ export async function exportStems(
   audio: (index: number) => Promise<Float32Array<ArrayBuffer>>,
   write: (bytes: Uint8Array<ArrayBuffer>, at: number) => void,
   progress: (done: number) => void,
+  dithered = false,
 ): Promise<void> {
   const zip = new Zip(write);
   for (const [index, stem] of stems.entries()) {
@@ -46,7 +48,8 @@ export async function exportStems(
       const buffer = new Uint8Array(48000 * 3 * stem.channels);
       let filled = 0;
       for (let i = 0; i < out.length; i++) {
-        filled = putSample(buffer, filled, out[i]! * gain);
+        const noise = dithered ? dither(Math.floor(i / stem.channels), i % stem.channels) : 0;
+        filled = putSample(buffer, filled, out[i]! * gain, noise);
         if (filled === buffer.length) {
           give(buffer);
           filled = 0;

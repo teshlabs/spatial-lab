@@ -76,6 +76,8 @@ class Host {
   // Makes this host a render: at high quality, running on past the song's end so that tails ring
   // out, and reading the song itself. Call before send().
   void offline();
+  // Whether the song asked for its renders to be dithered to 24 bits.
+  bool dithered() const;
   // For a render for speakers or of objects, from the thread that renders. `which` is
   // Engine::Feed; the sounds in `bedded` are mixed into the bed. After each block of kBlock
   // frames render() has made: the feed's channels, each object by itself and where it is, and the

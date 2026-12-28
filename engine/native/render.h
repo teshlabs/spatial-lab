@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "../core/dither.h"
 #include "../effects/meters/delivery.h"
 #include "host.h"
 
@@ -88,8 +89,11 @@ inline Report stereo(native::Host& host, long long length, std::FILE* to, std::a
     for (int i = 0; i < native::kBlock; ++i) {
       const long long frame = at + i - late;
       if (frame < 0 || frame >= frames) continue;
-      for (const float x : {left[i], right[i]}) {
-        const long v = std::max(-8388608L, std::min(8388607L, std::lround(double(x) * 8388608)));
+      for (int c = 0; c < 2; ++c) {
+        const double noise = host.dithered() ? dither(uint32_t(frame), uint32_t(c)) : 0;
+        // Halves go up, as JavaScript rounds them.
+        const double x = c ? right[i] : left[i];
+        const long v = long(std::max(-8388608.0, std::min(8388607.0, std::floor(x * 8388608 + noise + 0.5))));
         out.push_back(uint8_t(v)), out.push_back(uint8_t(v >> 8)), out.push_back(uint8_t(v >> 16));
       }
     }
@@ -200,8 +204,9 @@ inline std::string surround(native::Host& host, long long length, const Surround
           const double from = s.limiter[k] * 1e-9, to = s.limiter[k + 1] * 1e-9;
           gain *= from + (to - from) * double(at + i - (long long)k * kSegment) / kSegment;
         }
-        for (const float* x : from) {
-          const double v = std::max(-8388608.0, std::min(8388607.0, std::floor(double(x[i]) * gain * 8388608 + 0.5)));
+        for (size_t c = 0; c < from.size(); ++c) {
+          const double noise = host.dithered() ? dither(uint32_t(at + i), uint32_t(c)) : 0;
+          const double v = std::max(-8388608.0, std::min(8388607.0, std::floor(double(from[c][i]) * gain * 8388608 + noise + 0.5)));
           const long whole = long(v);
           out.push_back(uint8_t(whole)), out.push_back(uint8_t(whole >> 8)), out.push_back(uint8_t(whole >> 16));
         }
