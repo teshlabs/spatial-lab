@@ -350,8 +350,9 @@ export const tunesFull = (p: Project) =>
 export function addable(p: Project, s: Sound): FxType[] {
   return FX.filter(
     (t) =>
-      // Third Mainland is a group's.
+      // Third Mainland is a group's, and the bed's EQ the bed's.
       t !== 'mainland' &&
+      t !== 'bedeq' &&
       !s.effects.some((e) => e.type === t) &&
       !(t === 'delay' && delaysFull(p)) &&
       !(t === 'owambe' && fansFull(p)) &&
