@@ -1011,3 +1011,5 @@ Spatial Lab writes a `dbmd` chunk in its ADM files: Off, Near, Mid or Far for ea
 Peaks in an ADM file are held by one limiter for the bed and every object, so the picture does not shift. Both passes before the writing one have heard the whole song, so the gain is worked out ahead. The whole file is turned down only for loudness, and nothing is ever turned up. Speaker and ambisonic files are still turned down as a whole.
 
 The LFE is what the sounds send to it, through a fourth-order low-pass at 120 Hz.
+
+The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated sounds, their positions, the ADM file and the 7.1.4 file. It is a script and not a button, since it is for testing the app and not for making songs. The EBU's `ear` renderer (2.1.0) given the pack's ADM file came within 0.55 dB of the 7.1.4 file on every channel, 0.31 dB of which is the ADM file being turned down to -18 LUFS. `ear` warns that the bed's low channel carries the Atmos profile's speaker label and no frequency element, and pans it as a full-range channel; the profile's shape is kept, and this is one thing to hear in Dolby's renderer.
