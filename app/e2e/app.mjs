@@ -33,6 +33,13 @@ export async function screen(page, name) {
   if (name === 'Master') await page.getByRole('button', { name: /^Master/ }).click();
 }
 
+/** Opens the Render window from the Master screen. */
+export async function renderWindow(page) {
+  await screen(page, 'Master');
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Render' });
+}
+
 /** Brings up the controls of the sound in hand, on the Stage. */
 export async function details(page) {
   const who = page.locator('.stage .who');

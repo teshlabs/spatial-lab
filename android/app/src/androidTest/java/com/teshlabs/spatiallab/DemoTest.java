@@ -90,9 +90,14 @@ public class DemoTest extends AppTest {
             difference += (double) (web[i] - live) * (web[i] - live);
         }
         double db = 10 * Math.log10(difference / signal);
+        double there = 0;
+        for (int i = 0; i < 2 * frames; i++) there += (double) here[i + 2 * LATENCY] * here[i + 2 * LATENCY];
+        // Says which of the two is wrong when one comes out silent.
+        String levels = String.format(java.util.Locale.ROOT, " (web %.1f dB, native %.1f dB over %d frames)",
+                10 * Math.log10(signal / frames), 10 * Math.log10(there / frames), frames);
         Log.i("DemoTest", "native differs from the web render by " + db + " dB");
         System.out.println("native differs from the web render by " + db + " dB");
         assertTrue("silent", signal / frames > 1e-4);
-        assertTrue("native differs from the web render by " + db + " dB", db < -40);
+        assertTrue("native differs from the web render by " + db + " dB" + levels, db < -40);
     }
 }

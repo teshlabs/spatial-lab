@@ -67,10 +67,10 @@
     gap: 2px;
   }
   select {
-    width: 76px;
+    width: 88px;
   }
   button {
-    width: 40px;
+    width: 44px;
     padding: 0;
     user-select: none;
   }

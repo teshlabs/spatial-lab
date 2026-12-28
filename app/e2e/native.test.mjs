@@ -2,7 +2,7 @@
 // keep recordings, send the engine what it needs, play by what the bridge reports and save files
 // through it. The engine behind the bridge is tried by test/native.test.ts and in the emulator.
 import assert from 'node:assert/strict';
-import { screen, transport } from './app.mjs';
+import { screen, transport, renderWindow } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 import { newSong } from './app.mjs';
 
@@ -85,10 +85,10 @@ export default async function ({ page }) {
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.waitForFunction(() => globalThis.seen.ops.includes(35));
 
-  await screen(page, 'Master');
-  await page.getByRole('button', { name: 'Binaural, 24-bit WAV' }).click();
+  await renderWindow(page);
+  await page.getByRole('button', { name: 'Render Binaural' }).click();
   // Saved whole, one file at a time, and said on screen with what can be done with it.
-  await page.getByText(/^Saved to Downloads: .*binaural\.wav$/).waitFor();
+  await page.getByRole('dialog', { name: 'Render' }).getByText(/^Saved to Downloads: .*binaural\.wav$/).waitFor();
   const saved = await page.evaluate(() => globalThis.seen.saved);
   assert.ok(saved.every((f) => f.closed && f.bytes > 48000), JSON.stringify(saved));
   await page.getByRole('button', { name: 'Share' }).first().click();

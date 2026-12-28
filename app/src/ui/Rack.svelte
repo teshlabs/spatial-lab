@@ -348,7 +348,8 @@
   }
   .tiles {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    /* Five to a row, four on a small phone, so that each name stays inside its tile. */
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     grid-template-rows: repeat(4, minmax(0, 1fr));
     gap: 7px 9px;
     min-height: 0;
@@ -399,7 +400,7 @@
   .title {
     bottom: 24px;
     /* The longest names still fit a narrow tile. */
-    font-size: min(21px, 9cqi);
+    font-size: clamp(14px, 9cqi, 21px);
     font-weight: 700;
     line-height: 22px;
   }
@@ -439,9 +440,9 @@
     box-shadow: 0 0 0 1px #5a5044, 0 4px 12px #000;
     font-size: 15px;
   }
-  .danfo { --face: #f4b50c; --ink: #b3261a; --kind: #17130e; }
+  .danfo { --face: #f4b50c; --ink: #8f1b12; --kind: #17130e; }
   .lagoon { --face: #33604f; --ink: #f6ecd2; }
-  .mainland { --face: #b9581b; --ink: #fff6e2; }
+  .mainland { --face: #a94e15; --ink: #fff6e2; }
   .contour { --face: #1c1610; --ink: #ffd48a; }
   .palmwine { --face: #e4d6b6; --ink: #5b2413; }
   .suya { --face: #1b1816; --ink: #ff8a2b; }

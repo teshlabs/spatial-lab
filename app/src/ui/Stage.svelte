@@ -976,11 +976,8 @@
   .rail button {
     min-width: 52px;
     min-height: 0;
-    height: 38px;
+    height: 44px;
     padding: 0 4px;
-  }
-  .zoom button {
-    height: 32px;
   }
   .bar > .who {
     display: flex;

@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { fileSetup } from '../setups.ts';
   // What the whole song comes to: both ears, where the energy is, its tone beside the songs it
-  // is compared with, four controls on the whole mix, and the files to print.
+  // is compared with, and four controls on the whole mix.
   import { onMount } from 'svelte';
   import { MASTER, type Control, type Master } from '../effects.ts';
   import { SPECTRUM } from '../audio/player.ts';
   import { RATE, SECTORS } from '../audio/engine.ts';
-  import { app, addTones, downloadDecisions, edit, exportMore, exportSong, player, saveExport, saveMore } from '../state.svelte.ts';
+  import { app, addTones, edit, player } from '../state.svelte.ts';
   import { addBands, BANDS, centre, shape, suggest, together } from '../tone.ts';
   import FileButton from './FileButton.svelte';
   import Knob from './Knob.svelte';
+  import RenderDialog from './RenderDialog.svelte';
   import Snapshots from './Snapshots.svelte';
   import SongRoom from './SongRoom.svelte';
   import Transport from './Transport.svelte';
@@ -135,27 +135,9 @@
     });
   }
 
-  // Printing. A file asked for before there is one is saved as soon as it is made.
-  const busy = $derived(!!app.export && app.export.done < 1);
-  const file = (kind: string) => app.export?.files.find((f) => f.kind === kind)?.file;
-  let wanted = $state<string | null>(null);
-  function save(kind: 'binaural' | 'stereo') {
-    const made = file(kind);
-    if (made) return saveExport(made, kind);
-    wanted = kind;
-    if (!busy) void exportSong();
-  }
-  $effect(() => {
-    const made = wanted && file(wanted);
-    if (made) {
-      saveExport(made, wanted!);
-      wanted = null;
-    } else if (!app.export) wanted = null;
-  });
-
   const level = (v: number) => (v > -100 ? v.toFixed(1) : '--');
   const version = $derived(master.side === 'B' ? ', limiter B' : '');
-  const setup = $derived(fileSetup(app.project!.layout));
+  let rendering = $state(false);
 </script>
 
 <div class="master">
@@ -172,9 +154,7 @@
         disabled={!moves}
         onclick={match}>Match</button
       >
-      <button class="primary print" disabled={busy} onclick={() => void exportSong()}
-        >{busy ? `${Math.floor(app.export!.done * 100)}%` : 'Print'}</button
-      >
+      <button class="primary" onclick={() => (rendering = true)}>Render</button>
     </header>
 
     <section class="panel ears" aria-label="Meters">
@@ -236,53 +216,33 @@
       {/each}
     </div>
 
-    <section class="panel print-box" aria-label="Print">
-      <h2>Print</h2>
-      <p>Same song, same file, every time</p>
-      <div>
-        {#each [['binaural', 'Binaural'], ['stereo', 'Stereo']] as const as [kind, name]}
-          <button class="file" aria-label={file(kind) ? `Save ${kind}` : `${name}, 24-bit WAV`} disabled={busy && wanted !== null} onclick={() => save(kind)}
-            ><b>{name}</b><span>{file(kind) ? 'Save' : wanted === kind ? 'Printing' : '24-bit WAV'}</span></button
-          >
-        {/each}
-        {#each [['stems', 'Stems', 'ZIP of WAVs', 'Stems with their plugins, as a ZIP'], ['speakers', setup.name, `${setup.channels} channels`, `${setup.name}, 24-bit WAV`], ['adm', 'ADM', 'objects', 'ADM, objects with their movement']] as const as [kind, name, what, label]}
-          {const made = $derived(app.more?.kind === kind ? app.more : null)}
-          <button
-            class="file"
-            aria-label={made?.file ? `Save ${name}` : label}
-            disabled={!!app.more && app.more.done < 1}
-            onclick={() => (made?.file ? saveMore() : void exportMore(kind))}
-            ><b>{name}</b><span>{made?.file ? 'Save' : made ? `${Math.floor(made.done * 100)}%` : what}</span></button
-          >
-        {/each}
-        <button class="file" aria-label="Save decision file" onclick={downloadDecisions}><b>Decisions</b><span>JSON</span></button>
-      </div>
-    </section>
   </div>
 </div>
 
 {#if rooms}<SongRoom onclose={() => (rooms = false)} />{/if}
+{#if rendering}<RenderDialog onclose={() => (rendering = false)} />{/if}
 
 <style>
   .master {
-    display: flex;
-    justify-content: center;
-    align-items: center;
     height: 100%;
     overflow: auto;
     background: #15120f url('../assets/baked/brushed.webp') center / cover;
   }
   .stage {
-    position: relative;
-    flex: none;
-    width: 859px;
-    height: 412px;
+    display: grid;
+    grid-template-columns: minmax(0, 262fr) minmax(0, 270fr) minmax(0, 275fr);
+    grid-template-rows: 48px minmax(200px, 1fr) 84px;
+    gap: 8px 12px;
+    box-sizing: border-box;
+    min-height: 100%;
+    padding: 0 14px 8px;
   }
   header {
+    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 48px;
+    margin: 0 -14px;
     padding: 0 10px 0 16px;
     background: linear-gradient(#3a332b, #26211b 55%, #1d1915);
     box-shadow: inset 0 1px 0 #5a5044, 0 2px 5px #000;
@@ -304,16 +264,13 @@
     min-width: 40px;
     padding: 0 10px;
   }
-  .print {
-    width: 62px;
-  }
   /* The transport hangs from the top of the bar. */
   .mark {
     align-self: flex-start;
     height: 48px;
   }
   .panel {
-    position: absolute;
+    position: relative;
     box-sizing: border-box;
     background: #0d0a07;
     border-radius: 9px;
@@ -331,24 +288,6 @@
     inset: 0;
     width: 100%;
     height: 100%;
-  }
-  .ears,
-  .map,
-  .tone {
-    top: 58px;
-    height: 252px;
-  }
-  .ears {
-    left: 14px;
-    width: 262px;
-  }
-  .map {
-    left: 288px;
-    width: 270px;
-  }
-  .tone {
-    left: 570px;
-    width: 275px;
   }
   .ears > span {
     position: absolute;
@@ -381,7 +320,7 @@
   }
   .share {
     position: absolute;
-    top: 176px;
+    bottom: 56px;
     width: 100%;
     margin: 0;
     text-align: center;
@@ -410,7 +349,7 @@
     display: flex;
     align-items: baseline;
     gap: 8px;
-    min-height: 40px;
+    min-height: 44px;
     margin-left: auto;
     padding: 0 4px;
     font-size: 14px;
@@ -448,7 +387,7 @@
   }
   .wait {
     position: absolute;
-    top: 214px;
+    bottom: 24px;
     width: 100%;
     margin: 0;
     text-align: center;
@@ -479,7 +418,7 @@
   }
   .advice {
     position: absolute;
-    top: 212px;
+    bottom: 26px;
     left: 14px;
     right: 14px;
     margin: 0;
@@ -490,53 +429,16 @@
     pointer-events: none;
   }
   .knobs {
-    position: absolute;
-    top: 318px;
-    left: 14px;
+    grid-column: 1 / -1;
     display: flex;
-    width: 296px;
+    justify-content: center;
+    gap: 24px;
     --knob-width: 74px;
     --knob-size: 58px;
-    --knob-value-hit: -6px 0 -6px;
+    --knob-value-hit: -13px 0 -13px;
   }
   .knobs :global(.value) {
     height: 18px;
     min-height: 18px;
-  }
-  .print-box {
-    top: 320px;
-    left: 322px;
-    width: 523px;
-    height: 84px;
-  }
-  .print-box p {
-    position: absolute;
-    top: 9px;
-    right: 14px;
-    margin: 0;
-    font-size: 14px;
-    color: var(--muted);
-  }
-  .print-box > div {
-    position: absolute;
-    top: 30px;
-    left: 12px;
-    display: flex;
-    gap: 6px;
-  }
-  .file {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 78px;
-    height: 46px;
-    padding: 0;
-    line-height: 16px;
-    color: #17110a;
-    background: #ffb000;
-  }
-  .file span {
-    font-size: 14px;
   }
 </style>

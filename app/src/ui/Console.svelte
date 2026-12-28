@@ -28,6 +28,8 @@
 
   /** Slots drawn on a strip; more effects than this are counted in the last. */
   const SHOWN = 4;
+  /** Names that are wider than a strip, as they are written on one. */
+  const SHORT: Partial<Record<keyof typeof EFFECTS, string>> = { harmattan: '3D reverb', suya: 'Saturator' };
   const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
 
   // Narrowed, the desk shows only the sounds found, whatever group they are in.
@@ -147,7 +149,7 @@
                 {#if type && k === SHOWN - 1 && names.length > SHOWN}
                   <span class="slot more">+{names.length - k}</span>
                 {:else if type}
-                  <span class={['slot', { off: !s.effects[k]!.on }]} style:background={SLOT_COLOURS[type][0]} style:color={SLOT_COLOURS[type][1]}>{EFFECTS[type].name}</span>
+                  <span class={['slot', { off: !s.effects[k]!.on }]} style:background={SLOT_COLOURS[type][0]} style:color={SLOT_COLOURS[type][1]}>{SHORT[type] ?? EFFECTS[type].name}</span>
                 {:else}
                   <span class="slot empty"></span>
                 {/if}
@@ -212,7 +214,7 @@
               aria-label={space < 0 ? `Room of ${r.name}` : `Directional reverb of ${r.name}`}
               onclick={() => (space < 0 ? (app.screen = 'master') : openSpace(space as SpaceSlot))}
             >
-              <span class="slot" style:background={colours[0]} style:color={colours[1]}>{space < 0 ? 'Reverb' : 'Directional reverb'}</span>
+              <span class="slot" style:background={colours[0]} style:color={colours[1]}>{space < 0 ? 'Reverb' : '3D reverb'}</span>
             </button>
             <div class="place"><div class="in" title="{inward} sending">{inward}<small>in</small></div></div>
             <div class="mode label">Return</div>
@@ -305,7 +307,7 @@
 <style>
   .console {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 124px;
+    grid-template-columns: minmax(0, 1fr) 144px;
     height: 100%;
   }
   .bank {
@@ -320,7 +322,7 @@
   }
   .strip {
     display: flex;
-    flex: 0 0 82px;
+    flex: 0 0 92px;
     flex-direction: column;
     box-sizing: border-box;
     min-width: 0;
@@ -423,8 +425,8 @@
   }
   .mode {
     flex: none;
-    height: 40px;
-    min-height: 40px;
+    height: 44px;
+    min-height: 44px;
     margin: 0;
     padding: 0;
     font-size: 14px;
@@ -471,8 +473,8 @@
     padding-bottom: 2px;
   }
   .ms button {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     font-size: 14px;
     font-weight: 700;
@@ -537,8 +539,8 @@
   }
   .limit {
     flex: none;
-    height: 40px;
-    min-height: 40px;
+    height: 44px;
+    min-height: 44px;
     margin: 0 3px 3px;
     padding: 0;
     font-size: 14px;
@@ -552,7 +554,7 @@
     justify-content: center;
   }
   .mark {
-    --transport-cell: 32px;
+    --transport-cell: 44px;
     display: flex;
     flex: none;
     justify-content: center;

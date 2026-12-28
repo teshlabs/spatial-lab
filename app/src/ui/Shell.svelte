@@ -179,7 +179,7 @@
         {:else}
           <button class="loop" aria-pressed={app.project.loop.on} onclick={loop}>Loop</button>
         {/if}
-        {#if settings.loudness}<Loudness />{/if}
+        {#if settings.loudness}<div class="lufs"><Loudness /></div>{/if}
         <Switch />
         <button class="render" onclick={() => (rendering = true)}>Render</button>
       </header>
@@ -299,7 +299,7 @@
   }
   .bar .title input {
     width: 100%;
-    height: 42px;
+    height: 44px;
     padding: 0 0 13px;
     font-size: 19px;
     background: none;
@@ -322,7 +322,7 @@
     display: flex;
     box-sizing: border-box;
     width: 166px;
-    height: 42px;
+    height: 44px;
     color: #ffc46b;
     background: #0f0b07;
     border-radius: 6px;
@@ -365,7 +365,7 @@
     align-items: flex-end;
     justify-content: center;
     width: 64px;
-    height: 42px;
+    height: 44px;
     min-height: 0;
     padding: 0 8px 0 0;
     font-size: 14px;
@@ -451,5 +451,29 @@
   .bar :global(button[aria-label^='Loudness'] span) {
     gap: 3px;
     font-size: 14px;
+  }
+  /* A small phone, where controls keep their size and the bar has less room: the transport
+     takes its place in the row, and the loudness reading gives way (the Master screen has it). */
+  .bar {
+    container-type: inline-size;
+  }
+  .lufs {
+    display: contents;
+  }
+  @container (max-width: 830px) {
+    .centre {
+      position: static;
+    }
+    .undo {
+      margin-left: 0;
+    }
+    .title {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+    }
+    .lufs {
+      display: none;
+    }
   }
 </style>

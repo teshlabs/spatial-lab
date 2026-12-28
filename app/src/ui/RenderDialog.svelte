@@ -82,7 +82,7 @@
       {const report = $derived(printed(kind)?.report)}
       <li>
         <div><b>{name}</b><span>{what}</span>{@render check(name, report, false)}</div>
-        <button class="primary" aria-label="Render {name}" disabled={(printing && wanted !== null) || !!app.encoding} onclick={() => ears(kind)}>
+        <button aria-label="Render {name}" disabled={(printing && wanted !== null) || !!app.encoding} onclick={() => ears(kind)}>
           {app.encoding?.kind === kind
             ? `${Math.floor(app.encoding.done * 100)}%`
             : file(kind) ? 'Save' : wanted === kind ? `${Math.floor((app.export?.done ?? 0) * 100)}%` : 'Render'}
@@ -93,7 +93,7 @@
       {const made = $derived(app.more?.kind === kind ? app.more : null)}
       <li>
         <div><b>{name}</b><span>{what}</span>{#if kind === 'adm'}<Delivery />{/if}{@render check(name, made?.report, kind === 'adm')}</div>
-        <button class="primary" aria-label="Render {name}" disabled={making} onclick={() => (made?.file ? saveMore() : void exportMore(kind))}>
+        <button aria-label="Render {name}" disabled={making} onclick={() => (made?.file ? saveMore() : void exportMore(kind))}>
           {made?.file ? 'Save' : made ? `${Math.floor(made.done * 100)}%` : 'Render'}
         </button>
       </li>
@@ -104,7 +104,7 @@
     </li>
     <li>
       <div><b>Decision file</b><span>The song's settings and movements, as JSON.</span></div>
-      <button onclick={downloadDecisions}>Save</button>
+      <button aria-label="Save decision file" onclick={downloadDecisions}>Save</button>
     </li>
   </ul>
   {#each app.problems as problem}<p class="bad" role="alert">{problem}</p>{/each}

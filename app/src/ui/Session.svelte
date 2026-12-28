@@ -106,7 +106,7 @@
               {const group = $derived(project.groups.find((g) => g.id === row.id)!)}
               <span class="number" style:background={sounds[row.members[0]!]!.colour}>G</span>
               <button class="name" aria-expanded={row.open} onclick={() => toggleGroup(row.id)}>
-                <b>{group.name}</b><small>{row.members.length} objects, {row.open ? 'open' : 'folded'}</small>
+                <b>{group.name}</b><small>{row.members.length} objects{row.open ? ', open' : ''}</small>
               </button>
               {@render switches(group.name, group.mute, group.solo, (key) =>
                 edit((p) => {
@@ -158,7 +158,7 @@
 <style>
   .session {
     display: grid;
-    grid-template-columns: 186px minmax(0, 1fr) 244px;
+    grid-template-columns: 196px minmax(0, 1fr) 244px;
     grid-template-rows: minmax(0, 1fr) 50px;
     width: 100%;
     height: 100%;
@@ -276,7 +276,7 @@
   .close {
     flex: none;
     align-self: stretch;
-    width: 40px;
+    width: 44px;
     height: auto;
     min-height: 0;
     padding: 0;
@@ -347,5 +347,20 @@
     min-height: 0;
     grid-column: 2;
     grid-row: 1;
+  }
+  /* On a small phone the tools for a picked clip need the room the padding took. */
+  .tools {
+    min-width: 0;
+    overflow-x: auto;
+    container-type: inline-size;
+  }
+  @container (max-width: 620px) {
+    .tools button {
+      min-width: 44px;
+      padding: 0 6px;
+    }
+    .tools .snap {
+      min-width: 60px;
+    }
   }
 </style>

@@ -1133,3 +1133,13 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
 - Kill tests crash the page's process during loading, after and during changes, and during a render.
   What an interrupted export leaves in Downloads is removed at the next start, which SaverTest
   covers. Backups are tested against a stand-in for the folder, not on a phone's provider.
+
+## Screens: sizes and the Master screen
+
+- A touch screen is never shrunk below 40/44 of the design size, so a 44 px control stays 40 real
+  px. A small phone is given less room instead: the top bar drops the loudness reading and the rack
+  goes to four tiles a row.
+- Master's row of export buttons is gone: one **Render** button opens the Render window, so there is
+  one place that makes files. The window's choices are equal, so none of them is filled amber.
+- `app/e2e/design.test.mjs` measures text size, control size, contrast and cut text on the main
+  screens at 915 by 412 and 780 by 340.

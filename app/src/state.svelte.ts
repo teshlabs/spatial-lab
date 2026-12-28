@@ -94,7 +94,7 @@ function newTimeline() {
     /** Frames to a pixel, or 0 to fit the whole song. */
     perPx: 0,
     /** The height of a row, and how far they are scrolled. */
-    row: 42,
+    row: 46,
     top: 0,
     tool: 'move' as Tool,
     snap: '1/16' as Snap,

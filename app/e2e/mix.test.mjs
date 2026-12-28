@@ -1,7 +1,7 @@
 // Balances on the Mix screen, compares Stereo with Space at matched loudness, keeps and
 // recalls mixes, and undoes.
 import assert from 'node:assert/strict';
-import { newSong, saved, screen, setLevel } from './app.mjs';
+import { newSong, saved, screen, setLevel, renderWindow } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 /** Two fingers down and up together, through the browser's own touch handling. */
@@ -106,7 +106,7 @@ export default async function ({ page, size, shot }) {
   await page.getByLabel('Note about Keys').press('Enter');
   await shot('reasons');
   await page.getByRole('dialog', { name: 'Reasons' }).getByRole('button', { name: 'Done' }).click();
-  await screen(page, 'Master');
+  await renderWindow(page);
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save decision file' }).click();
   const download = await downloading;
@@ -117,12 +117,10 @@ export default async function ({ page, size, shot }) {
   assert.deepEqual([record.gain_db, record.note, record.status, record.renderer], [-6, 'under the voice', 'hunch', 'heads-d1']);
   assert.equal(records.findLast((r) => r.sound === 'Vox').gain_db, -9);
 
-  // Render both files and save them.
-  await page.getByRole('button', { name: 'Print', exact: true }).click();
-  await page.getByRole('button', { name: 'Save binaural' }).waitFor({ timeout: 120000 });
+  // Render both files and save them: the first press makes both.
   for (const kind of ['binaural', 'stereo']) {
-    const saving = page.waitForEvent('download');
-    await page.getByRole('button', { name: `Save ${kind}` }).click();
+    const saving = page.waitForEvent('download', { timeout: 120000 });
+    await page.getByRole('button', { name: `Render ${kind[0].toUpperCase()}${kind.slice(1)}` }).click();
     const wavFile = await saving;
     assert.equal(wavFile.suggestedFilename(), `Song 1 ${kind}.wav`);
     const bytes = await (await import('node:fs/promises')).readFile(await wavFile.path());
@@ -134,6 +132,7 @@ export default async function ({ page, size, shot }) {
     assert.ok(peak > 0.01 && peak < 0.87, `${kind} peaks at ${peak}`);
   }
   await shot('export');
+  await page.getByRole('button', { name: 'Done' }).click();
 
   // Saved by itself: still there after a reload.
   await screen(page, 'Console');

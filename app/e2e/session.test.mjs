@@ -219,7 +219,8 @@ export default async function ({ page, context, size, shot }) {
   await page.reload();
   await page.getByRole('button', { name: /^Song 1/ }).click();
   const group = page.getByRole('button', { name: /^Band/ });
-  assert.match(await group.innerText(), /2 objects, folded/);
+  assert.match(await group.innerText(), /2 objects/);
+  assert.equal(await group.getAttribute('aria-expanded'), 'false');
   await shot('session-group');
   await group.click();
   assert.match(await group.innerText(), /2 objects, open/);

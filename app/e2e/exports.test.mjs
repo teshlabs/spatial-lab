@@ -2,7 +2,7 @@
 // second time.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { newSong, screen } from './app.mjs';
+import { newSong, screen, renderWindow } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 export default async function ({ page, shot }) {
@@ -10,7 +10,7 @@ export default async function ({ page, shot }) {
     file('vox.wav', wav({ frames: 48000 * 3, sample: tone(220, 0.2) })),
     file('keys.wav', wav({ frames: 48000 * 2, channels: 2, sample: tone(330, 0.2) })),
   ]);
-  await screen(page, 'Master');
+  await renderWindow(page);
   const make = async (label, exact = false) => {
     const saved = page.waitForEvent('download');
     await page.getByRole('button', { name: label, exact }).click();
@@ -18,27 +18,28 @@ export default async function ({ page, shot }) {
     return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
   };
 
-  const stems = await make('Stems with their plugins, as a ZIP');
+  const stems = await make('Render Stems');
   assert.match(stems.name, /stems\.zip$/);
   assert.equal(stems.bytes.readUInt32LE(0), 0x04034b50);
   assert.equal(stems.bytes.readUInt16LE(stems.bytes.length - 12), 2, 'two stems');
 
-  const speakers = await make('7.1.4, 24-bit WAV');
+  const speakers = await make('Render 7.1.4 speakers');
   assert.match(speakers.name, /7\.1\.4\.wav$/);
   assert.equal(speakers.bytes.readUInt16LE(22), 12);
 
-  const adm = await make('ADM, objects with their movement');
+  const adm = await make('Render ADM BWF');
   assert.match(adm.name, /ADM\.wav$/);
   assert.ok(adm.bytes.includes('audioProgramme'));
   assert.ok(adm.bytes.includes('audioObjectName="vox"') || adm.bytes.includes('audioObjectName="Vox"'));
-  assert.deepEqual((await make('Save ADM')).bytes, adm.bytes);
+  assert.deepEqual((await make('Render ADM BWF')).bytes, adm.bytes);
   await shot('exports');
 
-  const stereo = await make('Binaural, 24-bit WAV');
+  const stereo = await make('Render Binaural');
   assert.equal(stereo.bytes.readUInt16LE(22), 2);
   assert.ok(stereo.bytes.includes('Spatial Lab by Tesh Labs'));
 
-  // The same files, and what each is for, from the Render button.
+  // The same window from the top bar gives the same files.
+  await page.getByRole('button', { name: 'Done' }).click();
   await screen(page, 'Session');
   await page.getByRole('button', { name: 'Render', exact: true }).click();
   await shot('render');

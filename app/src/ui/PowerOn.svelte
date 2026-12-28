@@ -348,7 +348,10 @@
     font-weight: 500;
     text-decoration: underline;
   }
+  .small button {
+    min-height: 44px;
+  }
   .small a {
-    padding: 12px 0;
+    padding: 15px 0;
   }
 </style>

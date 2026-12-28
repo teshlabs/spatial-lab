@@ -216,3 +216,8 @@ dialog {
 dialog::backdrop {
   background: var(--shadow);
 }
+
+/* A dialog stands above the scaled screen, so it is held to the window itself. */
+dialog:modal {
+  max-height: calc(100dvh - 16px) !important;
+}

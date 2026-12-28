@@ -241,10 +241,10 @@ Master, reached from the Console or the loudness reading, shows the level at eac
 two share, where the energy comes from, loudness and true peak, and the mix's tone beside the songs you
 add as references. Loudness, Width, Lows and Air act on the whole mix, snapshots A to C hold whole mixes
 (tap to keep or recall, hold to replace), and Room holds the reverb and the
-mix's ducking. Print makes a binaural and a stereo file, 24-bit at 48 kHz, at matched loudness, with the full room even on a device
-that mixes with the short filters. Decisions writes the changes and their reasons as JSON.
+mix's ducking. **Render** there opens the Render window.
 
-The Render button makes every file: binaural and stereo, an ADM BWF master (a 7.1.2 bed and moving
+The Render button makes every file: binaural and stereo (24-bit at 48 kHz, at matched loudness, with
+the full room even on a device that mixes with the short filters), an ADM BWF master (a 7.1.2 bed and moving
 objects, in the shape of the Dolby Atmos master profile), a WAV for the chosen speaker setup, each
 sound with its effects as stems in a ZIP, a session file and a decision file. Each audio render shows
 its integrated loudness and true peak. The ADM file is turned down to -18 LUFS if it is louder, and is
