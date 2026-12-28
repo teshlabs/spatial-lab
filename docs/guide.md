@@ -4,23 +4,27 @@
 
 Load stems says when a file's name suggests the bed; you choose.
 
+On the first screen, say what a new song is for, then choose its stems: Atmos music starts on 7.1.4,
+Film on 5.1, and Headphones and VR and 360 with free placement. All of it can be changed in the song.
+A song's card renames, copies, backs up and deletes it from its button, or when held.
+
 The rail down the left side goes to Session, Stage, Console, Rack and Listen, and **Render** at its
 foot makes files from any of them. The mark above it opens Songs, Notes, Learn and Settings.
 
 ## Starting a song
 
-The app is made for a phone held sideways and also works in a desktop browser. Import stems takes a WAV, FLAC, MP3 or M4A
+The app is made for a phone held sideways and also works in a desktop browser. Choose stems takes a WAV, FLAC, MP3 or M4A
 file for each sound, all starting together, and Load stems lists them to be named, coloured and given
 a type before the song opens. Every sound starts in front at one metre.
 
 After one visit the app opens and works without a network, and Chrome can install it from its menu
 ("Add to Home screen" on Android). Songs are kept by the browser on the device.
 
-A mix from another program opens the same way: choose its DAWproject or AAF file with Import stems,
+A mix from another program opens the same way: choose its DAWproject or AAF file with Choose stems,
 together with any audio an AAF keeps outside itself. Tracks, clips, crossfades and names come over
 (from DAWproject also levels, pan, tempo and markers), and what could not is listed.
 
-To open an immersive master, choose its ADM BWF file with Import stems. Each channel that holds sound
+To open an immersive master, choose its ADM BWF file with Choose stems. Each channel that holds sound
 comes in as a sound, standing and moving as the file says.
 
 A whole mix in one WAV comes apart the same way. A file of 4, 6, 8, 10, 12, 14 or 16 speaker

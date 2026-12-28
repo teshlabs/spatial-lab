@@ -1154,3 +1154,12 @@ moving effects keep time with the song.
 The rail is on every screen of a song, the Stage included: one way about the app is worth the 56 px
 it takes from the space. Notes is used less than the rest and sits behind the mark with Songs, Learn
 and Settings, which leaves the rail short enough for a 340 px tall phone.
+
+## The first screen
+
+- What a song is for sets only its starting speaker layout. Film starts on 5.1, the layout dialogue
+  is most often checked on; VR starts free, since a sound field is rendered from the free places.
+- A copy of a song is made through its session file, so it has recordings of its own and neither
+  can take the other's away.
+- Earlier versions stay inside the song's settings: restoring one needs the song open.
+- The licences moved to Settings, to give the first screen to songs.

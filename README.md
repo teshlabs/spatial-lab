@@ -78,7 +78,7 @@ the layout.
 
 ## Using it
 
-1. Open the [app](https://teshlabs.github.io/spatial-lab/) and choose **Play the demo**, or **Import stems**.
+1. Open the [app](https://teshlabs.github.io/spatial-lab/) and choose **Play the demo**, or **Choose stems**.
 2. On the **Stage**, drag sounds into place. Double tap one for exact positions, pans and speaker sends.
 3. Balance on the **Console** and add effects from the **Rack**.
 4. Press **Render**.

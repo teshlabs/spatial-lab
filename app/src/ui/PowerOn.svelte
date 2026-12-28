@@ -11,7 +11,7 @@
   // The first screen: the songs kept on this phone, a new one and the demo. The first touch
   // lights the lens and, since browsers allow it only from a touch, starts the audio.
   import { bridge } from '../native/device.ts';
-  import { app, createSong, open, openDemo, openFile, player, remove, seconds } from '../state.svelte.ts';
+  import { app, backUpSong, copySong, createSong, open, openDemo, openFile, player, remove, renameSong, seconds } from '../state.svelte.ts';
   import { songFrames, type Project } from '../project.ts';
   import FileButton from './FileButton.svelte';
   import { goSideways } from './screen.svelte.ts';
@@ -28,6 +28,20 @@
 
   let compiling = $state(false);
   let confirming = $state('');
+  let menu = $state('');
+
+  // What a new song is for sets how its speakers start; all of it can be changed inside.
+  const PURPOSES = [
+    { name: 'Headphones', layout: 'free' },
+    { name: 'Atmos music', layout: '7.1.4' },
+    { name: 'Film', layout: '5.1' },
+    { name: 'VR and 360', layout: 'free' },
+  ] as const;
+  let purpose = $state<(typeof PURPOSES)[number]['name']>('Headphones');
+  const layout = $derived(PURPOSES.find((p) => p.name === purpose)!.layout);
+
+  /** Holding a song's card opens its menu, as its button does. */
+  const hold = (id: string) => (e: Event) => (e.preventDefault(), (menu = id));
 
   // A page just opened, and not yet touched, takes a newer version by itself, so that a refresh
   // shows it. Once touched, something may be under way, and the button is left to be pressed.
@@ -109,7 +123,7 @@
     <ul>
       {#each app.projects as project (project.id)}
         <li>
-          <button class="song" onclick={() => enter(() => void open(project.id))}>
+          <button class="song" onclick={() => enter(() => void open(project.id))} oncontextmenu={hold(project.id)}>
             <svg aria-hidden="true" width="58" height="46">
               <rect width="58" height="46" rx="5" fill="#0c0906" />
               <circle cx="29" cy="23" r="17" fill="none" stroke="#6b5a40" />
@@ -127,13 +141,27 @@
             </span>
           </button>
           {#if confirming === project.id}
-            <button class="danger" onclick={() => remove(project.id)}>Delete</button>
+            <button class="danger" onclick={() => ((menu = ''), remove(project.id))}>Delete</button>
             <button onclick={() => (confirming = '')}>Keep</button>
           {:else}
-            <span class="hint" aria-hidden="true">Open</span>
-            <button class="forget" aria-label="Delete {project.name}" onclick={() => (confirming = project.id)}>✕</button>
+            <button aria-label="More for {project.name}" aria-expanded={menu === project.id} onclick={() => (menu = menu === project.id ? '' : project.id)}>⋯</button>
           {/if}
         </li>
+        {#if menu === project.id}
+          <li class="more" role="group" aria-label="Menu of {project.name}">
+            <input
+              aria-label="Name"
+              value={project.name}
+              onchange={(e) => {
+                const name = e.currentTarget.value.trim();
+                if (name && name !== project.name) void renameSong(project.id, name);
+              }}
+            />
+            <button disabled={!!app.busy} onclick={() => ((menu = ''), void copySong(project.id))}>Copy</button>
+            <button disabled={!!app.busy} onclick={() => ((menu = ''), void backUpSong(project.id))}>Back up</button>
+            <button class="danger" aria-label="Delete {project.name}" onclick={() => (confirming = project.id)}>Delete</button>
+          </li>
+        {/if}
       {:else}
         <li class="none">None yet. Import your stems to start a song, or hear the demo.</li>
       {/each}
@@ -147,12 +175,26 @@
         session files and move them off the phone.
       </p>
     {/if}
+    <div class="label">New song for</div>
+    <div class="purposes" role="group" aria-label="New song for">
+      {#each PURPOSES as each}
+        <button aria-pressed={purpose === each.name} onclick={() => (purpose = each.name)}>{each.name}</button>
+      {/each}
+    </div>
     <div class="start">
-      <FileButton label="Import stems" multiple primary testid="new-song" accept="{SOUND_FILES},.dawproject,.aaf" onfiles={createSong} />
+      <FileButton
+        label="Choose stems"
+        multiple
+        primary
+        testid="new-song"
+        accept="{SOUND_FILES},.dawproject,.aaf"
+        onfiles={(files) => void createSong(files, layout)}
+      />
       <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
       <FileButton label="Open session file" accept=".spatiallab" testid="open-file" onfiles={(files) => void openFile(files)} />
       {#if app.projects.length > 1}<button onclick={() => (compiling = true)}>Album</button>{/if}
     </div>
+    {#if app.free >= 1e9 && app.free < Infinity}<p class="small">{Math.floor(app.free / 1e9)} GB free</p>{/if}
     <p class="small">
       <button class="plain" onclick={() => (learning = true)}>How to use</button>
       <button class="plain" onclick={() => (choosing = true)}>Settings</button>
@@ -162,11 +204,6 @@
       {:else}
         <button class="plain" onclick={onphone}>Phone check</button>
       {/if}
-      <a href="filters/LICENSE.txt">Renderer licence</a>
-      <a href="filters/PATENTS.txt">Patent licence</a>
-      <a href="fonts/LICENSE.txt">Font licences</a>
-      <a href="licences/lamejs.txt">MP3 encoder licence</a>
-      <a href="licences/rooms.txt">Room recordings</a>
     </p>
   </div>
 </div>
@@ -246,8 +283,9 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: 330px;
-    max-height: calc(100% - 40px);
+    width: 340px;
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
     margin-right: 45px;
   }
   .label {
@@ -258,7 +296,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    min-height: 0;
+    flex: none;
     margin: 0;
     padding: 0 0 4px;
     overflow-y: auto;
@@ -280,7 +318,7 @@
     justify-content: flex-start;
     gap: 12px;
     height: 60px;
-    padding: 0 84px 0 8px;
+    padding: 0 8px;
     text-align: left;
     background: linear-gradient(#2f2922, #211c17);
     border-radius: 9px;
@@ -305,24 +343,30 @@
     font-size: 14px;
     color: var(--muted);
   }
-  /* Both lie over the right end of the card. */
-  .hint {
-    position: absolute;
-    top: 21px;
-    right: 48px;
-    font-size: 15px;
-    color: #ffc46b;
-    pointer-events: none;
+  .more {
+    flex-wrap: wrap;
   }
-  .forget {
-    position: absolute;
-    top: 10px;
-    right: 4px;
-    color: var(--muted);
-    background: none;
-    border: 0;
-    box-shadow: none;
-    padding: 0;
+  .more input {
+    flex: 1 1 100%;
+    height: 44px;
+  }
+  .more button {
+    flex: 1;
+  }
+  .purposes {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 4px;
+  }
+  .purposes button {
+    padding: 0 4px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .purposes button[aria-pressed='true'] {
+    color: var(--amber);
+    background: #2b2110;
+    box-shadow: inset 0 0 0 1px var(--amber);
   }
   .start {
     display: grid;
@@ -331,7 +375,7 @@
   }
   .start :global(.button),
   .start button {
-    height: 50px;
+    height: 48px;
     font-size: 18px;
   }
   .small {

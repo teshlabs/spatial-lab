@@ -7,7 +7,7 @@
   }
 
   const START = [
-    'Press Import stems and choose one audio file for each instrument or voice. Or press Play the demo.',
+    'Press Choose stems and choose one audio file for each instrument or voice. Or press Play the demo.',
     'Open the Stage and drag each sound to where it should be heard.',
     'Set levels on the Console and add effects from the Rack.',
     'Press Render to make your files.',
@@ -36,7 +36,7 @@
       'In the sound’s menu under Speakers, tap a speaker to add the sound to it, and tap it again to take it off. Set how much with its slider.',
     ]],
     ['Open a master', [
-      'Press Import stems and choose one ADM BWF file. Each of its sounds comes back with its position and movement.',
+      'Press Choose stems and choose one ADM BWF file. Each of its sounds comes back with its position and movement.',
     ]],
     ['Loop a part', [
       'On Session, press Loop part. Drag the two round grips to fit it, and press ✕ Part to clear it.',

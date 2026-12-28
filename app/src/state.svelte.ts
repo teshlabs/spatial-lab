@@ -1565,6 +1565,43 @@ export async function close() {
 /** A deletion under way, so that a new song does not count the one going. */
 let removing: Promise<unknown> = Promise.resolve();
 
+/** A new name for a song that is not open. */
+export async function renameSong(id: string, name: string) {
+  const project = await loadProject(id);
+  await saveProject({ ...project, name });
+  await refresh();
+}
+
+/** A second song with its own copy of the recordings, made by way of its session file. */
+export async function copySong(id: string) {
+  app.problems = [];
+  app.busy = 'Copying';
+  try {
+    const project = await loadProject(id);
+    const made = await loadProject(await addSession(await sessionFile(project)));
+    await saveProject({ ...made, name: `${project.name} copy` });
+  } catch (error) {
+    app.problems.push(`not copied: ${(error as Error).message}`);
+  } finally {
+    app.busy = '';
+    await refresh();
+  }
+}
+
+/** The song as one session file, saved without opening it. */
+export async function backUpSong(id: string) {
+  app.problems = [];
+  app.busy = 'Packing';
+  try {
+    const project = await loadProject(id);
+    download(await sessionFile(project), `${project.name}.${SESSION_TYPE}`);
+  } catch (error) {
+    app.problems.push(`no session file was made: ${(error as Error).message}`);
+  } finally {
+    app.busy = '';
+  }
+}
+
 export async function remove(id: string) {
   const gone = deleteProject(id);
   removing = gone.catch(() => {});
@@ -1744,11 +1781,11 @@ async function freeName(): Promise<string> {
   return `Song ${n}`;
 }
 
-export async function createSong(files: File[]) {
+export async function createSong(files: File[], layout: Project['layout'] = 'free') {
   let project: Project;
   // Saved before the audio, so that an import cut short still shows up and can be deleted.
   try {
-    project = emptyProject(await freeName());
+    project = { ...emptyProject(await freeName()), layout };
     await saveProject(project);
   } catch (error) {
     app.problems.push(`no song was started: ${(error as Error).message}`);

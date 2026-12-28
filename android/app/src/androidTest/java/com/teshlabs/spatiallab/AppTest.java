@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit;
 abstract class AppTest {
     ActivityScenario<MainActivity> app;
 
-    /** Two stems, made in the page and handed to the Import stems button as picked files are. */
+    /** Two stems, made in the page and handed to the Choose stems button as picked files are. */
     static final String IMPORT = "(() => {"
             + "const wav = (channels, hz) => { const n = 5 * 48000, b = new DataView(new ArrayBuffer(44 + n * channels * 3));"
             + " const text = (at, s) => { for (let i = 0; i < s.length; i++) b.setUint8(at + i, s.charCodeAt(i)); };"

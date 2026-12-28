@@ -72,6 +72,14 @@
 
   <h3>Notices</h3>
   {@render toggle('notices', 'Performance notices', 'A small message if the device cannot keep up. Swipe it away.')}
+  <h3>Licences</h3>
+  <p class="licences">
+    <a href="filters/LICENSE.txt">Renderer licence</a>
+    <a href="filters/PATENTS.txt">Patent licence</a>
+    <a href="fonts/LICENSE.txt">Font licences</a>
+    <a href="licences/lamejs.txt">MP3 encoder licence</a>
+    <a href="licences/rooms.txt">Room recordings</a>
+  </p>
 </dialog>
 
 <style>
@@ -116,5 +124,14 @@
   }
   select {
     width: 130px;
+  }
+  .licences {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 18px;
+    margin: 0;
+  }
+  .licences a {
+    padding: 14px 0;
   }
 </style>

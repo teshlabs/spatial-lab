@@ -15,6 +15,7 @@ export default async function ({ page }) {
   };
   await make();
   await make();
+  await page.getByRole('button', { name: 'More for Song 1' }).click();
   await page.getByRole('button', { name: 'Delete Song 1' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await make();
