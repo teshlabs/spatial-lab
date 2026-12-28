@@ -54,6 +54,8 @@ final class Bridge {
 
     /** Records sent, kept only while a test asks for them. */
     static volatile java.io.ByteArrayOutputStream log;
+    /** The pieces of a send still arriving, for the log. */
+    private final java.io.ByteArrayOutputStream unsent = new java.io.ByteArrayOutputStream();
 
     private final Updater updater;
     private final Imports imports;
@@ -132,7 +134,15 @@ final class Bridge {
     public void send(String records, boolean more) {
         byte[] bytes = Base64.decode(records, Base64.DEFAULT);
         java.io.ByteArrayOutputStream kept = log;
-        if (kept != null) kept.write(bytes, 0, bytes.length);
+        if (kept != null) {
+            // Only whole sends go in the log: a copy taken between two pieces of one would end in
+            // half a record, and whatever the test added after it would be read as the rest.
+            unsent.write(bytes, 0, bytes.length);
+            if (!more) {
+                kept.write(unsent.toByteArray(), 0, unsent.size());
+                unsent.reset();
+            }
+        }
         Native.send(bytes, more);
     }
 
