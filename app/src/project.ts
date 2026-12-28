@@ -1,5 +1,7 @@
 // A song as it is saved: the sounds, where their recordings sit in time and every mixing
 // decision applied to them.
+import type { Zone } from './audio/engine.ts';
+import { cartesian, polar } from './export/adm.ts';
 import { spaceOfEnvironment, type EnvironmentId } from './environments.ts';
 import { copy } from './copy.ts';
 import type { Lane, Moves } from './automation.ts';
@@ -114,6 +116,14 @@ export interface Sound {
   sends?: Record<string, number>;
   /** Percentage of it that also goes to the subwoofer. */
   lfe?: number;
+  /** Standard mode: how big the sound is, 0 for a point to 1 for the whole room. */
+  size?: number;
+  /** Standard mode: it plays from the nearest speaker alone. */
+  snap?: boolean;
+  /** Standard mode: the speakers it may use. */
+  zones?: Zone;
+  /** Goes into the bed of an Atmos file instead of being an object of its own. */
+  bed?: boolean;
   mute: boolean;
   solo: boolean;
   /** Recorded movement. While present it decides where the sound is. */
@@ -196,6 +206,8 @@ export interface Tempo {
   unit: number;
 }
 
+export type Panner = 'free' | 'standard';
+
 export interface Section {
   id: string;
   name: string;
@@ -230,6 +242,11 @@ export interface Project {
   /** Songs to compare the tone with, each kept only as its average spectrum. */
   tones?: { name: string; bands: number[] }[];
   layout: Layout;
+  /**
+   * How places are turned into speaker levels: 'standard' by place in a room box, as Atmos tools
+   * do (ITU-R BS.2127), otherwise by angle and distance. Songs from before this have none.
+   */
+  panner?: Panner;
   /** The space the Space side is heard in. */
   environment: EnvironmentId;
   /** Whole mixes kept under A, B, C and D. */
@@ -245,6 +262,7 @@ export interface Project {
 /** Everything about how a song is mixed, apart from what its sounds are and when they play. */
 export interface Mix {
   layout: Layout;
+  panner?: Panner;
   environment: EnvironmentId;
   returns: Return[];
   groups: Group[];
@@ -259,7 +277,7 @@ export interface Mix {
 
 const MIXED = [
   'group', 'azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'room', 'lockLevel', 'mute', 'solo',
-  'motion', 'through', 'effects', 'sends', 'lfe',
+  'motion', 'through', 'effects', 'sends', 'lfe', 'size', 'snap', 'zones', 'bed',
 ] as const;
 
 export const WHOLE_SONG = { on: true, from: 0, to: 0 };
@@ -285,6 +303,7 @@ export function emptyProject(name: string): Project {
     loop: { ...WHOLE_SONG },
     reference: null,
     layout: 'free',
+    panner: 'standard',
     environment: 'small-studio',
     snapshots: [null, null, null, null],
     decisions: [],
@@ -297,6 +316,7 @@ export function emptyProject(name: string): Project {
 export function captureMix(p: Project): Mix {
   return copy({
     layout: p.layout,
+    panner: p.panner,
     environment: p.environment,
     returns: p.returns,
     groups: p.groups,
@@ -313,6 +333,7 @@ export function captureMix(p: Project): Mix {
 export function applyMix(p: Project, mix: Mix): void {
   const kept = copy(mix);
   p.layout = kept.layout;
+  p.panner = kept.panner;
   p.environment = kept.environment ?? p.environment;
   p.master = kept.master;
   p.giveWay = kept.giveWay;
@@ -517,6 +538,8 @@ export interface Render {
   master: Master;
   /** The sources that have lanes. */
   moves: Moves[];
+  /** The sounds that go into the bed of an Atmos file by the mixer's choice. */
+  bed?: boolean[];
 }
 
 export interface SpaceRender {
@@ -528,6 +551,36 @@ export interface SpaceRender {
   scale: number;
   lanes: Lane[];
   wires?: Wire[];
+}
+
+/** Standard mode is in force: a song for headphones has no room of speakers to place in. */
+export const isStandard = (p: Pick<Project, 'panner' | 'layout'>): boolean => p.panner === 'standard' && p.layout !== 'free';
+
+/** Where a sound is in the room box: right, front and up, each -1 to 1. */
+export function boxOf(s: Pick<Sound, 'azimuth' | 'elevation' | 'distance'>): [number, number, number] {
+  const reach = Math.min(1, s.distance);
+  const [x, y, z] = cartesian(s.azimuth, s.elevation);
+  return [x * reach, y * reach, z * reach];
+}
+
+/** The direction and distance that stand for a place in the room box. */
+export function atBox(x: number, y: number, z: number): Pick<Sound, 'azimuth' | 'elevation' | 'distance'> {
+  return Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < 0.01 ? { azimuth: 0, elevation: 0, distance: 0.01 } : polar(x, y, z);
+}
+
+/**
+ * Changes how the song is placed. Every sound keeps its direction, and its level at the
+ * listener: what distance took from it in Free mode goes to its fader in Standard, and comes back
+ * off it on the way back.
+ */
+export function setPanner(p: Project, to: Panner): void {
+  if ((p.panner ?? 'free') === to) return;
+  for (const s of p.sounds) {
+    if (s.lockLevel) continue;
+    const taken = -20 * Math.log10(Math.max(s.distance, 0.5));
+    s.gainDb += to === 'standard' ? taken : -taken;
+  }
+  p.panner = to;
 }
 
 const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lockLevel: true, room: 1 } as const;
@@ -588,6 +641,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
           { ...PLAIN, gain: s.channels === 1 ? gain * Math.SQRT2 : gain },
     );
     if (space) Object.assign(settings.at(-1)!, sent(s, p.layout));
+    if (space && isStandard(p)) settings.at(-1)!.box = { size: s.size ?? 0, snap: !!s.snap, zones: s.zones ?? 'all' };
     // A frozen sound's inserts are already in its audio. A send's level includes its return's.
     const frozen = isFrozen(p, s);
     effects.push(
@@ -651,6 +705,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     effects.push([]);
   }
   return {
+    bed: p.sounds.map((s) => !!s.bed),
     layout: space ? p.layout : 'free',
     environment: space ? spaceOfEnvironment(p.environment) : null,
     settings,

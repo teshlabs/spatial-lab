@@ -45,16 +45,19 @@ export interface Held {
  * song. A silent sound takes no room.
  */
 export function bedded(channels: number[], render: Render, most = MOST_OBJECTS): number[] {
-  const sounding = channels.map((_, i) => i).filter((i) => (render.settings[i]?.gain ?? 0) > 0);
+  const all = channels.map((_, i) => i).filter((i) => (render.settings[i]?.gain ?? 0) > 0);
+  const chosen = all.filter((i) => render.bed?.[i]);
+  const sounding = all.filter((i) => !render.bed?.[i]);
   const moving = (i: number) => (render.paths[i]?.length ? 1 : 0);
   let taken = 0;
-  return sounding
+  const over = sounding
     .sort((a, b) => moving(b) - moving(a) || a - b)
     .filter((i) => {
       if (taken + channels[i]! > most) return true;
       taken += channels[i]!;
       return false;
     });
+  return [...chosen, ...over];
 }
 
 async function pass(engine: Engine, job: Surround, feed: Feed, each: (at: number) => void, progress: (done: number) => void, most = MOST_OBJECTS) {
@@ -81,10 +84,16 @@ export async function measured(engine: Engine, job: Surround, progress: (done: n
 }
 
 /** Adds where a channel is from `frame` on, when that is somewhere new. */
-function note(blocks: Block[], frame: number, azimuth: number, elevation: number): void {
+function note(blocks: Block[], frame: number, where: Float32Array): void {
+  const [azimuth, elevation, boxed, x, y, z] = where as unknown as number[];
   const last = blocks.at(-1);
-  if (last && Math.abs(last.azimuth - azimuth) < 0.05 && Math.abs(last.elevation - elevation) < 0.05) return;
-  blocks.push({ frame, azimuth, elevation });
+  if (boxed) {
+    if (last?.at && Math.max(Math.abs(last.at[0] - x!), Math.abs(last.at[1] - y!), Math.abs(last.at[2] - z!)) < 0.001) return;
+    blocks.push({ frame, azimuth: azimuth!, elevation: elevation!, at: [x!, y!, z!] });
+    return;
+  }
+  if (last && !last.at && Math.abs(last.azimuth - azimuth!) < 0.05 && Math.abs(last.elevation - elevation!) < 0.05) return;
+  blocks.push({ frame, azimuth: azimuth!, elevation: elevation! });
 }
 
 async function look(engine: Engine, job: Surround, objects: boolean, progress: (done: number) => void): Promise<Held> {
@@ -101,8 +110,7 @@ async function look(engine: Engine, job: Surround, objects: boolean, progress: (
         peak = Math.max(peak, level);
         if (level > 1e-6) heard[i] = true;
         if (position % STEP < BLOCK) {
-          const [azimuth, elevation] = engine.objectPlace(i, c);
-          note(blocks[i]![c]!, Math.floor(position / STEP) * STEP, azimuth!, elevation!);
+          note(blocks[i]![c]!, Math.floor(position / STEP) * STEP, engine.objectPlace(i, c));
         }
       }
     }
@@ -205,6 +213,7 @@ export function settle(job: Pick<Surround, 'render' | 'channels' | 'length' | 's
   const frames = job.length + TAIL;
   const placed: AdmObject[] = held.objects.map(({ source, blocks }) => ({
     name: job.names[source]!,
+    box: job.render.settings[source]?.box,
     // A sound that ends before the first place was written down still has one.
     channels: blocks.map((b) => (b.length ? b : [{ frame: 0, azimuth: 0, elevation: 0 }])),
   }));

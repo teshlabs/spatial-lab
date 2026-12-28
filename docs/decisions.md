@@ -960,3 +960,24 @@ file with the same name and length as one already queued is ignored. A file is h
 app is removed at the next start. A taken name gets `(2)`, `(3)` and so on. Before writing, the
 free space is asked for, with 16 MB to spare. In a browser the file is handed to the browser's own
 download, which shows its own progress, so the app adds nothing there.
+
+## Standard mode
+
+The speakers can take a sound by its place in a room box, as ITU-R BS.2127's Cartesian panner
+does, which is how Atmos tools place. The panner is ported to C++ (`engine/space/allocentric.h`,
+licence in `third_party/ear`). `tools/check_panner.py` compares it with the EBU ADM Renderer on
+58,090 places, sizes, snaps and zones over ten layouts; no difference shows at 0.00001 dB, and a
+smaller set runs with the engine's tests.
+
+A place is still stored as direction and distance, with the walls a metre from the listener. BS.2127
+section 10 converts between the two exactly, so movements, automation and snapshots work in both
+modes without a second set of positions, and the ADM file is written from the same conversion the
+speakers use. In the box nothing gets quieter with distance. Switching a song between the modes
+moves that level into or out of each fader; a movement that changes distance loses its level change
+in Standard mode.
+
+New songs are Standard once they have a speaker setup. Songs made earlier stay Free until switched.
+
+The wide speakers of 9.1 are not in the renderer's table of places; they are put where it puts
+BS.2051's 60 degree speakers in 22.2. A size is costly to work out, so it is kept while the sound
+stays put and worked out again when it has moved by more than 0.004 of the room.

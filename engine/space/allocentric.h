@@ -15,6 +15,46 @@ struct Position {
   double x = 0, y = 0, z = 0;   // right, front and up, each -1 to 1
 };
 
+// A direction (radians, azimuth positive to the left) as a point on the walls, floor or ceiling,
+// by BS.2127 section 10's conversion of polar places: what app/src/export/adm.ts's `cartesian`
+// does, so that a place means the same in the speakers and in the file.
+inline Position fromDirection(double azimuth, double elevation) {
+  constexpr double kDegree = 3.14159265358979323846 / 180;
+  const double az = azimuth / kDegree, el = elevation / kDegree;
+  double z, reach = 1;
+  if (std::fabs(el) > 30) {
+    z = el > 0 ? 1 : -1;
+    reach = std::tan((90 - (45 + 45 * (std::fabs(el) - 30) / 60)) * kDegree);
+  } else {
+    z = std::tan(1.5 * el * kDegree);
+  }
+  // The corners of the floor going clockwise from straight ahead.
+  static constexpr double kCorner[5][3] = {{0, 0, 1}, {-30, 1, 1}, {-110, 1, -1}, {110, -1, -1}, {30, -1, 1}};
+  const auto clockwise = [](double from, double to) {
+    const double d = std::fmod(from - to, 360.0);
+    return d < 0 ? d + 360 : d;
+  };
+  int i = 0;
+  while (i < 4 && clockwise(kCorner[i][0], az) > clockwise(kCorner[i][0], kCorner[(i + 1) % 5][0])) ++i;
+  const double* left = kCorner[i];
+  const double* right = kCorner[(i + 1) % 5];
+  const double half = clockwise(left[0], right[0]) / 2;
+  const double off = half - clockwise(az, right[0]);   // degrees right of the middle of the two
+  const double share = 0.5 + 0.5 * std::tan(off * kDegree) / std::tan(half * kDegree);
+  const double p = std::atan2(share, 1 - share) / (3.14159265358979323846 / 2);
+  const auto clamp = [](double v) { return v < -1 ? -1.0 : v > 1 ? 1.0 : v; };
+  return {clamp(reach * (left[1] + (right[1] - left[1]) * p)), clamp(reach * (left[2] + (right[2] - left[2]) * p)), clamp(z)};
+}
+
+// A place a distance from the listener, the walls being a metre away: further than that is the wall.
+inline Position fromMetres(double front, double left, double up) {
+  const double flat = std::hypot(front, left), distance = std::hypot(flat, up);
+  if (distance < 1e-9) return {0, 0, 0};
+  Position p = fromDirection(std::atan2(left, front), std::atan2(up, flat));
+  const double in = distance < 1 ? distance : 1;
+  return {p.x * in, p.y * in, p.z * in};
+}
+
 namespace detail {
 
 constexpr double kHalfPi = 1.57079632679489661923;

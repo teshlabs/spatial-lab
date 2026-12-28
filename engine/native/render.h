@@ -135,6 +135,8 @@ inline std::string surround(native::Host& host, long long length, const Surround
   struct Place {
     long long frame;
     double azimuth, elevation;
+    bool boxed;
+    double x, y, z;   // of a sound placed in the room
   };
   std::vector<std::vector<Place>> places(s.channels.size() * 2);
   std::vector<bool> heard(s.channels.size());
@@ -166,8 +168,12 @@ inline std::string surround(native::Host& host, long long length, const Surround
           if (at % kPlaceStep >= native::kBlock) continue;
           const float* where = host.objectPlace(int(i), c);
           std::vector<Place>& kept = places[2 * i + c];
-          if (kept.empty() || std::fabs(kept.back().azimuth - where[0]) >= 0.05 || std::fabs(kept.back().elevation - where[1]) >= 0.05)
-            kept.push_back({at / kPlaceStep * kPlaceStep, where[0], where[1]});
+          const bool boxed = where[2] != 0;
+          const bool moved = kept.empty() || (boxed ? std::max({std::fabs(kept.back().x - where[3]), std::fabs(kept.back().y - where[4]),
+                                                                 std::fabs(kept.back().z - where[5])}) >= 0.001
+                                                     : std::fabs(kept.back().azimuth - where[0]) >= 0.05 ||
+                                                           std::fabs(kept.back().elevation - where[1]) >= 0.05);
+          if (moved) kept.push_back({at / kPlaceStep * kPlaceStep, where[0], where[1], boxed, where[3], where[4], where[5]});
         }
       }
     } else {
@@ -210,8 +216,13 @@ inline std::string surround(native::Host& host, long long length, const Surround
     for (int c = 0; c < s.channels[i]; ++c) {
       found += c ? ",[" : "[";
       for (const Place& p : places[2 * i + c]) {
-        std::snprintf(text, sizeof text, "%s[%lld,%.9g,%.9g]", &p == &places[2 * i + c].front() ? "" : ",", p.frame, p.azimuth, p.elevation);
+        std::snprintf(text, sizeof text, "%s[%lld,%.9g,%.9g", &p == &places[2 * i + c].front() ? "" : ",", p.frame, p.azimuth, p.elevation);
         found += text;
+        if (p.boxed) {
+          std::snprintf(text, sizeof text, ",%.9g,%.9g,%.9g", p.x, p.y, p.z);
+          found += text;
+        }
+        found += "]";
       }
       found += "]";
     }

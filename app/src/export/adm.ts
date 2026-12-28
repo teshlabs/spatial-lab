@@ -2,17 +2,22 @@
 // Profile has it, which is what distributors' tools read: one 7.1.2 bed, then one object for
 // every channel of every sound, with cartesian positions.
 
-/** Where an object is from `frame` until the next block. Degrees, anticlockwise and upwards. */
+/** Where an object is from `frame` until the next block. Degrees, anticlockwise and upwards. */import type { Boxed, Zone } from '../audio/engine.ts';
+
 export interface Block {
   frame: number;
   azimuth: number;
   elevation: number;
+  /** ADM's X, Y and Z, for a sound placed in the room (Standard mode). */
+  at?: [number, number, number];
 }
 
 export interface AdmObject {
   name: string;
   /** One list of blocks for each of its channels. */
   channels: Block[][];
+  /** Its size, snap and zones, when placed in the room. */
+  box?: Boxed;
 }
 
 /** The profile takes this many objects beside the bed, 128 tracks in all. */
@@ -99,10 +104,29 @@ function time(frame: number): string {
 const place = (x: number, y: number, z: number) =>
   `<position coordinate="X">${x.toFixed(10)}</position><position coordinate="Y">${y.toFixed(10)}</position><position coordinate="Z">${z.toFixed(10)}</position>`;
 
+/** The boxes of the room a zone setting shuts out, as BS.2076 writes them: min and max of X, Y and Z. */
+const SHUT: Record<Zone, number[][]> = {
+  all: [],
+  'no-back': [[-1, 1, -1, -1, -1, 1]],
+  'no-sides': [[-1, -1, -0.999, 0.999, -1, 1], [1, 1, -0.999, 0.999, -1, 1]],
+  screen: [[-1, 1, -1, 0.999, -1, 1]],
+  surround: [[-1, 1, 0.999, 1, -1, 1]],
+  'no-heights': [[-1, 1, -1, 1, 0.001, 1]],
+};
+
+/** What a block says of a sound beside its place. */
+function beside(box: AdmObject['box']): { before: string; after: string } {
+  if (!box) return { before: '', after: '' };
+  const size = box.size > 0 ? ['width', 'height', 'depth'].map((n) => `<${n}>${box.size.toFixed(6)}</${n}>`).join('') : '';
+  const zones = SHUT[box.zones].map(([x0, x1, y0, y1, z0, z1]) =>
+    `<zone minX="${x0}" maxX="${x1}" minY="${y0}" maxY="${y1}" minZ="${z0}" maxZ="${z1}">${box.zones}</zone>`).join('');
+  return { before: size, after: `${box.snap ? '<channelLock>1</channelLock>' : ''}${zones ? `<zoneExclusion>${zones}</zoneExclusion>` : ''}` };
+}
+
 /** The XML and the chna table. The file's tracks are the bed's ten, then the objects'. */
 export function adm(name: string, frames: number, objects: readonly AdmObject[]): { axml: string; chna: Uint8Array } {
   const mono = objects.flatMap((o) =>
-    o.channels.map((blocks, c) => ({ name: o.channels.length > 1 ? `${o.name} ${c ? 'right' : 'left'}` : o.name, blocks })),
+    o.channels.map((blocks, c) => ({ name: o.channels.length > 1 ? `${o.name} ${c ? 'right' : 'left'}` : o.name, blocks, box: o.box })),
   );
   if (mono.length > MOST_OBJECTS) throw new Error(`ADM takes ${MOST_OBJECTS} object channels and this song has ${mono.length}: make some sounds mono or mute them`);
 
@@ -141,11 +165,13 @@ export function adm(name: string, frames: number, objects: readonly AdmObject[])
     const packId = `AP_0003${hex(0x1002 + i, 4)}`;
     const objectId = `AO_${hex(0x100b + i, 4)}`;
     const title = escape(o.name);
+    const extra = beside(o.box);
     const blocks = o.blocks.map((b, n) => {
       const next = o.blocks[n + 1]?.frame ?? frames;
       // The profile moves a block to its place in 5.208 ms (250 samples) and holds it there.
       return `<audioBlockFormat audioBlockFormatID="AB_${id}_${hex(n + 1, 8)}" rtime="${time(b.frame)}" duration="${time(next - b.frame)}">` +
-        `${place(...cartesian(b.azimuth, b.elevation))}<cartesian>1</cartesian><jumpPosition interpolationLength="${n ? '0.005208' : '0'}">1</jumpPosition></audioBlockFormat>`;
+        `${place(...(b.at ?? cartesian(b.azimuth, b.elevation)))}${extra.before}<cartesian>1</cartesian>${extra.after}` +
+        `<jumpPosition interpolationLength="${n ? '0.005208' : '0'}">1</jumpPosition></audioBlockFormat>`;
     });
     channel(id, title, OBJECTS, packId, blocks);
     xml.push(pack(packId, title, OBJECTS, [`AC_${id}`]), object(objectId, title, packId, BED.length + i, 1));

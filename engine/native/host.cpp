@@ -422,8 +422,8 @@ struct Host::Impl {
       }
       case wire::kBox: {
         const int index = r.i(), on = r.i();
-        const float front = r.f(), left = r.f(), up = r.f(), size = r.f(), snap = r.f();
-        sl_set_box(index, on, front, left, up, size, snap, r.i());
+        const float size = r.f(), snap = r.f();
+        sl_set_box(index, on, size, snap, r.i());
         break;
       }
       case wire::kRemoveSource:

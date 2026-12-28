@@ -160,8 +160,8 @@ export class Calls {
       sl_sends_buffer: () => this.regions.sends,
       sl_set_sends: (index, bass, count) =>
         this.call(OP.sends, () => this.out.int(index).float(bass).int(count).raw(this.floats(this.regions.sends, count))),
-      sl_set_box: (index, on, front, left, up, size, snap, zones) =>
-        this.call(OP.box, () => this.out.int(index).int(on).float(front).float(left).float(up).float(size).float(snap).int(zones)),
+      sl_set_box: (index, on, size, snap, zones) =>
+        this.call(OP.box, () => this.out.int(index).int(on).float(size).float(snap).int(zones)),
       sl_remove_source: (index) => this.call(OP.removeSource, () => this.out.int(index)),
       sl_effects_buffer: () => this.regions.effects,
       sl_set_effects: (index, count) =>

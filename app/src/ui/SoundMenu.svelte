@@ -1,6 +1,6 @@
 <script lang="ts">
   // What can be done with a sound, opened on it: a double tap, a long press or a right click.
-  import { RATE } from '../audio/engine.ts';
+  import { RATE, ZONES, type Zone } from '../audio/engine.ts';
   import { copy } from '../copy.ts';
   import { EFFECTS } from '../effects.ts';
   import { describe, fromXyz } from '../motion.ts';
@@ -9,6 +9,8 @@
   import { laneOf, setPoints } from '../session/view.ts';
   import { SETUPS } from '../setups.ts';
   import { speakersOf } from '../speakers.ts';
+  import { MOST_OBJECTS } from '../export/adm.ts';
+  import { atBox, boxOf, isStandard } from '../project.ts';
   import { app, edit, toggle } from '../state.svelte.ts';
   import { hint, letGo, shown, steer, whereAt } from '../steer.svelte.ts';
 
@@ -24,6 +26,22 @@
   const speakers = $derived(speakersOf(layout));
   const sends = $derived(sound.sends ?? {});
   const sent = $derived(speakers.filter((s) => s.at && sends[s.name]).map((s) => s.name));
+  const standard = $derived(isStandard(app.project!));
+  const place = $derived(boxOf(spot));
+  const AXES = [['Left to right', 'left', 'right'], ['Back to front', 'back', 'front'], ['Height', 'below', 'above']] as const;
+  const ZONE_NAMES: Record<Zone, string> = {
+    all: 'All speakers', 'no-back': 'Not the back', 'no-sides': 'Not the sides', screen: 'Front only', surround: 'Surrounds only', 'no-heights': 'No height speakers',
+  };
+  const objects = $derived(app.project!.sounds.reduce((n, s) => n + (s.bed ? 0 : s.channels), 0));
+  const percent = (v: number) => `${Math.round(Math.abs(v) * 100)}%`;
+
+  /** Moves the sound along one side of the room. A recorded movement is taken off. */
+  function along(axis: number, to: number) {
+    const next: [number, number, number] = [...place];
+    next[axis] = to;
+    edit((p) => Object.assign(p.sounds[index]!, { ...atBox(...next), motion: null, sends: undefined }), `box:${index}`, 1000);
+  }
+
   /** How long a move takes, in seconds: whole bars at the song's tempo. */
   const length = $derived((bars * beats * 60) / (app.project!.tempo.bpm ?? 120));
 
@@ -140,6 +158,31 @@
       <button aria-pressed={tab === 'speakers'} onclick={() => (tab = 'speakers')}>Speakers</button>
     </div>
     {#if tab === 'place'}
+      {#if standard}
+        {#each AXES as [name, low, high], axis (name)}
+          <label class="level">
+            {name} <output>{Math.abs(place[axis]!) < 0.005 ? 'centre' : `${percent(place[axis]!)} ${place[axis]! < 0 ? low : high}`}</output>
+            <input type="range" aria-label={name} min="-1" max="1" step="0.01" value={place[axis]} oninput={(e) => along(axis, +e.currentTarget.value)} />
+          </label>
+        {/each}
+        <label class="level">
+          Size <output>{percent(sound.size ?? 0)}</output>
+          <input type="range" aria-label="Size" min="0" max="1" step="0.01" value={sound.size ?? 0} oninput={(e) => edit((p) => (p.sounds[index]!.size = +e.currentTarget.value || undefined), `size:${index}`, 1000)} />
+        </label>
+        <div class="two">
+          <button aria-pressed={!!sound.snap} onclick={() => edit((p) => (p.sounds[index]!.snap = !p.sounds[index]!.snap || undefined))}>Snap to speaker</button>
+          <select aria-label="Zones" value={sound.zones ?? 'all'} onchange={(e) => edit((p) => (p.sounds[index]!.zones = e.currentTarget.value === 'all' ? undefined : (e.currentTarget.value as Zone)))}>
+            {#each ZONES as zone}<option value={zone}>{ZONE_NAMES[zone]}</option>{/each}
+          </select>
+        </div>
+      {/if}
+      {#if layout !== 'free'}
+        <div class="two" role="group" aria-label="In an Atmos file">
+          <button aria-pressed={!sound.bed} onclick={() => edit((p) => (p.sounds[index]!.bed = undefined))}>Object</button>
+          <button aria-pressed={!!sound.bed} onclick={() => edit((p) => (p.sounds[index]!.bed = true))}>Bed</button>
+        </div>
+        <p>{Math.min(objects, MOST_OBJECTS)} of {MOST_OBJECTS} objects{objects > MOST_OBJECTS ? `; ${objects - MOST_OBJECTS} more go to the bed` : ''}</p>
+      {/if}
       <h4>Put it exactly</h4>
       <div class="three">
         {#each PLACES_EXACT as [name, azimuth, elevation] (name)}

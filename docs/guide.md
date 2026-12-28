@@ -46,6 +46,13 @@ a sound to place it, set its height, choose Dry, Near, Room or Far, set a width,
 movement while the song plays. The ring round a sound is its level, and the shape on the floor shows
 where the energy is coming from. You can also listen through any of the speaker setups on virtual speakers. Double tap a sound to put it at an exact place, or to send it to chosen
 speakers by percentage and to the subwoofer.
+
+With a speaker setup, Placement in Setup chooses how places reach the speakers. Standard takes a
+sound by where it is in the room as a box, as Atmos tools do: its menu then has left to right, back
+to front and height, its size, snap to the nearest speaker, and zones that shut some speakers out,
+and nothing gets quieter with distance. Free takes its angle and distance. New songs start in
+Standard; switching keeps each sound's balance, and Undo takes it back. In the same menu a sound is
+kept as an object of an Atmos file or put in its bed, with the count out of 118.
 The controls stand along the top and side, clear of the room. Drag empty space to turn it any way, like a globe, and twist it with two fingers; two taps
 there put the view back. Lock holds the room still while sounds are moved. Pinch, the + and − buttons or a mouse wheel zoom in, up to eight times. Tap
 the chosen sound's name for its controls, where Centre puts it straight ahead and a tap on its angle,

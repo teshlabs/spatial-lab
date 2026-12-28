@@ -222,14 +222,10 @@ void Engine::setSource(int index, int channels, const SourceParams& params) {
   if (began) findLeads();
 }
 
-void Engine::setBox(int index, bool on, float front, float left, float up, float size, float snap, int zones) {
+void Engine::setBox(int index, bool on, float size, float snap, int zones) {
   Source& s = sources_[index];
-  if (!std::isfinite(front + left + up + size + snap)) return;
-  const auto within = [](float v) { return std::min(1.f, std::max(-1.f, v)); };
+  if (!std::isfinite(size + snap)) return;
   s.boxed = on;
-  s.box[0] = within(front);
-  s.box[1] = within(left);
-  s.box[2] = within(up);
   s.size = std::min(1.f, std::max(0.f, size));
   s.snap = snap;
   s.zones = zones;
@@ -237,10 +233,7 @@ void Engine::setBox(int index, bool on, float front, float left, float up, float
 
 void Engine::shares(const Source& s, float azimuth, float elevation, float out[SpeakerPanner::kSpeakers]) const {
   if (!inBox(s)) return panner_.speakers(placedIn(), azimuth, elevation, out);
-  // The direction carried out to the nearest wall, floor or ceiling of the room.
-  const float d[3] = {std::cos(azimuth) * std::cos(elevation), std::sin(azimuth) * std::cos(elevation), std::sin(elevation)};
-  const float most = std::max({std::fabs(d[0]), std::fabs(d[1]), std::fabs(d[2]), 1e-6f});
-  panner_.room(placedIn(), {-d[1] / most, d[0] / most, d[2] / most}, 0, -1, s.zones, out);
+  panner_.room(placedIn(), allocentric::fromDirection(azimuth, elevation), 0, -1, s.zones, out);
 }
 
 void Engine::encodeFor(const Source& s, float azimuth, float elevation, float out[kField]) const {
@@ -934,20 +927,12 @@ void Engine::render(Source& s, int index) {
   float want[3] = {p.distance * std::cos(p.azimuth) * std::cos(p.elevation),
                    p.distance * std::sin(p.azimuth) * std::cos(p.elevation),
                    p.distance * std::sin(p.elevation)};
-  if (s.boxed) std::copy_n(s.box, 3, want);
   if (s.pathCount) pathAt(s.path, s.pathCount, time_, s.pathThrough, want);
   // A sound that starts playing begins where it is put. One added mid-play fades in.
   const bool jump = s.fresh;
   const float posStep = jump ? 1.f : smoothing(kPositionSeconds);
   const float modeStep = jump ? 1.f : smoothing(kModeSeconds);
-  if (s.boxed) {
-    // The room's places are what glide; what a room hears is a metre away in that direction.
-    for (int i = 0; i < 3; ++i) s.boxAt[i] += posStep * (want[i] - s.boxAt[i]);
-    const float length = std::sqrt(s.boxAt[0] * s.boxAt[0] + s.boxAt[1] * s.boxAt[1] + s.boxAt[2] * s.boxAt[2]);
-    for (int i = 0; i < 3; ++i) s.pos[i] = length > 1e-3f ? s.boxAt[i] / length : (i == 0 ? 1.f : 0.f);
-  } else {
-    for (int i = 0; i < 3; ++i) s.pos[i] += posStep * (want[i] - s.pos[i]);
-  }
+  for (int i = 0; i < 3; ++i) s.pos[i] += posStep * (want[i] - s.pos[i]);
   for (int m = 0; m < 4; ++m) {
     const float to = int(p.mode) == m ? 1.f : 0.f;
     s.mix[m] += modeStep * (to - s.mix[m]);
@@ -975,7 +960,8 @@ void Engine::render(Source& s, int index) {
   const float flat = std::hypot(s.pos[0], s.pos[1]);
   const float elevation = std::atan2(s.pos[2], flat);
   const float distance = std::hypot(flat, s.pos[2]);
-  const float near = std::max(distance, 0.5f);
+  // In the room box, nothing about the level or the air changes with distance.
+  const float near = inBox(s) ? 1.f : std::max(distance, 0.5f);
   const float dryMix = s.mix[int(Mode::Dry)], nearMix = s.mix[int(Mode::Near)];
   const float roomMix = s.mix[int(Mode::Room)], farMix = s.mix[int(Mode::Far)];
   const float roomShare = std::max(0.f, p.room) * (kNearRoom * nearMix + roomMix + kFarRoom * farMix);
@@ -988,9 +974,10 @@ void Engine::render(Source& s, int index) {
 
   // Air: only past 5 m, fading in over the next metre so there is no step.
   float signal[kPoints][kBlock] = {};
-  const float cutoff = 20000.f * (5.f / std::max(distance, 5.f)) * (5.f / std::max(distance, 5.f));
+  const float airFrom = inBox(s) ? 1.f : distance;
+  const float cutoff = 20000.f * (5.f / std::max(airFrom, 5.f)) * (5.f / std::max(airFrom, 5.f));
   const float a = 1.f - std::exp(-2.f * kPi * cutoff / kRate);
-  const float wet = std::min(1.f, std::max(0.f, distance - 5.f));
+  const float wet = std::min(1.f, std::max(0.f, airFrom - 5.f));
   float in[2][kBlock];
   std::copy_n(&s.processed[0][0], 2 * kBlock, &in[0][0]);
   glue(s, in);
@@ -1071,13 +1058,14 @@ void Engine::render(Source& s, int index) {
         // A side of a stereo or widened sound stands to the left or right of its place; what
         // turns the sound (Give Way, wander) turns that about the listener.
         const float turn = azimuth - std::atan2(s.pos[1], s.pos[0]);
-        const float left = s.boxAt[1] + offset * 2 / kPi;
-        const float front = s.boxAt[0] * std::cos(turn) - left * std::sin(turn);
-        const float across = s.boxAt[0] * std::sin(turn) + left * std::cos(turn);
+        const allocentric::Position in = allocentric::fromMetres(s.pos[0], s.pos[1], s.pos[2]);
+        const float left = float(-in.x) + offset * 2 / kPi;
+        const float front = float(in.y) * std::cos(turn) - left * std::sin(turn);
+        const float across = float(in.y) * std::sin(turn) + left * std::cos(turn);
         float* at = aim.room[point];
         at[0] = std::min(1.f, std::max(-1.f, -across));
         at[1] = std::min(1.f, std::max(-1.f, front));
-        at[2] = s.boxAt[2];
+        at[2] = float(in.z);
         roomShares(s, point, at, share);
         panner_.field(share, g);
       } else {
@@ -1214,7 +1202,7 @@ void Engine::render(Source& s, int index) {
     direct = stays;
   }
   if (farMix > 0) {
-    const float twice = 2 * distance;
+    const float twice = 2 * airFrom;
     const float farCutoff = 20000.f * (5.f / std::max(twice, 5.f)) * (5.f / std::max(twice, 5.f));
     const float farStep = 1.f - std::exp(-2.f * kPi * farCutoff / kRate);
     const float farWet = farMix * std::min(1.f, std::max(0.f, twice - 5.f));

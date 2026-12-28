@@ -14,17 +14,19 @@ struct Heard {
   float where[6] = {};
 };
 
-Heard play(Engine::Feed feed, int channels, float width, float front, float left, float up, float size, float snap, int zones,
-           float mode3 = 0) {
+// The sound is at (front, left, up) in metres.
+Heard play(Engine::Feed feed, int channels, float width, float front, float left, float up, float size, float snap, int zones) {
   auto engine = std::make_unique<Engine>();
   engine->setLayout(Layout::Immersive714);
   SourceParams p;
   p.mode = Mode::Near;
-  p.room = mode3;
+  p.room = 0;
   p.width = width;
-  p.distance = 7;   // not used once placed in the room
+  p.azimuth = std::atan2(left, front);
+  p.elevation = std::atan2(up, std::hypot(front, left));
+  p.distance = std::sqrt(front * front + left * left + up * up);
   engine->setSource(0, channels, p);
-  engine->setBox(0, true, front, left, up, size, snap, zones);
+  engine->setBox(0, true, size, snap, zones);
   engine->setFeed(feed);
   Heard out;
   double in = 0;
@@ -51,10 +53,10 @@ int main() {
   SpeakerPanner panner;
   float share[SpeakerPanner::kSpeakers];
   const SpeakerPanner::Set& set = SpeakerPanner::set(Layout::Immersive714);
-  const float places[][3] = {{1, 1, 0}, {0.5f, 0.3f, 0.5f}, {-0.2f, -0.7f, 1}, {0, 0, 0}};
+  const float places[][3] = {{0.5f, 0.3f, 0.2f}, {-0.2f, -0.7f, 0.6f}, {0.1f, 0.05f, 0}, {3, -2, 1}};
   for (const auto& at : places) {
     const Heard heard = play(Engine::Feed::Speakers, 1, 0, at[0], at[1], at[2], 0, -1, 0);
-    panner.room(Layout::Immersive714, {-at[1], at[0], at[2]}, 0, -1, 0, share);
+    panner.room(Layout::Immersive714, allocentric::fromMetres(at[0], at[1], at[2]), 0, -1, 0, share);
     double worst = 0, power = 0;
     for (int c = 0; c < 12; ++c) {
       const double want = set.point[c] < 0 ? 0 : share[set.point[c]];
@@ -62,11 +64,12 @@ int main() {
       power += heard.level[c] * heard.level[c];
     }
     near("each speaker has the panner's share", worst, 0, 0.01);
-    near("the whole level is the sound's, wherever it is", power, 1, 0.02);
+    near("the whole level is the sound's, however far it is", power, 1, 0.02);
   }
 
-  const Heard corner = play(Engine::Feed::Speakers, 1, 0, 1, 1, 0, 0, -1, 0);
-  near("front left in the corner is the left speaker alone", corner.level[0], 1, 0.01);
+  // The left speaker's direction, a metre off, is the front left corner of the room.
+  const Heard corner = play(Engine::Feed::Speakers, 1, 0, std::cos(30 * kPi / 180), std::sin(30 * kPi / 180), 0, 0, -1, 0);
+  near("a sound in the left speaker's direction is in it alone", corner.level[0], 1, 0.01);
 
   const Heard sides = play(Engine::Feed::Speakers, 2, 60 * kPi / 180, 1, 0, 0, 0, -1, 0);
   expect(sides.level[0] > 10 * sides.level[1] && sides.level[2] > 0.1, "the left of a stereo sound stands to the left");
@@ -76,16 +79,17 @@ int main() {
   for (int c = 0; c < 12; ++c) sounding += sized.level[c] > 0.05;
   expect(sounding == 11, "a sound the size of the room is in every speaker");
 
-  const Heard snapped = play(Engine::Feed::Speakers, 1, 0, 0.6f, 0.1f, 0, 0, 4, 0);
-  near("snap gives the nearest speaker all of it", snapped.level[2], 1, 0.01);
+  const Heard snapped = play(Engine::Feed::Speakers, 1, 0, 0.3f, 0.6f, 0, 0, 4, 0);
+  near("snap gives the nearest speaker all of it", snapped.level[6], 1, 0.01);
 
-  const Heard front = play(Engine::Feed::Speakers, 1, 0, -1, 0.4f, 0, 0, -1, SpeakerPanner::kNoBack);
+  const Heard front = play(Engine::Feed::Speakers, 1, 0, -0.9f, 0.3f, 0, 0, -1, SpeakerPanner::kNoBack);
   near("with the back shut out, nothing comes from the rear speakers", front.level[4] + front.level[5], 0, 1e-6);
 
-  const Heard object = play(Engine::Feed::Objects, 1, 0, 0.5f, 0.25f, 0.75f, 0, -1, 0);
+  const Heard object = play(Engine::Feed::Objects, 1, 0, 0.3f, 0.2f, 0.1f, 0, -1, 0);
+  const allocentric::Position want = allocentric::fromMetres(0.3f, 0.2f, 0.1f);
   near("the object says it was placed in the room", object.where[2], 1, 0);
-  near("its X is to the right", object.where[3], -0.25, 1e-3);
-  near("its Y is to the front", object.where[4], 0.5, 1e-3);
-  near("its Z is up", object.where[5], 0.75, 1e-3);
+  near("its X is to the right", object.where[3], want.x, 1e-3);
+  near("its Y is to the front", object.where[4], want.y, 1e-3);
+  near("its Z is up", object.where[5], want.z, 1e-3);
   return result();
 }

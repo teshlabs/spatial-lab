@@ -41,6 +41,16 @@ the code it describes.
 - [ ] Report saved to Downloads
 - [ ] Runs in the emulator and writes a complete report
 
+## 2a. Design foundations (from the screens specification in section 15; used by every later step)
+- [ ] Colour roles in theme.css, no loose hex values in components; contrast tests
+- [ ] Barlow Condensed, tabular figures; nothing under 14 px at 915 x 412; values 16 to 18, titles 20, time 26
+- [ ] 8 px rhythm, controls 44 px (never under 40 real px), main actions 48; touch and text size tests
+- [ ] One set of buttons, switches, sliders, knobs, faders, meters, fields, menus, sheets and notices, with rest, pressed, selected, focused, disabled and busy states
+- [ ] One drawn icon family, 24 px grid, 1.8 px line, with words
+- [ ] Motion: press 80 ms, panels 180 ms, screens 220 ms, transform and opacity only, reduced motion honoured; light haptics with a setting
+- [ ] Every current screen photographed at 915x412, 780x340, 1280x800, 1920x1080 before changing it (kept out of the repository)
+- [ ] CONTRIBUTING.md allows the muted blue for bass sounds only
+
 ## 3. Loading (target 5x)
 - [ ] Reproduce the old figures
 - [ ] Android imports natively from the picked files: one copy, 16/24 bits kept, four at once,
@@ -150,16 +160,58 @@ the code it describes.
 - [ ] Kill tests during loading, editing, saving, rendering lose nothing saved
 
 ## 15. Screens
-- [ ] Start: Headphones, Atmos music, Film or VR
-- [ ] Load stems: bed/object for many at once
-- [ ] Stage: room box, speaker gains, top and rear views, size cloud, one panel
-- [ ] Session: bars and timecode, video window
-- [ ] Console: bed/object badges, numbers, count, speaker meters
-- [ ] Render: tick formats, one button, one progress bar, checks, Saved
-- [ ] Industry words
-- [ ] 40 px touch targets on the S21 FE, larger text, tablet and desktop, TalkBack labels
-- [ ] Five-minute guided first mix; main path uncrowded
-- [ ] Screenshots reviewed at phone, tablet and desktop sizes
+The full pass over every screen, to the specification the owner gave on 28 December, which replaces
+the first step 15. Warm wood, dark metal and lit controls; the sound is the brightest thing on screen.
+No stock gradients, glass cards, glow, emojis, robot or sparkle icons, or decoration that means nothing.
+
+Colour: ground #14110E, panel #1C1814, raised #2A241D, wells #0B0907, hairline #463C31, edges that
+must be seen at least #8C7D69 on panels; text #F5ECDD, secondary #C9BBA5; rings #E8E6E1 on #0E0E0C;
+amber #FFB000 only for selected or on, the one main action and live speaker light, text on it
+#1A1208, one filled amber button a screen, selected items amber outline and text on #2B2110; Play
+cream, Record red, problem #FF6B57 and good #7FD1A0 with symbol and words; voice #F9E6A3, drum
+#E4705D, bass #6F89B6, keys #62BBAD, string #BB91F3, effect #A5CF75, always with number and name,
+the same on every screen, changeable. Each room tints the Stage slightly without lowering contrast.
+
+Frame:
+- [ ] 915x412 base; main actions near lower corners and side edges; destructive never beside common
+- [ ] One rail (Session, Stage, Console, Rack, Listen, Render), on the Stage too; the mark opens Songs, Notes, Learn, Settings
+- [ ] One top bar: song and format, time and bar, transport, Undo, Redo, Hear; no transport elsewhere
+- [ ] Tablet and desktop show Stage with Console or Session with Stage
+- [ ] Wood on rail and Home only, brushed metal on Console only, light from top left, no gloss on text
+- [ ] Knobs and faders: large touch area, value while moving, fine with second finger, double tap resets, tap number to type
+- [ ] Meters green, amber, red with peak hold and numbers, matching the engine
+- [ ] A sound flies from its row to its place; a render bar becomes the saved file; nothing loops
+
+Opening:
+- [ ] Native vector splash on Android 12+, at most 1000 ms on #0E0E0C, no flash, jump or second logo
+- [ ] Rings and six lights, amber lens at 1.0 s, names at 1.2 s, mark shrinks to Home, lights become the dots on song pictures
+- [ ] Full version with sound once after install (2.5 s), then 1.2 s and silent with a sound setting; tap skips; never delays loading; no sound over other audio or in silent mode
+- [ ] Browser: no "Tap to begin"
+- [ ] App icon (adaptive and single colour) and notification icon redrawn
+
+Screens:
+- [ ] Home: New song for Headphones, Atmos music, Film, VR and 360, then Choose stems; song cards with Stage miniatures; hold for rename, copy, back up, earlier versions, delete; demo; Open session or ADM; free space; licences in Settings; demo card when empty
+- [ ] Load stems: rows at once with waveform, name, type, colour, bed or object; select many; total progress and space; Open before loading ends
+- [ ] Session: tracks, named sections, clips, movement lanes; tools bottom left; side panel with chosen sound and small live Stage; cream playhead
+- [ ] Stage: true room box in Standard with named speakers lit by the chosen sound; dome and rings in Free; Room, Top, Rear; height line, level ring, size cloud; names never collide or cover speakers, stacks fan out; panel with position, height, size, headphone mode, Snap, Move; Select and Find; panel can hide
+- [ ] Console: name, colour, bed/object badge, effects named properly, place dial, fader with scale, meters, mute, solo; groups in place; object count and speaker meters; listening controls fixed right
+- [ ] Rack: Tone, Dynamics, Colour, Space, Time and pitch, Repair; search, favourites, recents; one face layout; bypass, compare, presets, undo in the same place
+- [ ] Rooms: drawn picture of each, size, decay, clarity, width, measured or modelled; hear before choosing; early and tail
+- [ ] Listen: head and headphones, hear it elsewhere, speaker setup; current choice shown
+- [ ] Master: level at each ear, energy map, loudness over time, tone against references, fold-down warnings; "Render"; no duplicate export buttons
+- [ ] Render: formats left, "Ready to deliver?" with value and Fix right, one button saying what it does, one progress with Cancel, saved files with Open and Share
+- [ ] Notes and blind tests dark, paper only as a detail
+- [ ] Learn, Settings (grouped, searchable, version), Phone check, dialogs, permissions, notifications, update screen, web download page
+- [ ] First-use, empty, loading, long-name, 128-sound, no-space, failed and offline states for every screen
+- [ ] Words short and plain, buttons are verbs, one name for each thing; industry words (bed, object, size, snap, binaural render mode, trim, downmix, re-render); TalkBack labels; larger text; five-minute guided first mix
+
+Proof:
+- [ ] Three layouts each tried for Home, Stage, Console and Render at phone size with a 42-sound song; reason for the choice recorded
+- [ ] Tests for contrast, touch size, text size, overlap, cut text, and screenshots of each main screen and state
+- [ ] Home to a saved render is clear without the guide and needs no hidden gesture
+- [ ] 60 frames a second on the S21 FE (needs the phone); interface work never disturbs audio
+- [ ] Critical review as a mixer, a first-time user and a senior designer; serious points fixed
+- [ ] Before and after pictures of every screen in the final report
 
 ## Added by the road-to-standard notes
 These came with the brief as background. The last three need people, so only they can tick them.

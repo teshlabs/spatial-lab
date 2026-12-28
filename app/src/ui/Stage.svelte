@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setPanner, type Panner } from '../project.ts';
   import { PLACES_EXACT } from '../places.ts';
   import { ENVIRONMENTS, type EnvironmentId } from '../environments.ts';
   import { copy } from '../copy.ts';
@@ -741,6 +742,16 @@
           >
             {#each ORDER as layout}<option value={layout}>{SETUPS[layout].name}</option>{/each}
           </select>
+          {#if app.project.layout !== 'free'}
+            <select
+              aria-label="Placement"
+              value={app.project.panner ?? 'free'}
+              onchange={(e) => edit((p) => setPanner(p, e.currentTarget.value as Panner))}
+            >
+              <option value="standard">Standard: room box</option>
+              <option value="free">Free: angle and distance</option>
+            </select>
+          {/if}
           <button aria-label="{view} m view" onclick={() => (app.stage.view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>
             {view} m view
           </button>

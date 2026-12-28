@@ -24,7 +24,7 @@ interface State {
   lufs?: number;
   peak?: number;
   /** Of a first pass of objects: those heard, with each channel's places as [frame, azimuth, elevation]. */
-  heard?: [number, [number, number, number][][]][];
+  heard?: [number, number[][][]][];
   failed?: string;
 }
 
@@ -193,7 +193,12 @@ export function nativeSurround(
       peak: look.peak!,
       objects: (look.heard ?? []).map(([source, each]) => ({
         source,
-        blocks: each.map((blocks) => blocks.map(([frame, azimuth, elevation]) => ({ frame, azimuth, elevation }))),
+        blocks: each.map((blocks) =>
+          blocks.map(([frame, azimuth, elevation, x, y, z]) => ({
+            frame: frame!, azimuth: azimuth!, elevation: elevation!,
+            ...(x === undefined ? {} : { at: [x, y!, z!] as [number, number, number] }),
+          })),
+        ),
       })),
     };
     const settled = settle(whole, kind, held, { lufs: silence(check.lufs!), peak: silence(check.peak!) });

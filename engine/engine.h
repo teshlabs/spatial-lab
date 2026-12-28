@@ -249,11 +249,11 @@ class Engine {
   // A sound with a path follows it instead of its azimuth, elevation and distance.
   // Times must rise. A count of 0 removes the path.
   void setPath(int index, const PathPoint* points, int count, bool through = false);
-  // Standard mode for a sound that has been set: its place in a room box (front, left and up,
-  // each -1 to 1), its size 0 to 1, how near a speaker it snaps to (below 0, never) and the
-  // speakers it may use (SpeakerPanner::Zones). Its direction and distance are then not used,
-  // and a movement path is in box places. `on` false puts it back.
-  void setBox(int index, bool on, float front, float left, float up, float size, float snap, int zones);
+  // Standard mode for a sound that has been set: the speakers take it by its place in a room
+  // box whose walls are a metre away (allocentric::fromMetres), at a level that does not change
+  // with distance, with a size 0 to 1, snapped to a speaker within `snap` (below 0, never) and
+  // only into the speakers `zones` allows (SpeakerPanner::Zones). `on` false puts it back.
+  void setBox(int index, bool on, float size, float snap, int zones);
 
   // Where in the song the next block starts, which is where paths are read.
   void setTime(double seconds) { time_ = seconds; }
@@ -315,10 +315,8 @@ class Engine {
     float bass = 0, bassNow = 0;
     SourceParams params;
     float pos[3] = {1, 0, 0};
-    // Placed in the room as a box (Standard mode): pos is then the direction of boxAt, a metre
-    // away, for what is heard of a room.
+    // Standard mode: the speakers take the sound by its place in a room box.
     bool boxed = false;
-    float box[3] = {1, 0, 0}, boxAt[3] = {1, 0, 0};   // front, left and up, -1 to 1
     float size = 0, snap = -1;
     int zones = 0;
     // The last gains worked out for each point of a sound with a size, which costs enough to keep.
