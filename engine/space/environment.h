@@ -17,7 +17,10 @@ namespace environment {
 constexpr float kRate = 48000.f;
 constexpr float kSound = 343.f;   // metres a second
 constexpr int kReflections = 24;  // six of the first order and eighteen of the second
-constexpr int kDirections = 14;   // where reflections are heard from: the faces and corners of a cube
+// Where reflections are heard from: the faces and corners of a cube, and for the second room
+// model its edges too. Songs made before keep to the first fourteen.
+constexpr int kDirections = 26;
+constexpr int kFirstDirections = 14;
 
 struct Space {
   // Metres from the listener to each surface.
@@ -43,17 +46,37 @@ struct Space {
 
 // The direction of bus `k`, x ahead, y left, z up.
 inline const float* direction(int k) {
-  static const float c = 0.57735027f;
+  static const float c = 0.57735027f, h = 0.70710678f;
   static const float d[kDirections][3] = {
       {1, 0, 0},  {-1, 0, 0},  {0, 1, 0},   {0, -1, 0}, {0, 0, 1},  {0, 0, -1}, {c, c, c},
-      {c, -c, c}, {-c, c, c},  {-c, -c, c}, {c, c, -c}, {c, -c, -c}, {-c, c, -c}, {-c, -c, -c}};
+      {c, -c, c}, {-c, c, c},  {-c, -c, c}, {c, c, -c}, {c, -c, -c}, {-c, c, -c}, {-c, -c, -c},
+      {h, h, 0},  {h, -h, 0},  {-h, h, 0},  {-h, -h, 0}, {h, 0, h},   {h, 0, -h},  {-h, 0, h},
+      {-h, 0, -h}, {0, h, h},  {0, h, -h},  {0, -h, h},  {0, -h, -h}};
   return d[k];
 }
 
 struct Image {
   float at[3];
   int order;
+  int surfaces[3];   // the surfaces it met, as 2 * axis + (0 toward the axis, 1 against); -1 none
 };
+
+// What a surface takes of the energy at low, middle and high frequencies. Typical figures for
+// each finish: M. Vorlaender, Auralization (2008), appendix; H. Kuttruff, Room Acoustics.
+constexpr int kMaterials = 12;
+inline const float* material(int m) {
+  static const float table[kMaterials][3] = {
+      {0, 0, 0},          {0.03f, 0.03f, 0.05f},   // none given; plaster
+      {0.2f, 0.06f, 0.04f},  {0.25f, 0.1f, 0.08f},    // glass; wood panel
+      {0.08f, 0.35f, 0.65f}, {0.5f, 0.85f, 0.9f},     // carpet; studio absorber
+      {0.45f, 0.75f, 0.8f},  {0.02f, 0.02f, 0.04f},   // audience; stone
+      {0.15f, 0.55f, 0.7f},  {0.35f, 0.7f, 0.75f},    // curtain; absorbing ceiling
+      {0.3f, 0.6f, 0.7f},    {0.2f, 0.5f, 0.7f}};     // car seat; car lining
+  return table[m >= 0 && m < kMaterials ? m : 0];
+}
+
+// Of what meets a surface, this share is scattered rather than mirrored: it goes to the tail.
+constexpr float kScattered = 0.2f;
 
 // The images of a source at `source` in `space`: the source mirrored in one surface, or two.
 inline void images(const Space& space, const float source[3], Image out[kReflections]) {
@@ -65,22 +88,31 @@ inline void images(const Space& space, const float source[3], Image out[kReflect
     Image& i = out[n++];
     std::copy(inside, inside + 3, i.at);
     i.order = order;
-    return i.at;
+    i.surfaces[0] = i.surfaces[1] = i.surfaces[2] = -1;
+    return &i;
   };
   for (int a = 0; a < 3; ++a) {
-    for (int w = 0; w < 2; ++w) image(1)[a] = 2 * walls[a][w] - inside[a];
+    for (int w = 0; w < 2; ++w) {
+      Image* i = image(1);
+      i->at[a] = 2 * walls[a][w] - inside[a];
+      i->surfaces[0] = 2 * a + w;
+    }
     // Off one surface and then the one facing it.
     const float span = 2 * (walls[a][0] - walls[a][1]);
-    image(2)[a] = inside[a] + span;
-    image(2)[a] = inside[a] - span;
+    for (int w = 0; w < 2; ++w) {
+      Image* i = image(2);
+      i->at[a] = inside[a] + (w ? -span : span);
+      i->surfaces[0] = 2 * a, i->surfaces[1] = 2 * a + 1;
+    }
   }
   for (int a = 0; a < 3; ++a)
     for (int b = a + 1; b < 3; ++b)
       for (int w = 0; w < 2; ++w)
         for (int v = 0; v < 2; ++v) {
-          float* at = image(2);
-          at[a] = 2 * walls[a][w] - inside[a];
-          at[b] = 2 * walls[b][v] - inside[b];
+          Image* i = image(2);
+          i->at[a] = 2 * walls[a][w] - inside[a];
+          i->at[b] = 2 * walls[b][v] - inside[b];
+          i->surfaces[0] = 2 * a + w, i->surfaces[1] = 2 * b + v;
         }
 }
 
@@ -106,6 +138,7 @@ class Early {
     int delay = 0;
     float gain = 0;
     int bus = 0;   // order and direction together
+    float high = 1;   // what is kept above the middle, by the surfaces met and the longer way
   };
 
   Early() : line_(kSize + kBlock, 0.f) {}
@@ -117,8 +150,8 @@ class Early {
   }
 
   // Starts at these reflections, for an aim that follows to fade from.
-  void begin(const Space& space, const float position[3], float gain) {
-    aim(space, position, gain);
+  void begin(const Space& space, const float position[3], float gain, float target = -1, const float* surfaces = nullptr) {
+    aim(space, position, gain, target, surfaces);
     std::copy(next_, next_ + kReflections, taps_);
     fresh_ = changed_ = false;
   }
@@ -128,13 +161,17 @@ class Early {
 
   // Sets where the reflections of a sound at `position` fall, at a level of `gain` for a
   // reflection that has travelled 1 m.
-  void aim(const Space& space, const float exact[3], float gain) {
+  // With `target` at 0 or above, the reflections are scaled to that energy against a gain of 1,
+  // as the second room model has them.
+  // With `surfaces`, the material of each of the six, the second model's finishes are heard.
+  void aim(const Space& space, const float exact[3], float gain, float target = -1, const float* surfaces = nullptr) {
     // Worked out for places 2 cm apart, so that where a sound has been does not change what it
     // gives: a render and playback that reach a place by different steps hear the same.
     float position[3];
     for (int a = 0; a < 3; ++a) position[a] = std::floor(exact[a] * 50 + 0.5f) / 50;
-    if (!fresh_ && gain == gain_ && position[0] == at_[0] && position[1] == at_[1] && position[2] == at_[2]) return;
+    if (!fresh_ && gain == gain_ && target == target_ && position[0] == at_[0] && position[1] == at_[1] && position[2] == at_[2]) return;
     gain_ = gain;
+    target_ = target;
     std::copy(position, position + 3, at_);
     Image found[kReflections];
     images(space, position, found);
@@ -145,7 +182,7 @@ class Early {
       const float travel = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
       int nearest = 0;
       float best = -1e9f;
-      for (int k = 0; k < kDirections; ++k) {
+      for (int k = 0; k < (surfaces ? kDirections : kFirstDirections); ++k) {
         const float* d = direction(k);
         const float dot = p[0] * d[0] + p[1] * d[1] + p[2] * d[2];
         if (dot > best) best = dot, nearest = k;
@@ -154,6 +191,35 @@ class Early {
       tap.delay = std::max(0, std::min(kSize - 1, int((travel - direct) * kRate / kSound + 0.5f)));
       tap.gain = gain * (found[i].order == 1 ? kept : kept * kept) / std::max(travel, 1.f);
       tap.bus = (found[i].order - 1) * kDirections + nearest;
+      tap.high = 1;
+      if (surfaces) {
+        // What arrives after 80 ms is what the tail stands for already: half its power.
+        const float among = tap.delay < kRate * 2 / 25 ? 1.f : 0.70710678f;
+        float mid = 1, high = 1;
+        for (const int s : found[i].surfaces) {
+          if (s < 0) continue;
+          const int m = int(surfaces[s]);
+          const float taken = m ? material(m)[1] : space.absorption(space.mid);
+          const float above = m ? material(m)[2] : space.absorption(space.high);
+          mid *= std::sqrt((1 - taken) * (1 - kScattered));
+          high *= std::sqrt((1 - above) / std::max(1 - taken, 0.02f));
+        }
+        tap.gain = gain * among * mid / std::max(travel, 1.f);
+        // ISO 9613-1 at 4 kHz takes 0.024 dB a metre from the longer way.
+        tap.high = std::min(1.f, high * std::exp(-0.0028f * std::max(0.f, travel - direct)));
+        // A studio's first reflections are held 10 dB under the direct sound (ITU-R BS.1116).
+        if (space.mid <= 0.45f && space.volume() < 300 && tap.delay < kRate * 3 / 200)
+          tap.gain = std::min(tap.gain, 0.316f * gain / std::max(direct, 1.f));
+      }
+    }
+    if (target >= 0 && gain > 0) {
+      // The target is for what arrives in the first 80 ms; later ones are scaled with them.
+      float sum = 0;
+      for (const Tap& tap : next_)
+        if (tap.delay < kRate * 2 / 25) sum += tap.gain * tap.gain;
+      // Within 10 dB of what geometry gives.
+      const float scale = sum > 0 ? std::max(0.3f, std::min(3.f, gain * std::sqrt(target / sum))) : 1.f;
+      for (Tap& tap : next_) tap.gain *= scale;
     }
     changed_ = true;
   }
@@ -169,21 +235,37 @@ class Early {
     write_ = (write_ + kBlock) & (kSize - 1);
     if (fresh_) std::copy(next_, next_ + kReflections, taps_), changed_ = fresh_ = false;
     for (int i = 0; i < kReflections; ++i) {
-      if (!changed_) {
-        add(line + ((start - taps_[i].delay) & (kSize - 1)), taps_[i].gain, 0, buses[taps_[i].bus]);
-        used[taps_[i].bus] = used[taps_[i].bus] || taps_[i].gain != 0;
-        continue;
-      }
       const Tap& from = taps_[i];
       const Tap& to = next_[i];
-      add(line + ((start - from.delay) & (kSize - 1)), from.gain, -from.gain / kBlock, buses[from.bus]);
-      add(line + ((start - to.delay) & (kSize - 1)), 0, to.gain / kBlock, buses[to.bus]);
+      const float* read = line + ((start - from.delay) & (kSize - 1));
+      float dulled[kBlock];
+      if (from.high < 0.999f) read = dull(read, from.high, state_[i], dulled);
+      if (!changed_) {
+        add(read, from.gain, 0, buses[from.bus]);
+        used[from.bus] = used[from.bus] || from.gain != 0;
+        continue;
+      }
+      add(read, from.gain, -from.gain / kBlock, buses[from.bus]);
+      float other[kBlock], kept = state_[i];
+      const float* next = line + ((start - to.delay) & (kSize - 1));
+      if (to.high < 0.999f) next = dull(next, to.high, kept, other);
+      add(next, 0, to.gain / kBlock, buses[to.bus]);
+      state_[i] = kept;
       used[from.bus] = used[to.bus] = true;
     }
     if (changed_) std::copy(next_, next_ + kReflections, taps_), changed_ = false;
   }
 
  private:
+  // What is above about 1.5 kHz is brought down to `high` of itself.
+  static const float* dull(const float* in, float high, float& state, float* out) {
+    for (int i = 0; i < kBlock; ++i) {
+      state += 0.178f * (in[i] - state) + 1e-20f;
+      out[i] = state + high * (in[i] - state);
+    }
+    return out;
+  }
+
   // Adds `in` at a level that starts at `gain` and moves by `step` each sample.
   static void add(const float* in, float gain, float step, float* out) {
     F4 level = {gain + step, gain + 2 * step, gain + 3 * step, gain + 4 * step};
@@ -194,7 +276,8 @@ class Early {
   std::vector<float> line_;
   int write_ = 0;
   Tap taps_[kReflections], next_[kReflections];
-  float at_[3] = {}, gain_ = 0;
+  float at_[3] = {}, gain_ = 0, target_ = -1;
+  float state_[kReflections] = {};
   bool fresh_ = true, changed_ = false;
 };
 

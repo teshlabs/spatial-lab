@@ -987,3 +987,19 @@ stays put and worked out again when it has moved by more than 0.004 of the room.
 The app's amber was choosable, blue among the choices. The screens specification gives amber its
 own meanings (selected or on, the main action, live speaker light) and allows blue only as the
 colour of bass sounds, so the choice is gone.
+
+## The second room model
+
+Songs made before it keep the first one, so they sound as they did. A new song has the second.
+
+- The tail is noise decaying in each octave, made when the room is chosen, and played by
+  partitioned convolution. It is shaped by the head in use so that the two ears are as alike in it,
+  at each frequency, as they are in a diffuse field. The first model's delay network was far more
+  alike at 500 Hz and 1 kHz, which pulled the tail into the middle of the head.
+- Its level follows Barron's revised theory, so clarity at a distance is that of a real hall.
+- Reflections go to 26 directions, lose treble by the finish of each surface and by the air
+  (ISO 9613-1), and give up a fifth of their energy to scattering.
+- The concert hall is Jack Lyons Hall and the cathedral York Minster, both measured (OpenAIR,
+  CC BY 4.0; third_party/openair). The church is modelled: no licence could be read for the
+  measured church that was wanted, so none of it is used.
+- The car is its cabin's low notes and the glass and seats round it, with no tail.

@@ -128,8 +128,45 @@ void Engine::setHead(const float* directions, int count, const int16_t* taps, fl
       for (int i = 0; i < kFieldHeadTaps; ++i) block[i] = gain * field[(size_t(ear) * kField + c) * kFieldHeadTaps + i];
       direct_.setFilter(fft_, int(Renderer::Heads), c, ear, block.data(), kFieldHeadTaps);
     }
+  // What this head hears in a diffuse field, for the second room model's tails.
+  {
+    constexpr int kPoints = rooms::HeadShape::kPoints;
+    Fft<rooms::HeadShape::kTaps> fine;
+    double power[kPoints] = {}, both[kPoints] = {};
+    for (int d = 0; d < count; ++d) {
+      float re[2][kPoints], im[2][kPoints];
+      for (int ear = 0; ear < 2; ++ear) {
+        float block[rooms::HeadShape::kTaps] = {};
+        for (int i = 0; i < Head::kTaps; ++i) block[i] = gain * scale * float(taps[(size_t(d) * 2 + size_t(ear)) * Head::kTaps + size_t(i)]);
+        fine.forward(block, re[ear], im[ear]);
+      }
+      for (int k = 0; k < kPoints; ++k) {
+        power[k] += 0.5 * (double(re[0][k]) * re[0][k] + double(im[0][k]) * im[0][k] + double(re[1][k]) * re[1][k] + double(im[1][k]) * im[1][k]) / count;
+        both[k] += (double(re[0][k]) * re[1][k] + double(im[0][k]) * im[1][k]) / count;
+      }
+    }
+    headShape_.design(power, both);
+  }
+  for (int ear = 0; ear < 2; ++ear)
+    for (int ch = 0; ch < 4; ++ch)
+      for (int i = 0; i < kFieldHeadTaps; ++i)
+        fieldFirst_[(ear * 4 + ch) * kFieldHeadTaps + i] = gain * field[(size_t(ear) * kField + size_t(ch)) * kFieldHeadTaps + size_t(i)];
+  // A room made for another head is made again.
+  environment_ = false;
   aimEnvironment();
   reset();
+}
+
+float Engine::earlyTarget(float distance) const {
+  const float time = std::max(space_.mid, 0.02f), volume = std::max(space_.volume(), 1.f);
+  return 312.f * time / volume * std::exp(-0.04f * distance / time) * (1 - std::exp(-13.816f * diffuse_->mixing() / time));
+}
+
+float Engine::tailShareAt(float distance) const {
+  // A measured response holds its own distance's share; the car has no tail to share.
+  if (given_[9] == 4.f) return 1;
+  const float from = given_[9] == 2.f ? rooms::kJackLyons.metres : given_[9] == 3.f ? rooms::kYorkMinster.metres : 0.f;
+  return std::exp(-0.02f * (distance - from) / std::max(space_.mid, 0.02f));
 }
 
 void Engine::setEnvironment(const float* p) {
@@ -141,6 +178,19 @@ void Engine::setEnvironment(const float* p) {
   std::copy(p, p + kEnvironment, given_);
   space_ = {p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8]};
   for (auto& e : early_) e.retune();
+  if (second()) {
+    if (!diffuse_) diffuse_ = std::make_unique<rooms::Tail>();
+    rooms::decays(space_.low, space_.mid, space_.high, decay_);
+    if (given_[9] == 2.f) diffuse_->measured(headShape_, rooms::kJackLyons, fieldFirst_);
+    else if (given_[9] == 3.f) diffuse_->measured(headShape_, rooms::kYorkMinster, fieldFirst_);
+    else if (given_[9] == 4.f) diffuse_->car(space_, space_.mid, fieldFirst_);
+    else diffuse_->design(headShape_, decay_, space_.volume());
+    diffuse_->clear();
+    if (!had)
+      for (auto& e : early_) e.clear();
+    aimEnvironment();
+    return;
+  }
   // 0.707 of a source is what each ear has of it dry, a metre away in front.
   // The diffuse field's energy takes in the first reflections, which are already there one by
   // one; the tail gets what is left, for a sound a metre ahead.
@@ -177,7 +227,8 @@ void Engine::placeEnvironment() {
       const int bus = order * kDirections + k;
       if (!mix().earlyUsed[bus] && std::fabs(dull_[bus]) < 1e-9f) continue;
       used = true;
-      const float share = std::min(1.f, order ? high * high : high);
+      // The second model has dulled each reflection by its own surfaces already.
+      const float share = second() ? 1.f : std::min(1.f, order ? high * high : high);
       float low = dull_[bus];
       for (int i = 0; i < kBlock; ++i) {
         const float x = mix().earlyBus[bus][i];
@@ -871,6 +922,7 @@ void Engine::reset() {
   reverb_.clear();
   predelay_.clear();
   tail_.clear();
+  if (diffuse_) diffuse_->clear();
   for (auto& e : early_) e.clear();
   std::fill(dull_, dull_ + 2 * environment::kDirections, 0.f);
   std::fill(earlyQuiet_, earlyQuiet_ + environment::kDirections, Head::kParts + 1);
@@ -1319,15 +1371,19 @@ void Engine::render(Source& s, int index) {
     for (int i = 0; i < kBlock; ++i) mono[i] = stereo ? 0.5f * (signal[0][i] + signal[1][i]) : signal[0][i];
     environment::Early& early = early_[size_t(index)];
     // As playback does, a render starts where nobody has given way yet and fades into it.
+    const float far = second() ? tailShareAt(distance) : 1.f;
+    const float target = second() ? earlyTarget(distance) : -1.f;
+    const float* surfaces = second() ? given_ + 10 : nullptr;
     float send = s.tailSend;
     if (jump) {
-      send = starting ? before.fader * blended * roomShare * (p.lockLevel ? near : 1.f) : level;
-      early.begin(space_, s.pos, send);
+      const float first = starting ? before.fader * blended * roomShare * (p.lockLevel ? near : 1.f) : level;
+      send = first * far;
+      early.begin(space_, s.pos, first, target, surfaces);
     }
-    early.aim(space_, s.pos, level);
-    early.process(mono, mix().earlyBus, mix().earlyUsed);
-    addGlide(mono, send, level, mix().tailIn);
-    s.tailSend = level;
+    early.aim(space_, s.pos, level, target, surfaces);
+    if (!fixedResponse()) early.process(mono, mix().earlyBus, mix().earlyUsed);
+    addGlide(mono, send, level * far, mix().tailIn);
+    s.tailSend = level * far;
   }
   sends(s, signal, now.azimuth, elevation, distance, now.fader, starting ? before.fader : -1);
   space(s, index, signal, now.fader, p.lockLevel ? 1.f : 1.f / near, starting ? before.fader : -1);
@@ -1467,6 +1523,11 @@ void Engine::echoes(Source& s, const FxSlot& delay, const float* mono, float azi
       heard(az, energy * gain * gain);
     }
   }
+}
+
+void Engine::runTail(float* left, float* right) {
+  if (second()) diffuse_->process(mix().tailIn, left, right);
+  else tail_.process(mix().tailIn, left, right);
 }
 
 void Engine::runReverb() {
@@ -1711,13 +1772,13 @@ void Engine::process(float* left, float* right) {
   if (mix().walls) placeWalls();
   if (inEnvironment()) {
     placeEnvironment();
-    if (feed_ == Feed::None) tail_.process(mix().tailIn, mix().dryBus[0], mix().dryBus[1]);
+    if (feed_ == Feed::None) runTail(mix().dryBus[0], mix().dryBus[1]);
   }
   runReverb();
   runSpaces();
   if (feed_ != Feed::None) {
     mixFeed();
-    if (inEnvironment()) tail_.process(mix().tailIn, feedOut_[frontPair(0)], feedOut_[frontPair(1)]);
+    if (inEnvironment()) runTail(feedOut_[frontPair(0)], feedOut_[frontPair(1)]);
     std::fill(left, left + kBlock, 0.f);
     std::fill(right, right + kBlock, 0.f);
     ++heardBlocks_;

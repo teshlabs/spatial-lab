@@ -49,3 +49,11 @@ target_compile_definitions(bench PRIVATE
 # The Android app's host, built and tried here too; see native/render_tool.cpp.
 add_executable(render_native native/render_tool.cpp native/host.cpp)
 target_link_libraries(render_native PRIVATE engine Threads::Threads)
+
+# What each room measures, for tools/measure_rooms.sh.
+add_executable(room_tool tests/room_tool.cpp)
+target_link_libraries(room_tool PRIVATE engine)
+target_include_directories(room_tool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(room_tool PRIVATE
+  FILTER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/obr"
+  HEAD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../third_party/sadie")

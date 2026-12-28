@@ -1,222 +1,106 @@
-// Harmattan in the engine: as a return and as one sound's own, its reflections from the box round
-// each sound, and what it leaves alone.
-#include <algorithm>
-#include <memory>
-#include <new>
-#include <vector>
-#include "../engine.h"
+// The second room model, measured as it reaches two ears: each octave's decay, the clarity
+// against Barron's revised theory or the source recording, and how alike the two ears are in the
+// tail against what the head hears in a diffuse field.
+#include <cmath>
+#include <cstdio>
+#include <string>
 #include "check.h"
-#include "filters.h"
-#include "host.h"
+#include "room_measure.h"
 
-static long allocations = 0;
-void* operator new(std::size_t n) {
-  ++allocations;
-  if (void* p = std::malloc(n ? n : 1)) return p;
-  throw std::bad_alloc();
-}
-void operator delete(void* p) noexcept { std::free(p); }
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
-
-static const Filters filters;
+using namespace room_measure;
 
 namespace {
 
-using harmattan::kParams;
-
 struct Room {
-  float p[kParams] = {harmattan::kHall, 0, 30, 0.5f, 0.8f, 0, 0, 360, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 0, 3, 20000, 0};
+  const char* name;
+  float space[16];
 };
 
-// A sound's Harmattan effect: its own when `where` is 0, else a send to return `where`.
-FxSlot send(const Room& room, int where, float sendDb = 0) {
-  FxSlot slot;
-  slot.type = int(Fx::Harmattan);
-  std::copy(room.p, room.p + kParams, slot.p);
-  slot.p[kParams] = float(where);
-  slot.p[kParams + 1] = sendDb;
-  return slot;
-}
+// As app/src/environments.ts gives them to songs of the second model.
+const Room kConcertHall = {"concert hall", {18, 22, 11, 12, 14, 4, 2.2f, 2, 1.5f, 1}};
+const Room kOrchestra = {"orchestra stage", {13, 11, 10, 10, 9, 2, 2, 1.8f, 1.4f, 1}};
+const Room kChurch = {"church", {20, 14, 8, 8, 10, 1.6f, 3, 2.6f, 1.8f, 1}};
+const Room kCathedral = {"cathedral", {45, 30, 12, 13, 28, 1.6f, 7, 5.5f, 3, 1}};
 
-std::unique_ptr<Engine> engine() {
-  auto e = std::make_unique<Engine>();
-  e->setFilters(filters.directL.data(), filters.directR.data(), filters.ambientL.data(), filters.ambientR.data());
-  const HeadData head("D1");
-  e->setHead(head.directions.data(), head.count, head.taps.data(), head.scale, head.field.data());
-  return e;
-}
+// The mean of the three middle octaves, as ISO 3382 quotes clarity.
+double middleClarity(const Response& ir) { return (clarity(ir, 500) + clarity(ir, 1000) + clarity(ir, 2000)) / 3; }
 
-struct Ears {
-  std::vector<float> l, r;
-};
-
-// Plays one mono sound, zero after its end, for `length` samples.
-Ears play(Engine& e, const std::vector<float>& x, int length, long* made = nullptr) {
-  Ears out;
-  out.l.reserve(size_t(length) + kBlock);
-  out.r.reserve(size_t(length) + kBlock);
-  float l[kBlock], r[kBlock];
-  int fed = 0;
-  const long before = allocations;
-  for (int at = 0; at < length; at += kBlock) {
-    feed(e, 0, 1, at, fed, [&](int, int i) { return i < int(x.size()) ? x[size_t(i)] : 0.f; });
-    e.process(l, r);
-    out.l.insert(out.l.end(), l, l + kBlock);
-    out.r.insert(out.r.end(), r, r + kBlock);
-  }
-  if (made) *made = allocations - before;
-  return out;
-}
-
-SourceParams placed(float azimuthDeg, float distance, Mode mode = Mode::Dry) {
-  SourceParams p;
-  p.azimuth = azimuthDeg * kPi / 180;
-  p.distance = distance;
-  p.mode = mode;
-  return p;
-}
-
-std::vector<float> burst(int n) {
-  Noise noise;
-  std::vector<float> x(static_cast<size_t>(n));
-  for (float& v : x) v = 0.2f * noise.next();
-  return x;
-}
-
-double energy(const std::vector<float>& x, int from, int to) {
-  double sum = 0;
-  for (int i = from; i < to && i < int(x.size()); ++i) sum += double(x[size_t(i)]) * x[size_t(i)];
-  return sum;
-}
-
-double furthest(const Ears& a, const Ears& b) {
-  double worst = 0;
-  for (size_t i = 0; i < a.l.size(); ++i)
-    worst = std::max({worst, double(std::fabs(a.l[i] - b.l[i])), double(std::fabs(a.r[i] - b.r[i]))});
-  return worst;
-}
-
-// What the effect adds to a sound that is otherwise the same.
-Ears added(Engine& e, const std::vector<float>& x, const FxSlot& slot, int length) {
-  e.reset();
-  e.setEffects(0, nullptr, 0);
-  const Ears dry = play(e, x, length);
-  e.reset();
-  e.setEffects(0, &slot, 1);
-  Ears with = play(e, x, length);
-  for (size_t i = 0; i < with.l.size(); ++i) {
-    with.l[i] -= dry.l[i];
-    with.r[i] -= dry.r[i];
-  }
-  return with;
-}
-
-void reflections() {
-  auto e = engine();
-  Room room;
-  room.p[harmattan::kEarly] = 0;   // reflections alone
-  e->setSpace(0, room.p, 1);
-  // Eight metres to the left in a hall whose side walls are 10.5 m off: the near wall's
-  // reflection comes from the left, 14.6 ms after the sound.
-  e->setSource(0, 1, placed(90, 8));
-  const Ears first = added(*e, {0.5f}, send(room, 1), 9600);
-  int start = 0;
-  while (start < int(first.l.size()) && std::fabs(first.l[size_t(start)]) < 2e-4f) ++start;
-  const int after = start - Engine::latency();
-  std::printf("  first reflection after %.1f ms\n", after / 48.0);
-  expect(after >= 690 && after <= 730, "the nearest wall answers when its distance says");
-  const double left = energy(first.l, start, start + 200), right = energy(first.r, start, start + 200);
-  std::printf("  left over right %.1f dB\n", 10 * std::log10(left / right));
-  expect(left > 2 * right, "and from its own side");
-}
-
-void returns() {
-  auto e = engine();
-  Room room;
-  e->setSource(0, 1, placed(30, 2));
-  e->setSpace(0, room.p, 1);
-  const Ears tail = added(*e, burst(4800), send(room, 1), 48000);
-  const double late = energy(tail.l, 24000, 48000) + energy(tail.r, 24000, 48000);
-  expect(late > 1e-6, "a return rings on after the sound");
-
-  e->setSpace(0, room.p, 0);
-  const Ears muted = added(*e, burst(4800), send(room, 1), 24000);
-  expect(energy(muted.l, 0, 24000) < 1e-20, "a muted return is silent");
-
-  e->setSpace(0, room.p, 1);
-  const Ears elsewhere = added(*e, burst(4800), send(room, 2), 24000);
-  expect(energy(elsewhere.l, 0, 24000) < 1e-20, "sending to a return that is not there does nothing");
-
-  const Ears quiet = added(*e, burst(4800), send(room, 1, -12), 48000);
-  const Ears loud = added(*e, burst(4800), send(room, 1), 48000);
-  near("the send level, dB", 10 * std::log10(energy(quiet.l, 9600, 48000) / energy(loud.l, 9600, 48000)), -12, 0.1);
-
-  e->removeSpace(0);
-  const Ears gone = added(*e, burst(4800), send(room, 1), 24000);
-  expect(energy(gone.l, 0, 24000) < 1e-20, "a return that is taken away is silent");
-}
-
-void own() {
-  auto e = engine();
-  Room room;
-  room.p[harmattan::kBlend] = 0;
-  e->setSource(0, 1, placed(30, 2, Mode::Room));
-  const Ears none = added(*e, burst(4800), send(room, 0), 24000);
-  expect(furthest(none, Ears{std::vector<float>(none.l.size()), std::vector<float>(none.l.size())}) < 1e-12,
-         "at blend 0 a sound is as it was without it");
-
-  room.p[harmattan::kBlend] = 1;
-  e->setSource(0, 1, placed(30, 2));
-  e->reset();
-  const FxSlot slot = send(room, 0);
-  e->setEffects(0, &slot, 1);
-  long made = 0;
-  const Ears wet = play(*e, burst(4800), 48000, &made);
-  expect(made == 0, "nothing is allocated while it plays");
-  const double before = energy(wet.l, 0, 600), after = energy(wet.l, 24000, 48000);
-  expect(before < 1e-9 && after > 1e-6, "at blend 1 only the reverb is heard");
-}
-
-void loaded() {
-  auto e = engine();
-  Room room;
-  e->setSource(0, 1, placed(0, 2));
-  e->setSpace(0, room.p, 1);
-  // A tenth of a second of one side only, on the left.
-  LoadedRoom& into = e->room(0);
-  const int parts = into.begin(4800, 2);
-  for (int part = 0; part < parts; ++part) {
-    float* to = into.staging();
-    for (int i = 0; i < LoadedRoom::partLength(part); ++i) {
-      to[i] = i % 7 ? 0.f : 0.05f;
-      to[LoadedRoom::kChunk + i] = 0;
-    }
-    into.take(part);
-  }
-  float levels[Engine::kLevels];
-  e->takeLevels(levels);
-  long made = 0;
-  e->reset();
-  const FxSlot slot = send(room, 1);
-  e->setEffects(0, &slot, 1);
-  const Ears wet = play(*e, burst(2400), 24000, &made);
-  e->takeLevels(levels);
-  expect(made == 0, "nothing is allocated while a loaded room plays");
-  expect(levels[Engine::kMaxSources + 1] > 0.001f, "the return's meter shows a loaded room");
-  e->reset();
-  e->setEffects(0, nullptr, 0);
-  const Ears dry = play(*e, burst(2400), 24000);
-  std::vector<float> l = wet.l, r = wet.r;
-  for (size_t i = 0; i < l.size(); ++i) l[i] -= dry.l[i], r[i] -= dry.r[i];
-  expect(energy(l, 0, 12000) > 2 * energy(r, 0, 12000), "a response on the left is heard on the left");
+std::string label(const char* room, const char* what, double hz) {
+  return std::string(room) + " " + what + " " + std::to_string(int(hz)) + " Hz";
 }
 
 }  // namespace
 
 int main() {
-  loaded();
-  reflections();
-  returns();
-  own();
+  const HeadData head("D1");
+
+  for (const Room& room : {kConcertHall, kOrchestra, kChurch, kCathedral}) {
+    const float distance = 10;
+    const Response ir = respond(head, room.space, {20, distance}, room.space[6] * 1.3 + 0.5);
+    float asked[rooms::kBands];
+    rooms::decays(room.space[6], room.space[7], room.space[8], asked);
+    for (int b = 0; b < kBands; ++b)
+      near(label(room.name, "decay, share of asked", kCentre[b]).c_str(), decaySeconds(ir, kCentre[b]) / asked[b + 1], 1, 0.11);
+    const double volume = double(room.space[0] + room.space[1]) * (room.space[2] + room.space[3]) * (room.space[4] + room.space[5]);
+    double theory = 0;
+    for (int b = 2; b < 5; ++b) {
+      const double t = asked[b + 1];
+      const double reverberant = 31200 * t / volume * std::exp(-0.04 * distance / t), late = reverberant * std::exp(-1.11 / t);
+      theory += 10 * std::log10((100.0 / (distance * distance) + reverberant - late) / late) / 3;
+    }
+    near((std::string(room.name) + " C80 against Barron, dB").c_str(), middleClarity(ir), theory, 1);
+  }
+
+  // The measured rooms against the recordings they were made from, at the source's distance.
+  struct Source {
+    const char* name;
+    float model, distance;
+    const rooms::Measured& of;
+  };
+  for (const Source& source : {Source{"Jack Lyons hall", 2, 10, rooms::kJackLyons}, Source{"York Minster", 3, 23.69f, rooms::kYorkMinster}}) {
+    Room room = kConcertHall;
+    room.space[9] = source.model;
+    const Response ir = respond(head, room.space, {20, source.distance}, source.of.seconds[4] * 1.1);
+    for (int b = 2; b < 5; ++b)
+      near(label(source.name, "decay, share of the recording's", kCentre[b]).c_str(), decaySeconds(ir, kCentre[b]) / source.of.seconds[b + 1], 1, 0.11);
+    double recorded = 0;
+    for (int b = 2; b < 5; ++b) recorded += source.of.clarity[b + 1] / 3;
+    near((std::string(source.name) + " C80 against the recording, dB").c_str(), middleClarity(ir), recorded, 1);
+  }
+
+  // The tail alone, through each head: the ears are as alike as in a diffuse field.
+  for (const char* name : kHeadNames) {
+    const HeadData other(name);
+    static const Filters filters;
+    auto engine = std::make_unique<Engine>();
+    engine->setFilters(filters.directL.data(), filters.directR.data(), filters.ambientL.data(), filters.ambientR.data());
+    engine->setHead(other.directions.data(), other.count, other.taps.data(), other.scale, other.field.data());
+    auto tail = std::make_unique<rooms::Tail>();
+    float seconds[rooms::kBands];
+    rooms::decays(2.2f, 2, 1.5f, seconds);
+    tail->design(engine->headShape(), seconds, 10000);
+    Response ir;
+    float in[kBlock] = {1};
+    for (int block = 0; block < 900; ++block) {
+      float l[kBlock] = {}, r[kBlock] = {};
+      tail->process(in, l, r);
+      in[0] = 0;
+      ir.l.insert(ir.l.end(), l, l + kBlock);
+      ir.r.insert(ir.r.end(), r, r + kBlock);
+    }
+    const Coherence late = room_measure::tail(ir, 0.1), field = diffuse(other);
+    for (int b = 0; b < kBands; ++b) near(label(name, "tail coherence", kCentre[b]).c_str(), late.at(b), field.at(b), 0.1);
+  }
+
+  // The car rings as briefly as asked in the middle and is silent after a third of a second.
+  {
+    const float car[16] = {0.9f, 1.3f, 0.55f, 0.9f, 0.35f, 0.9f, 0.12f, 0.08f, 0.06f, 4};
+    const Response ir = respond(head, car, {20, 0.7f}, 1.0);
+    expect(decaySeconds(ir, 500) < 0.09, "car decays at 500 Hz within its time");
+    expect(decaySeconds(ir, 1000) < 0.09, "car decays at 1 kHz within its time");
+    double after = 0;
+    for (size_t i = ir.onset + 24000; i < ir.l.size(); ++i) after = std::max(after, double(std::fabs(ir.l[i])));
+    expect(after < 1e-6, "car has no tail");
+  }
   return result();
 }

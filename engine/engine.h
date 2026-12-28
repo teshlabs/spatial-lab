@@ -20,6 +20,8 @@
 #include "effects/reverb/room_reverb.h"
 #include "space/convolver.h"
 #include "space/encode.h"
+#include <memory>
+#include "space/diffuse_tail.h"
 #include "space/environment.h"
 #include "space/head.h"
 #include "space/late_room.h"
@@ -140,8 +142,13 @@ class Engine {
   // bands in seconds; kEnvironment numbers. With one, the head renderer finds each sound's
   // reflections from where it is and adds the space's own tail, in place of the measured room.
   // Null takes it away.
-  static constexpr int kEnvironment = 9;
+  // The tenth is the room model: 0 as songs from before the second model have it, 1 the second,
+  // modelled; 2 and 3 the second with a measured response (Jack Lyons hall, York Minster); 4
+  // its car. The last six are the finishes of the surfaces (environment::material).
+  static constexpr int kEnvironment = 16;
   void setEnvironment(const float* p);
+  // What the head in use hears of a diffuse field, as the second room model's tails are shaped.
+  const rooms::HeadShape& headShape() const { return headShape_; }
 
   // The reverb all sends feed.
   void setReverb(float seconds, float damping, float predelayMs);
@@ -446,6 +453,7 @@ class Engine {
   void aimEnvironment();
   void placeEnvironment();
   void runReverb();
+  void runTail(float* left, float* right);
   void findLeads();
   void runInsertChain(Source& source, int index);
   void hearGroups();
@@ -554,6 +562,16 @@ class Engine {
   environment::Space space_;
   float given_[kEnvironment] = {};
   environment::Late tail_;
+  std::unique_ptr<rooms::Tail> diffuse_;   // the second model's tail
+  rooms::HeadShape headShape_;
+  float decay_[rooms::kBands] = {};
+  bool second() const { return given_[9] >= 1.f; }
+  // A measured room and the car give every sound the same response, without reflections of its own.
+  bool fixedResponse() const { return given_[9] >= 2.f; }
+  float fieldFirst_[2 * 4 * 256] = {};   // the head's filters for the first four channels
+  // The second model's level for reflections of a sound this far off, and for its tail.
+  float earlyTarget(float distance) const;
+  float tailShareAt(float distance) const;
   std::vector<environment::Early> early_;   // one for each sound
   float dull_[2 * environment::kDirections] = {};   // what a surface keeps of the treble, filtering
   int earlyQuiet_[environment::kDirections] = {};
