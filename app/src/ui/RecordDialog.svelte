@@ -75,7 +75,7 @@
   <label class="along"><input type="checkbox" bind:checked={along} disabled={running} /> Play the song while recording</label>
   <p class="hint">Wear headphones, or the song is recorded too.</p>
   <meter aria-label="Input level" min="0" max="1" high="0.9" value={level}></meter>
-  {#if running}<p role="status">Recording, {seconds.toFixed(0)} s{level >= 0.999 ? ', too loud' : ''}</p>{/if}
+  {#if running}<p role="status">Recording, {Math.floor(seconds)} s{level >= 0.999 ? ', too loud' : ''}</p>{/if}
   {#if problem}<p role="alert">{problem}</p>{/if}
   <div class="row">
     {#if running}

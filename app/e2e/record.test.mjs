@@ -23,7 +23,8 @@ export default async function ({ page, shot }) {
   await page.getByRole('button', { name: 'Record a sound' }).click();
   const dialog = page.getByRole('dialog', { name: 'Record a sound' });
   await dialog.getByRole('button', { name: 'Record', exact: true }).click();
-  await dialog.getByText(/^Recording, [1-9]/).waitFor();
+  // Two whole seconds, well past what the input's delay takes off the start.
+  await dialog.getByText(/^Recording, [2-9]/).waitFor();
   await shot('record');
   await dialog.getByRole('button', { name: 'Stop and keep' }).click();
   await dialog.waitFor({ state: 'detached' });
