@@ -408,7 +408,7 @@
     text-overflow: ellipsis;
   }
   .name small {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   .jack {
@@ -440,7 +440,7 @@
   }
   .targets li span {
     margin-left: auto;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
     white-space: nowrap;
   }
@@ -493,7 +493,7 @@
   }
   .amounts h2 small {
     display: block;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--muted);
   }

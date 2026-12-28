@@ -170,7 +170,7 @@
     flex: none;
     height: 34px;
     padding: 0 8px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
     background: #17130f;
   }
@@ -242,7 +242,7 @@
     line-height: 17px;
   }
   .name small {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 14px;
     color: var(--muted);
   }
@@ -279,7 +279,7 @@
     justify-content: center;
     width: 30px;
     height: 30px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--text);
     background: linear-gradient(#463e34, #2c2620);

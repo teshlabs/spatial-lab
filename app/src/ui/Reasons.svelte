@@ -46,7 +46,7 @@
 <style>
   .ask {
     margin-bottom: 3px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
     overflow: hidden;
     white-space: nowrap;

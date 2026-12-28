@@ -372,7 +372,7 @@
     align-items: flex-start;
   }
   .standing small {
-    font-size: 11px;
+    font-size: 14px;
     color: #6b563c;
   }
   .chip {

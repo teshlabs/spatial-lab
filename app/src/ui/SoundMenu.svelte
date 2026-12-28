@@ -296,7 +296,7 @@
   }
   h4 {
     margin: 2px 0 0;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--muted);
   }
@@ -307,13 +307,13 @@
   }
   p {
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   .level {
     display: grid;
     grid-template-columns: 1fr auto;
-    font-size: 13px;
+    font-size: 14px;
   }
   .level input {
     grid-column: 1 / -1;

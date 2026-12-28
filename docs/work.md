@@ -36,10 +36,10 @@ the code it describes.
 - [x] Emulator: 20 saves across every format, each reopened and checked
 
 ## 2. Phone check
-- [ ] One tap: stem loading, every render type, long playback on a built-in generated song
-- [ ] Records gaps, memory, temperature, buffer size; times old and new paths
-- [ ] Report saved to Downloads
-- [ ] Runs in the emulator and writes a complete report
+- [x] One tap: stem loading, every render type, long playback on a built-in generated song
+- [x] Records gaps, memory, temperature, buffer size; times old and new paths
+- [x] Report saved to Downloads
+- [x] Runs in the emulator and writes a complete report
 
 ## 2a. Design foundations (from the screens specification in section 15; used by every later step)
 - [ ] Colour roles in theme.css, no loose hex values in components; contrast tests
@@ -48,17 +48,17 @@ the code it describes.
 - [ ] One set of buttons, switches, sliders, knobs, faders, meters, fields, menus, sheets and notices, with rest, pressed, selected, focused, disabled and busy states
 - [ ] One drawn icon family, 24 px grid, 1.8 px line, with words
 - [ ] Motion: press 80 ms, panels 180 ms, screens 220 ms, transform and opacity only, reduced motion honoured; light haptics with a setting
-- [ ] Every current screen photographed at 915x412, 780x340, 1280x800, 1920x1080 before changing it (kept out of the repository)
-- [ ] CONTRIBUTING.md allows the muted blue for bass sounds only
+- [x] Every current screen photographed at 915x412, 780x340, 1280x800, 1920x1080 before changing it (kept out of the repository)
+- [x] CONTRIBUTING.md allows the muted blue for bass sounds only
 
 ## 3. Loading (target 5x)
 - [ ] Reproduce the old figures
-- [ ] Android imports natively from the picked files: one copy, 16/24 bits kept, four at once,
+- [x] Android imports natively from the picked files: one copy, 16/24 bits kept, four at once,
       Android decoders for compressed audio, mono test during the only read
-- [ ] One conversion to the session rate at present quality or better; waveforms in the same read
-- [ ] Song opens at once and stems arrive; space needed shown first
-- [ ] Read from storage as needed; audio memory for 128 stereo sounds under 60 MB
-- [ ] Browser version faster where the browser allows
+- [x] One conversion to the session rate at present quality or better; waveforms in the same read
+- [x] Song opens at once and stems arrive; space needed shown first
+- [x] Read from storage as needed; audio memory for 128 stereo sounds under 60 MB
+- [x] Browser version faster where the browser allows
 - [ ] Proof: imported samples match the old path; old and new times reported
 
 ## 4. Rendering (target 3x)
@@ -66,32 +66,32 @@ the code it describes.
 - [ ] Native render on Android, shared between cores by sound in long blocks
 - [ ] Loudness measured during the render, level applied while writing
 - [ ] Several formats share one pass; written directly to Downloads
-- [ ] Foreground service with notification and Cancel
-- [ ] RF64/BW64 past 4 GB
-- [ ] Proof: matches the old render within 24-bit rounding or the difference is measured;
+- [x] Foreground service with notification and Cancel
+- [x] RF64/BW64 past 4 GB
+- [x] Proof: matches the old render within 24-bit rounding or the difference is measured;
       two renders are identical
 
 ## 5. Playback
-- [ ] Workers mix ahead into a lock-free queue (about 200 ms); callback only copies; about 40 ms
+- [x] Workers mix ahead into a lock-free queue (about 200 ms); callback only copies; about 40 ms
       while dragging, without clicks
 - [ ] Whole sounds per thread for longer stretches; silent sounds skipped
-- [ ] Performance Hint API where available; cores not pinned
+- [x] Performance Hint API where available; cores not pinned
 - [ ] Costly unchanged effects frozen in the background, invisibly and reversibly
 - [ ] Meters, playhead and movement corrected for output delay; device changes survived
-- [ ] Struggling notice gone from normal use; every gap and step-down in the Phone check log
+- [x] Struggling notice gone from normal use; every gap and step-down in the Phone check log
 - [ ] NEON optimisation of the costliest parts, sound unchanged
-- [ ] Proof: stress tests with artificial delays, and the allocation test
+- [x] Proof: stress tests with artificial delays, and the allocation test
 - [ ] Targets on the S21 FE (only a real phone can tick): 64 stereo stems with effects for
       30 minutes without gaps or quality loss; 128 stereo stems without gaps
 
 ## 6. Placement to the standard
-- [ ] Standard mode: room box, no level change with distance, size, snap, zone control;
+- [x] Standard mode: room box, no level change with distance, size, snap, zone control;
       BS.2127 allocentric panner in C++ with its licence
-- [ ] Default for new songs with a speaker setup or for Atmos; Free unchanged; conversion explicit
+- [x] Default for new songs with a speaker setup or for Atmos; Free unchanged; conversion explicit
       and undoable
-- [ ] Virtual speakers, speaker files and ADM use the same positions
-- [ ] Bed or object per sound, count out of 118
-- [ ] Proof: within 0.1 dB of "ear" over a dense grid on every layout it supports
+- [x] Virtual speakers, speaker files and ADM use the same positions
+- [x] Bed or object per sound, count out of 118
+- [x] Proof: within 0.1 dB of "ear" over a dense grid on every layout it supports
 
 ## 7. Rooms
 - [ ] Diffuse-field coherence and spectrum from the chosen head; every tail matches

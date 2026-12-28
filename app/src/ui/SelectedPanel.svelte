@@ -87,7 +87,7 @@
     const head = project(0, 0, 0);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = '700 11px "Barlow Condensed"';
+    g.font = '700 14px "Barlow Condensed"';
     // The farthest first, so that the nearest are on top, with the listener among them.
     for (const d of [...dots, null].sort((a, b) => (b?.z ?? 0) - (a?.z ?? 0))) {
       if (!d) {
@@ -221,12 +221,12 @@
   }
   p {
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   .mode {
     padding: 3px 7px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: #1a1208;
     border-radius: 4px;

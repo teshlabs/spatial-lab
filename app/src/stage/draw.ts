@@ -24,7 +24,7 @@ export const subSpot = (n: number): Vec => [DOME * 0.62, -DOME * (0.55 + 0.22 * 
 
 /** The names of the setup's speakers, under where each stands. The cabinets are the scene's. */
 export function drawSpeakers(g: CanvasRenderingContext2D, lens: Lens, speakers: readonly Speaker[]): void {
-  g.font = `600 13px ${FONT}`;
+  g.font = `600 14px ${FONT}`;
   g.textAlign = 'center';
   g.fillStyle = '#ffd9a0';
   for (const s of speakerNames(lens, speakers)) g.fillText(s.name, s.x, s.y);
@@ -41,7 +41,7 @@ function speakerNames(lens: Lens, speakers: readonly Speaker[]): { name: string;
 /** The same seen from above: each at its angle on the outer ring, the height ones further in. */
 export function drawSpeakerPlan(g: CanvasRenderingContext2D, [cx, cy]: [number, number], full: number, speakers: readonly Speaker[]): void {
   let subs = 0;
-  g.font = `600 12px ${FONT}`;
+  g.font = `600 14px ${FONT}`;
   g.textAlign = 'center';
   for (const s of speakers) {
     const up = s.at?.elevation ?? 0;
@@ -136,7 +136,7 @@ export function drawRoom(g: CanvasRenderingContext2D, lens: Lens, view: number, 
     names.push({ name: '', x: x + 10, y });
   }
   g.textAlign = 'center';
-  g.font = `700 13px ${FONT}`;
+  g.font = `700 14px ${FONT}`;
   g.fillStyle = '#ffd9a0';
   for (const [name, x, y] of [['FRONT', 1, 0], ['BACK', -1, 0], ['LEFT', 0, 1], ['RIGHT', 0, -1]] as const) {
     // Along its wall, from the middle outwards.
@@ -312,7 +312,7 @@ export function drawLabel(g: CanvasRenderingContext2D, b: Ball, text: string, wi
 
 /** Each sound's name by its ball, on a dark plate so that it reads over anything. */
 export function drawNames(g: CanvasRenderingContext2D, names: readonly Placed[], text: (index: number) => string, chosen: number): void {
-  g.font = `600 13px ${FONT}`;
+  g.font = `600 14px ${FONT}`;
   g.textAlign = 'center';
   for (const n of names) {
     if (n.line) {
@@ -332,6 +332,6 @@ export function drawNames(g: CanvasRenderingContext2D, names: readonly Placed[],
 
 /** The width of a name as `drawNames` writes it. */
 export function nameWidth(g: CanvasRenderingContext2D, text: string): number {
-  g.font = `600 13px ${FONT}`;
+  g.font = `600 14px ${FONT}`;
   return g.measureText(text).width;
 }

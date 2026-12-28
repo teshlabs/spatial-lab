@@ -265,7 +265,7 @@
     height: 50px;
     padding: 0;
     color: #f3dfc4;
-    font-size: 12px;
+    font-size: 14px;
     background: none;
     border: 0;
     border-radius: 7px;
@@ -306,7 +306,7 @@
     left: 0;
     bottom: 2px;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 14px;
     color: var(--muted);
     pointer-events: none;
@@ -361,7 +361,7 @@
     height: 42px;
     min-height: 0;
     padding: 0 8px 0 0;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 14px;
     color: #c9a05c;
     background: none;
@@ -440,6 +440,6 @@
   }
   .bar :global(button[aria-label^='Loudness'] span) {
     gap: 3px;
-    font-size: 11px;
+    font-size: 14px;
   }
 </style>

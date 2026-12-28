@@ -72,7 +72,7 @@
   .versions {
     width: 100%;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
   }
   .line {
     flex: 1;

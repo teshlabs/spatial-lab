@@ -44,7 +44,7 @@
     margin: 4px 0 0;
     padding: 2px 4px 2px 10px;
     min-height: 34px;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 16px;
     background: var(--raised);
     border: 1px solid var(--line);

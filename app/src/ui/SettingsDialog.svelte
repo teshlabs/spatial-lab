@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ACCENTS, choose, settings, type Settings } from '../settings.svelte.ts';
+  import { choose, settings, type Settings } from '../settings.svelte.ts';
 
   import { bridge } from '../native/device.ts';
   import Help from './Help.svelte';
@@ -34,20 +34,6 @@
   {/if}
 
   <h3>Appearance</h3>
-  <div class="row">
-    <span><b>Accent colour</b></span>
-    <div class="swatches" role="radiogroup" aria-label="Accent colour">
-      {#each Object.entries(ACCENTS) as [name, colour]}
-        <button
-          role="radio"
-          aria-label={name}
-          aria-checked={settings.accent === name}
-          style:--swatch={colour}
-          onclick={() => choose('accent', name as Settings['accent'])}
-        ></button>
-      {/each}
-    </div>
-  </div>
   <label class="row">
     <span><b>Opening</b><small>What is seen and heard when the app starts.</small></span>
     <select value={settings.opening} onchange={(e) => choose('opening', e.currentTarget.value as Settings['opening'])}>
@@ -108,7 +94,7 @@
     flex-direction: column;
   }
   small {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   input {
@@ -118,18 +104,5 @@
   }
   select {
     width: 130px;
-  }
-  .swatches {
-    display: flex;
-    gap: 6px;
-  }
-  .swatches button {
-    width: 44px;
-    min-width: 0;
-    background: var(--swatch);
-    border: 3px solid var(--raised);
-  }
-  .swatches button[aria-checked='true'] {
-    border-color: var(--text);
   }
 </style>

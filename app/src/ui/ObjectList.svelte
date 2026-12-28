@@ -76,7 +76,7 @@
   }
   .mode {
     padding-right: 7px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
 </style>

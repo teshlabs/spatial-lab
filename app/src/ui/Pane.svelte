@@ -121,7 +121,7 @@
     padding: 4px;
   }
   figcaption {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   svg {
@@ -144,7 +144,7 @@
   }
   text {
     fill: #ffd79a;
-    font-size: 10px;
+    font-size: 14px;
     user-select: none;
   }
   .dot {

@@ -178,7 +178,7 @@
     min-height: 40px;
     min-width: 54px;
     padding: 0 3px;
-    font-size: 13px;
+    font-size: 14px;
     color: #ffe1a6;
     background: none;
     border: 0;
@@ -192,7 +192,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .where input {
     width: 72px;

@@ -956,7 +956,7 @@
     text-overflow: ellipsis;
   }
   .who span {
-    font-size: 13px;
+    font-size: 14px;
     color: #ffc46b;
   }
   /* Opened by their buttons, and gone at the next touch on the room. */
@@ -1067,7 +1067,7 @@
     box-shadow: inset 0 2px 4px #000;
   }
   .readings span {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
   }
   .readings b {
@@ -1079,7 +1079,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
   }
   .up input {
@@ -1113,7 +1113,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
     flex: none;
   }

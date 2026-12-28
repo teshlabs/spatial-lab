@@ -197,7 +197,7 @@
   }
   .send {
     width: 34px;
-    font-size: 12px;
+    font-size: 14px;
     text-align: center;
     color: var(--muted);
   }

@@ -159,7 +159,7 @@
   }
   .curve text {
     fill: #cbbfa8;
-    font-size: 13px;
+    font-size: 14px;
   }
   .curves {
     position: absolute;

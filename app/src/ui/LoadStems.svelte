@@ -193,7 +193,7 @@
     line-height: 17px;
   }
   .names small {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 13px;
     color: var(--muted);
   }

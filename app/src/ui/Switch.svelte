@@ -52,7 +52,7 @@
     box-shadow: none;
   }
   .match {
-    font-size: 11px;
+    font-size: 14px;
     line-height: 12px;
     text-align: center;
     color: var(--muted);

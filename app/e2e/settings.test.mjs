@@ -8,14 +8,13 @@ export default async function ({ page, shot }) {
   await screen(page, 'Session');
   await page.getByRole('button', { name: 'Settings' }).click();
   await shot('settings');
-  await page.getByRole('radio', { name: 'blue' }).click();
   await page.getByRole('checkbox', { name: /Loudness in the top bar/ }).uncheck();
   await page.getByRole('button', { name: 'Done' }).click();
   assert.equal(await page.getByText('LUFS').count(), 0);
   await page.reload();
-  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--amber').trim());
-  assert.equal(accent, '#5aa9ff');
   await page.getByRole('button', { name: /^Song 1 / }).click();
+  await screen(page, 'Session');
+  assert.equal(await page.getByText('LUFS').count(), 0, 'the choice is kept');
   await screen(page, 'Stage');
   await shot('settings-stage');
 }

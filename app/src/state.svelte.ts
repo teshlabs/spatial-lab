@@ -48,9 +48,7 @@ import type { Trial } from './ears/trials.ts';
 import { headAsset, useHead } from './audio/assets.ts';
 import { MORE, type More, type MoreReply, type MoreRequest } from './export/more.worker.ts';
 import type { HeadName } from './audio/filters.ts';
-import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom,
-  isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, trimmed, type AudioRef, type Kind, type Project, type Render, type Side, type Sound, type SpaceSlot,
-} from './project.ts';
+import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom, isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, trimmed, type AudioRef, type Kind, type Project, type Render, type Side, type Sound, type SpaceSlot, COLOURS, KINDS } from './project.ts';
 import {
   audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject,
 } from './storage/opfs.ts';
@@ -1424,6 +1422,7 @@ export async function addSounds(files: File[]) {
 /** Says what a sound is while loading it, which also sets the role compared in the research file. */
 export function setKind(sound: Sound, kind: Kind) {
   sound.kind = kind;
+  sound.colour = COLOURS[KINDS.indexOf(kind)]!;
   sound.role = KIND_ROLE[kind];
   save();
 }

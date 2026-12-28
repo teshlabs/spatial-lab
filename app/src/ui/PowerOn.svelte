@@ -328,11 +328,11 @@
     align-items: center;
     gap: 0 12px;
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
   }
   .small button {
     color: #ffc46b;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     text-decoration: underline;
   }

@@ -35,7 +35,7 @@
     display: flex;
     justify-content: space-between;
     gap: 6px;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 14px;
     white-space: nowrap;
   }

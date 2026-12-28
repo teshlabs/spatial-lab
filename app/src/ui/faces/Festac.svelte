@@ -200,7 +200,7 @@
   }
   .meter text {
     fill: #1c1813;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     text-anchor: middle;
   }
@@ -218,7 +218,7 @@
     bottom: 3px;
     width: 100%;
     text-align: center;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: #ffe4a8;
   }

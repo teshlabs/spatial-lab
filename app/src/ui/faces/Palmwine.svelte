@@ -160,7 +160,7 @@
     width: 56px;
     height: 28px;
     padding: 0;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     color: #3a1a0b;
     background: none;
@@ -210,7 +210,7 @@
   }
   .curve text {
     fill: #e8d6ae;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
   }
 </style>

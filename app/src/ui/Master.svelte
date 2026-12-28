@@ -353,7 +353,7 @@
   .ears > span {
     position: absolute;
     top: 9px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--muted);
   }
@@ -398,7 +398,7 @@
     align-items: baseline;
     gap: 8px;
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--muted);
   }
@@ -413,7 +413,7 @@
     min-height: 40px;
     margin-left: auto;
     padding: 0 4px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   .ring {
@@ -434,7 +434,7 @@
   .map text,
   .tone text {
     fill: var(--muted);
-    font-size: 12px;
+    font-size: 14px;
     text-anchor: middle;
   }
   .corridor {
@@ -452,7 +452,7 @@
     width: 100%;
     margin: 0;
     text-align: center;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   .refs {
@@ -475,7 +475,7 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: 14px;
   }
   .advice {
     position: absolute;
@@ -484,7 +484,7 @@
     right: 14px;
     margin: 0;
     text-align: center;
-    font-size: 13px;
+    font-size: 14px;
     color: #ffc46b;
     text-shadow: 0 0 3px #0d0a07, 0 0 3px #0d0a07, 0 0 3px #0d0a07;
     pointer-events: none;
@@ -514,7 +514,7 @@
     top: 9px;
     right: 14px;
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   .print-box > div {
@@ -537,6 +537,6 @@
     background: #ffb000;
   }
   .file span {
-    font-size: 12px;
+    font-size: 14px;
   }
 </style>

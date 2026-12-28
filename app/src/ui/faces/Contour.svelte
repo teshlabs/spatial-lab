@@ -107,7 +107,7 @@
     g.clearRect(0, 0, width, height);
     const { left, right, top, bottom } = plot;
 
-    g.font = '11px "Barlow Condensed", sans-serif';
+    g.font = '14px "Barlow Condensed", sans-serif';
     g.lineWidth = 1;
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
@@ -553,7 +553,7 @@
   .about p {
     margin: 0;
     overflow: hidden;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 16px;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -572,7 +572,7 @@
     min-width: 40px;
     min-height: 40px;
     padding: 0 8px;
-    font-size: 13px;
+    font-size: 14px;
     touch-action: none;
     user-select: none;
   }

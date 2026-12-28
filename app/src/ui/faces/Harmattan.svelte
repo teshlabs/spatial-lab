@@ -373,7 +373,7 @@
     left: 344px;
     width: 280px;
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     text-align: center;
   }
@@ -413,7 +413,7 @@
   }
   .pitch text {
     fill: #e8d5b0;
-    font-size: 12px;
+    font-size: 14px;
     text-anchor: middle;
   }
   .hold {

@@ -14,7 +14,7 @@
     gap: 6px;
     margin: 0;
     padding: 3px 7px 3px 8px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: #f3eadb;
     background: #0e0e0c;
@@ -22,7 +22,7 @@
     border-radius: 4px;
   }
   b {
-    font-size: 12px;
+    font-size: 14px;
     color: #ffb000;
   }
 </style>

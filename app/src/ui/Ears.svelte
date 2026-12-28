@@ -237,7 +237,7 @@
     fill: #5a3300;
   }
   .heads small {
-    font-size: 13px;
+    font-size: 14px;
   }
   .note {
     display: flex;
@@ -247,7 +247,7 @@
     padding: 6px 10px;
     background: #15110d;
     border-radius: 8px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .note b {
     font-size: 15px;
@@ -347,7 +347,7 @@
   }
   .title small {
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
   }
   .places button {
     display: flex;
@@ -370,7 +370,7 @@
     min-width: 0;
   }
   .places button small {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   .places button[aria-pressed='true'] {

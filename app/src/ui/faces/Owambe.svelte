@@ -189,6 +189,6 @@
     color: #ff9a6a;
   }
   .lamp span {
-    font-size: 13px;
+    font-size: 14px;
   }
 </style>

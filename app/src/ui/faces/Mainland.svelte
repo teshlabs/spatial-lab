@@ -237,7 +237,7 @@
   }
   header span {
     color: #cbbfa8;
-    font-size: 13px;
+    font-size: 14px;
   }
   ul {
     display: grid;
@@ -255,7 +255,7 @@
     position: relative;
     height: 22px;
     padding-left: 8px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     line-height: 22px;
     white-space: nowrap;
@@ -276,7 +276,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
   }
   input {

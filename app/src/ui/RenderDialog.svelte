@@ -144,7 +144,7 @@
     flex-direction: column;
   }
   span {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   li button {
@@ -155,7 +155,7 @@
     margin: 4px 0 0;
     padding: 0;
     list-style: none;
-    font-size: 11px;
+    font-size: 14px;
   }
   .check li {
     display: block;
@@ -172,7 +172,7 @@
     margin: 4px 0;
   }
   .formats span {
-    font-size: 12px;
+    font-size: 14px;
     opacity: 0.7;
   }
 </style>

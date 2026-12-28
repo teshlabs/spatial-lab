@@ -312,7 +312,7 @@
     left: 16px;
     bottom: 4px;
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
   }
   .board {

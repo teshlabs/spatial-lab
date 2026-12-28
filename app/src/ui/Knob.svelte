@@ -214,7 +214,7 @@
     min-height: 24px;
     position: relative;
     padding: 0 4px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--knob-value, var(--muted));
     background: none;
     border: 0;

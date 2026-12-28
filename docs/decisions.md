@@ -981,3 +981,9 @@ New songs are Standard once they have a speaker setup. Songs made earlier stay F
 The wide speakers of 9.1 are not in the renderer's table of places; they are put where it puts
 BS.2051's 60 degree speakers in 22.2. A size is costly to work out, so it is kept while the sound
 stays put and worked out again when it has moved by more than 0.004 of the room.
+
+## One signal colour
+
+The app's amber was choosable, blue among the choices. The screens specification gives amber its
+own meanings (selected or on, the main action, live speaker light) and allows blue only as the
+colour of bass sounds, so the choice is gone.

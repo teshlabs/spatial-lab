@@ -263,7 +263,7 @@
   }
   .map text {
     fill: #241008;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     text-anchor: middle;
   }
@@ -293,7 +293,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
   }
   label {
     display: flex;
@@ -316,7 +316,7 @@
     right: 160px;
     bottom: 4px;
     margin: 0;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 14px;
     color: #ffd27a;
   }

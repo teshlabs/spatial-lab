@@ -531,7 +531,7 @@
     if (drag?.doing === 'point' || drag?.doing === 'freehand') {
       const [px, py] = [...fingers.values()][0] ?? [0, 0];
       const text = laneText(control, laneV(row, py, control));
-      g.font = '600 13px "Barlow Condensed"';
+      g.font = '600 14px "Barlow Condensed"';
       const w = g.measureText(text).width + 10;
       const lx = Math.min(width - w, Math.max(0, px - w / 2));
       g.fillStyle = '#0f0b07';
@@ -564,7 +564,7 @@
   function ruler(g: CanvasRenderingContext2D) {
     g.fillStyle = '#17130f';
     g.fillRect(0, 0, width, RULER);
-    g.font = '600 12px "Barlow Condensed"';
+    g.font = '600 14px "Barlow Condensed"';
     const { sections, tempo } = project;
     if (!sections.length) {
       // Until there are sections, the ruler says where in the song it is.
@@ -645,7 +645,7 @@
   onMount(() => {
     const stop = onPeaks(() => arrived++);
     // Text drawn before the font arrived is drawn again.
-    void document.fonts.load('600 12px "Barlow Condensed"').then(() => arrived++);
+    void document.fonts.load('600 14px "Barlow Condensed"').then(() => arrived++);
     let raf = 0;
     const follow = () => {
       const frame = app.transport.playing ? player.heardFrame() : app.transport.frame;

@@ -338,7 +338,7 @@
     flex: none;
     height: 23px;
     overflow: hidden;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 23px;
     white-space: nowrap;
     text-align: center;
@@ -399,7 +399,7 @@
     line-height: 18px;
   }
   .in small {
-    font-size: 12px;
+    font-size: 14px;
   }
   .mode {
     flex: none;
@@ -479,7 +479,7 @@
     text-overflow: ellipsis;
   }
   .plate span {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 15px;
   }
   .add {
@@ -496,7 +496,7 @@
   }
   .add p {
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   .phones {

@@ -71,7 +71,9 @@ export const KINDS = ['voice', 'drum', 'bass', 'keys', 'string', 'effect'] as co
 export type Kind = (typeof KINDS)[number];
 
 /** The colours a sound can be shown in. */
-export const COLOURS = ['#f0b98d', '#d98b4e', '#e0b04c', '#c9cf7a', '#8fc0a0', '#c7a3cf'] as const;
+// The six kinds' colours, in KINDS' order (theme.css has them under the same names): checked for
+// contrast on the panels and for the three common kinds of colour blindness.
+export const COLOURS = ['#f9e6a3', '#e4705d', '#6f89b6', '#62bbad', '#bb91f3', '#a5cf75'] as const;
 
 /** What a kind of sound does in a mix, for comparing with published work. */
 export const KIND_ROLE: Record<Kind, Role> = {
