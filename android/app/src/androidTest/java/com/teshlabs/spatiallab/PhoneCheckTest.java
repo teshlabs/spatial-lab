@@ -42,6 +42,8 @@ public class PhoneCheckTest extends AppTest {
         assertTrue(report.getJSONObject("memory").getInt("peakAppMb") > 0);
         assertTrue(report.getJSONObject("temperature").has("peakThermal"));
         assertTrue(report.getJSONObject("phone").getString("model").length() > 0);
+        clickNamed("Back");
+        until("!document.querySelector('[data-testid=phone-report]')", 60);
         assertEquals("the check's song is gone", songs, js("document.querySelectorAll('li').length"));
         app.close();
     }
