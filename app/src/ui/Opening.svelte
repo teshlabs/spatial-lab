@@ -1,6 +1,7 @@
 <script lang="ts">
   // The first thing seen: the two ears come together while sounds circle in and settle round
-  // them. Browsers give a page no sound before a touch, so there it waits for one.
+  // them. Browsers give a page no sound before a touch, so there it is seen and not heard, and
+  // the songs are not kept waiting for one.
   import { onMount } from 'svelte';
   import { bridge } from '../native/device.ts';
   import { settings } from '../settings.svelte.ts';
@@ -8,19 +9,13 @@
 
   let { ondone }: { ondone: () => void } = $props();
 
-  let playing = $state(false);
   let context: AudioContext | null = null;
   let ending: ReturnType<typeof setTimeout>;
-  const sound = openingSound();
 
-  async function play() {
-    if (playing) return finish();
-    playing = true;
-    ending = setTimeout(finish, LENGTH * 1000);
-    if (settings.opening === 'silent') return;
+  async function sounded() {
     try {
       context = new AudioContext();
-      const source = new AudioBufferSourceNode(context, { buffer: await sound });
+      const source = new AudioBufferSourceNode(context, { buffer: await openingSound() });
       source.connect(context.destination);
       source.start();
     } catch {
@@ -36,13 +31,13 @@
   }
 
   onMount(() => {
-    // The Android app may play at once.
-    if (bridge()) void play();
+    ending = setTimeout(finish, LENGTH * 1000);
+    if (bridge() && settings.opening !== 'silent') void sounded();
     return () => clearTimeout(ending);
   });
 </script>
 
-<button class={['opening', { playing }]} aria-label={playing ? 'Skip the opening' : 'Open Spatial Lab'} onclick={play}>
+<button class="opening playing" aria-label="Skip the opening" onclick={finish}>
   <svg viewBox="0 0 400 240" width="400" height="240" aria-hidden="true">
     <g class="orbit">
       {#each [0, 72, 144, 216, 288] as angle, i}
@@ -55,7 +50,6 @@
     <text class="name" x="200" y="212">Spatial Lab</text>
     <text class="maker" x="200" y="235">Tesh Labs</text>
   </svg>
-  {#if !playing}<span>Tap to begin</span>{/if}
 </button>
 
 <style>
@@ -95,9 +89,6 @@
   .dot {
     fill: var(--amber);
     opacity: 0;
-  }
-  span {
-    color: var(--muted);
   }
   .playing .left {
     animation: from-left 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;

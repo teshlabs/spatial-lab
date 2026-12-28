@@ -43,11 +43,11 @@ the code it describes.
 
 ## 2a. Design foundations (from the screens specification in section 15; used by every later step)
 - [ ] Colour roles in theme.css, no loose hex values in components; contrast tests
-- [ ] Barlow Condensed, tabular figures; nothing under 14 px at 915 x 412; values 16 to 18, titles 20, time 26
+- [x] Barlow Condensed, tabular figures; nothing under 14 px at 915 x 412; values 16 to 18, titles 20, time 26
 - [ ] 8 px rhythm, controls 44 px (never under 40 real px), main actions 48; touch and text size tests
 - [ ] One set of buttons, switches, sliders, knobs, faders, meters, fields, menus, sheets and notices, with rest, pressed, selected, focused, disabled and busy states
 - [ ] One drawn icon family, 24 px grid, 1.8 px line, with words
-- [ ] Motion: press 80 ms, panels 180 ms, screens 220 ms, transform and opacity only, reduced motion honoured; light haptics with a setting
+- [x] Motion: press 80 ms, panels 180 ms, screens 220 ms, transform and opacity only, reduced motion honoured; light haptics with a setting
 - [x] Every current screen photographed at 915x412, 780x340, 1280x800, 1920x1080 before changing it (kept out of the repository)
 - [x] CONTRIBUTING.md allows the muted blue for bass sounds only
 
@@ -192,7 +192,7 @@ Opening:
 - [ ] Native vector splash on Android 12+, at most 1000 ms on #0E0E0C, no flash, jump or second logo
 - [ ] Rings and six lights, amber lens at 1.0 s, names at 1.2 s, mark shrinks to Home, lights become the dots on song pictures
 - [ ] Full version with sound once after install (2.5 s), then 1.2 s and silent with a sound setting; tap skips; never delays loading; no sound over other audio or in silent mode
-- [ ] Browser: no "Tap to begin"
+- [x] Browser: no "Tap to begin"
 - [x] App icon (adaptive and single colour) and notification icon redrawn
 
 Screens:
