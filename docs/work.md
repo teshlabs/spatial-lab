@@ -126,9 +126,9 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [x] Tempo and time signature changes
 
 ## 10. Sound in space
-- [ ] Direction and opening angle per sound
-- [ ] Near-head handling under one metre, checked against theory
-- [ ] Optional Doppler and object muffling, off by default
+- [x] Direction and opening angle per sound
+- [x] Near-head handling under one metre, checked against theory
+- [x] Optional Doppler and object muffling, off by default
 
 ## 11. Monitoring
 - [ ] Solo and mute per speaker, height layer, surrounds

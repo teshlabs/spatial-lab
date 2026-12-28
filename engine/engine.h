@@ -18,6 +18,7 @@
 #include "effects/meters/loudness.h"
 #include "effects/meters/true_peak.h"
 #include "effects/reverb/room_reverb.h"
+#include "space/body.h"
 #include "space/convolver.h"
 #include "space/encode.h"
 #include <memory>
@@ -149,6 +150,15 @@ class Engine {
   void setEnvironment(const float* p);
   // A sound's share of the room's first reflections and of its tail, each 1 as the room has it.
   void setRoomParts(int index, float early, float tail);
+
+  // The sound as a thing in space, all of it off until asked for. `facing` is where its front
+  // points, in radians from the line to the listener, and `opening` the full angle it radiates
+  // into at its own level: 2 pi or more is all round. `muffle`, 0 to 1, is something in the way
+  // of the direct sound. `doppler` delays it by its distance, so that a sound that moves changes
+  // pitch. `nearHead` hears a sound closer than a metre as a head that close would.
+  void setBody(int index, float facing, float opening, float muffle, bool doppler, bool nearHead);
+  /** Sounds that can have Doppler at once. */
+  static constexpr int kDopplers = 32;
   // What the head in use hears of a diffuse field, as the second room model's tails are shaped.
   const rooms::HeadShape& headShape() const { return headShape_; }
 
@@ -344,6 +354,18 @@ class Engine {
     float farAir[kPoints] = {};
     Gains now = {};
     Point points[kPoints];
+    float facing = 0, opening = 7, muffle = 0;
+    bool nearHead = false;
+    float radiated = 1;             // what the room hears of a directional sound
+    float bodyNow = 1;              // the level the facing and muffling left it at
+    float bodyLow[kPoints] = {};
+    int doppler = -1;               // its delay, or -1
+    float delayNow = -1;            // in samples; below 0 before the first block
+    // Close to the head: what both ears share is filtered into the point's voice, and their
+    // difference into a second voice heard the other way up in the right ear.
+    float near[kPoints][4] = {{1, 1, 0, 0}, {1, 1, 0, 0}, {1, 1, 0, 0}, {1, 1, 0, 0}};
+    float nearLow[kPoints] = {};
+    Point side[kPoints];
     Allpass decor[2][3];
     DelayLine<2048> reflections;
     int reflectionDelay = 0;
@@ -446,7 +468,8 @@ class Engine {
   bool heads() const { return renderer_ == Renderer::Heads && head_.loaded(); }
   void renderSpeakers();
   int frontPair(int side) const;
-  void renderVoice(Point& point, const float* signal, float now, float target, float azimuth, float elevation);
+  void renderVoice(Point& point, const float* signal, float now, float target, float azimuth, float elevation,
+                   float right = 1);
   static void take(const Source& source, float in[2][kBlock], int count);
   void sends(Source& source, const float signal[][kBlock], float azimuth, float elevation, float distance,
              float fader, float startFader);
@@ -511,6 +534,12 @@ class Engine {
   FieldConvolver direct_{kDirectTaps};
   FieldConvolver room_{kAmbientTaps};
   Head head_;
+  const body::NearHead nearHead_;
+  struct Doppler {
+    DelayLine<2048> line[2];
+    bool used = false;
+  };
+  std::array<Doppler, kDopplers> dopplers_;
   VoicePool voices_;
   Renderer renderer_ = Renderer::Heads;
   // A speaker layout heard through the head: what each speaker plays this block.

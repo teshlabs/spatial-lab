@@ -432,6 +432,13 @@ struct Host::Impl {
         sl_set_room_parts(index, early, r.f());
         break;
       }
+      case wire::kBody: {
+        const int index = r.i();
+        const float facing = r.f(), opening = r.f(), muffle = r.f();
+        const int doppler = r.i();
+        sl_set_body(index, facing, opening, muffle, doppler, r.i());
+        break;
+      }
       case wire::kRemoveSource:
         sl_remove_source(r.i());
         break;

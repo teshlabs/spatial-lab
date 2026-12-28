@@ -69,7 +69,9 @@ class VoicePool {
   }
 
   // One block of one voice, heard from the measured direction `direction`.
-  void add(const RealFft& fft, const Head& head, int index, const float* in, int direction) {
+  // With `right` at -1 the right ear gets the voice turned over, which is how a difference
+  // between the ears is added to a voice that carries what they share.
+  void add(const RealFft& fft, const Head& head, int index, const float* in, int direction, float right = 1) {
     Voice& v = voices_[size_t(index)];
     float block[kFftSize];
     std::copy(v.last, v.last + kBlock, block);
@@ -81,10 +83,10 @@ class VoicePool {
 
     Sums& sums = sums_[tlsLane];
     if (v.direction < 0 || v.direction == direction) {
-      multiply(v, head, direction, parts_, sums.steady);
+      multiply(v, head, direction, parts_, sums.steady, right);
     } else {
-      multiply(v, head, v.direction, parts_, sums.from);
-      multiply(v, head, direction, parts_, sums.to);
+      multiply(v, head, v.direction, parts_, sums.from, right);
+      multiply(v, head, direction, parts_, sums.to, right);
       sums.moving = true;
     }
     v.direction = direction;
@@ -161,7 +163,7 @@ class VoicePool {
     bool moving = false;
   };
 
-  static void multiply(const Voice& v, const Head& head, int direction, int parts, float out[2][Head::kStride]) {
+  static void multiply(const Voice& v, const Head& head, int direction, int parts, float out[2][Head::kStride], float sign) {
     for (int part = 0; part < parts; ++part) {
       const float* __restrict x = v.history[(v.newest + Head::kParts - part) % Head::kParts];
       const float* __restrict l = head.spectrum(direction, part, 0);
@@ -172,8 +174,8 @@ class VoicePool {
         const float a = x[k], b = x[k + kPadded];
         left[k] += a * l[k] - b * l[k + kPadded];
         left[k + kPadded] += a * l[k + kPadded] + b * l[k];
-        right[k] += a * r[k] - b * r[k + kPadded];
-        right[k + kPadded] += a * r[k + kPadded] + b * r[k];
+        right[k] += sign * (a * r[k] - b * r[k + kPadded]);
+        right[k + kPadded] += sign * (a * r[k + kPadded] + b * r[k]);
       }
     }
   }

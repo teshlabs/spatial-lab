@@ -176,6 +176,28 @@ void Engine::setRoomParts(int index, float early, float tail) {
   sources_[size_t(index)].tailShare = share(tail);
 }
 
+void Engine::setBody(int index, float facing, float opening, float muffle, bool doppler, bool nearHead) {
+  if (index < 0 || index >= kMaxSources || !std::isfinite(facing + opening + muffle)) return;
+  Source& s = sources_[size_t(index)];
+  s.facing = std::fabs(std::remainder(facing, 2 * kPi));
+  if (opening != s.opening) s.radiated = opening >= 2 * kPi - 0.01f ? 1.f : body::radiated(std::max(0.f, opening));
+  s.opening = opening;
+  s.muffle = std::min(1.f, std::max(0.f, muffle));
+  s.nearHead = nearHead;
+  if (!doppler && s.doppler >= 0) {
+    dopplers_[size_t(s.doppler)].used = false;
+    s.doppler = -1;
+  }
+  for (int i = 0; doppler && s.doppler < 0 && i < kDopplers; ++i) {
+    Doppler& unit = dopplers_[size_t(i)];
+    if (unit.used) continue;
+    unit.used = true;
+    for (auto& line : unit.line) line.clear();
+    s.doppler = i;
+    s.delayNow = -1;
+  }
+}
+
 void Engine::setEnvironment(const float* p) {
   const bool had = environment_;
   environment_ = p != nullptr;
@@ -366,6 +388,7 @@ void Engine::removeSource(int index) {
   s.sendCount = 0;
   s.bass = s.bassNow = 0;
   s.pathCount = 0;
+  setBody(index, 0, 2 * kPi, 0, false, false);
   release(s);
   releaseFan(s);
   releaseTrio(s);
@@ -416,9 +439,11 @@ void Engine::readMeter(int index, int type, float* out) {
 
 // Hands back the sound's voices.
 void Engine::release(Source& s) {
-  for (Point& p : s.points) {
-    if (p.voice >= 0) voices_.give(p.voice);
-    p = {};
+  for (Point* points : {s.points, s.side}) {
+    for (int v = 0; v < kPoints; ++v) {
+      if (points[v].voice >= 0) voices_.give(points[v].voice);
+      points[v] = {};
+    }
   }
   if (s.fanUnit >= 0) releasePoints(fans_[s.fanUnit].placed);
   if (s.trioUnit >= 0) releasePoints(trios_[s.trioUnit].placed);
@@ -883,6 +908,13 @@ void Engine::clear(Source& s) {
   s.fresh = true;
   s.air[0] = s.air[1] = 0;
   std::fill(s.farAir, s.farAir + kPoints, 0.f);
+  std::fill(s.bodyLow, s.bodyLow + kPoints, 0.f);
+  std::fill(s.nearLow, s.nearLow + kPoints, 0.f);
+  for (auto& near : s.near) near[0] = near[1] = 1, near[2] = near[3] = 0;
+  s.bodyNow = 1;
+  s.delayNow = -1;
+  if (s.doppler >= 0)
+    for (auto& line : dopplers_[size_t(s.doppler)].line) line.clear();
   s.now = {};
   s.reflections.clear();
   for (auto& side : s.decor)
@@ -1063,6 +1095,22 @@ void Engine::render(Source& s, int index) {
       s.air[c] += a * (in[c][i] - s.air[c]);
       signal[c][i] = in[c][i] + wet * (s.air[c] - in[c][i]);
     }
+  if (s.doppler >= 0) {
+    // The sound arrives as long after it was made as it takes to cross the distance.
+    const float target = distance * float(kRate / body::kSound);
+    const float from = s.delayNow < 0 ? target : s.delayNow;
+    for (int c = 0; c < s.channels; ++c) {
+      DelayLine<2048>& line = dopplers_[size_t(s.doppler)].line[c];
+      for (int i = 0; i < kBlock; ++i) {
+        line.push(signal[c][i]);
+        const float delay = from + (target - from) * float(i + 1) / kBlock;
+        const int whole = int(delay);
+        const float part = delay - float(whole);
+        signal[c][i] = line.read(whole) + part * (line.read(whole + 1) - line.read(whole));
+      }
+    }
+    s.delayNow = target;
+  }
   // A sound with its own Harmattan, or with Eko turned past halfway, is blended with it.
   const FxSlot* room = s.effects.find(Fx::Harmattan);
   const FxSlot* delay = s.delayUnit >= 0 ? s.effects.find(Fx::Delay) : nullptr;
@@ -1105,7 +1153,7 @@ void Engine::render(Source& s, int index) {
     Gains& to = aim.gains;
     const float gain = p.gain * (amount > 0 ? dbToGain(set[giveway::kDown] * amount) : 1.f);
     const float level = gain * blended * (p.lockLevel ? 1.f : 1.f / near);
-    const float roomLevel = gain * blended * (p.lockLevel ? std::sqrt(near) : 1.f / std::sqrt(near));
+    const float roomLevel = gain * blended * s.radiated * (p.lockLevel ? std::sqrt(near) : 1.f / std::sqrt(near));
     float azimuth = std::atan2(s.pos[1], s.pos[0]) + s.effects.wander();
     float spread = p.width;
     const float aside = set[giveway::kAside] * kPi / 180;
@@ -1284,11 +1332,79 @@ void Engine::render(Source& s, int index) {
     direct = farSignal;
   }
 
+  // Turned away or with something in the way, the direct sound loses level and treble.
+  float bodied[kPoints][kBlock];
+  const float away = body::turnedAway(s.facing, s.opening);
+  const float level = body::facingGain(s.facing, s.opening) * dbToGain(-12 * s.muffle);
+  if (level != 1 || s.bodyNow != 1) {
+    const float levelFrom = s.fresh ? level : s.bodyNow;
+    const float cutoff = 20000 * std::min(std::pow(body::kBackCutoff / 20000, away), std::pow(500.f / 20000, s.muffle));
+    const float step = 1.f - std::exp(-2.f * kPi * cutoff / kRate);
+    const float dulled = std::min(1.f, 4 * std::max(away, s.muffle));
+    for (int v = 0; v < kPoints; ++v)
+      for (int i = 0; i < kBlock; ++i) {
+        const float x = direct[v][i];
+        s.bodyLow[v] += step * (x + 1e-18f - s.bodyLow[v]);
+        bodied[v][i] = (x + dulled * (s.bodyLow[v] - x)) * (levelFrom + (level - levelFrom) * float(i + 1) / kBlock);
+      }
+    s.bodyNow = level;
+    direct = bodied;
+  }
+
+  const bool close = s.nearHead && own && !inBox(s) && distance < body::kNearField;
   for (int v = 0; v < kPoints; ++v) {
     // Points that are silent now and were silent before have no signal written and are skipped.
     addField(direct[v], s.now.direct[v], to.direct[v], mix().directBus);
     addField(signal[v], s.now.room[v], to.room[v], mix().roomBus);
-    renderVoice(s.points[v], direct[v], s.now.head[v], to.head[v], now.at[v], elevation);
+    float* near = s.near[v];
+    if (close || near[0] != 1 || near[1] != 1 || near[2] != 0 || near[3] != 0 || s.side[v].voice >= 0) {
+      // High and low gains of what the ears share, then of half their difference.
+      float want[4] = {1, 1, 0, 0};
+      if (close) {
+        const float toLeft = std::cos(elevation) * std::sin(now.at[v]);
+        float low[2], high[2];
+        for (int ear = 0; ear < 2; ++ear)
+          nearHead_.gains(distance, std::acos(std::min(1.f, std::max(-1.f, ear ? -toLeft : toLeft))), low[ear], high[ear]);
+        want[0] = (high[0] + high[1]) / 2;
+        want[1] = (low[0] + low[1]) / 2;
+        want[2] = (high[0] - high[1]) / 2;
+        want[3] = (low[0] - low[1]) / 2;
+      }
+      float from[4];
+      std::copy_n(s.fresh ? want : near, 4, from);
+      std::copy_n(want, 4, near);
+      const float corner = 1.f - std::exp(-2.f * kPi * float(body::kCornerHz) / kRate);
+      float shared[kBlock], apart[kBlock];
+      bool differs = false;
+      for (int i = 0; i < kBlock; ++i) {
+        const float x = direct[v][i];
+        s.nearLow[v] += corner * (x + 1e-18f - s.nearLow[v]);
+        float g[4];
+        for (int k = 0; k < 4; ++k) g[k] = from[k] + (want[k] - from[k]) * float(i + 1) / kBlock;
+        shared[i] = g[0] * x + (g[1] - g[0]) * s.nearLow[v];
+        apart[i] = g[2] * x + (g[3] - g[2]) * s.nearLow[v];
+        differs |= g[2] != 0 || g[3] != 0;
+      }
+      renderVoice(s.points[v], shared, s.now.head[v], to.head[v], now.at[v], elevation);
+      Point& side = s.side[v];
+      if (side.voice < 0 && differs && s.points[v].voice >= 0) side.voice = voices_.take();
+      if (side.voice >= 0) {
+        // Kept for as long as its filters still ring, then given back.
+        const bool ringing = differs && (s.now.head[v] != 0 || to.head[v] != 0);
+        side.quiet = ringing ? 0 : side.quiet + 1;
+        if (side.quiet > Head::kParts) {
+          voices_.give(side.voice);
+          side = Point();
+        } else {
+          float in[kBlock];
+          for (int i = 0; i < kBlock; ++i)
+            in[i] = apart[i] * (s.now.head[v] + (to.head[v] - s.now.head[v]) * float(i + 1) / kBlock);
+          voices_.add(fft_, head_, side.voice, in, s.points[v].direction, -1);
+        }
+      }
+    } else {
+      renderVoice(s.points[v], direct[v], s.now.head[v], to.head[v], now.at[v], elevation);
+    }
     s.now.head[v] = to.head[v];
     // An object is taken by itself, so the bed does not have it too.
     // A sent sound belongs to its speakers, so a file of objects has it in the bed.
@@ -1410,7 +1526,7 @@ void Engine::render(Source& s, int index) {
 // Feeds a point's voice with its sound at a level gliding across the block. A voice that has
 // fallen silent is fed until its filters have emptied, and then handed back.
 void Engine::renderVoice(Point& point, const float* signal, float now, float target, float azimuth,
-                         float elevation) {
+                         float elevation, float right) {
   if (point.voice < 0) return;
   if (now == 0 && target == 0) {
     if (++point.quiet > Head::kParts) {
@@ -1431,7 +1547,7 @@ void Engine::renderVoice(Point& point, const float* signal, float now, float tar
     point.direction = head_.nearest(std::cos(azimuth) * std::cos(elevation),
                                     std::sin(azimuth) * std::cos(elevation), std::sin(elevation));
   }
-  voices_.add(fft_, head_, point.voice, in, point.direction);
+  voices_.add(fft_, head_, point.voice, in, point.direction, right);
 }
 
 // Feeds the voices of the virtual speakers with what the sounds gave them.

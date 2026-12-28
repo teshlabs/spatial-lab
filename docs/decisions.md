@@ -1023,3 +1023,17 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
   choice has no half way.
 - Templates stay on the phone or computer, with the app's settings. They carry no audio, lanes or
   movements.
+
+## Sound in space
+
+- Facing is measured from the line to the listener, not from the room's front, so a sound that
+  moves keeps facing as it did. Behind itself a directional sound is 12 dB down with little treble;
+  the room gets the root of the mean power over the whole sphere.
+- Close to the head, the correction is the rigid sphere of Duda and Martens (1998), for an 87.5 mm
+  radius, taken against the same direction at 1 m and fitted as a shelf for each ear. What the ears
+  share goes into the sound's own voice and their difference into a second, so nothing clicks as a
+  sound crosses a metre. It costs one more voice for each sound that close. The engine's test holds
+  the change between the ears within 1 dB of the sphere from 200 Hz to 9 kHz.
+- Songs made before this keep their sound: near-head handling is off in them until switched on.
+- Doppler and muffling are per sound and off. Doppler is the true delay, so it also makes a far
+  sound late by up to 29 ms; 32 sounds can have it at once.

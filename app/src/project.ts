@@ -131,6 +131,13 @@ export interface Sound {
   zones?: Zone;
   /** Goes into the bed of an Atmos file instead of being an object of its own. */
   bed?: boolean;
+  /** Where its front points, in degrees from the line to the listener; 0 where unset. */
+  facing?: number;
+  /** The angle it radiates into, in degrees; all round where unset. */
+  opening?: number;
+  /** Something in the way of its direct sound, 0 to 1. */
+  muffle?: number;
+  doppler?: boolean;
   /** The sound that moves with this one: across the middle from it, or by the same step. */
   pair?: { with: string; mirror: boolean };
   /** How a renderer is to play it on headphones; Mid where nothing is chosen. */
@@ -269,6 +276,8 @@ export interface Project {
   panner?: Panner;
   /** 2: the second room model. Songs from before it have none, and sound as they did. */
   rooms?: 2;
+  /** Sounds closer than a metre are heard as near the head; new songs have it. */
+  near?: true;
   /** What a delivery file says besides its sound (delivery.ts); the usual where there is none. */
   delivery?: Delivery;
   /** The space the Space side is heard in. */
@@ -288,6 +297,7 @@ export interface Mix {
   layout: Layout;
   panner?: Panner;
   rooms?: 2;
+  near?: true;
   environment: EnvironmentId;
   returns: Return[];
   groups: Group[];
@@ -302,7 +312,7 @@ export interface Mix {
 
 const MIXED = [
   'group', 'azimuth', 'elevation', 'distance', 'width', 'gainDb', 'mode', 'room', 'lockLevel', 'mute', 'solo',
-  'motion', 'through', 'effects', 'sends', 'lfe', 'size', 'snap', 'zones', 'bed', 'early', 'tail', 'binaural',
+  'motion', 'through', 'effects', 'sends', 'lfe', 'size', 'snap', 'zones', 'bed', 'early', 'tail', 'binaural', 'facing', 'opening', 'muffle', 'doppler',
 ] as const;
 
 export const WHOLE_SONG = { on: true, from: 0, to: 0 };
@@ -330,6 +340,7 @@ export function emptyProject(name: string): Project {
     layout: 'free',
     panner: 'standard',
     rooms: 2,
+    near: true,
     environment: 'small-studio',
     snapshots: [null, null, null, null],
     decisions: [],
@@ -344,6 +355,7 @@ export function captureMix(p: Project): Mix {
     layout: p.layout,
     panner: p.panner,
     rooms: p.rooms,
+    near: p.near,
     environment: p.environment,
     returns: p.returns,
     groups: p.groups,
@@ -362,6 +374,7 @@ export function applyMix(p: Project, mix: Mix): void {
   p.layout = kept.layout;
   p.panner = kept.panner;
   p.rooms = kept.rooms;
+  p.near = kept.near;
   p.environment = kept.environment ?? p.environment;
   p.master = kept.master;
   p.giveWay = kept.giveWay;
@@ -673,6 +686,9 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     );
     if (space) Object.assign(settings.at(-1)!, sent(s, p.layout));
     if (space && ((s.early ?? 1) !== 1 || (s.tail ?? 1) !== 1)) settings.at(-1)!.parts = [s.early ?? 1, s.tail ?? 1];
+    if (space && (p.near || s.facing || s.opening !== undefined || s.muffle || s.doppler)) {
+      settings.at(-1)!.body = { facing: s.facing ?? 0, opening: s.opening ?? 360, muffle: s.muffle ?? 0, doppler: !!s.doppler, near: !!p.near };
+    }
     if (space && isStandard(p)) settings.at(-1)!.box = { size: s.size ?? 0, snap: !!s.snap, zones: s.zones ?? 'all' };
     // A frozen sound's inserts are already in its audio. A send's level includes its return's.
     const frozen = isFrozen(p, s);

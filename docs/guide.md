@@ -94,6 +94,14 @@ On a laptop two flat views stand beside the room. From above, a drag moves a sou
 without changing its height; from the front, it moves it sideways and up or down. Shift with the mouse
 wheel raises or lowers the sound in hand.
 
+A sound's options have a **Shape** tab. **Faces** turns its front away from you, which makes it
+quieter and duller; **Opening** narrows the angle it speaks into, which puts less of it into the
+room. **Muffle** puts something in the way of the direct sound. **Doppler** delays it by its
+distance, so that a sound that moves changes pitch. All are off until you ask for them.
+
+With **Near the head** on (under Setup; new songs have it), a sound closer than a metre is heard as
+a head that close would hear it: more level and bass in the near ear, less in the far one.
+
 ## Console
 
 **Templates** keeps this song's setup by name (space, master, groups and how each sound is set) and

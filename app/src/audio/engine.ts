@@ -74,6 +74,21 @@ export interface SourceSettings extends Placement {
   box?: Boxed;
   /** The shares of the room's reflections and tail, where not 1 and 1. */
   parts?: readonly [number, number];
+  /** The sound as a thing in space, where anything about it is asked for. */
+  body?: Body;
+}
+
+export interface Body {
+  /** Where its front points, in degrees from the line to the listener. */
+  facing: number;
+  /** The full angle it radiates into at its own level, in degrees; 360 is all round. */
+  opening: number;
+  /** Something in the way of the direct sound, 0 to 1. */
+  muffle: number;
+  /** Delayed by its distance, so that moving changes its pitch. */
+  doppler: boolean;
+  /** Closer than a metre, heard as a head that close would. */
+  near: boolean;
 }
 
 /** Zone control: which speakers a sound may use, in the order the engine numbers them. */
@@ -150,6 +165,7 @@ export interface Exports {
   sl_set_sends(index: number, bass: number, count: number): void;
   sl_set_box(index: number, on: number, size: number, snap: number, zones: number): void;
   sl_set_room_parts(index: number, early: number, tail: number): void;
+  sl_set_body(index: number, facing: number, opening: number, muffle: number, doppler: number, near: number): void;
   sl_remove_source(index: number): void;
   sl_set_short_filters(on: number): void;
   sl_latency(): number;
@@ -420,6 +436,11 @@ export class Engine {
     // Further than the room is across, so that snap finds a speaker from anywhere.
     this.wasm.sl_set_box(index, b ? 1 : 0, b?.size ?? 0, b?.snap ? 4 : -1, b ? ZONES.indexOf(b.zones) : 0);
     this.wasm.sl_set_room_parts(index, s.parts?.[0] ?? 1, s.parts?.[1] ?? 1);
+    const body = s.body;
+    this.wasm.sl_set_body(
+      index, (body?.facing ?? 0) * RADIANS, (body?.opening ?? 360) * RADIANS, body?.muffle ?? 0,
+      body?.doppler ? 1 : 0, body?.near ? 1 : 0,
+    );
   }
 
   removeSource(index: number): void {

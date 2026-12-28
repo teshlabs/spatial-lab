@@ -24,7 +24,7 @@
   // The tempo and bar where the playhead is.
   const here = $derived(spanAt({ ...app.project!.tempo, bpm: app.project!.tempo.bpm ?? 120 }, app.transport.frame));
   let bars = $state(2);
-  let tab = $state<'place' | 'move' | 'speakers'>('place');
+  let tab = $state<'place' | 'shape' | 'move' | 'speakers'>('place');
   const layout = $derived(app.project!.layout);
   const speakers = $derived(speakersOf(layout));
   const sends = $derived(sound.sends ?? {});
@@ -50,6 +50,11 @@
     const next: [number, number, number] = [...place];
     next[axis] = to;
     edit((p) => Object.assign(p.sounds[index]!, { ...atBox(...next), motion: null, sends: undefined }), `box:${index}`, 1000);
+  }
+
+  /** Sets part of the sound's shape, leaving it out of the song where it is the usual. */
+  function shape(key: 'facing' | 'opening' | 'muffle', value: number, usual: number) {
+    edit((p) => (p.sounds[index]![key] = value === usual ? undefined : value), `${key}:${index}`, 1000);
   }
 
   /** How long a move takes, in seconds: whole bars at the song's tempo. */
@@ -164,6 +169,7 @@
   <div class="side">
     <div class="tabs" role="group" aria-label="What to do">
       <button aria-pressed={tab === 'place'} onclick={() => (tab = 'place')}>Place</button>
+      <button aria-pressed={tab === 'shape'} onclick={() => (tab = 'shape')}>Shape</button>
       <button aria-pressed={tab === 'move'} onclick={() => (tab = 'move')}>Move and fade</button>
       <button aria-pressed={tab === 'speakers'} onclick={() => (tab = 'speakers')}>Speakers</button>
     </div>
@@ -239,6 +245,26 @@
           onclose();
         }}>Reset to how it loaded</button
       >
+    {:else if tab === 'shape'}
+      {#if sound.mode === 'dry'}
+        <p>A dry sound is not placed, so it has no shape in the room.</p>
+      {:else}
+        <label class="level">
+          Faces <output>{!sound.facing ? 'you' : Math.abs(sound.facing) === 180 ? 'away' : `${Math.abs(sound.facing)}° ${sound.facing > 0 ? 'left' : 'right'} of you`}</output>
+          <input type="range" aria-label="Faces" min="-180" max="180" step="5" value={sound.facing ?? 0} oninput={(e) => shape('facing', +e.currentTarget.value, 0)} />
+        </label>
+        <label class="level">
+          Opening <output>{(sound.opening ?? 360) >= 360 ? 'all round' : `${sound.opening}°`}</output>
+          <input type="range" aria-label="Opening" min="30" max="360" step="10" value={sound.opening ?? 360} oninput={(e) => shape('opening', +e.currentTarget.value, 360)} />
+        </label>
+        <p>Turned away from you it is quieter and duller, and a narrow opening puts less into the room.</p>
+        <label class="level">
+          Muffle <output>{percent(sound.muffle ?? 0)}</output>
+          <input type="range" aria-label="Muffle" min="0" max="1" step="0.05" value={sound.muffle ?? 0} oninput={(e) => shape('muffle', +e.currentTarget.value, 0)} />
+        </label>
+        <button aria-pressed={!!sound.doppler} onclick={() => edit((p) => (p.sounds[index]!.doppler = !p.sounds[index]!.doppler || undefined))}>Doppler</button>
+        <p>With Doppler, a sound arrives as late as its distance makes it, so one that moves changes pitch.</p>
+      {/if}
     {:else if tab === 'speakers'}
       {#if speakers.length}
         <h4>Play it from chosen speakers, {SETUPS[layout].name}</h4>
@@ -364,9 +390,11 @@
     grid-template-columns: 1fr 1fr;
     gap: 4px;
   }
-  .three,
-  .tabs {
+  .three {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .tabs {
+    grid-template-columns: repeat(4, auto);
   }
   .bars {
     grid-template-columns: repeat(4, 1fr);

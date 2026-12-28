@@ -792,6 +792,7 @@
               <option value="free">Free: angle and distance</option>
             </select>
           {/if}
+          <button aria-pressed={!!app.project.near} onclick={() => edit((p) => (p.near = p.near ? undefined : true))}>Near the head</button>
           <button aria-label="{view} m view" onclick={() => (app.stage.view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!)}>
             {view} m view
           </button>
