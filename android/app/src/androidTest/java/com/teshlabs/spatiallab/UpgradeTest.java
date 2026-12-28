@@ -74,7 +74,7 @@ public class UpgradeTest extends AppTest {
 
         try (DataInputStream in = new DataInputStream(new FileInputStream(kept()))) {
             String before = in.readUTF();
-            assertTrue("the song lost a sound: " + song, song.contains("kept bass") && song.contains("kept keys"));
+            assertTrue("the song lost a sound: " + song, song.contains("Kept bass") && song.contains("Kept keys"));
             assertEquals("the sounds, their places and levels", before, song);
             double signal = 0, difference = 0;
             for (float sample : now) {
