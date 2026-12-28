@@ -1,5 +1,5 @@
-// A notice lies over the screen, so it can be put away, and one about struggling comes back
-// only if playback has to step down further.
+// A notice lies over the screen, so it can be put away. Playback stepping down is not said;
+// only its having nothing left to give up is.
 import { newSong } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
@@ -25,18 +25,22 @@ export default async function ({ page, shot }) {
   const notices = page.getByRole('status').locator('p');
   const late = notices.filter({ hasText: 'faded out' });
   const over = notices.filter({ hasText: 'past the voice pool' });
-  const slow = notices.filter({ hasText: 'struggling' });
+  const slow = notices.filter({ hasText: 'cannot keep up' });
+  // Each report of a slow window steps playback down once, so this goes to the bottom.
+  const step = () => page.evaluate(() => window.tooSlow());
   const close = (notice) => notice.getByRole('button', { name: 'Close this notice' }).click();
   await late.waitFor();
   await over.waitFor();
-  await page.evaluate(() => window.tooSlow());
+  await step();
+  await page.waitForTimeout(400);
+  if (await slow.count()) throw new Error('one step down was said as if it were a fault');
+  for (let i = 0; i < 4; i++) await step();
   await slow.waitFor();
   await shot('notices');
 
   for (const notice of [late, over, slow]) await close(notice);
   await page.waitForTimeout(400);
+  await step();
+  await page.waitForTimeout(400);
   if (await notices.count()) throw new Error('a closed notice came back');
-
-  await page.evaluate(() => window.tooSlow());
-  await slow.getByText('shorter room tail').waitFor();
 }

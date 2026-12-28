@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LEVELS } from '../audio/governor.ts';
   // What every screen of an open song shares: the navigation, the bar across the top with the
   // transport, and what is said when playback or the song needs attention.
   import { RATE } from '../audio/engine.ts';
@@ -40,11 +41,13 @@
   const tempo = $derived(app.project?.tempo);
   const count = $derived(app.project?.sounds.length === 1 ? '1 object' : `${app.project?.sounds.length} objects`);
 
-  const costly = $derived(app.level >= 3 && app.project ? dearest(app.project).slice(0, 2) : []);
+  // Stepping down is logged and said nothing of; only when there is nothing left to give up is
+  // it a fault the person can act on.
+  const beaten = $derived(app.level >= LEVELS.length - 1);
+  const costly = $derived(beaten && app.project ? dearest(app.project).slice(0, 2) : []);
 
-  // Notices lie over the screen, so each can be put away. The one about struggling returns if
-  // playback has to step down further.
-  let closedLevel = $state(0);
+  // Notices lie over the screen, so each can be put away.
+  let closedBeaten = $state(false);
   let closedLate = $state(false);
   let closedOverflow = $state(false);
 
@@ -194,9 +197,9 @@
 
     <div class="warnings" role="status">
       {#if app.hint}<Notice>{app.hint}</Notice>{/if}
-      {#if settings.notices && app.level > closedLevel}
-        <Notice put={() => (closedLevel = app.level)}>
-          This device is struggling: playing with shorter head filters{app.level > 1 ? ' and a shorter room tail' : ''}. Export is not affected.
+      {#if settings.notices && beaten && !closedBeaten}
+        <Notice put={() => (closedBeaten = true)}>
+          This device cannot keep up with the song. Export is not affected.
           {#if costly.length}
             <button disabled={!!app.freezing} onclick={freezeCostly}>
               Freeze {costly.map((i) => app.project!.sounds[i]!.name).join(' and ')}
