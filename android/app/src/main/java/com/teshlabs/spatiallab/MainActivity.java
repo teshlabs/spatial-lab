@@ -42,6 +42,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
     static final String HOME = "https://app.spatiallab.invalid/";
     private static final int CHOOSE = 1;
     private static final int MICROPHONE = 2;
+    private static final int FOLDER = 3;
     private PermissionRequest microphone;
 
     WebView web;
@@ -146,6 +147,8 @@ public class MainActivity extends Activity implements Bridge.Stream {
         });
         state(false);
         session.setActive(true);
+        PlaybackService.session = session.getSessionToken();
+        PlaybackService.toggled = () -> tell("spatial-toggle");
         registerReceiver(unplugged, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
 
         // Back leaves the app playing, rather than closing it at a stray swipe from the edge.
@@ -252,7 +255,10 @@ public class MainActivity extends Activity implements Bridge.Stream {
     public void started() {
         updater.playing(true);
         getSystemService(AudioManager.class).requestAudioFocus(focus);
-        runOnUiThread(() -> state(true));
+        runOnUiThread(() -> {
+            state(true);
+            PlaybackService.show(this, true);
+        });
     }
 
     @Override
@@ -271,6 +277,14 @@ public class MainActivity extends Activity implements Bridge.Stream {
     }
 
     @Override
+    public void chooseFolder() {
+        runOnUiThread(() -> {
+            updater.away(true);
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER);
+        });
+    }
+
+    @Override
     public void awake(boolean on) {
         runOnUiThread(() -> {
             if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -282,7 +296,10 @@ public class MainActivity extends Activity implements Bridge.Stream {
     public void stopped() {
         updater.playing(false);
         getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);
-        runOnUiThread(() -> state(false));
+        runOnUiThread(() -> {
+            state(false);
+            PlaybackService.show(this, false);
+        });
     }
 
     @Override
@@ -299,6 +316,16 @@ public class MainActivity extends Activity implements Bridge.Stream {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == FOLDER) {
+            updater.away(false);
+            if (result != RESULT_OK || data == null || data.getData() == null) return;
+            // Kept, so that the folder is still ours after the app is closed.
+            getContentResolver().takePersistableUriPermission(data.getData(),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            getSharedPreferences("backup", MODE_PRIVATE).edit().putString("folder", data.getData().toString()).apply();
+            tell("spatial-backup");
+            return;
+        }
         if (request != CHOOSE || chosen == null) return;
         Uri[] files = null;
         if (result == RESULT_OK && data != null) {
@@ -346,6 +373,8 @@ public class MainActivity extends Activity implements Bridge.Stream {
         if (midi != null) midi.stop();
         RenderService.cancelled = null;
         RenderService.stop(this);
+        PlaybackService.toggled = null;
+        PlaybackService.stop(this);
         imports.close();
         unregisterReceiver(unplugged);
         Native.stop();

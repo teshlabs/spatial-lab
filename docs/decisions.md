@@ -1119,3 +1119,17 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
   pair. A file used by two tracks is stored once for each.
 - AAF test files are written by pyaaf2 (MIT), a separate implementation. Neither format has been
   tried with a file from Pro Tools, Resolve, Nuendo or Bitwig.
+
+## Keeping work safe
+
+- A version is a copy of the song's description; recordings are never rewritten, so nothing else
+  needs copying. The newest twenty are kept, then one for each earlier day, at most forty. A
+  recording that any kept version plays is not deleted.
+- Backups are session files, so they open on any device. Each is written beside the copy it
+  replaces and renamed once whole. The folder is chosen with Android's own picker; browsers have no
+  backup folder.
+- The playback service only keeps the app alive and carries Play and Pause; the engine that makes
+  the sound is unchanged.
+- Kill tests crash the page's process during loading, after and during changes, and during a render.
+  What an interrupted export leaves in Downloads is removed at the next start, which SaverTest
+  covers. Backups are tested against a stand-in for the folder, not on a phone's provider.

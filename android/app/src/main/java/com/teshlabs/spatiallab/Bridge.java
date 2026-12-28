@@ -38,6 +38,9 @@ final class Bridge {
 
         void awake(boolean on);
 
+        /** Opens Android's folder picker for the backup folder. */
+        void chooseFolder();
+
         /** A render with this title is this far along, or with '' none is being made. */
         void rendering(String title, int percent);
     }
@@ -359,6 +362,68 @@ final class Bridge {
     @JavascriptInterface
     public void renderClose(double handle) {
         Native.renderClose((long) handle);
+    }
+
+    // Backups into the folder the person chose.
+
+    private Saver backups;
+    private Documents backupTree;
+
+    private Documents tree() {
+        String uri = context.getSharedPreferences("backup", Context.MODE_PRIVATE).getString("folder", "");
+        return uri.isEmpty() ? null : new Documents(context, Uri.parse(uri));
+    }
+
+    @JavascriptInterface
+    public String backupFolder() {
+        Documents chosen = tree();
+        String name = chosen == null ? null : chosen.name();
+        return name == null ? "" : name;
+    }
+
+    @JavascriptInterface
+    public void chooseBackupFolder() {
+        stream.chooseFolder();
+    }
+
+    @JavascriptInterface
+    public synchronized String backupOpen(String name, String type, double bytes) {
+        if (backups != null) backups.cancelAll();
+        backupTree = tree();
+        if (backupTree == null) return answer("error", "No backup folder is chosen.");
+        backups = new Saver(new Folder(backupTree));
+        try {
+            return answer("handle", backups.open(name, type, (long) bytes));
+        } catch (Saver.Failed e) {
+            return answer("error", e.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public synchronized String backupWrite(int handle, String data) {
+        try {
+            backups.write(handle, Base64.decode(data, Base64.DEFAULT));
+            return "{}";
+        } catch (Saver.Failed e) {
+            return answer("error", e.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public synchronized String backupClose(int handle) {
+        try {
+            Saver.Saved saved = backups.close(handle);
+            return new JSONObject().put("name", saved.name).put("address", saved.address).toString();
+        } catch (Saver.Failed e) {
+            return answer("error", e.getMessage());
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @JavascriptInterface
+    public synchronized void backupCancel(int handle) {
+        if (backups != null) backups.cancel(handle);
     }
 
     // Saving to Downloads. Each call answers with JSON, holding "error" in words when it failed.

@@ -4,6 +4,7 @@
   import { bridge } from '../native/device.ts';
   import Controllers from './Controllers.svelte';
   import Help from './Help.svelte';
+  import Safety from './Safety.svelte';
   import UpdateStatus from './UpdateStatus.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -62,6 +63,9 @@
       <option value="800">Long</option>
     </select>
   </label>
+
+  <h3>Keeping work safe</h3>
+  <Safety onrestored={onclose} />
 
   <h3>Controllers</h3>
   <Controllers />

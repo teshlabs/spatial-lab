@@ -157,11 +157,11 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [x] Microphone and instrument recording, permission asked only when used
 
 ## 14. Keeping work safe
-- [ ] Automatic earlier versions with restore
-- [ ] User-chosen backup folder
-- [ ] Storage warnings
-- [ ] Media playback service
-- [ ] Kill tests during loading, editing, saving, rendering lose nothing saved
+- [x] Automatic earlier versions with restore
+- [x] User-chosen backup folder
+- [x] Storage warnings
+- [x] Media playback service
+- [x] Kill tests during loading, editing, saving, rendering lose nothing saved
 
 ## 15. Screens
 The full pass over every screen, to the specification the owner gave on 28 December, which replaces

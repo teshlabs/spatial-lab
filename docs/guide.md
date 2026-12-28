@@ -268,6 +268,11 @@ of the next one.
 "Play the demo" on the first screen opens a song of thirty-two sounds made in code, placed and moving,
 with ducking on, so there is something to try without importing anything.
 
+While a song plays, the phone keeps it going with the screen off, with Play and Pause on the lock
+screen. A version of each song is kept when it is opened and every ten minutes while it is worked on;
+**Settings**, **Keeping work safe** lists them and puts one back. On Android you can also choose a
+backup folder there: each song is copied into it as a session file when you leave it.
+
 On Android, files are saved to Downloads, one after another. A line at the foot of the screen shows
 each one's progress, then **Saved to Downloads** with **Open** and **Share**, or why it was not
 saved. A file of the same name is not replaced: the new one gets a number.

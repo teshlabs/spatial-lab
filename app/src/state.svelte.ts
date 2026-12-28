@@ -33,6 +33,7 @@ import type { Point } from './automation.ts';
 import { keepClose, valueAt } from './curve.ts';
 import { stepName } from './step-name.ts';
 import { History } from './history.ts';
+import { keepVersion, readVersion, versionAudio } from './storage/versions.ts';
 import { movementOf, newMovement, travelFrom, type Movement, type Shape } from './movement.ts';
 import { songLevels } from './session/levels.ts';
 import { analyse } from './tone.ts';
@@ -184,6 +185,12 @@ export const app = $state({
   transport: STOPPED as Transport,
   /** What is being imported, as a line to show. */
   busy: '',
+  /** Bytes left for songs, as last asked. */
+  free: Infinity,
+  /** The folder songs are backed up to, by name, or '' while none is chosen. The Android app only. */
+  backupFolder: '',
+  /** How the last backup went, in words, or '' before one. */
+  backup: '',
   /** Files on their way to the phone's Downloads, and those just saved. The Android app only. */
   saves: [] as Save[],
   /** How many pieces of work are unfinished that must not be cut short: writes, mostly. */
@@ -218,9 +225,32 @@ player.onLevel = (level) => (app.level = level);
 
 export async function refresh() {
   app.projects = await listProjects();
+  app.free = await freeBytes().catch(() => Infinity);
+}
+
+/** Puts the open song back as it was; how it stands now is kept as a version first. */
+export async function restoreVersion(at: number): Promise<void> {
+  const project = app.project;
+  if (!project) return;
+  app.problems = [];
+  try {
+    await flush();
+    const now = current();
+    const then = await readVersion(project.id, at);
+    await keepVersion(now);
+    player.stop();
+    const restored = { ...then, id: now.id, session: now.session, decisions: now.decisions };
+    await saveProject(restored);
+    await show(restored);
+  } catch (error) {
+    app.problems.push(`not restored: ${(error as Error).message}`);
+  }
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** While a song is being worked on, a version is kept this often. */
+const VERSION_EVERY = 10 * 60 * 1000;
+let versioned = 0;
 let unsaved: Project | null = null;
 
 export async function flush() {
@@ -229,7 +259,13 @@ export async function flush() {
   unsaved = null;
   if (!project) return;
   try {
-    await saveProject(copy(project) as Project);
+    const written = copy(project) as Project;
+    await saveProject(written);
+    changedSince.add(written.id);
+    if (Date.now() - versioned > VERSION_EVERY) {
+      versioned = Date.now();
+      await keepVersion(written);
+    }
   } finally {
     // The count taken when the change was made.
     app.holding--;
@@ -1278,6 +1314,7 @@ async function dropUnused(project: Project) {
     for (const clip of s.clips) used.add(clip.audio);
     s.takes = s.takes.filter((t) => !t.made || used.has(t.id));
   }
+  for (const id of await versionAudio(project.id)) used.add(id);
   for (const id of await listAudio(project.id)) if (/^(frozen|made)-/.test(id) && !used.has(id)) await deleteAudio(project.id, id);
 }
 
@@ -1468,6 +1505,9 @@ export async function open(id: string) {
 
 async function openStored(id: string) {
   const project = await loadProject(id);
+  // As it was left, before anything this session does.
+  await keepVersion(project);
+  versioned = Date.now();
   await dropUnused(project);
   // What was left open last time belongs to that session.
   closeDecision(project);
@@ -1515,6 +1555,7 @@ export async function close() {
   await flush();
   // A song that never received a sound is not worth keeping.
   if (app.project && !app.project.sounds.length) await deleteProject(app.project.id);
+  else void backUp();
   app.project = null;
   app.stems = null;
   app.problems = [];
@@ -2011,7 +2052,7 @@ export async function setReference(files: File[]) {
   const old = project.reference;
   project.reference = { id: mix.id, channels: mix.channels, frames: mix.frames };
   await saveProject(copy(project) as Project);
-  if (old) await deleteAudio(project.id, old.id);
+  if (old && !(await versionAudio(project.id)).has(old.id)) await deleteAudio(project.id, old.id);
   await loadAudio(project);
 }
 
@@ -2066,6 +2107,55 @@ function savesTo(native: Bridge): SaveQueue {
   }));
 }
 
+// A copy of each song, as a session file, in a folder of the person's choosing: what is in it
+// outlives the app being removed.
+const changedSince = new Set<string>();
+let backups: SaveQueue | null = null;
+
+function backupsTo(native: Bridge): SaveQueue {
+  let holding = false;
+  const folder = {
+    saveOpen: (name: string, type: string, bytes: number) => native.backupOpen!(name, type, bytes),
+    saveWrite: (handle: number, data: string) => native.backupWrite!(handle, data),
+    saveClose: (handle: number) => native.backupClose!(handle),
+    saveCancel: (handle: number) => native.backupCancel!(handle),
+  };
+  return (backups ??= new SaveQueue(folder, read, (saves) => {
+    const last = saves.at(-1);
+    app.backup = !last ? '' : last.state === 'saved' ? `${last.savedAs} backed up.` : last.state === 'failed' ? `Not backed up: ${last.reason}` : 'Backing up';
+    const now = saves.some((s) => s.state === 'waiting' || s.state === 'saving');
+    if (now !== holding) app.holding += (holding = now) ? 1 : -1;
+  }));
+}
+
+/** Backs up the open song if it has changed since it last was, or anyway when `asked`. */
+export async function backUp(asked = false): Promise<void> {
+  const native = bridge();
+  if (!native?.backupOpen || !app.backupFolder || !app.project?.sounds.length) return;
+  const project = current();
+  if (!asked && !changedSince.has(project.id)) return;
+  changedSince.delete(project.id);
+  try {
+    const file = await sessionFile(project);
+    // The id keeps two songs of one name apart, and the same song over its own copy.
+    backupsTo(native).add(file, `${project.name} (${project.id.slice(0, 4)}).${SESSION_TYPE}`);
+  } catch (error) {
+    changedSince.add(project.id);
+    app.backup = `Not backed up: ${(error as Error).message}`;
+  }
+}
+
+export function chooseBackupFolder(): void {
+  bridge()?.chooseBackupFolder?.();
+}
+
+const readBackupFolder = () => (app.backupFolder = bridge()?.backupFolder?.() ?? '');
+readBackupFolder();
+window.addEventListener('spatial-backup', () => {
+  readBackupFolder();
+  void backUp(true);
+});
+
 export const cancelSave = (id: number) => queue?.cancel(id);
 export const retrySave = (id: number) => queue?.retry(id);
 export const dismissSave = (id: number) => queue?.dismiss(id);
@@ -2097,7 +2187,7 @@ window.addEventListener('spatial-pause', () => app.transport.playing && toggle()
 
 // Nothing should be lost when the phone is locked or the app is put away.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') void flush();
+  if (document.visibilityState === 'hidden') void flush().then(() => backUp());
 });
 
 export const length = () => (app.project ? songFrames(app.project) : 0);

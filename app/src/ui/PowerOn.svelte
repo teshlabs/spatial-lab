@@ -141,6 +141,12 @@
     {#if compiling}<Album onclose={() => (compiling = false)} />{/if}
     {#if app.busy}<p class="small" role="status">{app.busy}</p>{/if}
     <UpdateStatus />
+    {#if app.free < 1e9}
+      <p class="small" role="alert">
+        Only {Math.floor(app.free / 1e6)} MB is free. Songs may fail to load or save. Delete songs you no longer need, or save them as
+        session files and move them off the phone.
+      </p>
+    {/if}
     <div class="start">
       <FileButton label="Import stems" multiple primary testid="new-song" accept="{SOUND_FILES},.dawproject,.aaf" onfiles={createSong} />
       <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>

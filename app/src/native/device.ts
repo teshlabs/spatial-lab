@@ -78,6 +78,15 @@ export interface Bridge {
   saveWrite(handle: number, data: string): string;
   saveClose(handle: number): string;
   saveCancel(handle: number): void;
+  /** The same four, into the folder chosen for backups, where a file replaces one of its name. */
+  backupOpen?(name: string, type: string, bytes: number): string;
+  backupWrite?(handle: number, data: string): string;
+  backupClose?(handle: number): string;
+  backupCancel?(handle: number): void;
+  /** Asks for a folder; `spatial-backup` is dispatched once one is chosen. */
+  chooseBackupFolder?(): void;
+  /** The chosen folder's name, or ''. */
+  backupFolder?(): string;
   /** Hands a saved file to another app. Answers with nothing, or why it could not. */
   openSaved(address: string): string;
   shareSaved(address: string): string;
