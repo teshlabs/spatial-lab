@@ -118,8 +118,8 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 
 ## 9. Mixing tools
 - [x] Redo and history list
-- [ ] Multiple selection; group move, turn, spread, scale
-- [ ] Linked and mirrored pairs
+- [x] Multiple selection; group move, turn, spread, scale
+- [x] Linked and mirrored pairs
 - [ ] Search and filter
 - [ ] Templates
 - [ ] Timed glides between snapshots

@@ -1,3 +1,4 @@
+import { bringAlong, paired } from './group-move.ts';
 import type { Format } from './export/compressed.ts';
 import type { EncodeReply, EncodeRequest } from './export/compressed.worker.ts';
 import { readAdm, split, type AdmFile } from './export/adm-read.ts';
@@ -147,6 +148,9 @@ export const app = $state({
   limiter: false,
   /** The sound the screens are about. */
   selected: 0,
+  /** Several sounds are being taken at once, and which: by id. */
+  picking: false,
+  picked: [] as string[],
   /** Armed to record a movement: the next drag on the stage is written as the song plays. */
   recording: false,
   /** What moving a control during playback does to its lane (see write.ts). */
@@ -575,7 +579,9 @@ export function edit(change: (project: Project) => void, key = '', within?: numb
   app.undoable = true;
   app.redoable = false;
   const before = glance(app.project);
+  const pairs = paired(app.project);
   change(app.project);
+  bringAlong(app.project, pairs);
   track(app.project, before);
   changed();
 }
@@ -1123,6 +1129,8 @@ async function show(project: Project) {
   app.glue = null;
   app.limiter = false;
   app.selected = 0;
+  app.picking = false;
+  app.picked = [];
   app.recording = false;
   app.writing = [];
   app.side = 'space';
@@ -1844,3 +1852,14 @@ document.addEventListener('visibilitychange', () => {
 });
 
 export const length = () => (app.project ? songFrames(app.project) : 0);
+
+/** Takes several sounds at once, starting with the one in hand, or goes back to one. */
+export function pickSeveral(on: boolean) {
+  app.picking = on;
+  const one = app.project?.sounds[Math.min(app.selected, app.project.sounds.length - 1)];
+  app.picked = on && one ? [one.id] : [];
+}
+
+export function pick(id: string) {
+  app.picked = app.picked.includes(id) ? app.picked.filter((p) => p !== id) : [...app.picked, id];
+}

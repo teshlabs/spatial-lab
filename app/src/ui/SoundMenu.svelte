@@ -11,6 +11,7 @@
   import { speakersOf } from '../speakers.ts';
   import { MOST_OBJECTS } from '../export/adm.ts';
   import { ENVIRONMENTS, type Environment } from '../environments.ts';
+  import { pair } from '../group-move.ts';
   import { atBox, boxOf, isStandard } from '../project.ts';
   import { app, edit, toggle } from '../state.svelte.ts';
   import { hint, letGo, shown, steer, whereAt } from '../steer.svelte.ts';
@@ -203,6 +204,20 @@
             {#each Object.entries(HEARD) as [value, said] (value)}<option {value}>{said}</option>{/each}
           </select>
         </label>
+      {/if}
+      {#if app.project!.sounds.length > 1}
+        <label class="level">Moves with
+          <select aria-label="Moves with" value={sound.pair?.with ?? ''} onchange={(e) => edit((p) => pair(p, sound.id, e.currentTarget.value || null, sound.pair?.mirror ?? true))}>
+            <option value="">No other sound</option>
+            {#each app.project!.sounds as other (other.id)}{#if other.id !== sound.id}<option value={other.id}>{other.name}</option>{/if}{/each}
+          </select>
+        </label>
+        {#if sound.pair}
+          <div class="two" role="group" aria-label="How the pair moves">
+            <button aria-pressed={sound.pair.mirror} onclick={() => edit((p) => pair(p, sound.id, sound.pair!.with, true))}>Mirrored</button>
+            <button aria-pressed={!sound.pair.mirror} onclick={() => edit((p) => pair(p, sound.id, sound.pair!.with, false))}>Linked</button>
+          </div>
+        {/if}
       {/if}
       <h4>Put it exactly</h4>
       <div class="three">

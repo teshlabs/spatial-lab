@@ -42,6 +42,13 @@ The transport is one pill: back to the start, play or pause, and record a moveme
 
 ## Stage
 
+**Several** (in the Sounds list) takes more than one sound at once. Tap sounds to add or drop them.
+Drag one and they all move; Turn, Spread, Scale and Level work on the whole group round its
+centre. Sounds travelling in Motion stay with their movement.
+
+Two sounds can be paired from the options of either (double tap), under **Moves with**: mirrored
+across the middle, or linked so that both take the same step.
+
 Stage shows the sounds round your head, in a room seen from behind you or in a plan from above, with
 the speakers of the chosen setup, and its subwoofer, where ITU-R BS.2051 puts them. The listener
 sits in the middle, wearing headphones when that is the setup. Drag

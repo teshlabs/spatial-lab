@@ -120,8 +120,25 @@ export function hint(text: string) {
   hinting = setTimeout(() => (app.hint = ''), 4000);
 }
 
-/** Takes a new value for a control from the hand. */
+/**
+ * A control set by hand. While it is being written into a lane the other of a pair is written
+ * too; an edit brings it along by itself (group-move.ts).
+ */
 export function steer(target: string, control: string, value: number, key = `${control}:${target}`, within?: number) {
+  const project = app.project;
+  const pair = project?.sounds.find((s) => s.id === target)?.pair;
+  const along = pair && app.auto !== 'read' && app.transport.playing && ['azimuth', 'elevation', 'distance'].includes(control);
+  const was = along ? shown(project!, target, control, player.heardFrame()) : 0;
+  steerOne(target, control, value, key, within);
+  if (!along) return;
+  const to = pair.mirror
+    ? (control === 'azimuth' ? -value : value)
+    : shown(project!, pair.with, control, player.heardFrame()) + value - was;
+  steerOne(pair.with, control, to, key, within);
+}
+
+/** Takes a new value for a control from the hand. */
+function steerOne(target: string, control: string, value: number, key = `${control}:${target}`, within?: number) {
   const project = app.project;
   if (!project) return;
   const k = keyOf(target, control);

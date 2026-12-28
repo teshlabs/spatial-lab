@@ -1,6 +1,6 @@
 <script lang="ts">
   // The sounds of the song down the side, by number and colour, to pick the one in hand.
-  import { app } from '../state.svelte.ts';
+  import { app, pick, pickSeveral } from '../state.svelte.ts';
 
   const modeName = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
   const sounds = $derived(app.project?.sounds ?? []);
@@ -8,10 +8,13 @@
 </script>
 
 <ul aria-label="Objects">
-  <li class="heading"><span>Objects</span><span>{sounds.length}</span></li>
+  <li class="heading">
+    <span>Objects {sounds.length}</span>
+    <button class="several" aria-pressed={app.picking} onclick={() => pickSeveral(!app.picking)}>Several</button>
+  </li>
   {#each sounds as s, i (s.id)}
     <li>
-      <button aria-pressed={i === chosen} onclick={() => (app.selected = i)}>
+      <button aria-pressed={app.picking ? app.picked.includes(s.id) : i === chosen} onclick={() => (app.picking ? pick(s.id) : (app.selected = i))}>
         <span class="number" style:background={s.colour}>{i + 1}</span>
         <span class="name">{s.name}</span>
         <span class="mode">{modeName[s.mode]}</span>
@@ -34,9 +37,9 @@
   .heading {
     display: flex;
     justify-content: space-between;
-    padding: 0 8px;
+    align-items: center;
+    padding-left: 8px;
     font-size: 14px;
-    line-height: 30px;
     color: var(--muted);
     background: #17130f;
   }
@@ -52,6 +55,12 @@
     border-bottom: 1px solid #0d0b09;
     border-radius: 0;
     box-shadow: none;
+  }
+  button.several {
+    justify-content: center;
+    width: auto;
+    padding: 0 12px;
+    font-size: 14px;
   }
   button[aria-pressed='true'] {
     color: var(--text);

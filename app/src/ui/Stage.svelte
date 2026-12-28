@@ -19,9 +19,10 @@
   import { energy, Meters, SECTORS } from '../stage/meters.ts';
   import { scene3d } from '../stage/scene.ts';
   import { ballRadius, hold, inRoom, lensFor, project, rolled, ROOM, slide, turnOf, twisted, type Lens, type Vec } from '../stage/room.ts';
-  import { clearPart, app, edit, player, toggle, undo } from '../state.svelte.ts';
+  import { clearPart, app, edit, pick, player, toggle, undo } from '../state.svelte.ts';
   import NumberPad from './NumberPad.svelte';
   import Pane from './Pane.svelte';
+  import GroupPanel from './GroupPanel.svelte';
   import ObjectList from './ObjectList.svelte';
   import Reasons from './Reasons.svelte';
   import RenderDialog from './RenderDialog.svelte';
@@ -224,6 +225,10 @@
     moved: boolean;
     x: number;
     y: number;
+    /** The others taken with it, each from where it was. */
+    others?: { index: number; from: Drag }[];
+    /** It was already taken: a tap without a drag lets it go. */
+    taken?: boolean;
   }
   let drag: Drag | null = null;
   let gesture = 0;
@@ -324,9 +329,11 @@
     const i = event.button ? -1 : hit(x, y);
     if (i < 0) return startTurn(event, x, y);
     app.selected = i;
+    const taken = app.picking && app.picked.includes(sounds[i]!.id);
+    if (app.picking && !taken) pick(sounds[i]!.id);
     clearTimeout(held);
     held = setTimeout(() => {
-      if (!drag?.moved && !app.recording) open(i, x, y);
+      if (!drag?.moved && !app.recording && !app.picking) open(i, x, y);
     }, settings.hold);
     if (inMovement(sounds[i]!)) return hint(`${sounds[i]!.name} travels in Motion. Change its path there.`);
     gesture++;
@@ -335,9 +342,16 @@
     const [sx, sy] = grip(start);
     drag = {
       pointer: event.pointerId, index: i, grab: [sx - x, sy - y], start,
-      path: s.motion ? copy(s.motion) : null, trail: null, at: start, moved: false, x, y,
+      path: s.motion ? copy(s.motion) : null, trail: null, at: start, moved: false, x, y, taken,
     };
-    if (app.recording) {
+    if (app.picking) {
+      drag.others = sounds.flatMap((o, k) =>
+        k !== i && app.picked.includes(o.id) && !inMovement(o)
+          ? [{ index: k, from: { start: xyzNow(o), path: o.motion ? copy(o.motion) : null, trail: null } as Drag }]
+          : [],
+      );
+    }
+    if (app.recording && !app.picking) {
       if (!app.transport.playing) toggle();
       drag.trail = [];
       // While recording, the finger decides where the sound is, not the old path.
@@ -420,6 +434,11 @@
     const from = drag.path && !drag.trail ? drag.start : toXyz(sounds[drag.index]!);
     drag.at = dropped(x + drag.grab[0], y + drag.grab[1], from);
     place(drag.index, drag.at, drag);
+    // The rest go by the same step as the one under the finger.
+    for (const other of drag.others ?? []) {
+      const to = other.from.start.map((v, k) => v + drag!.at[k]! - drag!.start[k]!) as Vec;
+      place(other.index, to, other.from);
+    }
   }
 
   // Sampled on every frame, not on finger movement, so that holding still is recorded too.
@@ -443,7 +462,11 @@
     sample();
     const done = drag;
     drag = null;
-    letGo(sounds[done.index]!.id, 'azimuth', 'elevation', 'distance');
+    for (const i of [done.index, ...(done.others ?? []).map((o) => o.index)]) letGo(sounds[i]!.id, 'azimuth', 'elevation', 'distance');
+    if (app.picking) {
+      if (!done.moved && done.taken && event.type === 'pointerup') pick(sounds[done.index]!.id);
+      return;
+    }
     if (done.trail) {
       // A tap while Record is on leaves the sound as it was.
       const points = done.moved ? simplify(done.trail) : [];
@@ -573,7 +596,7 @@
     const room = `${width},${height},${r},${app.stage.mode},${view},${app.stage.turn.map((v) => v.toFixed(3))},${app.stage.zoom.toFixed(3)},${app.stage.panX.toFixed(1)},${app.stage.panY.toFixed(1)},${layout},${arrived}`;
     const path = sound && !inMovement(sound) ? sound.motion : null;
     const key = [
-      room, index, sound?.name, text,
+      room, index, sound?.name, text, app.picking ? app.picked.join() : '',
       path ? path.reduce((sum, p) => sum + p.x * 3 + p.y * 5 + p.z * 7 + p.t, path.length) : '',
       ...all.map((b) => {
         const s = sounds[b.index]!;
@@ -615,7 +638,7 @@
       const sounding = sounds[b.index]!;
       drawBall(g, b, {
         colour: sounding.colour,
-        chosen: b.index === index,
+        chosen: app.picking ? app.picked.includes(sounding.id) : b.index === index,
         dry: sounding.mode === 'dry',
         // With a solo on, the rest are faded as they are silent.
         mute: sounding.mute || (sounds.some((s) => s.solo) && !sounding.solo),
@@ -800,7 +823,9 @@
       </div>
     </div>
 
-    {#if app.stage.details}
+    {#if app.picking}
+    <section class="drawer panel" aria-label="Selected sounds"><GroupPanel /></section>
+    {:else if app.stage.details}
     <section class="drawer panel" aria-label="Selected object">
       <header>
         <h2>{sound.name}</h2>
@@ -912,7 +937,7 @@
   }
   .bar {
     position: relative;
-    grid-area: 1 / 1 / 2 / 5;
+    grid-area: 1 / 1 / 2 / 6;
     z-index: 4;
     align-items: center;
     padding: 3px 6px;
@@ -1015,7 +1040,7 @@
     min-height: 0;
   }
   .drawer.panel {
-    grid-area: 1 / 5 / 3 / 6;
+    grid-area: 2 / 5;
     width: 232px;
   }
   .aids {

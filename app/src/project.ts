@@ -131,6 +131,8 @@ export interface Sound {
   zones?: Zone;
   /** Goes into the bed of an Atmos file instead of being an object of its own. */
   bed?: boolean;
+  /** The sound that moves with this one: across the middle from it, or by the same step. */
+  pair?: { with: string; mirror: boolean };
   /** How a renderer is to play it on headphones; Mid where nothing is chosen. */
   binaural?: HeadphoneMode;
   mute: boolean;
