@@ -4,8 +4,9 @@
   // transport, and what is said when playback or the song needs attention.
   import { RATE } from '../audio/engine.ts';
   import { barAt } from '../session/view.ts';
-  import { clearPart, app, close, dearest, edit, freezeSound, length, player, record, SCREENS, seconds, toggle, undo } from '../state.svelte.ts';
+  import { clearPart, app, close, dearest, edit, freezeSound, length, player, record, redo, SCREENS, seconds, toggle, undo } from '../state.svelte.ts';
   import Console from './Console.svelte';
+  import HistoryList from './HistoryList.svelte';
   import Icon from './Icon.svelte';
   import LastBusStop from './faces/LastBusStop.svelte';
   import Ears from './Ears.svelte';
@@ -67,7 +68,26 @@
   /** The time, to a tenth of a second. */
   const clock = (frames: number) => `${seconds(frames)}.${Math.floor((frames % RATE) / (RATE / 10))}`;
 
-  /** Space plays, R records, Z undoes, L loops and 1 to 6 change screen. */
+  let history = $state(false);
+  let longPress = false;
+  /** Holding Undo opens the list of steps. */
+  function held(button: HTMLButtonElement) {
+    let timer = 0;
+    const down = () => {
+      longPress = false;
+      timer = window.setTimeout(() => ((longPress = true), (history = true)), 450);
+    };
+    const up = () => clearTimeout(timer);
+    const menu = (e: Event) => (e.preventDefault(), (history = true));
+    const listeners = { pointerdown: down, pointerup: up, pointerleave: up, pointercancel: up, contextmenu: menu };
+    for (const [type, listener] of Object.entries(listeners)) button.addEventListener(type, listener);
+    return () => {
+      up();
+      for (const [type, listener] of Object.entries(listeners)) button.removeEventListener(type, listener);
+    };
+  }
+
+  /** Space plays, R records, Z undoes, Shift+Z redoes, L loops and 1 to 6 change screen. */
   function keys(e: KeyboardEvent) {
     const at = e.target as HTMLElement;
     if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=range]), select, textarea, dialog, [role=dialog]')) return;
@@ -76,6 +96,7 @@
     if (e.key === ' ' && !at.closest('button, a')) toggle();
     else if (e.key === 'r') record();
     else if (e.key === 'z') undo();
+    else if (e.key === 'Z') redo();
     else if (e.key === 'l') loop();
     else if (screen) app.screen = screen;
     else return;
@@ -87,6 +108,7 @@
 
 {#if app.project}
   {const desk = $derived(['console', 'motion', 'master', 'ears', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
+  {#if history}<HistoryList onclose={() => (history = false)} />{/if}
   <div class={['shell', { desk, full: app.screen === 'stage' }]} {@attach undoTap(undo)}>
     <div class="wood">
       <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={32} /></button>
@@ -150,7 +172,8 @@
           </button>
         </div>
         <div class="centre"><Transport /></div>
-        <button class="undo" aria-label="Undo" disabled={!app.undoable} onclick={undo}>Undo</button>
+        <button class="undo" aria-label="Undo" disabled={!app.undoable && !app.redoable} {@attach held} onclick={() => (longPress ? (longPress = false) : undo())}>Undo</button>
+        <button class="undo redo" aria-label="Redo" disabled={!app.redoable} onclick={redo}>Redo</button>
         {#if app.project.loop.on && app.project.loop.to}
           <button class="loop" aria-label="Clear loop part" aria-pressed="true" onclick={clearPart}>Part ✕</button>
         {:else}
@@ -418,6 +441,9 @@
     width: 46px;
     min-width: 0;
     padding: 0;
+  }
+  .redo {
+    margin-left: 0;
   }
   .bar :global(button[aria-label^='Loudness']) {
     width: 72px;

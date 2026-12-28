@@ -26,6 +26,7 @@ import { FX, isInsert, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, MA
 import { readRoomFile } from './import/room.ts';
 import type { Point } from './automation.ts';
 import { keepClose, valueAt } from './curve.ts';
+import { stepName } from './step-name.ts';
 import { History } from './history.ts';
 import { movementOf, newMovement, travelFrom, type Movement, type Shape } from './movement.ts';
 import { songLevels } from './session/levels.ts';
@@ -173,6 +174,7 @@ export const app = $state({
   /** The loudness match in use, in dB for each side. */
   trim: { space: 0, stereo: 0 },
   undoable: false,
+  redoable: false,
   /** How far playback has stepped down to keep up (see audio/governor.ts). */
   level: 0,
   /** The name of the sound being frozen, or nothing. */
@@ -571,6 +573,7 @@ export function edit(change: (project: Project) => void, key = '', within?: numb
   if (!app.project) return;
   history.record(key, performance.now(), current, within);
   app.undoable = true;
+  app.redoable = false;
   const before = glance(app.project);
   change(app.project);
   track(app.project, before);
@@ -587,6 +590,35 @@ export function undo() {
   while (previous && JSON.stringify(previous) === now) previous = history.undo();
   app.undoable = history.size > 0;
   if (!previous) return;
+  history.undone(JSON.parse(now) as Project);
+  app.redoable = true;
+  put(previous);
+}
+
+export function redo() {
+  if (!app.project) return;
+  const next = history.redo(current());
+  if (!next) return;
+  if (app.editing?.stretched) app.editing = null;
+  app.undoable = true;
+  app.redoable = history.ahead > 0;
+  put(next);
+}
+
+/** The steps that can be gone back or forward to, each named for what it changed, and where the song is. */
+export function steps(): { names: string[]; at: number } {
+  if (!app.project) return { names: [], at: 0 };
+  const states = history.all(current());
+  return { names: states.slice(1).map((after, i) => stepName(states[i]!, after)), at: history.size };
+}
+
+/** Undoes or redoes until the song is as it was after step `to` (0 before the oldest kept). */
+export function goTo(to: number): void {
+  for (let n = history.size; n > to && app.undoable; n--) undo();
+  for (let n = history.size; n < to && app.redoable; n++) redo();
+}
+
+function put(previous: Project) {
   // The loop is where the mixer is working and a listener's answers cannot be taken back, so
   // neither is part of what is undone.
   previous.loop = current().loop;
@@ -1058,6 +1090,7 @@ export function saveMore(): void {
 function forgetHistory() {
   history.clear();
   app.undoable = false;
+  app.redoable = false;
 }
 
 /** True when the player kept its place (see Player.load). */

@@ -117,7 +117,7 @@ the code it describes.
 Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack's ADM within 0.55 dB of the 7.1.4 file on every channel. The schema check is "ear" loading the XML; no separate XSD run. Dolby's renderer and distributors are untested.
 
 ## 9. Mixing tools
-- [ ] Redo and history list
+- [x] Redo and history list
 - [ ] Multiple selection; group move, turn, spread, scale
 - [ ] Linked and mirrored pairs
 - [ ] Search and filter

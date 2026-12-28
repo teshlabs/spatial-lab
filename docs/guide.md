@@ -24,6 +24,9 @@ the download and **Check now**, and says why if an install did not go through. S
 
 ## Session
 
+**Undo** takes back the last change and **Redo** puts it back. Hold Undo for the list of steps, each
+named for what it changed, and tap one to go there. Two fingers tapped together also undo.
+
 Session is the song in time: its sounds down the side and their clips across, with named sections, a
 loop, and Move, Cut and Draw tools. Loop part marks a passage to go round, fitted by two grips on the ruler. Clips can be moved, trimmed, cut, copied and deleted without
 changing the recording. One sound at a time can open a lane, where Level, Angle, Height, Distance,
