@@ -193,7 +193,7 @@ Opening:
 - [ ] Rings and six lights, amber lens at 1.0 s, names at 1.2 s, mark shrinks to Home, lights become the dots on song pictures
 - [ ] Full version with sound once after install (2.5 s), then 1.2 s and silent with a sound setting; tap skips; never delays loading; no sound over other audio or in silent mode
 - [ ] Browser: no "Tap to begin"
-- [ ] App icon (adaptive and single colour) and notification icon redrawn
+- [x] App icon (adaptive and single colour) and notification icon redrawn
 
 Screens:
 - [ ] Home: New song for Headphones, Atmos music, Film, VR and 360, then Choose stems; song cards with Stage miniatures; hold for rename, copy, back up, earlier versions, delete; demo; Open session or ADM; free space; licences in Settings; demo card when empty

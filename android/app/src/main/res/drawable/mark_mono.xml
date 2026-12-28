@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark: two rings and the lens they share. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.62" android:scaleY="0.62" android:translateX="16.8" android:translateY="16.8">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="10" android:pathData="M16,60a30,30 0 1,0 60,0a30,30 0 1,0 -60,0zM44,60a30,30 0 1,0 60,0a30,30 0 1,0 -60,0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M60,33.5A30,30 0 0 1 60,86.5A30,30 0 0 1 60,33.5Z" />
+    </group>
+</vector>

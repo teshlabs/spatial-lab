@@ -60,7 +60,7 @@ public final class RenderService extends Service {
         PendingIntent cancel = PendingIntent.getService(context, 1,
                 new Intent(context, RenderService.class).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(context, CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setSmallIcon(R.drawable.notice)
                 .setContentTitle(title)
                 .setContentText(percent + "%")
                 .setProgress(100, percent, false)

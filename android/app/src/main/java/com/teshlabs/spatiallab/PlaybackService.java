@@ -61,7 +61,7 @@ public final class PlaybackService extends Service {
         Notification.MediaStyle style = new Notification.MediaStyle().setShowActionsInCompactView(0);
         if (session != null) style.setMediaSession(session);
         return new Notification.Builder(context, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setSmallIcon(R.drawable.notice)
                 .setContentTitle("Spatial Lab")
                 .setContentText(playing ? "Playing" : "Paused")
                 .setStyle(style)
