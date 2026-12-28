@@ -6,6 +6,7 @@
   import { barAt } from '../session/view.ts';
   import { clearPart, app, close, dearest, edit, freezeSound, length, player, record, SCREENS, seconds, toggle, undo } from '../state.svelte.ts';
   import Console from './Console.svelte';
+  import Icon from './Icon.svelte';
   import LastBusStop from './faces/LastBusStop.svelte';
   import Ears from './Ears.svelte';
   import Mark from './Mark.svelte';
@@ -103,30 +104,13 @@
               app.limiter = false;
             }}
           >
-            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              {#if screen === 'session'}
-                <path d="M3 6h11M8 12h13M3 18h8" />
-              {:else if screen === 'stage'}
-                <circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="9" ry="3.5" /><circle cx="17" cy="8" r="2" fill="currentColor" />
-              {:else if screen === 'console'}
-                <path d="M5 3v18M12 3v18M19 3v18" /><path d="M2 15h6M9 8h6M16 13h6" stroke-width="4" />
-              {:else if screen === 'ears'}
-                <path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4" height="7" rx="1" /><rect x="17" y="14" width="4" height="7" rx="1" />
-              {:else if screen === 'notes'}
-                <path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3" />
-              {:else}
-                <rect x="3" y="3" width="18" height="7" rx="1" /><rect x="3" y="14" width="18" height="7" rx="1" />
-                <path d="M7 6.5h.1M7 17.5h.1M12 6.5h5M12 17.5h5" />
-              {/if}
-            </svg>
+            <Icon name={screen === 'ears' ? 'listen' : screen} />
             {names[screen]}
           </button>
         {/each}
       </nav>
       <button class="gear" aria-label="Settings" onclick={() => (choosing = true)}>
-        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" />
-        </svg>
+        <Icon name="settings" />
       </button>
     </div>
 

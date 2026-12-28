@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tap } from '../haptics.ts';
   // Every file the song can be turned into, said plainly, each made and saved with one press.
   import { fileSetup } from '../setups.ts';
   import { app, downloadDecisions, exportMore, exportSong, saveExport, saveMore, saveSession } from '../state.svelte.ts';
@@ -40,6 +41,7 @@
   $effect(() => {
     const made = wanted && file(wanted);
     if (made) {
+      tap();
       saveExport(made, wanted!, format);
       wanted = null;
     } else if (!app.export) wanted = null;

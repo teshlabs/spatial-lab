@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tap } from '../haptics.ts';
   import { setPanner, type Panner } from '../project.ts';
   import { PLACES_EXACT } from '../places.ts';
   import { ENVIRONMENTS, type EnvironmentId } from '../environments.ts';
@@ -34,6 +35,7 @@
   const MOST_ZOOM = 8;
   /** A finger this near straight ahead, behind or the side, in degrees, is taken to mean it. */
   const SNAP = 1.5;
+  let heldTo: number | undefined;
 
   let canvas = $state<HTMLCanvasElement>();
   let width = $state(497);
@@ -292,6 +294,9 @@
   function snapped(at: Vec): Vec {
     const spot = fromXyz(...at);
     const line = [-180, -90, 0, 90, 180].find((a) => Math.abs(spot.azimuth - a) <= SNAP);
+    // Felt as the sound arrives on a line, not all the while it rests there.
+    if (line !== undefined && heldTo === undefined) tap();
+    heldTo = line;
     return line === undefined ? at : toXyz({ ...spot, azimuth: line });
   }
 

@@ -35,6 +35,10 @@
 
   <h3>Appearance</h3>
   <label class="row">
+    <span><b>Touch feedback</b><small>A light tap at centre, 0 dB, snap points and when a render ends.</small></span>
+    <input type="checkbox" checked={settings.haptics} onchange={(e) => choose('haptics', e.currentTarget.checked)} />
+  </label>
+  <label class="row">
     <span><b>Opening</b><small>What is seen and heard when the app starts.</small></span>
     <select value={settings.opening} onchange={(e) => choose('opening', e.currentTarget.value as Settings['opening'])}>
       <option value="on">With sound</option>

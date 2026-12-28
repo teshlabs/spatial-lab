@@ -10,6 +10,8 @@ const DEFAULTS = {
   /** How long a finger rests on a sound before its options open, in milliseconds. */
   hold: 550,
   awake: true,
+  /** A light tap at centre, 0 dB, snap points and when something finishes. */
+  haptics: true,
 };
 
 export type Settings = typeof DEFAULTS;

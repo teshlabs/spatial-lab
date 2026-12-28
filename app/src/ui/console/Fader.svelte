@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tap } from '../../haptics.ts';
   // An upright fader that follows the desk's law. A double tap brings it back to unity.
   import { levelText, toDb, TOP_DB, toTravel } from '../../console/fader.ts';
 
@@ -16,7 +17,10 @@
     const highest = Math.round(toTravel(ceiling) * 1000);
     // The cap stops at the ceiling, though the groove goes on.
     if (Number(input.value) > highest) input.value = String(highest);
-    oninput(toDb(Number(input.value) / 1000));
+    const next = toDb(Number(input.value) / 1000);
+    // Felt as the fader comes to or passes unity.
+    if ((db < 0 && next >= 0) || (db > 0 && next <= 0)) tap();
+    oninput(next);
     // A change that was not taken, because a lane has the control, puts the cap back.
     input.value = String(Math.round(toTravel(db) * 1000));
   }

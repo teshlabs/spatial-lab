@@ -192,6 +192,17 @@ input[type='range'] {
   }
 }
 
+/* A sheet arrives softly; only its place and opacity move. */
+dialog[open] {
+  animation: arrive var(--slide) ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
 /* Dialogs are in the top layer, so they are not scaled with the screen: sized for a finger as
    they are. */
 dialog {
