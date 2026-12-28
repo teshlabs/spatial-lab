@@ -48,19 +48,39 @@ abstract class AppTest {
         return false;
     }
 
-    /**
-     * The records with `operation`, which takes nothing, added after the last whole one. A copy
-     * taken between two pieces of a large send ends in half a record, and anything added after
-     * that would be read as the rest of it.
-     */
-    static byte[] then(byte[] records, int operation) {
+    /** How much of the records is whole ones. */
+    private static int whole(byte[] records) {
         ByteBuffer in = ByteBuffer.wrap(records).order(ByteOrder.LITTLE_ENDIAN);
         int whole = 0;
         while (whole + 8 <= records.length && in.getInt(whole + 4) <= records.length - whole - 8) {
             whole += 8 + in.getInt(whole + 4);
         }
-        byte[] out = Arrays.copyOf(records, whole + 8);
-        ByteBuffer.wrap(out, whole, 8).order(ByteOrder.LITTLE_ENDIAN).putInt(operation).putInt(0);
+        return whole;
+    }
+
+    /**
+     * The log once the page has stopped sending. A large send, such as a song's movement, goes in
+     * pieces over many seconds; a copy taken between two of them lacks the settings still to come
+     * and ends in half a record.
+     */
+    static byte[] settled() throws InterruptedException {
+        long end = System.currentTimeMillis() + 240_000;
+        while (true) {
+            int size = Bridge.log.size();
+            Thread.sleep(5000);
+            // Small sends may go on; nothing of any size may still be arriving.
+            if (Bridge.log.size() - size < 1 << 16) {
+                byte[] records = Bridge.log.toByteArray();
+                if (whole(records) == records.length) return records;
+            }
+            assertTrue("the song was still being sent to the engine", System.currentTimeMillis() < end);
+        }
+    }
+
+    /** The records with `operation`, which takes nothing, added at the end. */
+    static byte[] then(byte[] records, int operation) {
+        byte[] out = Arrays.copyOf(records, records.length + 8);
+        ByteBuffer.wrap(out, records.length, 8).order(ByteOrder.LITTLE_ENDIAN).putInt(operation).putInt(0);
         return out;
     }
 

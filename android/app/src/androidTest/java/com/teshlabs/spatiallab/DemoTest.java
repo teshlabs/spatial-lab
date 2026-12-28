@@ -41,8 +41,7 @@ public class DemoTest extends AppTest {
         // Playback takes the loudness match once the song has been measured, as a render does.
         js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Console').click()");
         until("document.querySelector('[data-testid=match]')?.dataset.done === '1'", 600);
-        Thread.sleep(3000);
-        byte[] loaded = Bridge.log.toByteArray();
+        byte[] loaded = settled();
         // What follows is not needed, and the test's heap is small.
         Bridge.log = null;
         // Played from the Session screen: the Console's meters are too much for the emulator's graphics.

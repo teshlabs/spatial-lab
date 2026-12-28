@@ -96,8 +96,7 @@ public class UpgradeTest extends AppTest {
         js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Console').click()");
         until("document.querySelector('[data-testid=match]')?.dataset.done === '1'", 600);
         js("[...document.querySelectorAll('nav[aria-label=Screens] button')].find(b => b.textContent.trim() === 'Session').click()");
-        Thread.sleep(3000);
-        byte[] loaded = Bridge.log.toByteArray();
+        byte[] loaded = settled();
         byte[] records = then(loaded, PLAY);
         File audio = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(), "audio");
         return Native.offline(audio.getAbsolutePath(), records, FRAMES);
