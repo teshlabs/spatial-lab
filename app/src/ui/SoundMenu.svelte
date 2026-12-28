@@ -10,6 +10,7 @@
   import { SETUPS } from '../setups.ts';
   import { speakersOf } from '../speakers.ts';
   import { MOST_OBJECTS } from '../export/adm.ts';
+  import { ENVIRONMENTS, type Environment } from '../environments.ts';
   import { atBox, boxOf, isStandard } from '../project.ts';
   import { app, edit, toggle } from '../state.svelte.ts';
   import { hint, letGo, shown, steer, whereAt } from '../steer.svelte.ts';
@@ -33,6 +34,12 @@
     all: 'All speakers', 'no-back': 'Not the back', 'no-sides': 'Not the sides', screen: 'Front only', surround: 'Surrounds only', 'no-heights': 'No height speakers',
   };
   const objects = $derived(app.project!.sounds.reduce((n, s) => n + (s.bed ? 0 : s.channels), 0));
+  // The second room model's rooms take each sound's share; measured rooms and the car have no
+  // reflections of their own to turn up or down.
+  const room = $derived((ENVIRONMENTS as readonly Environment[]).find((e) => e.id === app.project!.environment));
+  const shares = $derived(app.project!.rooms === 2 && room?.second && sound.mode !== 'dry'
+    ? ([['early', 'Early reflections'], ['tail', 'Room tail']] as const).filter(([key]) => key === 'tail' || room.second!.model === 1)
+    : []);
   const percent = (v: number) => `${Math.round(Math.abs(v) * 100)}%`;
 
   /** Moves the sound along one side of the room. A recorded movement is taken off. */
@@ -183,6 +190,12 @@
         </div>
         <p>{Math.min(objects, MOST_OBJECTS)} of {MOST_OBJECTS} objects{objects > MOST_OBJECTS ? `; ${objects - MOST_OBJECTS} more go to the bed` : ''}</p>
       {/if}
+      {#each shares as [key, name] (key)}
+        <label class="level">
+          {name} <output>{percent(sound[key] ?? 1)}</output>
+          <input type="range" aria-label={name} min="0" max="2" step="0.05" value={sound[key] ?? 1} oninput={(e) => edit((p) => (p.sounds[index]![key] = +e.currentTarget.value === 1 ? undefined : +e.currentTarget.value), `${key}:${index}`, 1000)} />
+        </label>
+      {/each}
       <h4>Put it exactly</h4>
       <div class="three">
         {#each PLACES_EXACT as [name, azimuth, elevation] (name)}

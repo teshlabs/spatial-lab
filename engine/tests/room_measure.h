@@ -129,6 +129,25 @@ inline Coherence tail(const Response& ir, double after) {
   return out;
 }
 
+// How differently the two ears hear the first 80 ms, 0 alike to 1 unrelated: 1 less the largest
+// correlation of one against the other within 1 ms, from 350 Hz to 2.8 kHz (ISO 3382-1, IACC).
+inline double width(const Response& ir) {
+  double sum = 0;
+  for (const double centre : {500.0, 1000.0, 2000.0}) {
+    const auto l = octave(ir.l, centre), r = octave(ir.r, centre);
+    const size_t from = ir.onset > 48 ? ir.onset - 48 : 0, to = std::min(l.size(), ir.onset + 3840);
+    double left = 0, right = 0, most = 0;
+    for (size_t i = from; i < to; ++i) left += double(l[i]) * l[i], right += double(r[i]) * r[i];
+    for (int lag = -48; lag <= 48; ++lag) {
+      double both = 0;
+      for (size_t i = from + 48; i + 48 < to; ++i) both += double(l[i]) * r[size_t(long(i) + lag)];
+      most = std::max(most, std::fabs(both));
+    }
+    sum += 1 - most / std::sqrt(left * right);
+  }
+  return sum / 3;
+}
+
 struct Place {
   float azimuth = 20, distance = 2;
 };

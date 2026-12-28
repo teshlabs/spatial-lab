@@ -94,14 +94,15 @@ the code it describes.
 - [x] Proof: within 0.1 dB of "ear" over a dense grid on every layout it supports
 
 ## 7. Rooms
-- [ ] Diffuse-field coherence and spectrum from the chosen head; every tail matches
-- [ ] ISO 9613-1 air absorption, materials, scattering, more reflection directions, handover
-- [ ] Measured responses for concert hall, church and cathedral where licences allow
-- [ ] Studios to BS.1116 decay with controlled early reflections
-- [ ] Car: modes, glass and seat reflections, no tail
-- [ ] Rooms on headphones and in speaker renders; early and tail amount per sound
-- [ ] Each room shows measured decay, clarity, width and source
-- [ ] Proof: automated measurement of every room (decay 10% per octave, C80 1 dB, coherence 0.1);
+- [x] Diffuse-field coherence and spectrum from the chosen head; every tail matches
+- [x] ISO 9613-1 air absorption, materials, scattering, more reflection directions, handover
+- [x] Measured responses for concert hall, church and cathedral where licences allow (hall and
+      cathedral measured; no church could be used, and the app says so)
+- [x] Studios to BS.1116 decay with controlled early reflections
+- [x] Car: modes, glass and seat reflections, no tail
+- [x] Rooms on headphones and in speaker renders; early and tail amount per sound
+- [x] Each room shows measured decay, clarity, width and source
+- [x] Proof: automated measurement of every room (decay 10% per octave, C80 1 dB, coherence 0.1);
       old songs keep old rooms
 
 ## 8. Immersive master

@@ -40,7 +40,7 @@ int main() {
     float asked[rooms::kBands];
     rooms::decays(room.space[6], room.space[7], room.space[8], asked);
     for (int b = 0; b < kBands; ++b)
-      near(label(room.name, "decay, share of asked", kCentre[b]).c_str(), decaySeconds(ir, kCentre[b]) / asked[b + 1], 1, 0.11);
+      near(label(room.name, "decay, share of asked", kCentre[b]).c_str(), decaySeconds(ir, kCentre[b]) / asked[b + 1], 1, 0.1);
     const double volume = double(room.space[0] + room.space[1]) * (room.space[2] + room.space[3]) * (room.space[4] + room.space[5]);
     double theory = 0;
     for (int b = 2; b < 5; ++b) {
@@ -62,7 +62,7 @@ int main() {
     room.space[9] = source.model;
     const Response ir = respond(head, room.space, {20, source.distance}, source.of.seconds[4] * 1.1);
     for (int b = 2; b < 5; ++b)
-      near(label(source.name, "decay, share of the recording's", kCentre[b]).c_str(), decaySeconds(ir, kCentre[b]) / source.of.seconds[b + 1], 1, 0.11);
+      near(label(source.name, "decay, share of the recording's", kCentre[b]).c_str(), decaySeconds(ir, kCentre[b]) / source.of.seconds[b + 1], 1, 0.1);
     double recorded = 0;
     for (int b = 2; b < 5; ++b) recorded += source.of.clarity[b + 1] / 3;
     near((std::string(source.name) + " C80 against the recording, dB").c_str(), middleClarity(ir), recorded, 1);
@@ -90,6 +90,43 @@ int main() {
     }
     const Coherence late = room_measure::tail(ir, 0.1), field = diffuse(other);
     for (int b = 0; b < kBands; ++b) near(label(name, "tail coherence", kCentre[b]).c_str(), late.at(b), field.at(b), 0.1);
+  }
+
+  // In a speaker file the tail comes from in front and behind, with nothing of one speaker in
+  // another.
+  {
+    static const Filters filters;
+    auto e = std::make_unique<Engine>();
+    e->setFilters(filters.directL.data(), filters.directR.data(), filters.ambientL.data(), filters.ambientR.data());
+    e->setHead(head.directions.data(), head.count, head.taps.data(), head.scale, head.field.data());
+    e->setLayout(Layout::Immersive714);
+    e->setFeed(Engine::Feed::Speakers);
+    e->setEnvironment(kConcertHall.space);
+    SourceParams p;
+    p.mode = Mode::Room;
+    e->setSource(0, 1, p);
+    std::vector<std::vector<float>> out(12);
+    float l[kBlock], r[kBlock];
+    for (int block = 0; block < 700; ++block) {
+      for (int i = 0; i < kBlock; ++i) e->input(0, 0)[i] = block == 0 && i == 0 ? 0.25f : 0.f;
+      e->process(l, r);
+      for (int c = 0; c < 12; ++c) out[size_t(c)].insert(out[size_t(c)].end(), e->feed(c), e->feed(c) + kBlock);
+    }
+    std::vector<int> with;
+    for (int c = 0; c < 12; ++c) {
+      double energy = 0;
+      for (size_t i = 24000; i < out[size_t(c)].size(); ++i) energy += double(out[size_t(c)][i]) * out[size_t(c)][i];
+      if (energy > 1e-10) with.push_back(c);
+    }
+    near("speakers the late tail comes from", double(with.size()), 4, 0);
+    if (with.size() == 4) {
+      double both = 0, one = 0, two = 0;
+      for (size_t i = 24000; i < out[0].size(); ++i) {
+        const double x = out[size_t(with[0])][i], y = out[size_t(with[1])][i];
+        both += x * y, one += x * x, two += y * y;
+      }
+      near("coherence of the two front tails", both / std::sqrt(one * two), 0, 0.1);
+    }
   }
 
   // The car rings as briefly as asked in the middle and is silent after a third of a second.

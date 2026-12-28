@@ -2,7 +2,8 @@
   import { tap } from '../haptics.ts';
   import { setPanner, type Panner } from '../project.ts';
   import { PLACES_EXACT } from '../places.ts';
-  import { ENVIRONMENTS, type EnvironmentId } from '../environments.ts';
+  import { ENVIRONMENTS, type Environment, type EnvironmentId } from '../environments.ts';
+  import { ROOM_FIGURES } from '../roomFigures.ts';
   import { copy } from '../copy.ts';
   import { hasLane, hint, letGo, shown, steer, steerAll, whereAt } from '../steer.svelte.ts';
   import { movementOf } from '../movement.ts';
@@ -658,6 +659,9 @@
     azimuth === 0 ? 'Front' : Math.abs(azimuth) === 180 ? 'Behind' : `${azimuth > 0 ? 'Left' : 'Right'} ${Math.abs(azimuth)}°`;
 
   const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
+
+  const figures = $derived(app.project && ROOM_FIGURES[app.project.environment]);
+  const roomSource = $derived((ENVIRONMENTS as readonly Environment[]).find((e) => e.id === app.project?.environment)?.second?.source);
 </script>
 
 {#if app.project && sound && now}
@@ -740,6 +744,14 @@
           >
             {#each ENVIRONMENTS as place}<option value={place.id}>{place.name}</option>{/each}
           </select>
+          {#if figures && app.project.rooms === 2}
+            <p class="figures">
+              Decay {figures.decay.toFixed(2)} s, clarity {figures.clarity > 30 ? 'over 30' : figures.clarity.toFixed(1)} dB, width {figures.width.toFixed(2)},
+              measured {figures.at} m away. {roomSource}.
+            </p>
+          {:else if app.project.environment !== 'measured' && app.project.rooms !== 2}
+            <button onclick={() => edit((p) => (p.rooms = 2))}>Use the new rooms</button>
+          {/if}
           <select
             aria-label="Speaker setup"
             value={app.project.layout}
@@ -1132,5 +1144,12 @@
   }
   .empty {
     padding: 0 16px;
+  }
+  .figures {
+    grid-column: 1 / -1;
+    max-width: 320px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
   }
 </style>

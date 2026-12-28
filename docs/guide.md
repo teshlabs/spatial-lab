@@ -53,6 +53,12 @@ to front and height, its size, snap to the nearest speaker, and zones that shut 
 and nothing gets quieter with distance. Free takes its angle and distance. New songs start in
 Standard; switching keeps each sound's balance, and Undo takes it back. In the same menu a sound is
 kept as an object of an Atmos file or put in its bed, with the count out of 118.
+Setup chooses the room the Space side is heard in. Under it stand its decay time, clarity and
+width as measured through the engine, and where the room comes from: the concert hall and cathedral
+are measurements of Jack Lyons Hall and York Minster, the car is its cabin's low notes and glass
+with no tail, and the rest are modelled. A sound's menu then turns its first reflections and its
+tail up or down. Songs made before these rooms keep the old ones until Use the new rooms is tapped.
+
 The controls stand along the top and side, clear of the room. Drag empty space to turn it any way, like a globe, and twist it with two fingers; two taps
 there put the view back. Lock holds the room still while sounds are moved. Pinch, the + and − buttons or a mouse wheel zoom in, up to eight times. Tap
 the chosen sound's name for its controls, where Centre puts it straight ahead and a tap on its angle,

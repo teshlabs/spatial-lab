@@ -11,7 +11,18 @@ int main(int argc, char** argv) {
   std::printf("diffuse field of the head:");
   for (int b = 0; b < kBands; ++b) std::printf(" %.0f Hz %.2f", kCentre[b], field.at(b));
   std::printf("\n");
-  // Each room as name and nine numbers.
+  // Each room as name and sixteen numbers, and as one line of figures with FIGURES set.
+  if (std::getenv("FIGURES")) {
+    for (int a = 2; a + 16 < argc; a += 17) {
+      float space[16];
+      for (int i = 0; i < 16; ++i) space[i] = std::strtof(argv[a + 1 + i], nullptr);
+      const float distance = std::min(10.0f, 0.8f * space[0]);
+      const Response ir = respond(head, space, {20, distance}, std::max(space[6], space[7]) * 1.3 + 0.5);
+      std::printf("%s %.2f %.2f %.1f %.2f\n", argv[a], distance, (decaySeconds(ir, 500) + decaySeconds(ir, 1000)) / 2,
+                  (clarity(ir, 500) + clarity(ir, 1000) + clarity(ir, 2000)) / 3, width(ir));
+    }
+    return 0;
+  }
   for (int a = 2; a + 9 < argc; a += 10) {
     float space[16] = {};
     for (int i = 0; i < 9; ++i) space[i] = std::strtof(argv[a + 1 + i], nullptr);

@@ -393,6 +393,14 @@ class Tail {
 
   // Adds `sound`, four channels in ACN order, to the two ears through the field filters.
   void decode(const std::vector<float> sound[4], const float* field, std::vector<float> ear[2]) const {
+    // With no head, for speakers: a pair of cardioids to the two sides.
+    if (!field) {
+      for (int e = 0; e < 2; ++e) {
+        if (ear[e].size() < sound[0].size()) ear[e].resize(sound[0].size(), 0.f);
+        for (size_t i = 0; i < sound[0].size(); ++i) ear[e][i] += 0.70710678f * (sound[0][i] + (e ? -sound[1][i] : sound[1][i]));
+      }
+      return;
+    }
     for (int e = 0; e < 2; ++e)
       for (int c = 0; c < 4; ++c) {
         const std::vector<float> out = filtered(sound[c], field + (e * 4 + c) * kFieldTaps, kFieldTaps);

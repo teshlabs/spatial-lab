@@ -155,6 +155,7 @@
       <a href="filters/PATENTS.txt">Patent licence</a>
       <a href="fonts/LICENSE.txt">Font licences</a>
       <a href="licences/lamejs.txt">MP3 encoder licence</a>
+      <a href="licences/rooms.txt">Room recordings</a>
     </p>
   </div>
 </div>

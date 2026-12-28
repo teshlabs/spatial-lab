@@ -228,7 +228,9 @@ class Engine {
   // Check is the 5.1 version a delivery is measured on.
   enum class Feed { None, Speakers, Objects, Check };
   void setFeed(Feed feed) {
+    const bool turned = (feed_ == Feed::None) != (feed == Feed::None);
     feed_ = feed;
+    if (turned && environment_ && second()) designRoom();
     std::fill(bedded_, bedded_ + kMaxSources, false);
     for (auto& s : sources_) s.objectLevel[0] = s.objectLevel[1] = 0;
   }
@@ -457,6 +459,8 @@ class Engine {
   void placeEnvironment();
   void runReverb();
   void runTail(float* left, float* right);
+  void tailToSpeakers();
+  void designRoom();
   void findLeads();
   void runInsertChain(Source& source, int index);
   void hearGroups();

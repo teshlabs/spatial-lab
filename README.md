@@ -37,7 +37,8 @@
 - **Sends** a sound to chosen speakers by percentage, and to the subwoofer.
 - **Edits** clips without altering the recordings: trim, cut, fade, reverse, pitch, stretch and takes.
 - **Mixes** on a desk with groups, returns, automation, a patch bay and a true-peak limiter.
-- **Simulates** ten rooms, from a car and a bedroom to a concert hall and a cathedral.
+- **Simulates** ten rooms, from a car and a bedroom to a concert hall and a cathedral, two of
+  them measured in real buildings.
 - **Checks** the mix by loudness-matched stereo comparison, reference tracks and blind tests.
 
 ## Render formats
@@ -143,7 +144,7 @@ assembleDebug`.
 | `app/` | The interface |
 | `android/` | The Android app around the engine and the interface |
 | `docs/` | The user guide, decisions taken and work left for later |
-| `third_party/` | Head and room filters, the listener figure, and their licences |
+| `third_party/` | Head and room filters, measured halls, the listener figure, and their licences |
 
 ## Credits
 

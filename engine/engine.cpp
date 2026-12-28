@@ -152,7 +152,7 @@ void Engine::setHead(const float* directions, int count, const int16_t* taps, fl
       for (int i = 0; i < kFieldHeadTaps; ++i)
         fieldFirst_[(ear * 4 + ch) * kFieldHeadTaps + i] = gain * field[(size_t(ear) * kField + size_t(ch)) * kFieldHeadTaps + size_t(i)];
   // A room made for another head is made again.
-  environment_ = false;
+  if (environment_ && second()) designRoom();
   aimEnvironment();
   reset();
 }
@@ -186,12 +186,7 @@ void Engine::setEnvironment(const float* p) {
   space_ = {p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8]};
   for (auto& e : early_) e.retune();
   if (second()) {
-    if (!diffuse_) diffuse_ = std::make_unique<rooms::Tail>();
-    rooms::decays(space_.low, space_.mid, space_.high, decay_);
-    if (given_[9] == 2.f) diffuse_->measured(headShape_, rooms::kJackLyons, fieldFirst_);
-    else if (given_[9] == 3.f) diffuse_->measured(headShape_, rooms::kYorkMinster, fieldFirst_);
-    else if (given_[9] == 4.f) diffuse_->car(space_, space_.mid, fieldFirst_);
-    else diffuse_->design(headShape_, decay_, space_.volume());
+    designRoom();
     diffuse_->clear();
     if (!had)
       for (auto& e : early_) e.clear();
@@ -210,6 +205,21 @@ void Engine::setEnvironment(const float* p) {
     for (auto& e : early_) e.clear();
   }
   aimEnvironment();
+}
+
+// The second model's response: shaped to the head for ears, and two unrelated sources for a
+// speaker file.
+void Engine::designRoom() {
+  if (!diffuse_) diffuse_ = std::make_unique<rooms::Tail>();
+  rooms::decays(space_.low, space_.mid, space_.high, decay_);
+  static const rooms::HeadShape flat;
+  const bool speakers = feed_ != Feed::None;
+  const rooms::HeadShape& shape = speakers ? flat : headShape_;
+  const float* field = speakers ? nullptr : fieldFirst_;
+  if (given_[9] == 2.f) diffuse_->measured(shape, rooms::kJackLyons, field);
+  else if (given_[9] == 3.f) diffuse_->measured(shape, rooms::kYorkMinster, field);
+  else if (given_[9] == 4.f) diffuse_->car(space_, space_.mid, field);
+  else diffuse_->design(shape, decay_, space_.volume());
 }
 
 void Engine::aimEnvironment() {
@@ -1532,6 +1542,29 @@ void Engine::echoes(Source& s, const FxSlot& delay, const float* mono, float azi
   }
 }
 
+// The two unrelated tails go to the front pair and, crossed over, to the speakers behind, so that
+// the room is all round.
+void Engine::tailToSpeakers() {
+  float tail[2][kBlock] = {};
+  runTail(tail[0], tail[1]);
+  const SpeakerPanner::Set& set = SpeakerPanner::set(placedIn());
+  int behind[2] = {-1, -1};
+  for (int side = 0; side < 2; ++side) {
+    float best = 0.7f;   // radians from 120 degrees round
+    for (int c = 0; c < set.count; ++c) {
+      const float off = std::fabs(SpeakerPanner::speakerAzimuth(set.point[c]) - (side ? -2.0944f : 2.0944f));
+      if (SpeakerPanner::speakerElevation(set.point[c]) == 0 && off < best) best = off, behind[side] = c;
+    }
+  }
+  const bool round = behind[0] >= 0 && behind[1] >= 0;
+  const float share = round ? 0.70710678f : 1.f;
+  for (int side = 0; side < 2; ++side)
+    for (int i = 0; i < kBlock; ++i) {
+      feedOut_[frontPair(side)][i] += share * tail[side][i];
+      if (round) feedOut_[behind[1 - side]][i] += share * tail[side][i];
+    }
+}
+
 void Engine::runTail(float* left, float* right) {
   if (second()) diffuse_->process(mix().tailIn, left, right);
   else tail_.process(mix().tailIn, left, right);
@@ -1785,7 +1818,8 @@ void Engine::process(float* left, float* right) {
   runSpaces();
   if (feed_ != Feed::None) {
     mixFeed();
-    if (inEnvironment()) runTail(feedOut_[frontPair(0)], feedOut_[frontPair(1)]);
+    if (inEnvironment() && !second()) runTail(feedOut_[frontPair(0)], feedOut_[frontPair(1)]);
+    if (inEnvironment() && second()) tailToSpeakers();
     std::fill(left, left + kBlock, 0.f);
     std::fill(right, right + kBlock, 0.f);
     ++heardBlocks_;
