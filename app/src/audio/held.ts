@@ -6,6 +6,11 @@ export interface Peaks {
   truePeak: number;
 }
 
+const loudest = (a: Peaks, b: Peaks): Peaks => ({
+  ears: [Math.max(a.ears[0], b.ears[0]), Math.max(a.ears[1], b.ears[1])],
+  truePeak: Math.max(a.truePeak, b.truePeak),
+});
+
 export class Held {
   private queue: (Peaks & { at: number })[] = [];
 
@@ -13,14 +18,14 @@ export class Held {
   read(reading: Peaks, now: number, delay: number): Peaks {
     this.queue.push({ ...reading, at: now });
     const due = now - delay;
-    // A peak passed over is still a peak.
-    while (this.queue.length > 1 && this.queue[1]!.at <= due) {
+    // The first in the queue has been shown already. Any passed over after it has not, and its
+    // peak is shown with this reading, once.
+    let skipped: Peaks | null = null;
+    for (let first = true; this.queue.length > 1 && this.queue[1]!.at <= due; first = false) {
       const passed = this.queue.shift()!;
-      const next = this.queue[0]!;
-      next.truePeak = Math.max(next.truePeak, passed.truePeak);
-      next.ears = [Math.max(next.ears[0], passed.ears[0]), Math.max(next.ears[1], passed.ears[1])];
+      if (!first) skipped = skipped ? loudest(skipped, passed) : passed;
     }
-    const { ears, truePeak } = this.queue[0]!;
+    const { ears, truePeak } = skipped ? loudest(skipped, this.queue[0]!) : this.queue[0]!;
     return { ears, truePeak };
   }
 
