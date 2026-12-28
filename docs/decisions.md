@@ -1080,3 +1080,9 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
   back to the file exactly, up to third order.
 - The low channel of an imported mix, or of an ADM master, is a sound that goes to the LFE of
   speaker files and nowhere else. Before this, a reopened master's LFE went to the front speakers.
+
+## Film
+
+- Dialogue loudness is measured on the voices alone rather than by detecting speech in the whole
+  mix: the song already knows which sounds are voices, and BS.1770's gate leaves out the pauses.
+- The film is copied into the song's own storage, so that it opens with the song.

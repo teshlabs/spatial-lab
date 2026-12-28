@@ -282,6 +282,8 @@ export interface Project {
   near?: true;
   /** What a delivery file says besides its sound (delivery.ts); the usual where there is none. */
   delivery?: Delivery;
+  /** A film beside the timeline: its name, and the song time, in seconds, its first frame falls on. */
+  picture?: { name: string; start: number };
   /** EQ and a compressor over the bed: one setting, and one detector, for every sound in it. */
   bedBus?: { eq?: Effect; glue?: Effect };
   /** Renders are dithered to 24 bits; new songs are, and songs made before keep their bytes. */

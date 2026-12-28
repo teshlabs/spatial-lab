@@ -9,6 +9,7 @@
   import { found } from '../find.ts';
   import { SNAPS, TIME_SNAPS, beatFrames, snapFrame, spanAt } from '../session/view.ts';
   import { clearPart, app, edit, openClip } from '../state.svelte.ts';
+  import Film from './Film.svelte';
   import Overview from './Overview.svelte';
   import SelectedPanel from './SelectedPanel.svelte';
   import Timeline from './Timeline.svelte';
@@ -17,6 +18,7 @@
   const toolName = { move: 'Move', cut: 'Cut', draw: 'Draw' } as const;
 
   let timelineWidth = $state(443);
+  let filming = $state(false);
 
   const view = $derived(app.timeline);
   const project = $derived(app.project!);
@@ -131,6 +133,7 @@
 
   <div class="time" bind:clientWidth={timelineWidth}>
     <Timeline />
+    {#if filming}<Film onclose={() => (filming = false)} />{/if}
   </div>
 
   <div class="tools">
@@ -138,6 +141,7 @@
       <button aria-pressed={view.tool === tool} onclick={() => useTool(tool)}>{toolName[tool]}</button>
     {/each}
     <button class="snap" onclick={nextSnap}>Snap {snap}</button>
+    <button aria-pressed={filming} onclick={() => (filming = !filming)}>Picture</button>
     <button aria-pressed={!!project.loop.to} onclick={part}>{project.loop.to ? '✕ Part' : 'Loop part'}</button>
     <AutoMode />
     {#if picked}
@@ -339,6 +343,8 @@
     grid-row: 1;
   }
   .time {
+    position: relative;
+    min-height: 0;
     grid-column: 2;
     grid-row: 1;
   }

@@ -53,6 +53,7 @@ import { headAsset, useHead } from './audio/assets.ts';
 import { albumZip, type Track as AlbumTrack } from './export/album.ts';
 import { DELIVERY_SETTINGS } from './delivery.ts';
 import { deliveryChecks, type Check, type Fix } from './export/delivery-check.ts';
+import type { MeasureReply, MeasureRequest } from './export/measure.worker.ts';
 import type { LoudnessReply, LoudnessRequest } from './export/loudness.worker.ts';
 import type { Loudness } from './export/surround.ts';
 import { TAIL } from './export/render.ts';
@@ -60,8 +61,7 @@ import { MORE, type More, type MoreReply, type MoreRequest } from './export/more
 import type { HeadName } from './audio/filters.ts';
 import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom, isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, trimmed, type AudioRef, type Kind, type Project, type Render, type Side, type Sound, type SpaceSlot, COLOURS, KINDS } from './project.ts';
 import {
-  audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject,
-} from './storage/opfs.ts';
+  audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject, removeVideo, saveVideo } from './storage/opfs.ts';
 import type { Snap, TimeSnap } from './session/view.ts';
 import type { FreezeReply, FreezeRequest } from './freeze/worker.ts';
 
@@ -123,6 +123,8 @@ export const app = $state({
   /** How far an album has got, while one is being made. */
   album: null as number | null,
   /** The delivery check: how far it has got, then what it found. */
+  /** The loudness of the voices alone, as last measured. */
+  dialogue: null as number | 'measuring' | 'none' | null,
   checking: null as number | null,
   checks: null as Check[] | null,
   more: null as { kind: More; done: number; file: File | null; report?: Report } | null,
@@ -1071,6 +1073,50 @@ export async function checkDelivery(): Promise<void> {
     app.problems.push(`not checked: ${(error as Error).message}`);
   }
   app.checking = null;
+}
+
+/** Keeps a film with the song, or with null takes it away. */
+export async function setPicture(file: File | null): Promise<void> {
+  const project = app.project!;
+  try {
+    if (file) await saveVideo(project.id, file);
+    else await removeVideo(project.id);
+  } catch (error) {
+    app.problems.push(`the film was not kept: ${(error as Error).message}`);
+    return;
+  }
+  if (app.project?.id !== project.id) return;
+  edit((p) => (p.picture = file ? { name: file.name, start: p.picture?.start ?? 0 } : undefined));
+}
+
+/** The integrated loudness of the voices, through the song's mix, with everything else silent. */
+export async function dialogueLoudness(): Promise<void> {
+  app.dialogue = 'measuring';
+  try {
+    await prepareFollow(current());
+    const project = current();
+    if (!project.sounds.some((s) => s.kind === 'voice')) {
+      app.dialogue = 'none';
+      return;
+    }
+    const work = workFor(project);
+    const { wasm, filters } = await engineAssets();
+    const only = { ...work.space, settings: work.space.settings.map((s, i) => (project.sounds[i]!.kind === 'voice' ? s : { ...s, gain: 0 })) };
+    app.dialogue = await new Promise<number>((resolve, reject) => {
+      const worker = new Worker(new URL('./export/measure.worker.ts', import.meta.url), { type: 'module' });
+      worker.onerror = (e) => reject(new Error(e.message));
+      worker.onmessage = (event: MessageEvent<MeasureReply>) => {
+        if (event.data.type === 'progress') return;
+        worker.terminate();
+        if (event.data.type === 'failed') reject(new Error(event.data.reason));
+        else resolve(event.data.lufs);
+      };
+      worker.postMessage({ projectId: work.projectId, wasm, filters, tracks: work.tracks, length: work.length, render: only } satisfies MeasureRequest);
+    });
+  } catch (error) {
+    app.dialogue = null;
+    app.problems.push(`not measured: ${(error as Error).message}`);
+  }
 }
 
 /** Makes the change a failed check asks for, and marks it mended without measuring again. */

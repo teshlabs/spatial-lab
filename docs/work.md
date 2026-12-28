@@ -148,7 +148,7 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [x] Every effect tested for response, distortion, aliasing, delay; results published; failures fixed
 
 ## 13. Film, formats and creation
-- [ ] Video in sync, timecode, dialogue loudness
+- [x] Video in sync, timecode, dialogue loudness
 - [x] Import 5.1, 7.1.4, ambisonics
 - [ ] 96 kHz sessions
 - [ ] DAWproject and AAF import, listing what was not carried

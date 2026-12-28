@@ -127,6 +127,24 @@ export async function listProjects(): Promise<Project[]> {
   return found.sort((a, b) => b.created.localeCompare(a.created));
 }
 
+/** A copy of the film chosen for a song, so that it opens with the song. */
+export async function saveVideo(projectId: string, file: Blob): Promise<void> {
+  const out = await (await (await projectDir(projectId)).getFileHandle('picture', { create: true })).createWritable();
+  await file.stream().pipeTo(out);
+}
+
+export async function videoFile(projectId: string): Promise<File | null> {
+  try {
+    return await (await (await projectDir(projectId)).getFileHandle('picture')).getFile();
+  } catch {
+    return null;
+  }
+}
+
+export async function removeVideo(projectId: string): Promise<void> {
+  await (await projectDir(projectId)).removeEntry('picture').catch(() => {});
+}
+
 export async function deleteProject(id: string): Promise<void> {
   for await (const name of (await audioDir(id)).keys()) if (name.endsWith('.ref')) forget(name.slice(0, -4));
   await (await root()).removeEntry(id, { recursive: true });

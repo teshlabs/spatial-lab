@@ -53,6 +53,11 @@ The recordings are never changed.
 
 The transport is one pill: back to the start, play or pause, and record a movement.
 
+**Picture**, under the timeline, keeps a film with the song. It plays muted and follows the
+transport; type the timecode it starts at. The readout is the song's timecode, from the start and
+frame rate under Delivery settings. **Dialogue loudness** is the integrated loudness of the sounds
+marked as voices, through the song's mix, with everything else silent.
+
 ## Stage
 
 **Several** (in the Sounds list) takes more than one sound at once. Tap sounds to add or drop them.
