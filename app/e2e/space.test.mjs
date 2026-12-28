@@ -198,13 +198,16 @@ export default async function ({ page, size, shot }) {
   await drag(back, spot(-90, 2));
   assert.ok(Math.abs((await saved(page)).sounds.find((s) => s.name === 'Vox').azimuth + 90) <= 2, 'the view still works');
 
-  // The space has all the window but the controls and any panel asked for, and a finger on empty room swings it round and over
-  // without moving a sound.
+  // The space has all the window but the rail, the controls and any panel asked for, and a finger on empty room
+  // swings it round and over without moving a sound.
+  const who = page.locator('.stage .who');
+  if ((await who.getAttribute('aria-pressed')) === 'true') await who.click();
+  await page.waitForTimeout(300);
   const before = JSON.stringify((await saved(page)).sounds.map((s) => [s.azimuth, s.elevation, s.distance]));
   const full = await space.boundingBox();
   const shown = await page.evaluate(() => window.innerWidth);
   assert.ok(full.width > 0.65 * shown, `the space is ${full.width} of ${shown} wide`);
-  assert.ok(!(await page.getByRole('navigation', { name: 'Screens' }).isVisible()));
+  assert.ok(await page.getByRole('navigation', { name: 'Screens' }).isVisible(), 'the rail is on the Stage too');
   await page.getByRole('button', { name: /^(Play|Pause)$/ }).waitFor();
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Room' }).click();
   const from = { x: full.x + full.width * 0.2, y: full.y + full.height * 0.4 };

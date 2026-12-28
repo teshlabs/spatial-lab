@@ -1,6 +1,6 @@
 // A MIDI knob learnt and then moving a sound, with the bytes handed in as the Android app hands them.
 import assert from 'node:assert/strict';
-import { newSong, saved, screen } from './app.mjs';
+import { newSong, saved, screen, menu } from './app.mjs';
 import { file, tone, wav } from './wav.mjs';
 
 export default async function ({ page, shot }) {
@@ -9,7 +9,7 @@ export default async function ({ page, shot }) {
   await newSong(page, [file('vox.wav', wav({ frames: 48000, sample: tone(440, 0.2) }))]);
   await screen(page, 'Session');
   const send = (...bytes) => page.evaluate((b) => dispatchEvent(new CustomEvent('midi', { detail: btoa(String.fromCharCode(...b)) })), bytes);
-  await page.getByRole('button', { name: /Settings/ }).first().click();
+  await menu(page, 'Settings');
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('checkbox', { name: 'MIDI' }).check();
   await settings.getByLabel('What to control').selectOption({ label: 'Vox: Level' });
