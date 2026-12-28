@@ -947,7 +947,8 @@
   }
   .bar > button {
     flex: none;
-    min-width: 0;
+    /* Never narrower than a finger, however short the word. */
+    min-width: var(--control);
     padding: 0 8px;
   }
   .bar > .render {
