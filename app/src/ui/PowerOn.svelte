@@ -7,6 +7,7 @@
 {#if learning}<Help onclose={() => (learning = false)} />{/if}
 
 <script lang="ts">
+  import { SOUND_FILES } from '../import/decode.ts';
   // The first screen: the songs kept on this phone, a new one and the demo. The first touch
   // lights the lens and, since browsers allow it only from a touch, starts the audio.
   import { bridge } from '../native/device.ts';
@@ -141,7 +142,7 @@
     {#if app.busy}<p class="small" role="status">{app.busy}</p>{/if}
     <UpdateStatus />
     <div class="start">
-      <FileButton label="Import stems" multiple primary testid="new-song" onfiles={createSong} />
+      <FileButton label="Import stems" multiple primary testid="new-song" accept="{SOUND_FILES},.dawproject,.aaf" onfiles={createSong} />
       <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
       <FileButton label="Open session file" accept=".spatiallab" testid="open-file" onfiles={(files) => void openFile(files)} />
       {#if app.projects.length > 1}<button onclick={() => (compiling = true)}>Album</button>{/if}

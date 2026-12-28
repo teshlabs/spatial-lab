@@ -9,6 +9,8 @@ import type { Report } from './export/report.ts';
 import { turnOf } from './stage/room.ts';
 import { addSession, SESSION_TYPE, sessionFile } from './session/file.ts';
 import { asWav } from './import/decode.ts';
+import { readDawproject } from './import/dawproject.ts';
+import { readAaf } from './import/aaf.ts';
 import { takeApart } from './import/multichannel.ts';
 import { importNatively } from './import/native.ts';
 import { megabytes, storedBytes } from './import/space.ts';
@@ -1718,7 +1720,78 @@ export async function createSong(files: File[]) {
   app.transport = { ...STOPPED };
   const master = files.length === 1 && /\.(wav|bwf)$/i.test(files[0]!.name) ? await readAdm(files[0]!).catch(() => null) : null;
   if (master) await bringMaster(files[0]!, master);
+  else if (files.some((f) => foreignName(f.name))) await bringForeign(files.find((f) => foreignName(f.name))!, files.filter((f) => !foreignName(f.name)));
   else await bring(files);
+}
+
+const foreignName = (name: string) => /\.(dawproject|aaf)$/i.test(name);
+
+/**
+ * A song made in another program: its tracks come in as sounds with their clips where they were,
+ * and what could not be carried is listed.
+ */
+async function bringForeign(file: File, beside: File[]) {
+  const project = app.project!;
+  app.problems = [];
+  app.stems = [];
+  app.busy = 'Loading';
+  try {
+    const name = file.name.replace(/\.[^.]+$/, '');
+    const found = /\.aaf$/i.test(file.name) ? await readAaf(file, name, beside) : await readDawproject(file, name);
+    if (!found.tracks.length) throw new Error('it has no audio tracks with clips');
+    // Each recording a track plays is imported once for that track, as one of its sound's takes.
+    const wanted = found.tracks.flatMap((track) => [...new Set(track.clips.map((c) => c.file))].map((path) => ({ track, path })));
+    const room = wanted.slice(0, MAX_SOUNDS);
+    if (room.length < wanted.length) found.left.push(`A song holds ${MAX_SOUNDS} sounds. The rest were left out.`);
+    const made = room.map(({ track, path }, i) => ({
+      track,
+      path,
+      // Audio held inside an AAF file has no name of its own, only an identifier.
+      file: new File([found.files.get(path)!], /\.\w+$/.test(path) ? `${i + 1} ${path.split('/').at(-1)!}` : `${i + 1} ${track.name}.wav`),
+    }));
+    const audio = new Map<File, AudioRef>();
+    await importFiles(project.id, made.map((m) => m.file), (reply, id, from) => {
+      if (reply.type === 'progress') {
+        const entry = app.stems?.find((e) => e.id === id);
+        if (entry) entry.done = reply.done;
+        else app.stems?.push({ id, file: from.name, done: reply.done });
+      } else if (reply.type === 'failed') found.left.push(`${from.name} not loaded: ${reply.reason}`);
+      else if (reply.type === 'done') audio.set(from, { id: reply.id, channels: reply.channels, frames: reply.frames });
+    });
+    if (app.project?.id !== project.id) return;
+    const sounds = app.project.sounds;
+    for (const track of found.tracks) {
+      const mine = made.filter((m) => m.track === track && audio.has(m.file));
+      if (!mine.length) continue;
+      const sound = newSound(audio.get(mine[0]!.file)!, track.name, sounds.length, mine[0]!.file.name.replace(/^\d+ /, ''));
+      sound.takes = mine.map((m) => audio.get(m.file)!);
+      sound.gainDb = track.gainDb;
+      sound.mute = track.mute;
+      // A pan becomes a direction between the two front speakers.
+      sound.azimuth = Math.round(-30 * track.pan);
+      sound.clips = track.clips.flatMap((clip) => {
+        const take = mine.find((m) => m.path === clip.file);
+        if (!take) return [];
+        const ref = audio.get(take.file)!;
+        const offset = Math.min(ref.frames - 1, Math.round(clip.offset * RATE));
+        const length = Math.min(ref.frames - offset, Math.round(clip.length * RATE));
+        if (length <= 0) return [];
+        const fade = (s: number) => Math.min(length, Math.round(s * RATE));
+        return [{ id: crypto.randomUUID(), audio: ref.id, start: Math.round(clip.start * RATE), offset, length, gainDb: clip.gainDb, fadeIn: fade(clip.fadeIn), fadeOut: fade(clip.fadeOut) }];
+      });
+      sounds.push(sound);
+    }
+    app.project.name = found.name;
+    app.project.tempo = { ...app.project.tempo, bpm: found.bpm, beats: found.beats, unit: found.unit };
+    app.project.sections = found.markers.map((m) => ({ id: crypto.randomUUID(), name: m.name, start: Math.round(m.start * RATE) })).sort((a, b) => a.start - b.start);
+    app.problems.push(...found.left);
+    app.stems = app.stems?.map((e) => ({ ...e, done: 1 })) ?? null;
+    save();
+  } catch (error) {
+    app.problems.push(`not opened: ${(error as Error).message}`);
+  } finally {
+    app.busy = '';
+  }
 }
 
 /** An immersive master comes in as a sound for each channel, standing and moving as it says. */

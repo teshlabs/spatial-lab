@@ -1109,3 +1109,13 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
   code/dep_external/src/oar, codecs and binauraliser off): build code/test/tools/iamfdec and run
   `IAMFDEC=/path/to/iamfdec npm test`. CI does not build it, so that test is skipped there. No
   player other than this decoder has been tried.
+
+## DAWproject and AAF
+
+- Both are read in the app, with no library: a ZIP and XML for DAWproject (the format is MIT), a
+  compound file and AAF's object properties for AAF.
+- Audio tracks and their clips come over. Effects, automation, sends, notes and stretching do not,
+  and each kind left behind is named after loading. A pan becomes a direction between the front
+  pair. A file used by two tracks is stored once for each.
+- AAF test files are written by pyaaf2 (MIT), a separate implementation. Neither format has been
+  tried with a file from Pro Tools, Resolve, Nuendo or Bitwig.

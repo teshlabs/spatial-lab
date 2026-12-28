@@ -151,7 +151,7 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 - [x] Video in sync, timecode, dialogue loudness
 - [x] Import 5.1, 7.1.4, ambisonics
 - [ ] 96 kHz sessions
-- [ ] DAWproject and AAF import, listing what was not carried
+- [x] DAWproject and AAF import, listing what was not carried
 - [x] IAMF objects if public tools support version 2, else unchanged
 - [x] MIDI and OSC control with learn
 - [x] Microphone and instrument recording, permission asked only when used

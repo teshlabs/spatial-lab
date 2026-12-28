@@ -30,7 +30,7 @@ export interface AdmFile {
   delivery?: Delivery;
 }
 
-interface Node {
+export interface Node {
   tag: string;
   at: Record<string, string>;
   inside: Node[];
@@ -43,8 +43,8 @@ const unescape = (s: string) =>
     return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[code] ?? all;
   });
 
-/** As much of XML as ADM uses: elements, attributes and text. */
-function parse(xml: string): Node {
+/** As much of XML as ADM and DAWproject use: elements, attributes and text. */
+export function parse(xml: string): Node {
   const root: Node = { tag: '', at: {}, inside: [], text: '' };
   const open = [root];
   const token = /<!--[\s\S]*?-->|<[?!][^>]*>|<(\/?)([\w.:-]+)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;

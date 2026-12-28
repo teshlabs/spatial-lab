@@ -11,6 +11,10 @@ a type before the song opens. Every sound starts in front at one metre.
 After one visit the app opens and works without a network, and Chrome can install it from its menu
 ("Add to Home screen" on Android). Songs are kept by the browser on the device.
 
+A mix from another program opens the same way: choose its DAWproject or AAF file with Import stems,
+together with any audio an AAF keeps outside itself. Tracks, clips, crossfades and names come over
+(from DAWproject also levels, pan, tempo and markers), and what could not is listed.
+
 To open an immersive master, choose its ADM BWF file with Import stems. Each channel that holds sound
 comes in as a sound, standing and moving as the file says.
 
