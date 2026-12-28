@@ -17,6 +17,7 @@
   import Help from './Help.svelte';
   import SettingsDialog from './SettingsDialog.svelte';
   import { update, useUpdate } from '../update.svelte.ts';
+  import Album from './Album.svelte';
   import UpdateStatus from './UpdateStatus.svelte';
 
   let choosing = $state(false);
@@ -24,6 +25,7 @@
   let learning = $state(false);
   let { oncheck, onphone }: { oncheck: () => void; onphone: () => void } = $props();
 
+  let compiling = $state(false);
   let confirming = $state('');
 
   // A page just opened, and not yet touched, takes a newer version by itself, so that a refresh
@@ -135,12 +137,14 @@
         <li class="none">None yet. Import your stems to start a song, or hear the demo.</li>
       {/each}
     </ul>
+    {#if compiling}<Album onclose={() => (compiling = false)} />{/if}
     {#if app.busy}<p class="small" role="status">{app.busy}</p>{/if}
     <UpdateStatus />
     <div class="start">
       <FileButton label="Import stems" multiple primary testid="new-song" onfiles={createSong} />
       <button disabled={!!app.busy} onclick={() => enter(() => void openDemo())}>Play the demo</button>
       <FileButton label="Open session file" accept=".spatiallab" testid="open-file" onfiles={(files) => void openFile(files)} />
+      {#if app.projects.length > 1}<button onclick={() => (compiling = true)}>Album</button>{/if}
     </div>
     <p class="small">
       <button class="plain" onclick={() => (learning = true)}>How to use</button>

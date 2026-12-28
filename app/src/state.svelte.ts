@@ -46,6 +46,7 @@ import { PLACES } from './ears/places.ts';
 import { loadEars, saveEars, type Ears } from './ears/store.ts';
 import type { Trial } from './ears/trials.ts';
 import { headAsset, useHead } from './audio/assets.ts';
+import { albumZip, type Track as AlbumTrack } from './export/album.ts';
 import { DELIVERY_SETTINGS } from './delivery.ts';
 import { deliveryChecks, type Check, type Fix } from './export/delivery-check.ts';
 import type { LoudnessReply, LoudnessRequest } from './export/loudness.worker.ts';
@@ -115,6 +116,8 @@ export const app = $state({
   /** The head, the check's answers and the headphone correction, kept on this device. */
   ears: loadEars(),
   /** Stems, 7.1.4 or ADM being made, or made last. */
+  /** How far an album has got, while one is being made. */
+  album: null as number | null,
   /** The delivery check: how far it has got, then what it found. */
   checking: null as number | null,
   checks: null as Check[] | null,
@@ -978,6 +981,73 @@ export function mendDelivery(fix: Fix): void {
     frames: checked!.frames,
     stereoFrames: checked!.frames,
   });
+}
+
+export interface AlbumEntry {
+  id: string;
+  joined: boolean;
+}
+
+let album: { stop(): void } | null = null;
+
+export function stopAlbum(): void {
+  album?.stop();
+  album = null;
+  app.album = null;
+}
+
+/** Renders each song in order as its own Render screen would, and saves them as one ZIP. */
+export async function makeAlbum(entries: AlbumEntry[], side: 'binaural' | 'stereo'): Promise<void> {
+  stopAlbum();
+  app.problems = [];
+  player.pause();
+  let stopped = false;
+  let running: { stop(): void } | null = null;
+  const mine = (album = { stop: () => ((stopped = true), running?.stop()) });
+  app.album = 0;
+  try {
+    await flush();
+    const { wasm, filters } = await engineAssets();
+    const tracksOf: AlbumTrack[] = [];
+    for (const [i, entry] of entries.entries()) {
+      const project = await loadProject(entry.id);
+      await prepareFollow(project);
+      const work = workFor(project);
+      const song = { projectId: work.projectId, wasm, filters, tracks: work.tracks, length: work.length };
+      const told = (done: number) => {
+        if (album === mine) app.album = ((i + done) / entries.length) * 0.95;
+      };
+      const measuring = measureTrims({ ...song, space: work.space, stereo: work.stereo }, (done) => told(done / 2));
+      running = measuring;
+      const trim = await measuring.result;
+      if (stopped) return;
+      await new Promise<void>((resolve, reject) => {
+        const worker = new Worker(new URL('./export/worker.ts', import.meta.url), { type: 'module' });
+        running = { stop: () => worker.terminate() };
+        worker.onerror = (e) => (worker.terminate(), reject(new Error(e.message)));
+        worker.onmessage = (event: MessageEvent<ExportReply>) => {
+          const reply = event.data;
+          if (reply.type === 'progress') return told(0.5 + reply.done / 2);
+          worker.terminate();
+          if (reply.type === 'failed') reject(new Error(reply.reason));
+          else resolve();
+        };
+        const which = side === 'binaural' ? 'space' : 'stereo';
+        worker.postMessage({ ...song, name: side, render: work[which], trim: trim[which] } satisfies ExportRequest);
+      });
+      if (stopped) return;
+      const wav = await (await exportHandle(work.projectId, side)).getFile();
+      tracksOf.push({ name: project.name, wav, frames: work.length, joined: entry.joined });
+    }
+    const zip = await albumZip(tracksOf, (done) => {
+      if (album === mine) app.album = 0.95 + 0.05 * done;
+    });
+    if (stopped) return;
+    download(zip, `Album ${side}.zip`);
+  } catch (error) {
+    if (!stopped) app.problems.push(`album not made: ${(error as Error).message}`);
+  }
+  if (album === mine) stopAlbum();
 }
 
 export function saveMore(): void {

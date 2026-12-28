@@ -106,13 +106,15 @@ the code it describes.
       old songs keep old rooms
 
 ## 8. Immersive master
-- [ ] dbmd chunk: binaural modes, trims, downmix, frame rate, truthful originator
-- [ ] Timecode start and frame rate, trim and downmix settings, band-limited LFE, linked limiter
-- [ ] Metadata preserved on open and save again
-- [ ] Pre-render check with fix buttons
-- [ ] Album export with gapless joins
-- [ ] Comparison pack
-- [ ] Proof: round trips, schema checks, "ear" and FFmpeg read the files, dbmd checksums valid
+- [x] dbmd chunk: binaural modes, trims, downmix, frame rate, truthful originator
+- [x] Timecode start and frame rate, trim and downmix settings, band-limited LFE, linked limiter
+- [x] Metadata preserved on open and save again
+- [x] Pre-render check with fix buttons
+- [x] Album export with gapless joins
+- [x] Comparison pack
+- [x] Proof: round trips, schema checks, "ear" and FFmpeg read the files, dbmd checksums valid
+
+Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack's ADM within 0.55 dB of the 7.1.4 file on every channel. The schema check is "ear" loading the XML; no separate XSD run. Dolby's renderer and distributors are untested.
 
 ## 9. Mixing tools
 - [ ] Redo and history list

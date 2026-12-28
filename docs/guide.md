@@ -169,8 +169,19 @@ that mixes with the short filters. Decisions writes the changes and their reason
 The Render button makes every file: binaural and stereo, an ADM BWF master (a 7.1.2 bed and moving
 objects, in the shape of the Dolby Atmos master profile), a WAV for the chosen speaker setup, each
 sound with its effects as stems in a ZIP, a session file and a decision file. Each audio render shows
-its integrated loudness and true peak. The ADM file is turned down to -18 LUFS and -1 dBTP if it is
-over, and is never turned up.
+its integrated loudness and true peak. The ADM file is turned down to -18 LUFS if it is louder, and is
+never turned up. Peaks over -1 dBTP are held by one limiter for the bed and every object together.
+
+**Check for delivery**, above the ADM render, measures the song first: loudness and true peak on 5.1,
+length against the stereo file, format, the low channel and the headphone modes. Each failure has a
+button that mends it. **Delivery settings** holds the frame rate, the timecode the file starts at, the
+downmix and the trims; they are written into the file and kept when it is opened again. How each
+sound is rendered for headphones (Off, Near, Mid or Far) is chosen on its Place tab, in songs placed
+for speakers. Dolby's renderer and distributors have not yet been tried with these files.
+
+With two or more songs, **Album** on the first screen renders them in order into one ZIP. A song set
+to run into the next ends where it ends, and what its rooms were still ringing is added to the start
+of the next one.
 
 "Play the demo" on the first screen opens a song of thirty-two sounds made in code, placed and moving,
 with ducking on, so there is something to try without importing anything.
