@@ -18,7 +18,6 @@ public class PhoneCheckTest extends AppTest {
     public void writesACompleteReport() throws Exception {
         app = ActivityScenario.launch(MainActivity.class);
         until("!!document.querySelector('[data-testid=new-song]')", 120);
-        String songs = js("document.querySelectorAll('li').length");
         js("history.replaceState(null, '', '?phoneCheck=quick')");
         click("Phone check", "button");
         click("Start phone check", "button");
@@ -44,7 +43,8 @@ public class PhoneCheckTest extends AppTest {
         assertTrue(report.getJSONObject("phone").getString("model").length() > 0);
         clickNamed("Back");
         until("!document.querySelector('[data-testid=phone-report]')", 60);
-        assertEquals("the check's song is gone", songs, js("document.querySelectorAll('li').length"));
+        assertEquals("the check's song is gone", "false",
+                js("[...document.querySelectorAll('li')].some(l => l.textContent.includes('Phone check'))"));
         app.close();
     }
 }
