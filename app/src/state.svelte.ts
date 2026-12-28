@@ -722,7 +722,7 @@ async function renderSong(trim: typeof app.trim | null) {
 export function saveExport(file: File, kind: string, format: Format = 'wav'): void {
   const name = `${app.project!.name} ${kind}.${format}`;
   if (format === 'wav') return download(file, name);
-  const worker = new Worker(new URL('./export/compressed.worker.ts', import.meta.url), { type: 'module' });
+  const worker = (encoder = new Worker(new URL('./export/compressed.worker.ts', import.meta.url), { type: 'module' }));
   const end = (problem?: string) => {
     worker.terminate();
     app.encoding = null;
@@ -738,6 +738,27 @@ export function saveExport(file: File, kind: string, format: Format = 'wav'): vo
     download(reply.file, name);
   };
   worker.postMessage({ wav: file, format } satisfies EncodeRequest);
+}
+
+let encoder: Worker | null = null;
+
+/** What is being rendered and how far it is, for the phone's notification; null when nothing. */
+export function renderProgress(): { title: string; percent: number } | null {
+  const [title, done] =
+    app.export && app.export.done < 1 ? ['Rendering binaural and stereo', app.export.done]
+    : app.more && !app.more.file ? [`Rendering ${app.more.kind}`, app.more.done]
+    : app.encoding ? ['Encoding', app.encoding.done]
+    : [null, 0];
+  return title === null ? null : { title, percent: Math.floor(done * 100) };
+}
+
+/** Gives up whatever is being rendered, as the notification's Cancel asks. */
+export function cancelRender(): void {
+  forgetExport();
+  forgetMore();
+  encoder?.terminate();
+  encoder = null;
+  app.encoding = null;
 }
 
 let making: Worker | null = null;

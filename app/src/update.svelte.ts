@@ -3,7 +3,7 @@
 // browser may not do for days.
 
 import { bridge } from './native/device.ts';
-import { app } from './state.svelte.ts';
+import { app, cancelRender, renderProgress } from './state.svelte.ts';
 
 /** What the Android app says about its own next version. */
 export interface AppUpdate {
@@ -36,8 +36,13 @@ export function watchApp(): void {
   const look = () => (update.app = JSON.parse(native.update()) as AppUpdate);
   window.addEventListener('spatial-update', look);
   look();
+  window.addEventListener('spatial-cancel-render', cancelRender);
   $effect.root(() => {
     $effect(() => native.working(working()));
+    $effect(() => {
+      const now = renderProgress();
+      native.rendering?.(now?.title ?? '', now?.percent ?? 0);
+    });
   });
 }
 

@@ -34,6 +34,9 @@ final class Bridge {
         void stopped();
 
         void awake(boolean on);
+
+        /** A render with this title is this far along, or with '' none is being made. */
+        void rendering(String title, int percent);
     }
 
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9._-]{1,80}");
@@ -245,6 +248,11 @@ final class Bridge {
             //noinspection ResultOfMethodCallIgnored
             for (File file : files) file.delete();
         }
+    }
+
+    @JavascriptInterface
+    public void rendering(String title, int percent) {
+        stream.rendering(title, percent);
     }
 
     // Saving to Downloads. Each call answers with JSON, holding "error" in words when it failed.

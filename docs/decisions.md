@@ -910,6 +910,14 @@ size, which is all a page is told of it.
   so rendering, waveforms and session files work unchanged. Songs made earlier are not touched.
   A song with these recordings opens only in the app, or anywhere as a session file.
 
+## Renders with the screen off
+A render starts a foreground service (`RenderService`) that holds a wake lock, keeps the page's
+process important and shows a notification with the progress and Cancel. The render is still made
+by the page: the service only keeps Android from stopping it. Android 14 and older run it as data
+sync work, 15 and later as media processing. The notification needs leave from Android 13, asked
+at the first render; refused, the render still carries on. An emulator test leaves the app, turns
+the screen off and waits for the file.
+
 ## Saving to Downloads
 The fault: `Bridge.save()` kept one output for every save, so a second press while a render was
 still saving itself sent both files' pieces to one stream. Reproduced with the old logic and two

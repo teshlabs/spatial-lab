@@ -1,10 +1,12 @@
 package com.teshlabs.spatiallab;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -62,6 +64,9 @@ public class MainActivity extends Activity implements Bridge.Stream {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        // The page does the rendering, so its process stays important when the screen is put away.
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        RenderService.cancelled = () -> tell("spatial-cancel-render");
         updater = new Updater(this, () -> tell("spatial-update"));
         imports = new Imports(this);
         web.addJavascriptInterface(new Bridge(this, this, updater, imports), "SpatialNative");
@@ -207,6 +212,21 @@ public class MainActivity extends Activity implements Bridge.Stream {
     }
 
     @Override
+    public void rendering(String title, int percent) {
+        if (title.isEmpty()) {
+            RenderService.stop(this);
+            return;
+        }
+        // The notification needs leave from Android 13; asked at the first render, once.
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && !getPreferences(MODE_PRIVATE).getBoolean("asked-notifications", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked-notifications", true).apply();
+            runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0));
+        }
+        RenderService.show(this, title, percent);
+    }
+
+    @Override
     public void awake(boolean on) {
         runOnUiThread(() -> {
             if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -266,6 +286,8 @@ public class MainActivity extends Activity implements Bridge.Stream {
     @Override
     protected void onDestroy() {
         updater.close();
+        RenderService.cancelled = null;
+        RenderService.stop(this);
         imports.close();
         unregisterReceiver(unplugged);
         Native.stop();

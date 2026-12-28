@@ -33,6 +33,8 @@ export interface Bridge {
   latency(): number;
   /** The phone's memory, temperature and audio stream as JSON (see `PhoneFigures`). */
   phone(): string;
+  /** A render with this title is this far along, 0 to 100, or with '' none is being made. */
+  rendering?(title: string, percent: number): void;
   /** Keeps the screen on. */
   awake(on: boolean): void;
   /**
