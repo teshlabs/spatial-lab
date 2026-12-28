@@ -221,3 +221,8 @@ dialog::backdrop {
 dialog:modal {
   max-height: calc(100dvh - 16px) !important;
 }
+
+/* The browser would draw it under 14 px. */
+small {
+  font-size: 14px;
+}

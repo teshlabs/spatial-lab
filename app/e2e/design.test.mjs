@@ -1,4 +1,4 @@
-// The design rules held on every main screen, at both phone sizes: no text under 14 px, no control
+// The design rules held on every main screen, at both phone sizes and a tablet's: no text under 14 px, no control
 // under 40 real px, nothing faint and nothing cut short.
 import assert from 'node:assert/strict';
 import { screen, menu } from './app.mjs';
@@ -7,6 +7,7 @@ import { measure } from './rules.mjs';
 export const sizes = [
   { width: 915, height: 412 },
   { width: 780, height: 340 },
+  { width: 1280, height: 800 },
 ];
 
 export default async function ({ page, shot }) {

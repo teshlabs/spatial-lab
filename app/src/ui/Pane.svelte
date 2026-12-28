@@ -105,6 +105,8 @@
         aria-label="Sound {dot.index + 1}"
         onpointerdown={(event) => down(event, dot)}
       >
+        <!-- A finger's worth of dot to take hold of, around the one drawn. -->
+        <circle class="reach" r="14" />
         <circle r="8" fill={dot.colour} />
         <text y="3.5" text-anchor="middle">{dot.index + 1}</text>
       </g>
@@ -155,7 +157,10 @@
     font-weight: 700;
     pointer-events: none;
   }
-  .chosen circle {
+  .reach {
+    fill: transparent;
+  }
+  .chosen circle:not(.reach) {
     stroke: #fff4e0;
     stroke-width: 2.5;
   }
