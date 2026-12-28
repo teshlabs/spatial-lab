@@ -9,6 +9,7 @@ import type { Report } from './export/report.ts';
 import { turnOf } from './stage/room.ts';
 import { addSession, SESSION_TYPE, sessionFile } from './session/file.ts';
 import { asWav } from './import/decode.ts';
+import { takeApart } from './import/multichannel.ts';
 import { importNatively } from './import/native.ts';
 import { megabytes, storedBytes } from './import/space.ts';
 import { fileSetup } from './setups.ts';
@@ -1569,6 +1570,30 @@ async function bring(files: File[]) {
   const project = app.project!;
   app.problems = [];
   app.stems ??= [];
+  // A whole mix in one file comes in as a sound for each of its speakers.
+  const placed = new Map<string, Partial<Sound>>();
+  try {
+    app.busy = 'Loading';
+    files = (
+      await Promise.all(
+        files.map(async (file) => {
+          const parts = await takeApart(file);
+          return (
+            parts?.map(({ name, wav, spot, low, bed }) => {
+              const made = new File([wav], `${name}.wav`, { type: 'audio/wav' });
+              // The file already holds the room it was mixed in.
+              placed.set(made.name, { ...spot, width: 0, room: 0, mode: low ? 'dry' : 'near', ...(low ? { low } : {}), ...(bed ? { bed } : {}) });
+              return made;
+            }) ?? [file]
+          );
+        }),
+      )
+    ).flat();
+  } catch (error) {
+    app.problems.push(`not loaded: ${(error as Error).message}`);
+    app.busy = '';
+    return;
+  }
   const room = MAX_SOUNDS - project.sounds.length;
   if (files.length > room) app.problems.push(`A song holds ${MAX_SOUNDS} sounds. The rest were left out.`);
   const taken = byName(files).slice(0, room);
@@ -1603,7 +1628,7 @@ async function bring(files: File[]) {
       } else if (reply.type === 'done') {
         if (entry) entry.done = 1;
         const sounds = app.project.sounds;
-        sounds.push(newSound(reply, cleanName(file.name), sounds.length, file.name));
+        sounds.push({ ...newSound(reply, cleanName(file.name), sounds.length, file.name), ...placed.get(file.name) });
         if (app.stems) return save();
         // Into the open song. Undo starts again, or it would take the arrival back.
         forgetHistory();
@@ -1681,6 +1706,7 @@ async function bringMaster(file: File, master: AdmFile) {
     // The master already holds the room it was mixed in.
     sound.room = 0;
     sound.mode = track.lfe ? 'dry' : 'near';
+    if (track.lfe) sound.low = true;
     sound.binaural = track.headphones === 'mid' ? undefined : track.headphones;
   }
   app.project.delivery = master.delivery;

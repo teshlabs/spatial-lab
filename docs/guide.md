@@ -14,6 +14,12 @@ After one visit the app opens and works without a network, and Chrome can instal
 To open an immersive master, choose its ADM BWF file with Import stems. Each channel that holds sound
 comes in as a sound, standing and moving as the file says.
 
+A whole mix in one WAV comes apart the same way. A file of 4, 6, 8, 10, 12, 14 or 16 speaker
+channels (quad to 9.1.6) comes in as a sound at each speaker, the LFE kept to the low channel of
+speaker files. AmbiX ambisonics of first to third order (4, 9 or 16 channels with no speaker mask;
+name a 9.1.6 file so) comes in as sounds at twenty points of a sphere, which together make the same
+sound field.
+
 ## Updates
 
 The Android app looks for a newer version when it comes to the front. On Wi-Fi it downloads it by

@@ -9,6 +9,8 @@ export interface WavInfo {
   /** Bytes from one frame to the next. */
   align: number;
   dataStart: number;
+  /** Which speaker each channel is for, where the file says (WAVE_FORMAT_EXTENSIBLE). */
+  mask?: number;
   frames: number;
 }
 
@@ -33,12 +35,13 @@ export async function readWavHeader(file: Blob): Promise<WavInfo> {
     } else if (id === 'fmt ') {
       const f = await read(at + 8, Math.min(size, 40));
       let tag = f.getUint16(0, true);
+      const mask = tag === 0xfffe && f.byteLength >= 24 ? f.getUint32(20, true) : 0;
       if (tag === 0xfffe && f.byteLength >= 26) tag = f.getUint16(24, true);
       const bits = f.getUint16(14, true);
       const channels = f.getUint16(2, true);
       const ok = (tag === 1 && [8, 16, 24, 32].includes(bits)) || (tag === 3 && [32, 64].includes(bits));
       if (!ok) throw new Error('only PCM and float WAV files can be read');
-      fmt = { format: tag === 3 ? 'float' : 'int', bits, channels, rate: f.getUint32(4, true), align: f.getUint16(12, true) };
+      fmt = { format: tag === 3 ? 'float' : 'int', bits, channels, rate: f.getUint32(4, true), align: f.getUint16(12, true), ...(mask ? { mask } : {}) };
       if (channels < 1 || fmt.align !== (channels * bits) / 8) throw new Error('damaged WAV header');
       if (fmt.rate < 8000 || fmt.rate > 384000) throw new Error(`unsupported sample rate ${fmt.rate} Hz`);
     } else if (id === 'data') {

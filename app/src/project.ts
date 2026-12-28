@@ -129,6 +129,8 @@ export interface Sound {
   snap?: boolean;
   /** Standard mode: the speakers it may use. */
   zones?: Zone;
+  /** The low channel of an imported mix: in a speaker file it goes to the LFE and nowhere else. */
+  low?: true;
   /** Goes into the bed of an Atmos file instead of being an object of its own. */
   bed?: boolean;
   /** Where its front points, in degrees from the line to the listener; 0 where unset. */
@@ -640,9 +642,10 @@ const PLAIN = { azimuth: 0, elevation: 0, distance: 1, width: 0, mode: 'dry', lo
 
 /** What a sound's speaker levels come to in this layout, for the engine. */
 function sent(s: Sound, layout: Layout): Pick<SourceSettings, 'sends' | 'bass'> {
-  if (layout === 'free') return {};
+  if (layout === 'free') return s.low ? { bass: 2 } : {};
   const sends = SETUPS[layout].order.split(' ').map((name) => (s.sends?.[name] ?? 0) / 100);
-  return { sends: sends.some((v) => v > 0) ? sends : undefined, bass: s.lfe ? s.lfe / 100 : undefined };
+  // Over 1 the engine takes it to mean the low channel alone.
+  return { sends: sends.some((v) => v > 0) ? sends : undefined, bass: s.low ? 2 : s.lfe ? s.lfe / 100 : undefined };
 }
 
 /**

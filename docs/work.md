@@ -149,7 +149,7 @@ Proof notes: "ear" and FFmpeg read the files; "ear" renders the comparison pack'
 
 ## 13. Film, formats and creation
 - [ ] Video in sync, timecode, dialogue loudness
-- [ ] Import 5.1, 7.1.4, ambisonics
+- [x] Import 5.1, 7.1.4, ambisonics
 - [ ] 96 kHz sessions
 - [ ] DAWproject and AAF import, listing what was not carried
 - [ ] IAMF objects if public tools support version 2, else unchanged

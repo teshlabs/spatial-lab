@@ -352,6 +352,9 @@ void Engine::setSends(int index, float bass, const float* levels, int count) {
   s.sendCount = std::min(std::max(count, 0), SpeakerPanner::kChannels);
   for (int c = 0; c < s.sendCount; ++c) s.toSpeakers[c] = level(levels[c]);
   s.bass = level(bass);
+  // Past a whole send: the sound goes to the low channel and nowhere else, as the low channel of
+  // an imported mix does. On headphones it is heard as any sound is.
+  s.lowOnly = bass > 1;
 }
 
 void Engine::sendTo(const Source& s, int channel, float gain, float out[SpeakerPanner::kSpeakers]) const {
@@ -1469,12 +1472,13 @@ void Engine::render(Source& s, int index) {
       objectAt_[index][v][2] = inBox(s) ? 1.f : 0.f;
       std::copy_n(now.room[v], 3, objectAt_[index][v] + 3);
     }
+    const bool low = s.lowOnly && bySpeakers();
     for (int k = 0; !object && k < SpeakerPanner::kSpeakers; ++k) {
       float& level = s.now.speaker[v][k];
       const float target = to.speaker[v][k];
       if (level == 0 && target == 0) continue;
       mix().speakerFed[k] = true;
-      addGlide(direct[v], level, target, mix().speakerBus[k]);
+      addGlide(direct[v], level, low ? 0.f : target, mix().speakerBus[k]);
     }
     mix().overflow += s.points[v].field;
     if (to.seen[v] != 0) {
@@ -1483,7 +1487,9 @@ void Engine::render(Source& s, int index) {
       heard(now.at[v], energy * to.seen[v] * to.seen[v]);
     }
   }
-  const float bass = bySpeakers() && layout_ != Layout::Free ? s.bass * aimFor(yield).fader : 0.f;
+  // A song for headphones has no sends, but its file for speakers still has the low channel of a
+  // mix it was made from.
+  const float bass = bySpeakers() && (layout_ != Layout::Free || s.lowOnly) ? s.bass * aimFor(yield).fader : 0.f;
   const float bassFrom = s.fresh ? bass : s.bassNow;
   s.bassNow = bass;
   if (bass != 0 || bassFrom != 0) {
@@ -1504,9 +1510,10 @@ void Engine::render(Source& s, int index) {
     for (int ear = 0; ear < 2; ++ear) addGlide(moving[v], trio->ears[v][ear], now.ears[v][ear], mix().dryBus[ear]);
   }
   if (trio && !trioSlot && !trio->dsp.blended() && quiet(trio->placed)) releaseTrio(s);
+  const bool low = s.lowOnly && bySpeakers();
   for (int c = 0; c < s.channels; ++c)
     for (int ear = 0; ear < 2; ++ear) {
-      addGlide(dry[c], s.now.dry[c][ear], to.dry[c][ear], mix().dryBus[ear]);
+      addGlide(dry[c], s.now.dry[c][ear], low ? 0.f : to.dry[c][ear], mix().dryBus[ear]);
       if (to.dry[c][ear] != 0) {                             // a dry sound is heard at the ears
         float energy = 0;
         for (int i = 0; i < kBlock; ++i) energy += dry[c][i] * dry[c][i];

@@ -369,6 +369,7 @@ class Engine {
     float toSpeakers[SpeakerPanner::kChannels] = {};
     int sendCount = 0;        // above 0, the sound is sent to speakers and not placed
     float bass = 0, bassNow = 0;
+    bool lowOnly = false;
     SourceParams params;
     float pos[3] = {1, 0, 0};
     // Standard mode: the speakers take the sound by its place in a room box.

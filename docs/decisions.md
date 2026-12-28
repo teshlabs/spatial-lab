@@ -1072,3 +1072,11 @@ The comparison pack is made by `tools/comparison-pack.ts`: eight dry generated s
 - Tape's bias stays at 48 kHz although twice a tone above 12 kHz beats with it (-22 dB against a
   -12 dBFS tone at 15 kHz). Raising it means running the tape at twice the rate, which would cost
   twice the work and change how songs made earlier sound.
+
+## Mix files
+
+- A mix in one file becomes ordinary sounds, so that everything that works on a sound works on it.
+- Ambisonics is decoded to the twenty corners of a dodecahedron with the smallest gains that encode
+  back to the file exactly, up to third order.
+- The low channel of an imported mix, or of an ADM master, is a sound that goes to the LFE of
+  speaker files and nowhere else. Before this, a reopened master's LFE went to the front speakers.
