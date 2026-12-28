@@ -5,6 +5,7 @@
   import { FORMATS, type Format } from '../export/compressed.ts';
   import { lines, type Report } from '../export/report.ts';
   import type { More } from '../export/more.worker.ts';
+  import SaveStatus from './SaveStatus.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -103,6 +104,8 @@
     </li>
   </ul>
   {#each app.problems as problem}<p class="bad" role="alert">{problem}</p>{/each}
+  <!-- In the dialog because nothing outside it is seen while it is open. -->
+  <div class="saving"><SaveStatus /></div>
 </dialog>
 
 <style>
@@ -114,6 +117,10 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+  .saving {
+    position: sticky;
+    bottom: 0;
   }
   h2 {
     margin: 0;

@@ -21,6 +21,24 @@ import java.util.concurrent.TimeUnit;
 abstract class AppTest {
     ActivityScenario<MainActivity> app;
 
+    /** Two stems, made in the page and handed to the Import stems button as picked files are. */
+    static final String IMPORT = "(() => {"
+            + "const wav = (channels, hz) => { const n = 5 * 48000, b = new DataView(new ArrayBuffer(44 + n * channels * 3));"
+            + " const text = (at, s) => { for (let i = 0; i < s.length; i++) b.setUint8(at + i, s.charCodeAt(i)); };"
+            + " text(0, 'RIFF'); b.setUint32(4, 36 + n * channels * 3, true); text(8, 'WAVEfmt '); b.setUint32(16, 16, true);"
+            + " b.setUint16(20, 1, true); b.setUint16(22, channels, true); b.setUint32(24, 48000, true);"
+            + " b.setUint32(28, 48000 * channels * 3, true); b.setUint16(32, channels * 3, true); b.setUint16(34, 24, true);"
+            + " text(36, 'data'); b.setUint32(40, n * channels * 3, true);"
+            + " for (let i = 0, at = 44; i < n; i++) for (let c = 0; c < channels; c++, at += 3) {"
+            + "  const v = Math.round(2000000 * Math.sin(2 * Math.PI * hz * (c + 1) * i / 48000) * (i % 24000 < 12000 ? 1 : 0.2));"
+            + "  b.setUint8(at, v & 255); b.setUint8(at + 1, v >> 8 & 255); b.setUint8(at + 2, v >> 16 & 255); }"
+            + " return b.buffer; };"
+            + "const picked = new DataTransfer();"
+            + "picked.items.add(new File([wav(1, 220)], 'kept bass.wav', { type: 'audio/wav' }));"
+            + "picked.items.add(new File([wav(2, 440)], 'kept keys.wav', { type: 'audio/wav' }));"
+            + "const input = document.querySelector('[data-testid=new-song]');"
+            + "input.files = picked.files; input.dispatchEvent(new Event('change', { bubbles: true })); })()";
+
     static boolean sent(byte[] records, int operation) {
         ByteBuffer in = ByteBuffer.wrap(records).order(ByteOrder.LITTLE_ENDIAN);
         for (int at = 0; at + 8 <= records.length; at += 8 + in.getInt(at + 4)) {

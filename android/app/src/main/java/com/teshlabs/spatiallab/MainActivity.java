@@ -214,6 +214,7 @@ public class MainActivity extends Activity implements Bridge.Stream {
     @Override
     protected void onResume() {
         super.onResume();
+        if (chosen == null) updater.away(false);
         updater.visible(true);
     }
 

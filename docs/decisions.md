@@ -865,3 +865,17 @@ Version 227 is the build that was on phones when this work began. Its APK is kep
 the emulator installs it, imports a song, installs the new build over it, and requires the song to
 open with the same settings and to render the same within -90 dB. It runs only where CI has the
 signing key, which is restored from the cache and never leaves the runner.
+
+## Saving to Downloads
+The fault: `Bridge.save()` kept one output for every save, so a second press while a render was
+still saving itself sent both files' pieces to one stream. Reproduced with the old logic and two
+20 MB saves a moment apart: the first stopped short and was never closed, the second held pieces
+of both.
+
+Each save now has its own handle (`Saver`), and the page queues them (`save/queue.ts`) so only one
+is read and written at a time, which is also all the memory a phone needs for it. A press for a
+file with the same name and length as one already queued is ignored. A file is hidden
+(`IS_PENDING`) until its length has been checked, and deleted on any failure; one left by a killed
+app is removed at the next start. A taken name gets `(2)`, `(3)` and so on. Before writing, the
+free space is asked for, with 16 MB to spare. In a browser the file is handed to the browser's own
+download, which shows its own progress, so the app adds nothing there.

@@ -157,6 +157,10 @@ over, and is never turned up.
 "Play the demo" on the first screen opens a song of thirty-two sounds made in code, placed and moving,
 with ducking on, so there is something to try without importing anything.
 
+On Android, files are saved to Downloads, one after another. A line at the foot of the screen shows
+each one's progress, then **Saved to Downloads** with **Open** and **Share**, or why it was not
+saved. A file of the same name is not replaced: the new one gets a number.
+
 Binaural and stereo can also be saved as FLAC, which is the same audio in a smaller file, or as
 320 kbps MP3: choose the format at the top of the Render window.
 

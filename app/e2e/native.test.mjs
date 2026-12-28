@@ -42,10 +42,19 @@ function stand() {
     has: (id) => seen.files.get(id) ?? -1,
     write: (id, data, first) => seen.files.set(id, (first ? 0 : seen.files.get(id)) + atob(data).length),
     keep() {},
-    save(name, type, data, first, last) {
-      if (last) seen.saved.push(name);
-      return true;
+    saveOpen: (name) => JSON.stringify({ handle: seen.saved.push({ name, bytes: 0, closed: false }) }),
+    saveWrite(handle, data) {
+      seen.saved[handle - 1].bytes += atob(data).length;
+      return '{}';
     },
+    saveClose(handle) {
+      const file = seen.saved[handle - 1];
+      file.closed = true;
+      return JSON.stringify({ name: file.name, address: 'content://media/' + handle });
+    },
+    saveCancel() {},
+    openSaved: () => '',
+    shareSaved: (address) => (seen.asked.push('share ' + address), ''),
   };
 }
 
@@ -68,5 +77,10 @@ export default async function ({ page }) {
 
   await screen(page, 'Master');
   await page.getByRole('button', { name: 'Binaural, 24-bit WAV' }).click();
-  await page.waitForFunction(() => globalThis.seen.saved.some((n) => n.endsWith('binaural.wav')));
+  // Saved whole, one file at a time, and said on screen with what can be done with it.
+  await page.getByText(/^Saved to Downloads: .*binaural\.wav$/).waitFor();
+  const saved = await page.evaluate(() => globalThis.seen.saved);
+  assert.ok(saved.every((f) => f.closed && f.bytes > 48000), JSON.stringify(saved));
+  await page.getByRole('button', { name: 'Share' }).first().click();
+  await page.waitForFunction(() => globalThis.seen.asked.some((a) => a.startsWith('share content://')));
 }

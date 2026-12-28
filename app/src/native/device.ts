@@ -7,6 +7,7 @@ import { RATE } from '../audio/engine.ts';
 import type { FxType } from '../effects.ts';
 import { spectrum, SIZE } from '../spectrum.ts';
 import { audioFile } from '../storage/opfs.ts';
+import { PIECE } from '../save/queue.ts';
 import { Encoder } from './node.ts';
 
 export interface Bridge {
@@ -35,8 +36,14 @@ export interface Bridge {
   write(id: string, data: string, first: boolean): void;
   /** Deletes every recording not named. */
   keep(ids: string): void;
-  /** Saves a file to the phone's Downloads, in pieces. */
-  save(name: string, type: string, data: string, first: boolean, last: boolean): boolean;
+  /** Saving to the phone's Downloads, in pieces, each file with its own handle (see save/queue.ts). */
+  saveOpen(name: string, type: string, bytes: number): string;
+  saveWrite(handle: number, data: string): string;
+  saveClose(handle: number): string;
+  saveCancel(handle: number): void;
+  /** Hands a saved file to another app. Answers with nothing, or why it could not. */
+  openSaved(address: string): string;
+  shareSaved(address: string): string;
 }
 
 export const bridge = (): Bridge | undefined => (globalThis as { SpatialNative?: Bridge }).SpatialNative;
@@ -50,23 +57,13 @@ export function toBase64(bytes: Uint8Array): string {
 const fromBase64 = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 /** A piece of a file in base64, worked out by the browser itself while the screen carries on. */
-const read = (piece: Blob) =>
+export const read = (piece: Blob) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve((reader.result as string).slice((reader.result as string).indexOf(',') + 1));
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(piece);
   });
-
-/** A whole number of bytes of base64 at once. */
-const PIECE = 3 * (1 << 18);
-
-export async function saveNative(native: Bridge, file: Blob, name: string): Promise<boolean> {
-  for (let at = 0; at === 0 || at < file.size; at += PIECE) {
-    if (!native.save(name, file.type, await read(file.slice(at, at + PIECE)), at === 0, at + PIECE >= file.size)) return false;
-  }
-  return true;
-}
 
 export function nativeAudio(native: Bridge, filters: FilterSet) {
   const worker = new Worker(new URL('./bake.worker.ts', import.meta.url), { type: 'module' });

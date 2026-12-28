@@ -1,10 +1,9 @@
 package com.teshlabs.spatiallab;
 
-import android.content.ContentResolver;
-import android.content.ContentValues;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
-import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -16,6 +15,8 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * What the page sees as SpatialNative; app/src/native/device.ts says what each part is for.
@@ -32,8 +33,7 @@ final class Bridge {
     private final Context context;
     private final File audio;
     private final Stream stream;
-    private OutputStream saving;
-    private Uri savingTo;
+    private final Saver saver;
 
     /** Records sent, kept only while a test asks for them. */
     static volatile java.io.ByteArrayOutputStream log;
@@ -44,6 +44,9 @@ final class Bridge {
         this.updater = updater;
         this.context = context;
         this.stream = stream;
+        Downloads downloads = new Downloads(context);
+        downloads.clearPending();
+        saver = new Saver(downloads);
         audio = new File(context.getFilesDir(), "audio");
         //noinspection ResultOfMethodCallIgnored
         audio.mkdirs();
@@ -148,30 +151,80 @@ final class Bridge {
         }
     }
 
+    // Saving to Downloads. Each call answers with JSON, holding "error" in words when it failed.
+
     @JavascriptInterface
-    public boolean save(String name, String type, String data, boolean first, boolean last) {
-        ContentResolver files = context.getContentResolver();
+    public String saveOpen(String name, String type, double bytes) {
         try {
-            if (first) {
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.Downloads.DISPLAY_NAME, name.replaceAll("[/\\\\\\p{Cntrl}]", "_"));
-                values.put(MediaStore.Downloads.MIME_TYPE, type.isEmpty() ? "application/octet-stream" : type);
-                values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                savingTo = files.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                if (savingTo == null) return false;
-                saving = files.openOutputStream(savingTo);
-            }
-            if (saving == null) return false;
-            saving.write(Base64.decode(data, Base64.DEFAULT));
-            if (last) {
-                saving.close();
-                saving = null;
-            }
-            return true;
-        } catch (IOException | RuntimeException e) {
-            saving = null;
-            if (savingTo != null) files.delete(savingTo, null, null);
-            return false;
+            return answer("handle", saver.open(name, type, (long) bytes));
+        } catch (Saver.Failed e) {
+            return answer("error", e.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public String saveWrite(int handle, String data) {
+        try {
+            saver.write(handle, Base64.decode(data, Base64.DEFAULT));
+            return "{}";
+        } catch (Saver.Failed e) {
+            return answer("error", e.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public String saveClose(int handle) {
+        try {
+            Saver.Saved saved = saver.close(handle);
+            return new JSONObject().put("name", saved.name).put("address", saved.address).toString();
+        } catch (Saver.Failed e) {
+            return answer("error", e.getMessage());
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @JavascriptInterface
+    public void saveCancel(int handle) {
+        saver.cancel(handle);
+    }
+
+    /** Opens or shares a saved file. The answer is empty, or why it could not be done. */
+    @JavascriptInterface
+    public String openSaved(String address) {
+        return handOver(address, false);
+    }
+
+    @JavascriptInterface
+    public String shareSaved(String address) {
+        return handOver(address, true);
+    }
+
+    private String handOver(String address, boolean share) {
+        Uri file = Uri.parse(address);
+        if (!"content".equals(file.getScheme()) || !MediaStore.AUTHORITY.equals(file.getAuthority())) return "That is not a saved file.";
+        String type = context.getContentResolver().getType(file);
+        if (type == null) return "The file is no longer in Downloads.";
+        Intent intent = share
+                ? Intent.createChooser(new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, file)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share")
+                : new Intent(Intent.ACTION_VIEW).setDataAndType(file, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        // An update waits while the file is in another app's hands.
+        updater.away(true);
+        try {
+            context.startActivity(intent);
+            return "";
+        } catch (ActivityNotFoundException e) {
+            updater.away(false);
+            return "No app on this phone opens this kind of file. It is in Downloads.";
+        }
+    }
+
+    private static String answer(String key, Object value) {
+        try {
+            return new JSONObject().put(key, value).toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
         }
     }
 }

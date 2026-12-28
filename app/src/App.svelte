@@ -7,6 +7,7 @@
   import Opening from './ui/Opening.svelte';
   import LoadStems from './ui/LoadStems.svelte';
   import PowerOn from './ui/PowerOn.svelte';
+  import SaveStatus from './ui/SaveStatus.svelte';
   import Shell from './ui/Shell.svelte';
 
   let checking = $state(false);
@@ -32,6 +33,8 @@
     <PowerOn oncheck={() => (checking = true)} />
   {/if}
 
+  <div class="saving"><SaveStatus /></div>
+
   {#if (app.busy && !app.stems) || app.problems.length}
     <div class="notices" role="status">
       {#if app.busy && !app.stems}<p>{app.busy}</p>{/if}
@@ -44,6 +47,13 @@
 <style>
   .page {
     padding: 24px;
+  }
+  .saving {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 9;
+    width: min(460px, 90%);
   }
   .notices {
     position: absolute;

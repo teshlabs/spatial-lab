@@ -17,7 +17,8 @@ import { instantiate, MAX_SOUNDS, RATE, testSignal, type Signal } from './audio/
 import { finished, verdict, type Answer, type BlindTest } from './blind/test.ts';
 import { closeDecision, decisionFile, glance, setStanding, track } from './decisions.ts';
 import { DEMO_PARTS } from './demo.ts';
-import { bridge, saveNative } from './native/device.ts';
+import { bridge, read, type Bridge } from './native/device.ts';
+import { SaveQueue, type Save } from './save/queue.ts';
 import { setOut } from './demo/song.ts';
 import { FX, isInsert, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
 import { readRoomFile } from './import/room.ts';
@@ -146,6 +147,8 @@ export const app = $state({
   transport: STOPPED as Transport,
   /** What is being imported, as a line to show. */
   busy: '',
+  /** Files on their way to the phone's Downloads, and those just saved. The Android app only. */
+  saves: [] as Save[],
   /** How many pieces of work are unfinished that must not be cut short: writes, mostly. */
   holding: 0,
   problems: [] as string[],
@@ -1468,14 +1471,33 @@ export function downloadDecisions() {
   download(new Blob([json], { type: 'application/json' }), `${project.name} decisions.json`);
 }
 
+let queue: SaveQueue | null = null;
+
+function savesTo(native: Bridge): SaveQueue {
+  let holding = false;
+  return (queue ??= new SaveQueue(native, read, (saves) => {
+    app.saves = saves;
+    const now = saves.some((s) => s.state === 'waiting' || s.state === 'saving');
+    if (now !== holding) app.holding += (holding = now) ? 1 : -1;
+  }));
+}
+
+export const cancelSave = (id: number) => queue?.cancel(id);
+export const retrySave = (id: number) => queue?.retry(id);
+export const dismissSave = (id: number) => queue?.dismiss(id);
+
+/** Hands a saved file to another app, saying why if it cannot. */
+export function handOver(save: Save, how: 'open' | 'share'): void {
+  const native = bridge()!;
+  const problem = how === 'open' ? native.openSaved(save.address) : native.shareSaved(save.address);
+  if (problem) app.problems.push(problem);
+}
+
 function download(file: Blob, name: string) {
   const native = bridge();
   if (native) {
     // A WebView cannot save a file by itself.
-    app.holding++;
-    void saveNative(native, file, name)
-      .then((saved) => !saved && app.problems.push(`${name} could not be saved`))
-      .finally(() => app.holding--);
+    savesTo(native).add(file, name);
     return;
   }
   const link = document.createElement('a');

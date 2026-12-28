@@ -16,12 +16,16 @@ the code it describes.
 - APK under 60 MB.
 
 ## 0. Self-update (before step 1)
-- [ ] Never install while playing, recording, loading, saving or rendering, also in the background
-- [ ] A failed or refused install is reported in plain words, with Try again
-- [ ] Installed version, available version and download size shown, with Check now
-- [ ] On mobile data, ask before downloading; download unasked only on unmetered networks
-- [ ] A broken download resumes or restarts safely
-- [ ] Emulator test: install version 227, make a song, update over it, the song opens and sounds the same
+- [x] Never install while playing, recording, loading, saving or rendering, also in the background
+      (InstallGateTest; what counts as work is reported by the page)
+- [x] A failed or refused install is reported in plain words, with Try again (app-update browser
+      test against a stand-in; a real refusal needs a phone)
+- [x] Installed version, available version and download size shown, with Check now
+- [x] On mobile data, ask before downloading (screen tested with a stand-in; needs a phone on
+      mobile data to confirm)
+- [x] A broken download resumes or restarts safely (DownloadTest)
+- [x] Emulator test: install version 227, make a song, update over it, the song opens and renders
+      the same
 
 ## 1. Saving
 - [ ] Each save has its own handle; saves queue; a repeat press for a file being saved is ignored
