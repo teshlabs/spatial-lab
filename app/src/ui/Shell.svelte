@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { LEVELS } from '../audio/governor.ts';
-  // What every screen of an open song shares: the navigation, the bar across the top with the
+  import { untrack } from 'svelte';
+    // What every screen of an open song shares: the navigation, the bar across the top with the
   // transport, and what is said when playback or the song needs attention.
   import { RATE } from '../audio/engine.ts';
   import { barAt, spanAt } from '../session/view.ts';
@@ -62,13 +62,16 @@
   const tempo = $derived(app.project?.tempo);
   const count = $derived(app.project?.sounds.length === 1 ? '1 object' : `${app.project?.sounds.length} objects`);
 
-  // Stepping down is logged and said nothing of; only when there is nothing left to give up is
-  // it a fault the person can act on.
-  const beaten = $derived(app.level >= LEVELS.length - 1);
-  const costly = $derived(beaten && app.project ? dearest(app.project).slice(0, 2) : []);
+  // Said only when the sound has actually broken up, with what weighs most. Stepping down to
+  // keep up is logged and said nothing of.
+  let broke = $state(0);
+  $effect(() => {
+    if (app.transport.dropped > untrack(() => broke)) broke = app.transport.dropped;
+  });
+  const costly = $derived(broke && app.project ? dearest(app.project).slice(0, 2) : []);
 
   // Notices lie over the screen, so each can be put away.
-  let closedBeaten = $state(false);
+  let closedBroke = $state(false);
   let closedLate = $state(false);
   let closedOverflow = $state(false);
 
@@ -227,10 +230,11 @@
 
     <div class="warnings" role="status">
       {#if app.hint}<Notice>{app.hint}</Notice>{/if}
-      {#if settings.notices && beaten && !closedBeaten}
-        <Notice put={() => (closedBeaten = true)}>
-          This device cannot keep up with the song. Export is not affected.
+      {#if settings.notices && broke && !closedBroke}
+        <Notice put={() => (closedBroke = true)}>
+          The sound broke up {broke === 1 ? 'once' : `${broke} times`}. Renders are not affected.
           {#if costly.length}
+            Heaviest now: the effects on {costly.map((i) => app.project!.sounds[i]!.name).join(' and ')}.
             <button disabled={!!app.freezing} onclick={freezeCostly}>
               Freeze {costly.map((i) => app.project!.sounds[i]!.name).join(' and ')}
             </button>

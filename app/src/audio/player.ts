@@ -14,7 +14,7 @@ import { render, songFrames, tracks, type Project, type Side } from '../project.
 import { loadSettings } from '../settings.ts';
 import { engineAssets } from './assets.ts';
 import { BLOCK, RATE } from './engine.ts';
-import { judgeLoad, LEVELS, WINDOW_BLOCKS, type Load } from './governor.ts';
+import { BUDGET_MS, judgeLoad, LEVELS, WINDOW_BLOCKS, type Load } from './governor.ts';
 import type { ClockRun } from '../check/clock.worker.ts';
 import { startLate } from './start-late.ts';
 import type { FromReader, FromWorklet, ToReader, ToWorklet } from './messages.ts';
@@ -41,13 +41,17 @@ export interface Transport {
   peakDb: number;
   /** The same for each ear, left then right. */
   ears: [number, number];
+  /** Times the sound has actually broken up since it was last started. */
+  dropped: number;
+  /** As the Android engine counts them, since its output was opened. */
+  drops?: number;
   /** Loudness over the last 400 ms, and highest true peak since the last report, in dB. */
   lufs: number;
   truePeak: number;
 }
 
 export const STOPPED: Transport = {
-  frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, lateMisses: -1,
+  frame: 0, playing: false, waiting: false, stalls: 0, overflow: 0, lateMisses: -1, dropped: 0,
   peakDb: -120, ears: [-120, -120], lufs: -Infinity, truePeak: -120, levels: new Float32Array(),
   readings: new Float32Array(),
 };
@@ -314,6 +318,19 @@ export class Player {
     this.onLevel(level);
   }
 
+  private dropsBefore = 0;
+  /** When playback was last started or moved, after which a gap is to be expected. */
+  private stirred = 0;
+
+  /** The breaks heard since playback started. A start's own gap is not one. */
+  private dropped(drops: number | undefined, playing: boolean): number {
+    // A browser does not say; there, a block that takes longer than it lasts is the sign.
+    if (drops === undefined) return playing && this.lastLoad && this.lastLoad.average > BUDGET_MS ? 1 : 0;
+    const settling = performance.now() - this.stirred < 1500;
+    if (!playing || settling || drops < this.dropsBefore) this.dropsBefore = drops;
+    return drops - this.dropsBefore;
+  }
+
   private fromWorklet(message: FromWorklet) {
     if (message.type === 'load') return this.keepUp(message.load);
     if (message.type === 'drawn') return this.drawn?.(message.index, message.buffer, message.fx);
@@ -335,8 +352,10 @@ export class Player {
     if (!message.playing) this.held.clear();
     const delay = this.native ? 0 : 1000 * ((this.context?.outputLatency ?? 0) + (this.context?.baseLatency ?? 0));
     const heard = this.held.read({ ears, truePeak: 20 * Math.log10(Math.max(message.truePeak, 1e-6)) }, performance.now(), delay);
+    const dropped = this.dropped(message.drops, message.playing);
     this.onTransport({
       ...message,
+      dropped,
       frame,
       playing: this.pressed ? this.pressed.playing : message.playing,
       peakDb: Math.max(...heard.ears),
@@ -475,6 +494,7 @@ export class Player {
     // Paused while the context was waking: the pause stands.
     if (!this.wanted) return this.rest();
     this.pressed = { playing: true, since: performance.now() };
+    this.stirred = performance.now();
     this.send({ type: 'play' });
   }
 
@@ -488,6 +508,7 @@ export class Player {
 
   seek(frame: number): void {
     this.sought = { frame, since: performance.now() };
+    this.stirred = performance.now();
     this.send({ type: 'seek', frame });
   }
 

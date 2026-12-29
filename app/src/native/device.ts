@@ -222,7 +222,7 @@ export function nativeAudio(native: Bridge, filters: FilterSet) {
   let timer: ReturnType<typeof setInterval> | undefined;
   const poll = () => {
     const report = JSON.parse(native.poll()) as Extract<FromWorklet, { type: 'position' }> & {
-      ears: [number, number]; load: number; slow: number; windows: number; levels: number[]; readings: number[];
+      ears: [number, number]; load: number; slow: number; windows: number; drops: number; levels: number[]; readings: number[];
     };
     [peaks[0], peaks[1]] = report.ears;
     port.onmessage?.({

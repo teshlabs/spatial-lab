@@ -164,6 +164,17 @@ class Output : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErr
     return oboe::DataCallbackResult::Continue;
   }
 
+  // Times the sound has actually broken: the device ran dry, or the mix was not ready for it.
+  long long drops() {
+    std::lock_guard<std::mutex> lock(lock_);
+    long long late = 0;
+    if (stream_) {
+      const auto counted = stream_->getXRunCount();
+      if (counted) late = counted.value();
+    }
+    return late + ahead_.gaps();
+  }
+
   // What the phone gave the stream and how often it has run dry, for the phone check.
   std::string describe() {
     const native::Report r = host_.report();
@@ -356,7 +367,8 @@ NATIVE(jstring, poll)(JNIEnv* env, jclass) {
                           ",\"truePeak\":" + number(r.truePeak) + ",\"ears\":" + list(r.ears, 2) +
                           ",\"levels\":" + list(r.levels, native::kLevels) +
                           ",\"readings\":" + list(r.readings, native::kReadings) + ",\"load\":" + number(r.load) +
-                          ",\"slow\":" + number(r.slow) + ",\"windows\":" + std::to_string(r.windows) + "}";
+                          ",\"slow\":" + number(r.slow) + ",\"windows\":" + std::to_string(r.windows) +
+                          ",\"drops\":" + std::to_string(output ? output->drops() : 0) + "}";
   return env->NewStringUTF(out.c_str());
 }
 
