@@ -27,7 +27,7 @@ import { DEMO_PARTS } from './demo.ts';
 import { bridge, read, type Bridge } from './native/device.ts';
 import { SaveQueue, type Save } from './save/queue.ts';
 import { setOut } from './demo/song.ts';
-import { FX, isInsert, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
+import { FX, isInsert, MASTER, MAX_DELAYS, MAX_FANS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, MAX_INSERTS, newEffect, ordered, type Effect, type FxType, type RoomRef } from './effects.ts';
 import { readRoomFile } from './import/room.ts';
 import type { Point } from './automation.ts';
 import { keepClose, valueAt } from './curve.ts';
@@ -895,24 +895,32 @@ async function renderNatively(native: Bridge, trim: typeof app.trim | null) {
   const measuring = trim ? 0 : 0.5;
   /** Renders both sides at once, each on a core or more of its own. */
   const both = async (renders: Render[], names: string[], from: number, share: number) => {
-    const done = [0, 0];
+    const done = renders.map(() => 0);
     const jobs = renders.map((render, i) =>
       nativeRender(native, song, render, names[i]!, (part) => {
         done[i] = part;
-        app.export = { done: from + Math.min(0.99, (done[0]! + done[1]!) / 2) * share, files: [] };
+        app.export = { done: from + Math.min(0.99, done.reduce((a, b) => a + b) / done.length) * share, files: [] };
       }),
     );
     exporting = jobs;
     const made = await Promise.all(jobs.map((job) => job.result));
     return exporting === jobs ? made : null;
   };
+  // The stereo side is never turned (match/loudness.ts), so with no whole-mix controls set, the
+  // render that measures it is already the file, and is written the once.
+  const once = !trim && JSON.stringify(sides[1]!.master) === JSON.stringify(MASTER);
+  let stereo: Awaited<ReturnType<typeof nativeRender>['result']> | null = null;
   if (!trim) {
-    const measured = await both(sides, ['', ''], 0, measuring);
+    const measured = await both(sides, ['', once ? FILES[1] : ''], 0, measuring);
     if (!measured) return;
     trim = trims(measured[0]!.lufs, measured[1]!.lufs);
+    if (once) stereo = measured[1]!;
   }
-  const made = await both([trimmed(sides[0]!, trim.space), trimmed(sides[1]!, trim.stereo)], [...FILES], measuring, 1 - measuring);
-  if (!made) return;
+  const finals = [trimmed(sides[0]!, trim.space), trimmed(sides[1]!, trim.stereo)];
+  const wanted = stereo ? 1 : 2;
+  const rendered = await both(finals.slice(0, wanted), FILES.slice(0, wanted), measuring, 1 - measuring);
+  if (!rendered) return;
+  const made = stereo ? [...rendered, stereo] : rendered;
   exporting = [];
   // What is heard from here on is what was written.
   app.trim = trim;
