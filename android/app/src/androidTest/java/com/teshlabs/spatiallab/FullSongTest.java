@@ -22,11 +22,16 @@ public class FullSongTest extends AppTest {
                     + "picked.items.add(new File([wav(2, 550)], 'kept voice.wav', { type: 'audio/wav' }));"
                     + "const input =");
 
+    /** The files of a full song come to gigabytes, more than the emulator holds at once. */
+    private static void clear() {
+        InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver()
+                .delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, null, null);
+    }
+
     @Test
     public void rendersAFullSongToEveryFormat() throws Exception {
         // What earlier tests saved ends in the same letters and would be taken for this one's.
-        InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver()
-                .delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, null, null);
+        clear();
         app = ActivityScenario.launch(MainActivity.class);
         until("!!document.querySelector('[data-testid=new-song]')", 120);
         js(SONG);
@@ -40,10 +45,12 @@ public class FullSongTest extends AppTest {
         clickNamed("Render Binaural");
         assertTrue(saved(".wav", 900)[1] > whole);
         stage("full song: binaural WAV");
+        clear();
         for (String format : new String[] {"FLAC", "MP3"}) {
             js("[...document.querySelectorAll('[aria-label=\"Format of Binaural and Stereo\"] button')].find(b => b.textContent.trim() === '" + format + "').click()");
             clickNamed("Render Stereo");
             saved("." + format.toLowerCase(java.util.Locale.ROOT), 900);
+            clear();
             stage("full song: stereo " + format);
         }
         String[][] more = {{"ADM BWF", " ADM.wav"}, {"speakers", " 7.1.4.wav"}, {"Ambisonics", "AmbiX.wav"}, {"IAMF", ".iamf"}, {"Stems", ".zip"}};
@@ -54,6 +61,7 @@ public class FullSongTest extends AppTest {
             long[] file = saved(kind[1], 1200);
             assertTrue(kind[0] + " is short", file[1] > 1_000_000);
             stage("full song: " + kind[0]);
+            clear();
         }
         app.close();
     }

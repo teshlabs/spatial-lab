@@ -125,6 +125,14 @@ final class Bridge {
         Downloads downloads = new Downloads(context);
         downloads.clearPending();
         saver = new Saver(downloads);
+        // A full song's renders are hundreds of megabytes; the last visit's are of no use now.
+        File[] old = renders(context).listFiles();
+        if (old != null) {
+            for (File file : old) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
+        }
         audio = new File(context.getFilesDir(), "audio");
         //noinspection ResultOfMethodCallIgnored
         audio.mkdirs();
