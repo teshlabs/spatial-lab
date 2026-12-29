@@ -2,11 +2,12 @@
   import { tap } from '../haptics.ts';
   // Every file the song can be turned into, said plainly, each made and saved with one press.
   import { fileSetup } from '../setups.ts';
-  import { app, downloadDecisions, exportMore, exportSong, saveExport, saveMore, saveSession } from '../state.svelte.ts';
+  import { app, downloadDecisions, exportMore, exportSong, saveExport, saveMore, saveSession, setReference } from '../state.svelte.ts';
   import { FORMATS, type Format } from '../export/compressed.ts';
   import { lines, type Report } from '../export/report.ts';
   import type { More } from '../export/more.worker.ts';
   import Delivery from './Delivery.svelte';
+  import FileButton from './FileButton.svelte';
   import SaveStatus from './SaveStatus.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -33,6 +34,26 @@
   let format = $state<Format>('wav');
   const NAMES = { wav: 'WAV', flac: 'FLAC', mp3: 'MP3' } as const;
   const ABOUT = { wav: '24-bit, 48 kHz', flac: 'Lossless, smaller than WAV', mp3: '320 kbps, smallest' } as const;
+
+  // The song's own stereo mix beside the spatial one, at one loudness, for someone to compare.
+  let pair = $state(false);
+  function both() {
+    pair = true;
+    if (!(file('binaural') && file('stereo')) && !printing) void exportSong();
+  }
+  async function savePair(original: File, spatial: File) {
+    await saveExport(original, 'stereo', format, 'original');
+    await saveExport(spatial, 'binaural', format, 'spatial');
+  }
+  $effect(() => {
+    if (!pair) return;
+    const spatial = file('binaural'), original = file('stereo');
+    if (spatial && original) {
+      pair = false;
+      tap();
+      void savePair(original, spatial);
+    } else if (!app.export) pair = false;
+  });
 
   function ears(kind: 'binaural' | 'stereo') {
     const made = file(kind);
@@ -71,6 +92,21 @@
     <h2>Render</h2>
     <button onclick={onclose}>Done</button>
   </header>
+  <div class="pair">
+    <div>
+      <b>Before and after</b>
+      <span>{app.project!.reference
+        ? 'Your stereo mix and the spatial one, equally loud. Listen on headphones.'
+        : 'Add your finished stereo song to save it beside the spatial mix, equally loud.'}</span>
+    </div>
+    {#if app.project!.reference}
+      <button aria-label="Save before and after" disabled={pair || !!app.encoding} onclick={both}>
+        {pair ? `${Math.floor((app.export?.done ?? 0) * 100)}%` : 'Save both'}
+      </button>
+    {:else}
+      <FileButton label="Add stereo mix" testid="pair-mix" onfiles={setReference} />
+    {/if}
+  </div>
   <div class="formats" role="group" aria-label="Format of Binaural and Stereo">
     {#each FORMATS as each}
       <button aria-pressed={format === each} onclick={() => (format = each)}>{NAMES[each]}</button>
@@ -121,6 +157,21 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+  .pair {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 6px 0;
+  }
+  .pair div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .pair > button {
+    width: 92px;
+    flex: none;
   }
   .saving {
     position: sticky;

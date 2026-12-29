@@ -928,15 +928,21 @@ async function renderNatively(native: Bridge, trim: typeof app.trim | null) {
   app.export = { done: 1, files: FILES.map((kind, i) => ({ kind, file: made[i]!.file!, report: { lufs: made[i]!.lufs, peak: made[i]!.peak, turned: 0, channels: 2 } })) };
 }
 
-/** Saves a two-channel render in the chosen format, encoding it first where that is not WAV. */
-export function saveExport(file: File, kind: string, format: Format = 'wav'): void {
-  const name = `${app.project!.name} ${kind}.${format}`;
-  if (format === 'wav') return download(file, name);
+/**
+ * Saves a two-channel render in the chosen format, encoding it first where that is not WAV; `as`
+ * is what the file is called after the song. Settles once it is on its way, or has failed.
+ */
+export function saveExport(file: File, kind: string, format: Format = 'wav', as = kind): Promise<void> {
+  const name = `${app.project!.name} ${as}.${format}`;
+  if (format === 'wav') return Promise.resolve(download(file, name));
+  let over = () => {};
+  const done = new Promise<void>((resolve) => (over = resolve));
   const worker = (encoder = new Worker(new URL('./export/compressed.worker.ts', import.meta.url), { type: 'module' }));
   const end = (problem?: string) => {
     worker.terminate();
     app.encoding = null;
     if (problem) app.problems.push(`${name} not saved: ${problem}`);
+    over();
   };
   app.encoding = { kind, done: 0 };
   worker.onerror = (e) => end(e.message);
@@ -948,6 +954,7 @@ export function saveExport(file: File, kind: string, format: Format = 'wav'): vo
     download(reply.file, name);
   };
   worker.postMessage({ wav: file, format } satisfies EncodeRequest);
+  return done;
 }
 
 let encoder: Worker | null = null;

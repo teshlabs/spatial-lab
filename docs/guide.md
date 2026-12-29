@@ -141,6 +141,10 @@ The Stereo | Space switch compares the mix with your own stereo mix at matched l
 Stereo plays the sounds with nothing placed. Undo, or two fingers tapped together, takes back the last
 change. Everything saves by itself.
 
+To show someone the difference, add your finished stereo song with "Add stereo mix", then open
+Render and press "Save both" under Before and after. It saves "original" and "spatial" files at the
+same loudness, in the format chosen there.
+
 The Read button (Touch and Latch on further taps) sets what moving a level, knob or place does while
 the song plays. Touch writes the lane while you hold it; Latch goes on writing until you stop.
 
