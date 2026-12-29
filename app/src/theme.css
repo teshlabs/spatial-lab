@@ -130,7 +130,7 @@ button,
 
 button:active:not(:disabled),
 .button:active {
-  translate: 0 2px;
+  translate: 0 1px;
   scale: 0.97;
   box-shadow: var(--sunk);
   transition-duration: var(--press);
