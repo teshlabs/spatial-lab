@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdio>
 #include <unistd.h>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <deque>
@@ -339,7 +340,18 @@ struct Rendering {
   }
 };
 
-Rendering* rendering(jlong handle) { return reinterpret_cast<Rendering*>(handle); }
+// The page knows each render by a small number of its own, never by its address. A number
+// crosses into the page as a double, and an address does not survive that: Android marks the
+// top bits of the ones it hands out on Arm phones, which rounds the rest away.
+std::mutex renderingLock;
+std::map<jlong, std::unique_ptr<Rendering>> renderings;
+jlong lastRendering = 0;
+
+Rendering* rendering(jlong handle) {
+  std::lock_guard<std::mutex> lock(renderingLock);
+  const auto found = renderings.find(handle);
+  return found == renderings.end() ? nullptr : found->second.get();
+}
 
 }  // namespace
 
@@ -441,11 +453,15 @@ NATIVE(jlong, renderNew)(JNIEnv* env, jclass, jstring audio, jstring imported) {
   auto it = std::make_unique<Rendering>();
   it->host = std::make_unique<native::Host>(text(env, audio), text(env, imported));
   it->host->offline();
-  return reinterpret_cast<jlong>(it.release());
+  std::lock_guard<std::mutex> lock(renderingLock);
+  renderings.emplace(++lastRendering, std::move(it));
+  return lastRendering;
 }
 
 NATIVE(void, renderSend)(JNIEnv* env, jclass, jlong handle, jbyteArray records, jboolean more) {
-  Rendering& it = *rendering(handle);
+  Rendering* found = rendering(handle);
+  if (!found) return;
+  Rendering& it = *found;
   append(env, records, it.pieces);
   if (more) return;
   if (it.host) it.host->send(it.pieces.data(), it.pieces.size());
@@ -454,7 +470,9 @@ NATIVE(void, renderSend)(JNIEnv* env, jclass, jlong handle, jbyteArray records, 
 
 // Renders the song, `frames` long, to a WAV at `path`, or with '' only measures it.
 NATIVE(void, renderStart)(JNIEnv* env, jclass, jlong handle, jlong frames, jstring path) {
-  Rendering& it = *rendering(handle);
+  Rendering* found = rendering(handle);
+  if (!found) return;
+  Rendering& it = *found;
   if (it.thread.joinable() || !it.host) return;
   it.path = text(env, path);
   it.thread = std::thread([&it, frames] { it.run(frames); });
@@ -464,7 +482,9 @@ NATIVE(void, renderStart)(JNIEnv* env, jclass, jlong handle, jlong frames, jstri
 // of the file a writing pass makes at `path`.
 NATIVE(jboolean, renderSurround)(JNIEnv* env, jclass, jlong handle, jlong frames, jstring spec, jdouble gain,
                                  jbyteArray head, jbyteArray tail, jstring path) {
-  Rendering& it = *rendering(handle);
+  Rendering* found = rendering(handle);
+  if (!found) return JNI_FALSE;
+  Rendering& it = *found;
   if (it.thread.joinable() || !it.host) return JNI_FALSE;
   auto pass = std::make_unique<render::Surround>();
   if (!render::parse(text(env, spec), *pass)) return JNI_FALSE;
@@ -480,13 +500,22 @@ NATIVE(jboolean, renderSurround)(JNIEnv* env, jclass, jlong handle, jlong frames
 }
 
 NATIVE(jstring, renderPoll)(JNIEnv* env, jclass, jlong handle) {
-  Rendering& it = *rendering(handle);
+  Rendering* found = rendering(handle);
+  if (!found) return env->NewStringUTF("{\"done\":1,\"failed\":\"the render is gone\"}");
+  Rendering& it = *found;
   if (it.over) return env->NewStringUTF(it.result.c_str());
   const std::string out = "{\"done\":" + number(std::min(0.999f, it.done.load())) + "}";
   return env->NewStringUTF(out.c_str());
 }
 
-NATIVE(void, renderClose)(JNIEnv*, jclass, jlong handle) { delete rendering(handle); }
+NATIVE(void, renderClose)(JNIEnv*, jclass, jlong handle) {
+  std::unique_ptr<Rendering> closing;   // ends its thread outside the lock
+  std::lock_guard<std::mutex> lock(renderingLock);
+  const auto found = renderings.find(handle);
+  if (found == renderings.end()) return;
+  closing = std::move(found->second);
+  renderings.erase(found);
+}
 
 // Importing. Each handle is used by one thread at a time, but for its progress.
 
