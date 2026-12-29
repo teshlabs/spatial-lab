@@ -2,8 +2,10 @@ package com.teshlabs.spatiallab;
 
 import static org.junit.Assert.assertTrue;
 
+import android.provider.MediaStore;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -22,6 +24,9 @@ public class FullSongTest extends AppTest {
 
     @Test
     public void rendersAFullSongToEveryFormat() throws Exception {
+        // What earlier tests saved ends in the same letters and would be taken for this one's.
+        InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver()
+                .delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, null, null);
         app = ActivityScenario.launch(MainActivity.class);
         until("!!document.querySelector('[data-testid=new-song]')", 120);
         js(SONG);
