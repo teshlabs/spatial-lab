@@ -2,7 +2,7 @@
 // it is given and can run out of room.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PIECE, SaveQueue, type Save, type Store } from '../src/save/queue.ts';
+import { onDisk, PIECE, SaveQueue, type Save, type Store } from '../src/save/queue.ts';
 
 function phone(room = Infinity) {
   const files = new Map<number, { name: string; bytes: number[]; closed: boolean; deleted: boolean }>();
@@ -96,4 +96,24 @@ test('a full phone deletes the part, says why, and Try again works once there is
   q.retry(id);
   await q.idle();
   assert.deepEqual(shown().map((s) => s.state), ['saved']);
+});
+
+test('a render on disk is copied by the app, in strides, and never read into the page', async () => {
+  const asked: [string, number, number][] = [];
+  const store: Store = {
+    saveOpen: () => '{"handle":1}',
+    saveWrite: () => assert.fail('nothing passes through the page'),
+    saveRendered: (_, render, at, bytes) => (asked.push([render, at, bytes]), '{}'),
+    saveClose: () => '{"name":"Song ADM.wav","address":"a"}',
+    saveCancel: () => {},
+  };
+  let saves: Save[] = [];
+  const queue = new SaveQueue(store, () => assert.fail('not read'), (s) => (saves = s));
+  // As long as a four-minute song's ADM file.
+  const size = 590_000_000;
+  queue.add(onDisk('adm', size), 'Song ADM.wav');
+  await queue.idle();
+  assert.equal(saves[0]!.state, 'saved');
+  assert.equal(asked.reduce((sum, [, at, bytes]) => (assert.equal(at, sum), sum + bytes), 0), size);
+  assert.ok(asked.every(([render, , bytes]) => render === 'adm' && bytes <= 8 << 20));
 });

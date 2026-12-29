@@ -10,6 +10,7 @@ import { FEEDS } from '../audio/engine.ts';
 import { MASTER } from '../effects.ts';
 import { pack } from '../motion.ts';
 import type { Render, Track } from '../project.ts';
+import { onDisk } from '../save/queue.ts';
 import { inPieces, stageAudio, toBase64, type Bridge } from './device.ts';
 import { Encoder } from './node.ts';
 
@@ -118,6 +119,13 @@ function job(native: Bridge, song: NativeSong, render: Render, progress: (done: 
   return { result: work().finally(close), stop: close };
 }
 
+/** How long the render `name` is, without bringing it into the page. */
+function onPhone(native: Bridge, name: string): File {
+  const size = native.renderedSize!(name);
+  if (!(size > 0)) throw new Error('the render could not be read back');
+  return onDisk(name, size);
+}
+
 async function written(name: string): Promise<File> {
   const answer = await fetch(`renders/${name}.wav`);
   if (!answer.ok) throw new Error('the render could not be read back');
@@ -209,7 +217,7 @@ export function nativeSurround(
     };
     const settled = settle(whole, kind, held, { lufs: silence(check.lufs!), peak: silence(check.peak!), peaks: check.peaks });
     await pass(Pass.Write, settled, (done) => progress((1 + done) / 2));
-    return { file: await written(kind), report: settled.report };
+    return { file: onPhone(native, kind), report: settled.report };
   };
 
   return {

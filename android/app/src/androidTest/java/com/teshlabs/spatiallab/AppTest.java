@@ -138,8 +138,13 @@ abstract class AppTest {
     long[] saved(String ending, int seconds) throws InterruptedException {
         long end = System.currentTimeMillis() + seconds * 1000L;
         android.content.ContentResolver files = InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver();
-        long last = -1;
+        long last = -1, told = System.currentTimeMillis();
+        String shown = "[...document.querySelectorAll('dialog, [role=status]')].map(e => e.innerText).join(' | ')";
         while (System.currentTimeMillis() < end) {
+            if (System.currentTimeMillis() - told > 60_000) {
+                told = System.currentTimeMillis();
+                stage("waiting for " + ending + ": " + js(shown));
+            }
             try (Cursor found = files.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                     new String[] {MediaStore.Downloads._ID, MediaStore.Downloads.SIZE},
                     MediaStore.Downloads.DISPLAY_NAME + " LIKE ?", new String[] {"%" + ending}, MediaStore.Downloads._ID + " DESC")) {
@@ -151,7 +156,7 @@ abstract class AppTest {
             }
             Thread.sleep(3000);
         }
-        throw new AssertionError("no " + ending + " was saved; the page reads " + js("document.body.innerText.slice(0, 600)"));
+        throw new AssertionError("no " + ending + " was saved; the page reads " + js(shown));
     }
 
     /** A 24-bit stereo WAV's samples. */

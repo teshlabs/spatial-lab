@@ -76,6 +76,9 @@ export interface Bridge {
   /** Saving to the phone's Downloads, in pieces, each file with its own handle (see save/queue.ts). */
   saveOpen(name: string, type: string, bytes: number): string;
   saveWrite(handle: number, data: string): string;
+  saveRendered?(handle: number, render: string, at: number, bytes: number): string;
+  /** The bytes of a finished render on the phone, or 0 where there is none. */
+  renderedSize?(render: string): number;
   saveClose(handle: number): string;
   saveCancel(handle: number): void;
   /** The same four, into the folder chosen for backups, where a file replaces one of its name. */

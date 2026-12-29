@@ -17,6 +17,9 @@ import org.json.JSONArray;
 import android.media.AudioManager;
 import android.media.AudioDeviceInfo;
 import java.io.File;
+import java.util.Map;
+import java.util.HashMap;
+import java.io.RandomAccessFile;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -449,6 +452,7 @@ final class Bridge {
 
     @JavascriptInterface
     public String saveClose(int handle) {
+        forgetSource(handle);
         try {
             Saver.Saved saved = saver.close(handle);
             return new JSONObject().put("name", saved.name).put("address", saved.address).toString();
@@ -461,7 +465,51 @@ final class Bridge {
 
     @JavascriptInterface
     public void saveCancel(int handle) {
+        forgetSource(handle);
         saver.cancel(handle);
+    }
+
+    // A render is copied to Downloads from where the engine left it. The page only paces it.
+
+    /** The open render behind each save that reads one, so that a new render cannot cut it short. */
+    private final Map<Integer, RandomAccessFile> sources = new HashMap<>();
+
+    @JavascriptInterface
+    public double renderedSize(String name) {
+        return name.matches("[a-z]{1,16}") ? new File(renders(context), name + ".wav").length() : 0;
+    }
+
+    @JavascriptInterface
+    public synchronized String saveRendered(int handle, String name, double at, int bytes) {
+        try {
+            if (!name.matches("[a-z]{1,16}") || bytes <= 0 || bytes > 8 << 20) return answer("error", "No such render.");
+            RandomAccessFile source = sources.get(handle);
+            if (source == null) {
+                source = new RandomAccessFile(new File(renders(context), name + ".wav"), "r");
+                sources.put(handle, source);
+            }
+            byte[] piece = new byte[bytes];
+            source.seek((long) at);
+            source.readFully(piece);
+            saver.write(handle, piece);
+            return "{}";
+        } catch (IOException e) {
+            saveCancel(handle);
+            return answer("error", "The render could not be read back: " + e.getMessage());
+        } catch (Saver.Failed e) {
+            forgetSource(handle);
+            return answer("error", e.getMessage());
+        }
+    }
+
+    private synchronized void forgetSource(int handle) {
+        RandomAccessFile source = sources.remove(handle);
+        if (source == null) return;
+        try {
+            source.close();
+        } catch (IOException ignored) {
+            // Only read from.
+        }
     }
 
     /** Opens or shares a saved file. The answer is empty, or why it could not be done. */

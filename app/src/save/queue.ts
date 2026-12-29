@@ -6,6 +6,8 @@
 export interface Store {
   saveOpen(name: string, type: string, bytes: number): string;
   saveWrite(handle: number, data: string): string;
+  /** Writes so many bytes of the render `render`, which the app has on disk, from `at`. */
+  saveRendered?(handle: number, render: string, at: number, bytes: number): string;
   saveClose(handle: number): string;
   saveCancel(handle: number): void;
 }
@@ -24,6 +26,21 @@ export interface Save {
 interface Entry extends Save {
   file: Blob;
 }
+
+/**
+ * A render the app's engine left on disk, and only there: a full song's ADM file is hundreds of
+ * megabytes, more than the page can hold, so it is never read into it.
+ */
+export interface OnDisk {
+  rendered: string;
+  size: number;
+  type: string;
+}
+
+export const onDisk = (rendered: string, size: number): File => ({ rendered, size, type: 'audio/wav' }) satisfies OnDisk as unknown as File;
+
+/** As much of a render on disk as is copied between two looks at the screen. */
+const STRIDE = 1 << 22;
 
 /** A whole number of bytes of base64 at once. */
 export const PIECE = 3 * (1 << 18);
@@ -101,11 +118,14 @@ export class SaveQueue {
     try {
       const opened = answer(this.store.saveOpen(entry.name, entry.file.type, entry.file.size));
       handle = opened.handle!;
-      for (let at = 0; at < entry.file.size; at += PIECE) {
-        const piece = await this.read(entry.file.slice(at, at + PIECE));
+      const rendered = (entry.file as Partial<OnDisk>).rendered;
+      const stride = rendered ? STRIDE : PIECE;
+      for (let at = 0; at < entry.file.size; at += stride) {
+        if (rendered) await new Promise((next) => setTimeout(next));
+        const piece = rendered ? '' : await this.read(entry.file.slice(at, at + PIECE));
         if (cancelled()) return this.store.saveCancel(handle);
-        answer(this.store.saveWrite(handle, piece));
-        entry.done = Math.min(1, (at + PIECE) / entry.file.size);
+        answer(rendered ? this.store.saveRendered!(handle, rendered, at, Math.min(stride, entry.file.size - at)) : this.store.saveWrite(handle, piece));
+        entry.done = Math.min(1, (at + stride) / entry.file.size);
         this.tell();
       }
       const saved = answer(this.store.saveClose(handle));

@@ -304,6 +304,8 @@ struct Rendering {
 
   void run(long long frames) {
     setpriority(PRIO_PROCESS, 0, 0);
+    // A new file and not the old one emptied: a save may still be reading the last render.
+    if (!path.empty()) std::remove(path.c_str());
     std::FILE* file = path.empty() ? nullptr : std::fopen(path.c_str(), "wb");
     try {
       if (!path.empty() && !file) throw std::runtime_error("the file could not be made");
