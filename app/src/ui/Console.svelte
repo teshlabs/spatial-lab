@@ -12,7 +12,7 @@
   import { addSignal, addSounds, app, edit, openSpace, setMonitor, setReference, undo } from '../state.svelte.ts';
   import { hasLane, letGo, shown, steer } from '../steer.svelte.ts';
   import AutoMode from './AutoMode.svelte';
-  import { Meters } from '../stage/meters.ts';
+  import { Meters, PeakHold } from '../stage/meters.ts';
   import Dial from './console/Dial.svelte';
   import Fader from './console/Fader.svelte';
   import GroupDialog from './console/GroupDialog.svelte';
@@ -80,6 +80,7 @@
 
   let root = $state<HTMLElement>();
   const meters = new Meters();
+  const holds = new WeakMap<HTMLElement, PeakHold>();
 
   onMount(() => {
     let frame = 0;
@@ -101,6 +102,13 @@
         else fill = Math.max(0, ...key.split(',').map((i) => meters.fill(Number(i))));
         const clip = `inset(${((1 - fill) * 100).toFixed(1)}% 0 0 0)`;
         if (bar.style.clipPath !== clip) bar.style.clipPath = clip;
+        let hold = holds.get(bar);
+        if (!hold) holds.set(bar, (hold = new PeakHold()));
+        const top = hold.update(fill, performance.now() / 1000);
+        const mark = bar.nextElementSibling as HTMLElement;
+        const at = `translateY(${((1 - top) * 100).toFixed(1)}%)`;
+        if (mark.style.transform !== at) mark.style.transform = at;
+        mark.classList.toggle('lit', top > 0);
       }
     };
     draw();
@@ -121,7 +129,7 @@
       oninput={fader.set}
       onrelease={fader.release}
     />
-    <div class="meter" aria-hidden="true"><i data-meter={meter}></i></div>
+    <div class="meter" aria-hidden="true"><i data-meter={meter}></i><b></b></div>
   </div>
 {/snippet}
 
@@ -453,6 +461,7 @@
     padding: 2px 0 4px;
   }
   .meter {
+    position: relative;
     width: 9px;
     margin: 4px 0;
     background: repeating-linear-gradient(#14110d 0 3px, transparent 3px 6px), #2b261f;
@@ -464,6 +473,25 @@
       linear-gradient(#ff7a5c 0 4%, #ffb000 4% 16%, #c9cf7a 16%);
     mask: repeating-linear-gradient(#000 0 3px, transparent 3px 6px);
     clip-path: inset(100% 0 0 0);
+  }
+  /* The peak mark rides a box the height of the meter, so moving it costs no layout. */
+  .meter b {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .meter b::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--text);
+  }
+  .meter b:global(.lit) {
+    opacity: 1;
   }
   .ms {
     display: flex;

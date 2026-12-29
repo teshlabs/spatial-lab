@@ -28,6 +28,25 @@ export class Meters {
   }
 }
 
+/** The highest a meter has read, held long enough to be seen and then let down. */
+export class PeakHold {
+  static readonly HELD = 1.5;   // seconds
+  private top = 0;
+  private since = 0;
+  private at = 0;
+
+  /** The mark for a meter now reading `fill`, on the meter's own scale of 0 to 1. */
+  update(fill: number, seconds: number): number {
+    const passed = Math.max(0, seconds - this.at);
+    this.at = seconds;
+    if (fill >= this.top) {
+      this.top = fill;
+      this.since = seconds;
+    } else if (seconds - this.since > PeakHold.HELD) this.top = Math.max(fill, this.top + (passed * FALL) / QUIET);
+    return this.top;
+  }
+}
+
 export interface Source {
   /** Degrees, positive is left. */
   azimuth: number;
