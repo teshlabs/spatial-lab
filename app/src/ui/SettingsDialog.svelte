@@ -77,7 +77,7 @@
   {@render toggle('names', 'Names on the Stage', 'Each sound is labelled where it stands.')}
   {@render toggle('loudness', 'Loudness in the top bar', 'The running LUFS reading.')}
   {@render toggle('awake', 'Keep the screen on', 'While the song is playing.')}
-  {@render toggle('notices', 'Performance notices', 'A small message if the device cannot keep up. Swipe it away.')}
+  {@render toggle('notices', 'Performance notices', 'A small message if the sound breaks up. Swipe it away.')}
   </section>
   <section>
   <h3>Touch</h3>
