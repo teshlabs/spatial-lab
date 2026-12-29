@@ -15,10 +15,12 @@ import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -26,6 +28,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -64,6 +67,13 @@ public class MainActivity extends Activity implements Bridge.Stream {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        Crashes.watch(this);
+        new Thread(() -> {
+            String report = Crashes.report(getApplicationContext());
+            if (report == null) return;
+            runOnUiThread(() -> Toast.makeText(this, "Spatial Lab closed by itself before. \"" + report
+                    + "\" in Downloads says why.", Toast.LENGTH_LONG).show());
+        }, "crash report").start();
         web = new WebView(this);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -82,6 +92,19 @@ public class MainActivity extends Activity implements Bridge.Stream {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return serve(request.getUrl());
+            }
+
+            // The page's process can be taken for memory, or fail. Unhandled, Android closes the
+            // whole app; instead the screens are built again over the song as it was saved.
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                Crashes.note(getApplicationContext(), "The screen's process " + (detail.didCrash() ? "failed" : "was taken for memory"));
+                RenderService.stop(MainActivity.this);
+                ((ViewGroup) view.getParent()).removeView(view);
+                view.destroy();
+                Toast.makeText(MainActivity.this, "Spatial Lab ran out of memory or failed, and has started again.", Toast.LENGTH_LONG).show();
+                recreate();
+                return true;
             }
 
             @Override

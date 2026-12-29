@@ -27,12 +27,15 @@ public final class RenderService extends Service {
 
     /** Told when the person presses Cancel on the notification. */
     static volatile Runnable cancelled;
+    /** A start has been asked for and not given up. */
     private static volatile boolean running;
+    /** Android has the notification: only then may the service be stopped from outside. */
+    private static volatile boolean foreground;
 
     private PowerManager.WakeLock awake;
 
     /** Shows or updates the notification, starting the service for the first. */
-    static void show(Context context, String title, int percent) {
+    static synchronized void show(Context context, String title, int percent) {
         Intent intent = new Intent(context, RenderService.class).putExtra("title", title).putExtra("percent", percent);
         if (running) {
             context.getSystemService(NotificationManager.class).notify(ID, notification(context, title, percent));
@@ -41,15 +44,17 @@ public final class RenderService extends Service {
         try {
             context.startForegroundService(intent);
             running = true;
-        } catch (IllegalStateException e) {
+        } catch (RuntimeException e) {
             // Android refuses to start one for an app in the background. The render still runs
             // while the phone lets it, as before.
         }
     }
 
-    static void stop(Context context) {
+    static synchronized void stop(Context context) {
         running = false;
-        context.stopService(new Intent(context, RenderService.class));
+        // A service stopped before it has shown its notification closes the whole app. One still
+        // starting stops itself once it has.
+        if (foreground) context.stopService(new Intent(context, RenderService.class));
     }
 
     private static Notification notification(Context context, String title, int percent) {
@@ -83,8 +88,23 @@ public final class RenderService extends Service {
         String title = intent == null ? "Rendering" : intent.getStringExtra("title");
         int percent = intent == null ? 0 : intent.getIntExtra("percent", 0);
         Notification shown = notification(this, title, percent);
-        if (Build.VERSION.SDK_INT >= 35) startForeground(ID, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING);
-        else startForeground(ID, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        try {
+            if (Build.VERSION.SDK_INT >= 35) startForeground(ID, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING);
+            else startForeground(ID, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        } catch (RuntimeException e) {
+            // Refused, as when the day's allowance is used up. The render goes on without it.
+            Crashes.note(this, "No render notification: " + e);
+            running = false;
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        synchronized (RenderService.class) {
+            foreground = true;
+            if (!running) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+        }
         if (awake == null) {
             awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "spatiallab:render");
             awake.acquire(LONGEST_MS);
@@ -92,9 +112,16 @@ public final class RenderService extends Service {
         return START_NOT_STICKY;
     }
 
+    /** Android 15 allows such a service six hours a day, and closes an app that stays on. */
+    @Override
+    public void onTimeout(int startId, int type) {
+        stopSelf();
+    }
+
     @Override
     public void onDestroy() {
         running = false;
+        foreground = false;
         if (awake != null && awake.isHeld()) awake.release();
         super.onDestroy();
     }
