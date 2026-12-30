@@ -38,6 +38,15 @@ export default async function ({ page, shot }) {
     await check(label.toLowerCase().replaceAll(' ', '-'));
     await shut();
   }
+  await screen(page, 'Stage');
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose the room' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Rooms' });
+  await check('rooms');
+  await sheet.getByRole('button', { name: 'Car', exact: true }).click();
+  assert.equal(await sheet.getByRole('button', { name: 'Car', exact: true }).getAttribute('aria-pressed'), 'true');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Choose the room' }).filter({ hasText: 'Car' }).waitFor();
   for (const name of ['Notes', 'Learn', 'Settings', 'Songs']) {
     await menu(page, name);
     await check(`menu-${name.toLowerCase()}`);

@@ -94,7 +94,8 @@ to front and height, its size, snap to the nearest speaker, and zones that shut 
 and nothing gets quieter with distance. Free takes its angle and distance. New songs start in
 Standard; switching keeps each sound's balance, and Undo takes it back. In the same menu a sound is
 kept as an object of an Atmos file or put in its bed, with the count out of 118.
-Setup chooses the room the Space side is heard in. Under it stand its decay time, clarity and
+Setup chooses the room the Space side is heard in, from a sheet that draws each room with its size
+and decay; a tap takes it at once, so play while you choose. In Setup stand its decay time, clarity and
 width as measured through the engine, and where the room comes from: the concert hall and cathedral
 are measurements of Jack Lyons Hall and York Minster, the car is its cabin's low notes, glass and
 seats, decaying as four real cars measure (CAVEMOVE, FORTH-ICS, CC BY 4.0), and the rest are

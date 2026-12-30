@@ -2,7 +2,7 @@
   import { tap } from '../haptics.ts';
   import { setPanner, type Panner } from '../project.ts';
   import { PLACES_EXACT } from '../places.ts';
-  import { ENVIRONMENTS, type Environment, type EnvironmentId } from '../environments.ts';
+  import { ENVIRONMENTS, type Environment } from '../environments.ts';
   import { ROOM_FIGURES } from '../roomFigures.ts';
   import { copy } from '../copy.ts';
   import { hasLane, hint, letGo, shown, steer, steerAll, whereAt } from '../steer.svelte.ts';
@@ -27,6 +27,7 @@
   import Reasons from './Reasons.svelte';
   import Switch from './Switch.svelte';
   import SoundMenu from './SoundMenu.svelte';
+  import RoomPicker from './RoomPicker.svelte';
   import Transport from './Transport.svelte';
   import { screen as device } from './screen.svelte.ts';
 
@@ -681,6 +682,7 @@
 
   const modeName: Record<Mode, string> = { dry: 'Dry', near: 'Near', room: 'Room', far: 'Far' };
 
+  let picking = $state(false);
   const figures = $derived(app.project && ROOM_FIGURES[app.project.environment]);
   const roomSource = $derived((ENVIRONMENTS as readonly Environment[]).find((e) => e.id === app.project?.environment)?.second?.source);
 </script>
@@ -755,13 +757,9 @@
       {/if}
       {#if app.stage.options}
         <div class="options menu" role="group" aria-label="Setup">
-          <select
-            aria-label="Environment"
-            value={app.project.environment}
-            onchange={(e) => edit((p) => (p.environment = e.currentTarget.value as EnvironmentId))}
-          >
-            {#each ENVIRONMENTS as place}<option value={place.id}>{place.name}</option>{/each}
-          </select>
+          <button aria-label="Choose the room" onclick={() => (picking = true)}>
+            Room: {(ENVIRONMENTS as readonly Environment[]).find((e) => e.id === app.project!.environment)?.name}
+          </button>
           {#if figures && app.project.rooms}
             <p class="figures">
               Decay {figures.decay.toFixed(2)} s, clarity {figures.clarity > 30 ? 'over 30' : figures.clarity.toFixed(1)} dB, width {figures.width.toFixed(2)},
@@ -796,6 +794,7 @@
         </div>
       {/if}
     </div>
+    {#if picking}<RoomPicker onclose={() => (picking = false)} />{/if}
     {#if app.stage.list}<div class="drawer list"><ObjectList /></div>{/if}
     {#if panes}
       <div class="flat">
