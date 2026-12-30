@@ -138,7 +138,7 @@
   }
   .presets button {
     flex: none;
-    min-width: 40px;
+    min-width: 44px;
   }
   .presets select {
     width: 190px;

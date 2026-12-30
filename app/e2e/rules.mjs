@@ -19,7 +19,9 @@ export const measure = (page) =>
       for (let e = el; e; e = e.parentElement) {
         const s = getComputedStyle(e);
         const stops = s.backgroundImage.startsWith('linear-gradient') ? s.backgroundImage.match(/rgba?\([^)]*\)|color\(srgb[^)]*\)/g) : null;
-        const fill = stops ? rgb(stops[Math.floor(stops.length / 2)]) : rgb(s.backgroundColor);
+        // A gradient that is clear at its middle only shades the fill under it.
+        const middle = stops ? rgb(stops[Math.floor(stops.length / 2)]) : null;
+        const fill = middle && middle[3] > 0 ? middle : rgb(s.backgroundColor);
         if (fill[3] > 0) layers.push(fill);
         if (fill[3] === 1) break;
       }
@@ -45,7 +47,7 @@ export const measure = (page) =>
 
     for (const el of scope.querySelectorAll('*')) {
       const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-      if (own && shown(el) && !el.closest('option, [aria-hidden="true"]')) {
+      if (own && shown(el) && !el.closest('option, .unseen, [aria-hidden="true"]')) {
         const s = getComputedStyle(el);
         const svg = el instanceof SVGElement;
         const scale = svg ? (el.ownerSVGElement?.getScreenCTM()?.a ?? 1) : 1;

@@ -258,6 +258,10 @@
     position: relative;
     pointer-events: none;
   }
+  /* The value is small to look at and still a finger's width to press. */
+  .spot {
+    --knob-value-hit: -6px 0 -20px;
+  }
   .spot :global(.value) {
     height: 18px;
     min-height: 18px;
