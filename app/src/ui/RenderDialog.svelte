@@ -2,7 +2,7 @@
   import { tap } from '../haptics.ts';
   // Every file the song can be turned into, said plainly, each made and saved with one press.
   import { fileSetup } from '../setups.ts';
-  import { app, downloadDecisions, exportMore, exportSong, saveExport, saveMore, saveSession, setReference } from '../state.svelte.ts';
+  import { app, cancelRender, downloadDecisions, exportMore, exportSong, saveExport, saveMore, saveSession, setReference } from '../state.svelte.ts';
   import { FORMATS, type Format } from '../export/compressed.ts';
   import { lines, type Report } from '../export/report.ts';
   import type { More } from '../export/more.worker.ts';
@@ -90,7 +90,12 @@
 <dialog {@attach open} {onclose} aria-label="Render">
   <header>
     <h2>Render</h2>
-    <button onclick={onclose}>Done</button>
+    <div class="ends">
+      {#if printing || making || app.encoding}
+        <button aria-label="Cancel the render" onclick={cancelRender}>Cancel</button>
+      {/if}
+      <button onclick={onclose}>Done</button>
+    </div>
   </header>
   <div class="pair">
     <div>
@@ -172,6 +177,10 @@
   .pair > button {
     width: 92px;
     flex: none;
+  }
+  .ends {
+    display: flex;
+    gap: 8px;
   }
   .saving {
     position: sticky;
