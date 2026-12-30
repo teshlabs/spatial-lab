@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Licence from './Licence.svelte';
+  let reading = $state<[name: string, url: string] | null>(null);
   import { choose, settings, type Settings } from '../settings.svelte.ts';
 
   import { bridge } from '../native/device.ts';
@@ -101,16 +103,24 @@
   <section>
   <h3>Licences</h3>
   <p class="licences">
-    <a href="filters/LICENSE.txt">Renderer licence</a>
-    <a href="filters/PATENTS.txt">Patent licence</a>
-    <a href="fonts/LICENSE.txt">Font licences</a>
-    <a href="licences/lamejs.txt">MP3 encoder licence</a>
-    <a href="licences/rooms.txt">Room recordings</a>
+    <button class="plain link" onclick={() => (reading = ['Renderer licence', 'filters/LICENSE.txt'])}>Renderer licence</button>
+    <button class="plain link" onclick={() => (reading = ['Patent licence', 'filters/PATENTS.txt'])}>Patent licence</button>
+    <button class="plain link" onclick={() => (reading = ['Font licences', 'fonts/LICENSE.txt'])}>Font licences</button>
+    <button class="plain link" onclick={() => (reading = ['MP3 encoder licence', 'licences/lamejs.txt'])}>MP3 encoder licence</button>
+    <button class="plain link" onclick={() => (reading = ['Room recordings', 'licences/rooms.txt'])}>Room recordings</button>
   </p>
   </section>
 </dialog>
 
+{#if reading}<Licence name={reading[0]} url={reading[1]} onclose={() => (reading = null)} />{/if}
+
 <style>
+  .link {
+    padding: 14px 0;
+    color: var(--amber);
+    text-decoration: underline;
+    min-width: 0;
+  }
   dialog {
     width: 480px;
     max-height: 380px;
@@ -170,8 +180,5 @@
     flex-wrap: wrap;
     gap: 0 18px;
     margin: 0;
-  }
-  .licences a {
-    padding: 14px 0;
   }
 </style>

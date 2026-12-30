@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backable } from '../back.ts';
   import { tap } from '../haptics.ts';
   import { setPanner, type Panner } from '../project.ts';
   import { PLACES_EXACT } from '../places.ts';
@@ -747,7 +748,7 @@
       </button>
       <button aria-expanded={app.stage.options} onclick={() => (app.stage.options = !app.stage.options)}>Setup</button>
       {#if pathOpen && sound.motion && !inMovement(sound) && !app.recording}
-        <div class="paths menu" role="group" aria-label="Recorded path">
+        <div class="paths menu" role="group" aria-label="Recorded path" {@attach backable(() => (pathOpen = false))}>
           <button onclick={() => setPath(smooth)}>Smooth</button>
           <button onclick={() => setPath((p) => stretch(p, 2))}>Slower</button>
           <button onclick={() => setPath((p) => stretch(p, 0.5))}>Faster</button>
@@ -756,7 +757,7 @@
         </div>
       {/if}
       {#if app.stage.options}
-        <div class="options menu" role="group" aria-label="Setup">
+        <div class="options menu" role="group" aria-label="Setup" {@attach backable(() => (app.stage.options = false))}>
           <button aria-label="Choose the room" onclick={() => (picking = true)}>
             Room: {(ENVIRONMENTS as readonly Environment[]).find((e) => e.id === app.project!.environment)?.name}
           </button>
@@ -795,7 +796,9 @@
       {/if}
     </div>
     {#if picking}<RoomPicker onclose={() => (picking = false)} />{/if}
-    {#if app.stage.list}<div class="drawer list"><ObjectList /></div>{/if}
+    {#if app.stage.list}
+      <div class="drawer list" {@attach backable(() => (app.stage.list = false))}><ObjectList /></div>
+    {/if}
     {#if panes}
       <div class="flat">
         {#each ['above', 'front'] as const as from}
@@ -827,7 +830,7 @@
         <h2>{sound.name}</h2>
         <button onclick={() => (app.screen = 'rack')}>Effects</button>
         <button onclick={() => (app.screen = 'motion')}>Motion</button>
-        <button aria-label="Close" onclick={() => (app.stage.details = false)}>✕</button>
+        <button aria-label="Close" {@attach backable(() => (app.stage.details = false))} onclick={() => (app.stage.details = false)}>✕</button>
       </header>
       <div class="aids">
         <button aria-label="Put straight ahead" onclick={centre}>Centre</button>

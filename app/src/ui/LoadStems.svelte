@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backBase } from '../back.ts';
   // What has just been brought in: each sound's number, name, colour and type, before the song
   // opens. Nothing is placed here: every sound starts in front at one metre.
   import { MAX_SOUNDS } from '../audio/engine.ts';
@@ -34,7 +35,7 @@
 {#if app.project}
   <div class="load">
     <header>
-      <button class="home" aria-label="Back to songs" disabled={!!app.busy} onclick={close}><Mark width={34} /></button>
+      <button class="home" aria-label="Back to songs" disabled={!!app.busy} {@attach backBase(close)} onclick={close}><Mark width={34} /></button>
       <h1>Load stems</h1>
       <p>{count}, all start together, {seconds(songFrames(app.project))}{app.needed ? `, about ${megabytes(app.needed)} stored` : ''}</p>
       {#if sounds.length < MAX_SOUNDS}<FileButton label="Add files" multiple testid="add-files" onfiles={addSounds} />{/if}

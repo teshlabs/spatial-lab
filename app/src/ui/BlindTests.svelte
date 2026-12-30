@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backable } from '../back.ts';
   // Listening tests: set one up, hand the phone round, and see what the answers add up to. Names
   // stay hidden until the planned number of listeners have answered.
   import { onDestroy, onMount } from 'svelte';
@@ -178,7 +179,15 @@
   onMount(() => box.focus());
 </script>
 
-<div class="tests" role="dialog" aria-modal="true" aria-label="Blind test" tabindex="-1" bind:this={box}>
+<div
+  class="tests"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Blind test"
+  tabindex="-1"
+  bind:this={box}
+  {@attach backable(() => (view.page === 'list' ? onclose() : leave()))}
+>
   {#if view.page === 'list'}
     <header>
       <h2>Blind test</h2>

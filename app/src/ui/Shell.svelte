@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backable, backBase } from '../back.ts';
   import { untrack } from 'svelte';
     // What every screen of an open song shares: the navigation, the bar across the top with the
   // transport, and what is said when playback or the song needs attention.
@@ -44,6 +45,23 @@
     app.glue = null;
     app.limiter = false;
     menu = false;
+  }
+
+  // The screens come through, for Back to return by; a new song starts afresh.
+  const trail: (typeof app.screen)[] = [];
+  let here = app.screen;
+  $effect(() => {
+    const next = app.screen;
+    if (next === here) return;
+    if (trail.at(-1) === next) trail.pop();
+    else trail.push(here);
+    here = next;
+  });
+  function stepBack() {
+    if (app.editing) return void (app.editing = null);
+    const before = trail.at(-1);
+    if (before) go(before as Parameters<typeof go>[0]);
+    else void close();
   }
 
   /** The menu's choices put it away as they are made. */
@@ -132,7 +150,7 @@
 {#if app.project}
   {const desk = $derived(['console', 'motion', 'master', 'ears', 'notes'].includes(app.screen) || (app.screen === 'rack' && app.bay && !app.face))}
   {#if history}<HistoryList onclose={() => (history = false)} />{/if}
-  <div class={['shell', { desk: desk || app.screen === 'stage' }]} {@attach undoTap(undo)}>
+  <div class={['shell', { desk: desk || app.screen === 'stage' }]} {@attach undoTap(undo)} {@attach backBase(stepBack)}>
     <div class="wood">
       <button class="home" aria-label="Menu" aria-expanded={menu} onclick={() => (menu = !menu)}><Mark width={32} /></button>
       <nav aria-label="Screens">
@@ -153,7 +171,7 @@
     </div>
 
     {#if menu}
-      <button class="shade" aria-label="Close menu" onclick={() => (menu = false)}></button>
+      <button class="shade" aria-label="Close menu" {@attach backable(() => (menu = false))} onclick={() => (menu = false)}></button>
       <div class="menu" role="group" aria-label="Menu">
         <button disabled={!!app.busy} onclick={pick(close)}><Icon name="songs" />Songs</button>
         <button aria-current={app.screen === 'notes'} onclick={() => go('notes')}><Icon name="notes" />Notes</button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backable } from '../back.ts';
   import { onDestroy } from 'svelte';
   import { LENGTHS, phoneCheck, savePhoneReport, summary, type PhoneReport } from '../check/phone.ts';
 
@@ -27,7 +28,7 @@
 
 <div class="phone">
   <header>
-    <button aria-label="Back" disabled={running} onclick={onclose}>‹</button>
+    <button aria-label="Back" disabled={running} {@attach backable(() => running || onclose())} onclick={onclose}>‹</button>
     <h1>Phone check</h1>
   </header>
 

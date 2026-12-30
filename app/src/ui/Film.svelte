@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backable } from '../back.ts';
   // A film beside the timeline: muted, held to the song, with the timecode and how loud the voices
   // come out.
   import { RATE } from '../audio/engine.ts';
@@ -53,7 +54,7 @@
 <section class="film" aria-label="Picture">
   <header>
     <output aria-label="Timecode">{timecode(zero + app.transport.frame, delivery.frameRate)}</output>
-    <button onclick={onclose} aria-label="Close the picture">✕</button>
+    <button {@attach backable(onclose)} onclick={onclose} aria-label="Close the picture">✕</button>
   </header>
   {#if url}
     <!-- The song is the sound of this film; its own is not played. -->

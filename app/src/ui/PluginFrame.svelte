@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backable } from '../back.ts';
   // What every plugin face has along its top: the way back, the object it is on, A|B, Freeze
   // and On. The face itself goes underneath.
   import type { Snippet } from 'svelte';
@@ -41,7 +42,7 @@
 
 <section class="face" aria-label="{title} on {name}">
   <header>
-    <button class="back" aria-label={way} onclick={onback}><Mark width={28} /></button>
+    <button class="back" aria-label={way} {@attach backable(onback)} onclick={onback}><Mark width={28} /></button>
     <span class="number" style:background={colour}>{number}</span>
     <span class="name">{name}</span>
     {#if presets}

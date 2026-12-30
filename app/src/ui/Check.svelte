@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backable } from '../back.ts';
   import { copy } from '../copy.ts';
   import { onDestroy } from 'svelte';
   import { runCheck, type Progress, type Result } from '../check/run.ts';
@@ -65,7 +66,7 @@
 
 <div class="check">
   <header>
-    <button aria-label="Back" onclick={onclose}>‹</button>
+    <button aria-label="Back" {@attach backable(onclose)} onclick={onclose}>‹</button>
     <h1>Engine check</h1>
   </header>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backable } from '../back.ts';
   // TL-20. Cables from things that move by themselves to the controls of the song. Pull one from a
   // source's jack to a target's, or tap one and then the other; How much sets each.
   import { EFFECTS, type Control } from '../effects.ts';
@@ -168,7 +169,7 @@
     </p>
     <button disabled={!patch.cables.length} onclick={() => change((p) => (p.cables = []))}>Clear</button>
     <button aria-pressed={macros} onclick={() => ((macros = !macros), (picked = null))}>Macros</button>
-    <button onclick={onclose}>Rack</button>
+    <button {@attach backable(onclose)} onclick={onclose}>Rack</button>
   </header>
 
   <div class="scroll">

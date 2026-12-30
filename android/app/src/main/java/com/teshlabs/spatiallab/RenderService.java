@@ -25,6 +25,11 @@ public final class RenderService extends Service {
     /** A render that runs this long has gone wrong; the lock is not held for ever. */
     private static final long LONGEST_MS = 2 * 60 * 60 * 1000L;
 
+    /** Whether a render is under way. */
+    static boolean running() {
+        return running;
+    }
+
     /** Told when the person presses Cancel on the notification. */
     static volatile Runnable cancelled;
     /** A start has been asked for and not given up. */

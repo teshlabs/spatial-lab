@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backable } from '../back.ts';
   // What can be done with a sound, opened on it: a double tap, a long press or a right click.
   import { RATE, ZONES, type Zone } from '../audio/engine.ts';
   import { copy } from '../copy.ts';
@@ -130,7 +131,7 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
-<div class="behind" role="presentation" onpointerdown={onclose}></div>
+<div class="behind" role="presentation" {@attach backable(onclose)} onpointerdown={onclose}></div>
 <div
   class="menu"
   role="dialog"

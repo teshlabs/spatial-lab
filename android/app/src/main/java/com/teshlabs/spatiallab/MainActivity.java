@@ -2,6 +2,7 @@ package com.teshlabs.spatiallab;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -49,6 +50,8 @@ public class MainActivity extends Activity implements Bridge.Stream {
     private PermissionRequest microphone;
 
     WebView web;
+    /** The question asked before closing, while it is up. */
+    AlertDialog leaving;
     private ValueCallback<Uri[]> chosen;
     private MediaSession session;
     private AudioFocusRequest focus;
@@ -174,9 +177,9 @@ public class MainActivity extends Activity implements Bridge.Stream {
         PlaybackService.toggled = () -> tell("spatial-toggle");
         registerReceiver(unplugged, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
 
-        // Back leaves the app playing, rather than closing it at a stray swipe from the edge.
+        // The Back gesture of Android 13 and later; earlier ones come to onBackPressed.
         if (Build.VERSION.SDK_INT >= 33) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> moveTaskToBack(true));
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
 
         web.loadUrl(HOME + "index.html");
@@ -185,7 +188,42 @@ public class MainActivity extends Activity implements Bridge.Stream {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        moveTaskToBack(true);
+        back();
+    }
+
+    /**
+     * One step back, as in any app: to the page before if another has taken the app's place, then
+     * through the app's own sheets and screens (app/src/back.ts), and at the last of them a
+     * question before it closes.
+     */
+    void back() {
+        String at = web.getUrl();
+        if (at != null && !at.equals(HOME + "index.html") && web.canGoBack()) {
+            web.goBack();
+            return;
+        }
+        web.evaluateJavascript("!!(window.spatialBack && window.spatialBack())", stepped -> {
+            if (!"true".equals(stepped)) askToLeave();
+        });
+    }
+
+    private void askToLeave() {
+        if (isFinishing() || (leaving != null && leaving.isShowing())) return;
+        leaving = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setMessage("Do you want to exit Spatial Lab?")
+                .setPositiveButton("Yes", (dialog, which) -> leave())
+                .setNegativeButton("No", null)
+                .show();
+    }
+
+    private void leave() {
+        // A render goes on only while the page that makes it stands: it is put away, not closed.
+        if (RenderService.running()) {
+            Toast.makeText(this, "Spatial Lab is still rendering, and carries on in the background.", Toast.LENGTH_LONG).show();
+            moveTaskToBack(true);
+        } else {
+            finish();
+        }
     }
 
     /** A file of the web build from the app's assets. */
