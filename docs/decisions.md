@@ -1003,6 +1003,14 @@ Songs made before it keep the first one, so they sound as they did. A new song h
   CC BY 4.0; third_party/openair). The church is modelled: no licence could be read for the
   measured church that was wanted, so none of it is used.
 - The car is its cabin's low notes and the glass and seats round it, with no tail.
+- Since four real cars were measured, a new song's car goes on returning dense reflections for about
+  a twentieth of a second, so that it decays as they do (third_party/cavemove): the median octave
+  times of their responses with windows closed, by the engine's own measure, are 0.24, 0.14, 0.09,
+  0.07, 0.06 and 0.05 s from 125 Hz to 4 kHz. The app is within 15 per cent of them except at
+  250 Hz, where it rings on (0.21 s), short of the brief's 10 per cent. A song made earlier keeps
+  its car until "Use the measured car" is pressed. The recordings are from a mouth simulator at the
+  seats to microphones in the cabin, not to a listener's ears, so level and clarity are not taken
+  from them.
 
 ## The delivery file
 

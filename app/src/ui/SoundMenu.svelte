@@ -39,7 +39,7 @@
   // The second room model's rooms take each sound's share; measured rooms and the car have no
   // reflections of their own to turn up or down.
   const room = $derived((ENVIRONMENTS as readonly Environment[]).find((e) => e.id === app.project!.environment));
-  const shares = $derived(app.project!.rooms === 2 && room?.second && sound.mode !== 'dry'
+  const shares = $derived(app.project!.rooms && room?.second && sound.mode !== 'dry'
     ? ([['early', 'Early reflections'], ['tail', 'Room tail']] as const).filter(([key]) => key === 'tail' || room.second!.model === 1)
     : []);
   const HEARD = { off: 'Off', near: 'Near', mid: 'Mid', far: 'Far' } as const;

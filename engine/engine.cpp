@@ -161,7 +161,7 @@ float Engine::earlyTarget(float distance) const {
 
 float Engine::tailShareAt(float distance) const {
   // A measured response holds its own distance's share; the car has no tail to share.
-  if (given_[9] == 4.f) return 1;
+  if (given_[9] >= 4.f) return 1;
   const float from = given_[9] == 2.f ? rooms::kJackLyons.metres : given_[9] == 3.f ? rooms::kYorkMinster.metres : 0.f;
   return std::exp(-0.02f * (distance - from) / std::max(space_.mid, 0.02f));
 }
@@ -238,6 +238,7 @@ void Engine::designRoom() {
   if (given_[9] == 2.f) diffuse_->measured(shape, rooms::kJackLyons, field);
   else if (given_[9] == 3.f) diffuse_->measured(shape, rooms::kYorkMinster, field);
   else if (given_[9] == 4.f) diffuse_->car(space_, space_.mid, field);
+  else if (given_[9] == 5.f) diffuse_->car(shape, space_, field);
   else diffuse_->design(shape, decay_, space_.volume());
 }
 

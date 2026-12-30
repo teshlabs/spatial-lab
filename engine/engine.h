@@ -147,7 +147,8 @@ class Engine {
   // Null takes it away.
   // The tenth is the room model: 0 as songs from before the second model have it, 1 the second,
   // modelled; 2 and 3 the second with a measured response (Jack Lyons hall, York Minster); 4
-  // its car. The last six are the finishes of the surfaces (environment::material).
+  // its car, 5 its car as real cars measure it. The last six are the finishes of the surfaces
+  // (environment::material).
   static constexpr int kEnvironment = 16;
   void setEnvironment(const float* p);
   // A sound's share of the room's first reflections and of its tail, each 1 as the room has it.

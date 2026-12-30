@@ -762,13 +762,14 @@
           >
             {#each ENVIRONMENTS as place}<option value={place.id}>{place.name}</option>{/each}
           </select>
-          {#if figures && app.project.rooms === 2}
+          {#if figures && app.project.rooms}
             <p class="figures">
               Decay {figures.decay.toFixed(2)} s, clarity {figures.clarity > 30 ? 'over 30' : figures.clarity.toFixed(1)} dB, width {figures.width.toFixed(2)},
               measured {figures.at} m away. {roomSource}.
             </p>
-          {:else if app.project.environment !== 'measured' && app.project.rooms !== 2}
-            <button onclick={() => edit((p) => (p.rooms = 2))}>Use the new rooms</button>
+          {/if}
+          {#if app.project.environment !== 'measured' && (!app.project.rooms || (app.project.rooms === 2 && app.project.environment === 'car'))}
+            <button onclick={() => edit((p) => (p.rooms = 3))}>{app.project.rooms ? 'Use the measured car' : 'Use the new rooms'}</button>
           {/if}
           <select
             aria-label="Speaker setup"

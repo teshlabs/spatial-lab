@@ -167,71 +167,24 @@ class Tail {
   }
 
   // A car: the low notes its cabin holds, and the glass and seats near by; no tail. `space` is
-  // the cabin and `seconds` how long it rings.
+  // the cabin and `seconds` how long it rings. Songs made with it keep it.
   void car(const environment::Space& space, float seconds, const float* field) {
-    const int length = int(0.3f * kRate);
-    std::vector<float> sound[4];
-    for (auto& s : sound) s.assign(size_t(length), 0.f);
-    // A dashboard speaker's place; the listener is at the origin.
-    const float source[3] = {0.7f, -0.2f, -0.25f};
-    const float walls[3][2] = {{space.front, -space.back}, {space.left, -space.right}, {space.up, -space.down}};
-    // Glass in front and to the sides, seats behind, a lined roof and a carpeted floor.
-    const int finish[3][2] = {{2, 10}, {2, 2}, {11, 4}};
-    const float direct = std::sqrt(source[0] * source[0] + source[1] * source[1] + source[2] * source[2]);
-    const float fall = 6.9078f / std::max(seconds, 0.03f);
-    for (int i = -3; i <= 3; ++i)
-      for (int j = -3; j <= 3; ++j)
-        for (int k = -3; k <= 3; ++k) {
-          const int order[3] = {i, j, k};
-          if (std::abs(i) + std::abs(j) + std::abs(k) == 0 || std::abs(i) + std::abs(j) + std::abs(k) > 3) continue;
-          float at[3], kept = 1;
-          for (int a = 0; a < 3; ++a) {
-            const float size = walls[a][0] - walls[a][1], from = source[a] - walls[a][1];
-            const int n = order[a];
-            at[a] = walls[a][1] + (n % 2 == 0 ? float(n) * size + from : float(n + 1) * size - from);
-            // Which of the two surfaces each of the bounces on this axis met.
-            for (int b = 0; b < std::abs(n); ++b) {
-              const int side = (n > 0) == (b % 2 == 0) ? 0 : 1;
-              kept *= std::sqrt(1 - environment::material(finish[a][side])[1]);
-            }
-          }
-          const float travel = std::sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
-          const int delay = int((travel - direct) / 343.f * kRate + 0.5f);
-          if (delay < 0 || delay >= length) continue;
-          const float gain = kept / std::max(travel, 0.3f) * std::exp(-fall * float(delay) / kRate);
-          sound[0][size_t(delay)] += gain;
-          for (int a = 1; a < 4; ++a) sound[a][size_t(delay)] += gain * at[a == 1 ? 1 : a == 2 ? 2 : 0] / travel;
-        }
-    // The modes of the cabin up to 250 Hz, heard alike by both ears, with the energy a room of
-    // this size and time holds in that band.
-    const float size[3] = {walls[0][0] - walls[0][1], walls[1][0] - walls[1][1], walls[2][0] - walls[2][1]};
-    std::vector<float> modes(size_t(length), 0.f);
-    for (int i = 0; i < 4; ++i)
-      for (int j = 0; j < 3; ++j)
-        for (int k = 0; k < 3; ++k) {
-          if (i + j + k == 0) continue;
-          const float n[3] = {float(i), float(j), float(k)};
-          float hz = 0, shape = 1;
-          for (int a = 0; a < 3; ++a) {
-            hz += n[a] * n[a] / (size[a] * size[a]);
-            shape *= std::cos(3.14159265f * n[a] * (source[a] - walls[a][1]) / size[a]) *
-                     std::cos(3.14159265f * n[a] * (0 - walls[a][1]) / size[a]);
-          }
-          hz = 171.5f * std::sqrt(hz);
-          if (hz > 250) continue;
-          for (int t = 0; t < length; ++t)
-            modes[size_t(t)] += shape * std::exp(-fall * float(t) / kRate) * std::sin(6.2831853f * hz * float(t) / kRate);
-        }
-    double energy = 0;
-    for (float v : modes) energy += double(v) * v;
-    const float volume = size[0] * size[1] * size[2];
-    const float want = 312.f * seconds / volume * 250.f / (kRate / 2);
-    const float gain = energy > 0 ? float(std::sqrt(want / energy)) : 0.f;
-    for (int t = 0; t < length; ++t) sound[0][size_t(t)] += gain * modes[size_t(t)];
-    std::vector<float> ear[2] = {std::vector<float>(size_t(length), 0.f), std::vector<float>(size_t(length), 0.f)};
-    decode(sound, field, ear);
-    load(ear[0], ear[1]);
-    mix_ = 0;
+    std::vector<float> ear[2];
+    cabin(space, seconds, field, ear);
+  }
+
+  // A car as four real ones measure: the same notes, glass and seats, and after them the dense
+  // reflections a cabin goes on returning for a twentieth of a second. The cars are an Alfa Romeo
+  // 146, a Honda CR-V, a Smart forfour and a Volkswagen Golf, by their impulse responses in
+  // CAVEMOVE (FORTH-ICS, CC BY 4.0, Zenodo 17404917). The times below are not the cars' own: they
+  // are those at which this response, measured as theirs were, reads as theirs do
+  // (engine/tests/test_rooms.cpp).
+  void car(const HeadShape& head, const environment::Space& space, const float* field) {
+    static constexpr float kShaped[kBands] = {0.20f, 0.20f, 0.13f, 0.095f, 0.070f, 0.053f, 0.052f, 0.050f, 0.045f};
+    const float volume = (space.front + space.back) * (space.left + space.right) * (space.up + space.down);
+    std::vector<float> ear[2];
+    make(head, kShaped, 0.012f, volume, nullptr, 1, ear);
+    cabin(space, 0.15f, field, ear);
   }
 
   // When the tail starts, in seconds after the direct sound.
@@ -320,6 +273,74 @@ class Tail {
   }
 
  private:
+  // Adds the cabin's glass, seats and low notes to what `ear` holds, and loads the whole.
+  void cabin(const environment::Space& space, float seconds, const float* field, std::vector<float> ear[2]) {
+    const int length = int(0.3f * kRate);
+    std::vector<float> sound[4];
+    for (auto& s : sound) s.assign(size_t(length), 0.f);
+    // A dashboard speaker's place; the listener is at the origin.
+    const float source[3] = {0.7f, -0.2f, -0.25f};
+    const float walls[3][2] = {{space.front, -space.back}, {space.left, -space.right}, {space.up, -space.down}};
+    // Glass in front and to the sides, seats behind, a lined roof and a carpeted floor.
+    const int finish[3][2] = {{2, 10}, {2, 2}, {11, 4}};
+    const float direct = std::sqrt(source[0] * source[0] + source[1] * source[1] + source[2] * source[2]);
+    const float fall = 6.9078f / std::max(seconds, 0.03f);
+    for (int i = -3; i <= 3; ++i)
+      for (int j = -3; j <= 3; ++j)
+        for (int k = -3; k <= 3; ++k) {
+          const int order[3] = {i, j, k};
+          if (std::abs(i) + std::abs(j) + std::abs(k) == 0 || std::abs(i) + std::abs(j) + std::abs(k) > 3) continue;
+          float at[3], kept = 1;
+          for (int a = 0; a < 3; ++a) {
+            const float size = walls[a][0] - walls[a][1], from = source[a] - walls[a][1];
+            const int n = order[a];
+            at[a] = walls[a][1] + (n % 2 == 0 ? float(n) * size + from : float(n + 1) * size - from);
+            // Which of the two surfaces each of the bounces on this axis met.
+            for (int b = 0; b < std::abs(n); ++b) {
+              const int side = (n > 0) == (b % 2 == 0) ? 0 : 1;
+              kept *= std::sqrt(1 - environment::material(finish[a][side])[1]);
+            }
+          }
+          const float travel = std::sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
+          const int delay = int((travel - direct) / 343.f * kRate + 0.5f);
+          if (delay < 0 || delay >= length) continue;
+          const float gain = kept / std::max(travel, 0.3f) * std::exp(-fall * float(delay) / kRate);
+          sound[0][size_t(delay)] += gain;
+          for (int a = 1; a < 4; ++a) sound[a][size_t(delay)] += gain * at[a == 1 ? 1 : a == 2 ? 2 : 0] / travel;
+        }
+    // The modes of the cabin up to 250 Hz, heard alike by both ears, with the energy a room of
+    // this size and time holds in that band.
+    const float size[3] = {walls[0][0] - walls[0][1], walls[1][0] - walls[1][1], walls[2][0] - walls[2][1]};
+    std::vector<float> modes(size_t(length), 0.f);
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < 3; ++j)
+        for (int k = 0; k < 3; ++k) {
+          if (i + j + k == 0) continue;
+          const float n[3] = {float(i), float(j), float(k)};
+          float hz = 0, shape = 1;
+          for (int a = 0; a < 3; ++a) {
+            hz += n[a] * n[a] / (size[a] * size[a]);
+            shape *= std::cos(3.14159265f * n[a] * (source[a] - walls[a][1]) / size[a]) *
+                     std::cos(3.14159265f * n[a] * (0 - walls[a][1]) / size[a]);
+          }
+          hz = 171.5f * std::sqrt(hz);
+          if (hz > 250) continue;
+          for (int t = 0; t < length; ++t)
+            modes[size_t(t)] += shape * std::exp(-fall * float(t) / kRate) * std::sin(6.2831853f * hz * float(t) / kRate);
+        }
+    double energy = 0;
+    for (float v : modes) energy += double(v) * v;
+    const float volume = size[0] * size[1] * size[2];
+    const float want = 312.f * seconds / volume * 250.f / (kRate / 2);
+    const float gain = energy > 0 ? float(std::sqrt(want / energy)) : 0.f;
+    for (int t = 0; t < length; ++t) sound[0][size_t(t)] += gain * modes[size_t(t)];
+    for (int e = 0; e < 2; ++e)
+      if (ear[e].size() < size_t(length)) ear[e].resize(size_t(length), 0.f);
+    decode(sound, field, ear);
+    load(ear[0], ear[1]);
+    mix_ = 0;
+  }
+
   // The noise tail of the decays given, starting `mixing` seconds after the direct sound.
   void make(const HeadShape& head, const float seconds[kBands], float mixing, float volume, const float* late, float level,
             std::vector<float> ear[2]) {

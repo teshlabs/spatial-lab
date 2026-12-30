@@ -7,7 +7,7 @@ export const ROOM_FIGURES: Record<string, { at: number; decay: number; clarity: 
   'small-studio': { at: 1.76, decay: 0.22, clarity: 21.4, width: 0.82 },
   'bedroom': { at: 1.28, decay: 0.42, clarity: 10.8, width: 0.78 },
   'living-room': { at: 2, decay: 0.49, clarity: 8.4, width: 0.80 },
-  'car': { at: 0.72, decay: 0.04, clarity: 80.0, width: 0.61 },
+  'car': { at: 0.72, decay: 0.09, clarity: 60.4, width: 0.66 },
   'club': { at: 7.2, decay: 1.01, clarity: 3.5, width: 0.70 },
   'concert-hall': { at: 10, decay: 1.90, clarity: -1.4, width: 0.53 },
   'orchestra': { at: 10, decay: 1.83, clarity: 0.4, width: 0.62 },

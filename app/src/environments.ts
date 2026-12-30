@@ -17,8 +17,8 @@ export interface Environment {
 }
 
 export interface Second {
-  /** 1 modelled, 2 Jack Lyons Hall measured, 3 York Minster measured, 4 the car. */
-  model: 1 | 2 | 3 | 4;
+  /** 1 modelled, 2 Jack Lyons Hall measured, 3 York Minster measured, 4 the car, 5 the car as measured. */
+  model: 1 | 2 | 3 | 4 | 5;
   /** The finish of the front, back, left, right, ceiling and floor (environment::material). */
   surfaces?: readonly number[];
   /** Low, middle and high decay in seconds, where they differ from the first model's. */
@@ -37,7 +37,7 @@ export const ENVIRONMENTS = [
   { id: 'living-room', name: 'Living room', space: [2.5, 2.6, 2.2, 2.6, 1.4, 1.2, 0.6, 0.5, 0.4],
     second: { model: 1, surfaces: [2, 8, 1, 1, 1, 3], source: 'Modelled' } },
   { id: 'car', name: 'Car', space: [0.9, 1.3, 0.55, 0.9, 0.35, 0.9, 0.12, 0.08, 0.06],
-    second: { model: 4, source: 'Modelled cabin: its low notes, glass and seats, no tail' } },
+    second: { model: 5, source: 'Modelled cabin, decaying as four measured cars do (CAVEMOVE, FORTH-ICS, CC BY 4.0)' } },
   { id: 'club', name: 'Club', space: [9, 11, 7, 8, 2.8, 1.7, 1.4, 1, 0.7],
     second: { model: 1, surfaces: [1, 6, 8, 8, 9, 3], source: 'Modelled' } },
   { id: 'concert-hall', name: 'Concert hall', space: [18, 22, 11, 12, 14, 4, 2.2, 2, 1.5],
@@ -53,11 +53,16 @@ export const ENVIRONMENTS = [
 
 export type EnvironmentId = (typeof ENVIRONMENTS)[number]['id'];
 
-/** The numbers the engine takes for a room, in the first model's or the second (engine.ts). */
-export function spaceOfEnvironment(id: EnvironmentId, second = false): readonly number[] | null {
+/**
+ * The numbers the engine takes for a room (engine.ts), for a song of the room generation given:
+ * none for the first model, 2 or 3 for the second.
+ */
+export function spaceOfEnvironment(id: EnvironmentId, rooms?: 2 | 3): readonly number[] | null {
   const room: Environment | undefined = ENVIRONMENTS.find((e) => e.id === id);
   if (!room?.space) return null;
-  if (!second || !room.second) return room.space;
-  const { model, surfaces, times } = room.second;
+  if (!rooms || !room.second) return room.space;
+  const { surfaces, times } = room.second;
+  // A song made before the car was measured keeps the car it was made with.
+  const model = room.second.model === 5 && rooms === 2 ? 4 : room.second.model;
   return [...room.space.slice(0, 6), ...(times ?? room.space.slice(6, 9)), model, ...(surfaces ?? [0, 0, 0, 0, 0, 0])];
 }

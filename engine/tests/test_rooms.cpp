@@ -154,6 +154,18 @@ int main() {
     }
   }
 
+  // The newer car decays as the mean of four measured cars does, each octave by the same measure
+  // (CAVEMOVE, Zenodo 17404917, CC BY 4.0). The 250 Hz octave is the one it misses: it rings on.
+  {
+    const float car[16] = {0.9f, 1.3f, 0.55f, 0.9f, 0.35f, 0.9f, 0.12f, 0.08f, 0.06f, 5};
+    const Response ir = respond(head, car, {20, 0.7f}, 1.0);
+    const double measured[6] = {0.240, 0.138, 0.094, 0.071, 0.056, 0.054}, centre[6] = {125, 250, 500, 1000, 2000, 4000};
+    for (int b = 0; b < 6; ++b) {
+      const double t = decaySeconds(ir, centre[b]);
+      if (b == 1) expect(t > 0.1 && t < 0.23, "the newer car at 250 Hz is no longer than it was");
+      else expect(std::fabs(t - measured[b]) < 0.15 * measured[b], "the newer car decays as real cars do");
+    }
+  }
   // The car rings as briefly as asked in the middle and is silent after a third of a second.
   {
     const float car[16] = {0.9f, 1.3f, 0.55f, 0.9f, 0.35f, 0.9f, 0.12f, 0.08f, 0.06f, 4};

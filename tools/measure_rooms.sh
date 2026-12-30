@@ -8,7 +8,7 @@ list() {
   node --experimental-strip-types --no-warnings -e "
     import('$root/app/src/environments.ts').then((m) =>
       console.log(m.ENVIRONMENTS.filter((r) => r.space).map((r) => {
-        const n = m.spaceOfEnvironment(r.id, true);
+        const n = m.spaceOfEnvironment(r.id, 3);
         return r.id + ' ' + [...n, ...Array(16 - n.length).fill(0)].join(' ');
       }).join(' ')))"
 }

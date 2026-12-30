@@ -25,7 +25,7 @@ judged against Barron, whose theory is for large rooms.
 | Small studio | 1.8 | 0.22 | 0.22 | 21.5 | 23.7 |
 | Bedroom | 1.3 | 0.40 | 0.43 | 10.8 | 12.8 |
 | Living room | 2.0 | 0.50 | 0.48 | 8.4 | 10.0 |
-| Car | 0.7 | 0.08 | 0.10 | 51.2 | 63.9 |
+| Car | 0.7 | 0.09, as four cars measure | 0.10 | 60.4 | 61.8 |
 | Club | 7.2 | 1.00 | 1.00 | 3.5 | 4.1 |
 | Concert hall | 10 | 1.90 | 1.85 | 0.8 | 1.6 |
 | Orchestra hall | 10 | 1.80 | 1.85 | 0.2 | 0.5 |

@@ -277,7 +277,8 @@ export interface Project {
    */
   panner?: Panner;
   /** 2: the second room model. Songs from before it have none, and sound as they did. */
-  rooms?: 2;
+  /** 2 and 3 are the second room model; 3 has the car as real cars measure it. Unset, the first. */
+  rooms?: 2 | 3;
   /** Sounds closer than a metre are heard as near the head; new songs have it. */
   near?: true;
   /** What a delivery file says besides its sound (delivery.ts); the usual where there is none. */
@@ -304,7 +305,7 @@ export interface Project {
 export interface Mix {
   layout: Layout;
   panner?: Panner;
-  rooms?: 2;
+  rooms?: 2 | 3;
   near?: true;
   bedBus?: Project['bedBus'];
   environment: EnvironmentId;
@@ -348,7 +349,7 @@ export function emptyProject(name: string): Project {
     reference: null,
     layout: 'free',
     panner: 'standard',
-    rooms: 2,
+    rooms: 3,
     near: true,
     dither: true,
     environment: 'small-studio',
@@ -784,7 +785,7 @@ export function render(p: Project, side: Side, trimDb = 0, held?: ReadonlySet<st
     delivery: p.delivery ?? DELIVERY_SETTINGS,
     dither: !!p.dither,
     layout: space ? p.layout : 'free',
-    environment: space ? spaceOfEnvironment(p.environment, p.rooms === 2) : null,
+    environment: space ? spaceOfEnvironment(p.environment, p.rooms) : null,
     settings,
     paths,
     through: p.sounds.map((s) => s.through),
