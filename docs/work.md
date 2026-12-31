@@ -78,7 +78,8 @@ the code it describes.
 - [x] Silent sounds' head filters skipped (their effects still run, since many keep time or ring)
 - [ ] Whole sounds per thread for longer stretches
 - [x] Performance Hint API where available; cores not pinned
-- [ ] Costly unchanged effects frozen in the background, invisibly and reversibly
+- [x] Costly unchanged effects frozen in the background, invisibly and reversibly (after a
+      break-up, once the song stops)
 - [x] Meters, playhead and movement corrected for output delay; device changes survived (the delay the
   system reports; a phone over Bluetooth is not tested)
 - [x] Struggling notice gone from normal use; every gap and step-down in the Phone check log

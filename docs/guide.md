@@ -162,7 +162,7 @@ them, drags its inserts into any order (up to six), replaces and copies them, fr
 holds the send to the room reverb and the older EQ, cut, compressor and saturation. On a face, drag a
 knob up or right to raise it (or turn a mouse wheel), use a second finger for finer steps, tap twice
 to reset, tap the number to type one. A|B holds two settings to compare. Each effect has a short note
-beside its code in `engine/effects`.
+beside its code in `engine/effects`. If the sound ever breaks up, the app freezes the heaviest effects itself once the song is stopped; changing such a sound's effects makes it live again.
 
 - **Parametric EQ** is sixteen bands with cuts, shelves, tilt and bands that move with the level. Its
   face is the curve over a live spectrum. Drag a band, pinch for its width, tap twice for a new one,

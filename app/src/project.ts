@@ -67,6 +67,8 @@ export interface Frozen {
   key: string;
   /** What it was made from, as `madeFrom` writes it. */
   made: string;
+  /** Made by the app to keep up, and given up as soon as the sound is changed. */
+  auto?: boolean;
 }
 
 export const KINDS = ['voice', 'drum', 'bass', 'keys', 'string', 'effect'] as const;
@@ -525,6 +527,9 @@ export function wiresTo(p: Project, target: string, followed: Uint8Array | null)
 
 /** A frozen sound that has changed since, by an edit, an undo or a kept mix, plays live. */
 export const isFrozen = (p: Project, s: Sound): boolean => !!s.frozen && s.frozen.made === madeFrom(p, s);
+
+/** Frozen by hand, so that its effects wait for Unfreeze. The app's own freezes give way. */
+export const isHeld = (p: Project, s: Sound): boolean => isFrozen(p, s) && !s.frozen!.auto;
 
 export const frozenId = (key: string) => `frozen-${key}`;
 

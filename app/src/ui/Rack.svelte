@@ -3,7 +3,7 @@
   import AutoMode from './AutoMode.svelte';
   import { EFFECTS, isInsert, MAX_DELAYS, MAX_FANS, MAX_INSERTS, MAX_SLOWS, MAX_TRIOS, MAX_TUNES, swapSides, type Effect, type FxType } from '../effects.ts';
   import { addable, addEffect, addSpace, app, edit, freezeSound, openGiveWay, openGlue, openSpace, unfreezeSound } from '../state.svelte.ts';
-  import { inserts, isFrozen, spaceOf, type SpaceSlot } from '../project.ts';
+  import { inserts, isHeld, spaceOf, type SpaceSlot } from '../project.ts';
   import InsertsDialog from './console/InsertsDialog.svelte';
   import PatchBay from './PatchBay.svelte';
   import SongRoom from './SongRoom.svelte';
@@ -76,7 +76,7 @@
   function why(type: FxType): string {
     const name = EFFECTS[type].name;
     if (type === 'mainland') return `${name} holds a group together. Choose a group above to add it.`;
-    if (isInsert(type) && isFrozen(app.project!, sound!)) return `${sound!.name} is frozen. Unfreeze it to add ${name}.`;
+    if (isInsert(type) && isHeld(app.project!, sound!)) return `${sound!.name} is frozen. Unfreeze it to add ${name}.`;
     if (isInsert(type) && inserts(sound!).length >= MAX_INSERTS) return `${sound!.name} has ${MAX_INSERTS} plugins in line already.`;
     const most: Partial<Record<FxType, number>> = {
       delay: MAX_DELAYS, owambe: MAX_FANS, keke: MAX_TRIOS, goslow: MAX_SLOWS, oriki: MAX_TUNES,
@@ -132,7 +132,7 @@
     steer(sound!.id, `fx.${type}.${k}`, value, `fx:${index}:${type}:${k}`);
 
   const shown = $derived(sound?.effects.find((e) => e.type === app.face));
-  const frozen = $derived(!!sound && isFrozen(app.project!, sound));
+  const frozen = $derived(!!sound && isHeld(app.project!, sound));
   // A frozen sound's inserts are in its audio, so they cannot be changed until it is unfrozen.
   const fixed = (type: FxType) => frozen && isInsert(type);
 

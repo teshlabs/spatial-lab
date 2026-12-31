@@ -97,6 +97,20 @@
     for (const index of costly.slice()) await freezeSound(index);
   }
 
+  // After the sound has broken up, the heaviest effects are frozen once the song is stopped, when
+  // the work disturbs nothing. Each sound is tried once.
+  const tried = new Set<string>();
+  $effect(() => {
+    if (app.transport.playing || app.recording || app.freezing || !costly.length || tried.size >= 2 * broke) return;
+    const index = costly[0]!;
+    untrack(() => {
+      const { id } = app.project!.sounds[index]!;
+      if (tried.has(id)) return;
+      tried.add(id);
+      void freezeSound(index, true);
+    });
+  });
+
   /** A clicked button gives up the focus, or space would press it again instead of playing. */
   function letGo(e: MouseEvent) {
     // A click made by the keyboard has no count, and keeps its place.

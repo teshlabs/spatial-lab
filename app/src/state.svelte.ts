@@ -62,7 +62,7 @@ import type { Loudness } from './export/surround.ts';
 import { TAIL } from './export/render.ts';
 import { MORE, type More, type MoreReply, type MoreRequest } from './export/more.worker.ts';
 import type { HeadName } from './audio/filters.ts';
-import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, KIND_ROLE, madeFrom, isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, trimmed, type AudioRef, type Kind, type Project, type Render, type Side, type Sound, type SpaceSlot, COLOURS, KINDS } from './project.ts';
+import { type Clip, spaceOf, spaceReturn, applyMix, captureMix, cleanName, emptyProject, frozenId, FROZEN_TAIL, insertLanes, inSong, inserts, isFrozen, isHeld, KIND_ROLE, madeFrom, isInsertControl, wiresTo, newSound, settleSpaces, songFrames, soundEnd, soundTrack, tracks, trimmed, type AudioRef, type Kind, type Project, type Render, type Side, type Sound, type SpaceSlot, COLOURS, KINDS } from './project.ts';
 import {
   audioHandle, deleteAudio, deleteProject, exportHandle, listAudio, listProjects, loadProject, saveProject, removeVideo, saveVideo } from './storage/opfs.ts';
 import type { Snap, TimeSnap } from './session/view.ts';
@@ -404,7 +404,7 @@ export function addable(p: Project, s: Sound): FxType[] {
       !(t === 'oriki' && tunesFull(p)) &&
       !(isInsert(t) && inserts(s).length >= MAX_INSERTS) &&
       // A new insert would undo the freeze, so it waits for Unfreeze.
-      !(isFrozen(p, s) && isInsert(t)),
+      !(isHeld(p, s) && isInsert(t)),
   );
 }
 
@@ -1458,9 +1458,11 @@ export async function addTake(soundId: string, file: File) {
 let freezer: Worker | null = null;
 
 /** Renders the sound's inserts to storage and plays that in their place. */
-export async function freezeSound(index: number) {
+export async function freezeSound(index: number, auto = false) {
   const project = current();
   const sound = project.sounds[index]!;
+  // Asking for a freeze the app already made makes it the person's own.
+  if (!auto && isFrozen(project, sound) && sound.frozen!.auto) return edit(() => delete sound.frozen!.auto);
   if (app.freezing || !inserts(sound).length || isFrozen(project, sound)) return;
   app.freezing = sound.name;
   app.problems = [];
@@ -1481,7 +1483,13 @@ export async function freezeSound(index: number) {
     });
     // The song may have been closed or the sound changed while it was rendering.
     const now = app.project?.id === project.id ? app.project.sounds.find((s) => s.id === sound.id) : undefined;
-    if (now && madeFrom(current(), copy(now) as Sound) === made) edit(() => (now.frozen = { key, made }));
+    if (now && madeFrom(current(), copy(now) as Sound) === made) {
+      // The app's own freeze is no step of the person's, to be undone.
+      if (auto) {
+        now.frozen = { key, made, auto };
+        changed();
+      } else edit(() => (now.frozen = { key, made }));
+    }
   } catch (error) {
     app.problems.push(`${sound.name} was not frozen: ${(error as Error).message}`);
   } finally {
