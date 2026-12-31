@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { brief } from '../brief.ts';
   // The sounds around the listener as they are now, and the one in hand: where it is and what
   // is on it.
   import { isMoving, spotAt, whereAt } from '../steer.svelte.ts';
@@ -149,7 +150,7 @@
   {#if sound}
     <div class="who">
       <div>
-        <h2>{sound.name}</h2>
+        <h2 title={sound.name}>{brief(sound.name, 24)}</h2>
         <p>{isMoving(sound) ? 'Moving' : capital(where)}</p>
       </div>
       <span class="mode" style:background={sound.colour}>{modeName[sound.mode]}</span>

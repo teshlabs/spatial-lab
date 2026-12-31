@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { brief } from '../brief.ts';
   // The song laid out in time: its sounds down the side, their clips and one lane across, the
   // tools underneath and the selected sound to the right.
   import { isMoving } from '../steer.svelte.ts';
@@ -99,7 +100,7 @@
               {const s = $derived(sounds[row.index]!)}
               <span class="number" style:background={s.colour}>{row.index + 1}</span>
               <button class="name" aria-pressed={row.index === app.selected} onclick={() => pick(row.index)}>
-                <b>{s.name}</b><small>{where(s)}</small>
+                <b title={s.name}>{brief(s.name, 11)}</b><small>{where(s)}</small>
               </button>
               {@render switches(s.name, s.mute, s.solo, (key) => edit((p) => (p.sounds[row.index]![key] = !s[key])))}
             {:else if row.kind === 'group'}

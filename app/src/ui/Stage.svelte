@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { brief } from '../brief.ts';
   import { backable } from '../back.ts';
   import { tap } from '../haptics.ts';
   import { setPanner, type Panner } from '../project.ts';
@@ -565,8 +566,7 @@
   /** Where the names are written, so that a sound can be taken by its name. */
   let plates: Placed[] = [];
   const short = (i: number) => {
-    const { name } = sounds[i]!;
-    return name.length > 18 ? `${name.slice(0, 17)}…` : name;
+    return brief(sounds[i]!.name, 18);
   };
 
   let drawnOn: HTMLCanvasElement | undefined;
@@ -716,7 +716,7 @@
       <button disabled={!app.undoable} onclick={undo}>Undo</button>
       <button aria-pressed={app.stage.list} onclick={() => (app.stage.list = !app.stage.list)}>Sounds</button>
       <button class="who" aria-pressed={app.stage.details} onclick={() => (app.stage.details = !app.stage.details)}>
-        <b>{sound.name}</b>
+        <b title={sound.name}>{brief(sound.name, 26)}</b>
         {#if app.recording}
           <span class="hint">Drag it while it plays</span>
         {:else if inMovement(sound)}

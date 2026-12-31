@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { brief } from '../brief.ts';
   // The desk: a strip for each sound, group and return, side by side, and the headphones.
   import { onMount } from 'svelte';
   import { MODES, RETURN_LEVEL, SIGNALS, LEVEL_SLOTS, SPACE_LEVEL, type Mode, type Signal } from '../audio/engine.ts';
@@ -136,10 +137,10 @@
 {#snippet plate(name: string, colour: string, db: number, press: (() => void) | null)}
   {#if press}
     <button class="plate" style:background={colour} onclick={press}>
-      <b>{name}</b><span>{levelText(db)}</span>
+      <b title={name}>{brief(name, 11)}</b><span>{levelText(db)}</span>
     </button>
   {:else}
-    <div class="plate" style:background={colour}><b>{name}</b><span>{levelText(db)}</span></div>
+    <div class="plate" style:background={colour}><b title={name}>{brief(name, 11)}</b><span>{levelText(db)}</span></div>
   {/if}
 {/snippet}
 
