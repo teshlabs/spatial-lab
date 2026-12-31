@@ -8,6 +8,10 @@ export default async function ({ page, shot }) {
   // It goes by itself, without having been touched.
   await page.getByRole('button', { name: 'Skip the opening' }).waitFor({ state: 'detached', timeout: 8000 });
   await page.getByRole('button', { name: 'Choose stems' }).waitFor();
+  // From then on it is short.
+  await page.reload();
+  await page.getByRole('button', { name: 'Skip the opening' }).waitFor();
+  await page.getByRole('button', { name: 'Skip the opening' }).waitFor({ state: 'detached', timeout: 3000 });
   await page.reload();
   await page.getByRole('button', { name: 'Skip the opening' }).click();
   await page.getByRole('button', { name: 'Choose stems' }).waitFor();

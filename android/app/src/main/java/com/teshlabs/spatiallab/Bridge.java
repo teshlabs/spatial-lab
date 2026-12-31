@@ -83,6 +83,12 @@ final class Bridge {
 
     /** The wired outputs with more than two channels, as JSON: id, name and channel count. */
     @JavascriptInterface
+    public boolean quiet() {
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        return audio.getRingerMode() != AudioManager.RINGER_MODE_NORMAL || audio.isMusicActive();
+    }
+
+    @JavascriptInterface
     public String outputs() {
         AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         JSONArray found = new JSONArray();

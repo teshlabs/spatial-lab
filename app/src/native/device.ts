@@ -12,6 +12,8 @@ import { Encoder } from './node.ts';
 import type { Track } from '../project.ts';
 
 export interface Bridge {
+  /** Whether the phone is silenced or another app is playing. */
+  quiet?(): boolean;
   /** Records for the engine, in base64. */
   send(records: string, more: boolean): void;
   /** Where the app's own updating stands, as JSON (see `AppUpdate` in update.svelte.ts). */

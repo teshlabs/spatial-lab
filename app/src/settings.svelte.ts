@@ -7,6 +7,8 @@ const DEFAULTS = {
   names: true,
   loudness: true,
   opening: 'on' as 'on' | 'silent' | 'off',
+  /** The opening has been seen once. */
+  opened: false,
   /** How long a finger rests on a sound before its options open, in milliseconds. */
   hold: 550,
   awake: true,

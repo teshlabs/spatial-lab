@@ -66,7 +66,7 @@
     <input type="checkbox" checked={settings.haptics} onchange={(e) => choose('haptics', e.currentTarget.checked)} />
   </label>
   <label class="row">
-    <span><b>Opening</b><small>What is seen and heard when the app starts.</small></span>
+    <span><b>Opening</b><small>Heard in full the first time, then short and silent.</small></span>
     <select value={settings.opening} onchange={(e) => choose('opening', e.currentTarget.value as Settings['opening'])}>
       <option value="on">With sound</option>
       <option value="silent">Silent</option>

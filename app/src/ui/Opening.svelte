@@ -4,10 +4,14 @@
   // the songs are not kept waiting for one.
   import { onMount } from 'svelte';
   import { bridge } from '../native/device.ts';
-  import { settings } from '../settings.svelte.ts';
+  import { choose, settings } from '../settings.svelte.ts';
   import { LENGTH, openingSound } from '../opening/sound.ts';
 
   let { ondone }: { ondone: () => void } = $props();
+
+  // Seen in full, with its sound, the first time after installing; then short and silent.
+  const again = settings.opened;
+  const seconds = again ? 1.2 : LENGTH;
 
   let context: AudioContext | null = null;
   let ending: ReturnType<typeof setTimeout>;
@@ -31,13 +35,16 @@
   }
 
   onMount(() => {
-    ending = setTimeout(finish, LENGTH * 1000);
-    if (bridge() && settings.opening !== 'silent') void sounded();
+    ending = setTimeout(finish, seconds * 1000);
+    const native = bridge();
+    // Never over another app's audio, or when the phone is silenced.
+    if (!again && native && settings.opening !== 'silent' && !native.quiet?.()) void sounded();
+    choose('opened', true);
     return () => clearTimeout(ending);
   });
 </script>
 
-<button class="opening playing" aria-label="Skip the opening" onclick={finish}>
+<button class={['opening', 'playing', { again }]} aria-label="Skip the opening" onclick={finish}>
   <svg viewBox="0 0 400 240" width="400" height="240" aria-hidden="true">
     <g class="orbit">
       {#each [0, 72, 144, 216, 288] as angle, i}
@@ -90,22 +97,26 @@
     fill: var(--amber);
     opacity: 0;
   }
+  /* The same movements, in the time the short opening has. */
+  .again {
+    --pace: 0.3;
+  }
   .playing .left {
-    animation: from-left 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: from-left calc(1.6s * var(--pace, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
   .playing .right {
-    animation: from-right 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: from-right calc(1.6s * var(--pace, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
   .playing .lens {
-    animation: light 0.9s 1.45s ease-out forwards;
+    animation: light calc(0.9s * var(--pace, 1)) calc(1.45s * var(--pace, 1)) ease-out forwards;
   }
   .playing .dot {
     transform-origin: 200px 100px;
-    animation: circle 2.4s var(--late) cubic-bezier(0.25, 0.7, 0.3, 1) forwards;
+    animation: circle calc(2.4s * var(--pace, 1)) calc(var(--late) * var(--pace, 1)) cubic-bezier(0.25, 0.7, 0.3, 1) forwards;
   }
   .playing .name,
   .playing .maker {
-    animation: appear 0.9s 1.8s both;
+    animation: appear calc(0.9s * var(--pace, 1)) calc(1.8s * var(--pace, 1)) both;
   }
   @keyframes from-left {
     from { transform: translateX(-150px); opacity: 0; }
