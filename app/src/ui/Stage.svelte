@@ -566,7 +566,7 @@
   let plates: Placed[] = [];
   const short = (i: number) => {
     const { name } = sounds[i]!;
-    return name.length > 11 ? `${name.slice(0, 10)}…` : name;
+    return name.length > 18 ? `${name.slice(0, 17)}…` : name;
   };
 
   let drawnOn: HTMLCanvasElement | undefined;

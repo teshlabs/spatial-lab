@@ -372,9 +372,11 @@
   }
   .tiles {
     display: grid;
-    /* Five to a row, four on a small phone, so that each name stays inside its tile. */
+    /* Five to a row on a phone, so that each name stays inside its tile, and each tile tall
+       enough for its drawing to stand clear above the name: the rest is a swipe away. */
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    grid-template-rows: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(76px, 1fr);
+    overflow-y: auto;
     gap: 6px 9px;
     min-height: 0;
     padding: 4px 14px 8px;

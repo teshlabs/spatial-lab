@@ -72,6 +72,12 @@ binaural and stereo pair was slower natively here, against a target of 3 times f
 Repeat: run the emulator tests and read "what the tests measured" in their log, or run Settings,
 Phone check on a phone.
 
+On a 4-core x86 build machine, 20 s of the demo renders in 5.2 s natively and 6.0 s in
+WebAssembly; on one core the native render takes 5.5 s. The time goes into the effects and rooms
+themselves, and what can run side by side within a 128-sample block is too little for more cores
+to help much. The target of 3 times faster needs the engine to work sound by sound over long
+blocks, which has not been done.
+
 ## Not measured
 
 Speed, heat and gaps on the Galaxy S21 FE; anything against Dolby's renderer; acceptance by any

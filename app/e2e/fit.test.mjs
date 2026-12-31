@@ -38,6 +38,18 @@ export default async function ({ page, shot }) {
     await check(label.toLowerCase().replaceAll(' ', '-'));
     await shut();
   }
+  // No name in the rack runs out of its tile or into the drawing above it.
+  await screen(page, 'Rack');
+  const clashes = await page.locator('button.tile').evaluateAll((tiles) =>
+    tiles.flatMap((tile) => {
+      const title = tile.querySelector('.title');
+      const art = tile.querySelector('svg');
+      const out = title.getBoundingClientRect().right > tile.getBoundingClientRect().right + 0.5;
+      const under = art && art.getBoundingClientRect().bottom > title.getBoundingClientRect().top + 2;
+      return out || under ? [`${title.textContent} ${out ? 'runs out of its tile' : 'is under its drawing'}`] : [];
+    }),
+  );
+  broken.push(...clashes);
   await screen(page, 'Stage');
   await page.getByRole('button', { name: 'Setup', exact: true }).click();
   await page.getByRole('button', { name: 'Choose the room' }).click();
