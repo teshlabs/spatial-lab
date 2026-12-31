@@ -89,7 +89,7 @@
     top: 4px;
     width: 62%;
     /* Above the two lines of text, however long the name. */
-    height: max(24px, calc(100% - 48px));
+    height: max(24px, calc(100% - 52px));
     overflow: visible;
     pointer-events: none;
   }
