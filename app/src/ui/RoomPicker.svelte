@@ -4,7 +4,7 @@
   // the room is heard before the sheet is left.
   import { ENVIRONMENTS, type Environment, type EnvironmentId } from '../environments.ts';
   import { ROOM_FIGURES } from '../roomFigures.ts';
-  import { app, edit } from '../state.svelte.ts';
+  import { app, edit, toggle } from '../state.svelte.ts';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -30,7 +30,10 @@
 <dialog {@attach open} {onclose} aria-label="Rooms">
   <header>
     <h2>Rooms</h2>
-    <button class="primary" onclick={onclose}>Done</button>
+    <span class="ends">
+      <button aria-pressed={app.transport.playing} onclick={toggle}>{app.transport.playing ? 'Stop' : 'Listen'}</button>
+      <button class="primary" onclick={onclose}>Done</button>
+    </span>
   </header>
   <ul>
     {#each rooms as room}
@@ -64,6 +67,10 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+  .ends {
+    display: flex;
+    gap: 8px;
   }
   h2 {
     margin: 0;

@@ -57,6 +57,9 @@ export default async function ({ page, shot }) {
   await check('rooms');
   await sheet.getByRole('button', { name: 'Car', exact: true }).click();
   assert.equal(await sheet.getByRole('button', { name: 'Car', exact: true }).getAttribute('aria-pressed'), 'true');
+  // The room is heard without leaving the sheet.
+  await sheet.getByRole('button', { name: 'Listen', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Stop', exact: true }).click();
   await sheet.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Choose the room' }).filter({ hasText: 'Car' }).waitFor();
   for (const name of ['Notes', 'Learn', 'Settings', 'Songs']) {

@@ -101,7 +101,7 @@ are measurements of Jack Lyons Hall and York Minster, the car is its cabin's low
 seats, decaying as four real cars measure (CAVEMOVE, FORTH-ICS, CC BY 4.0), and the rest are
 modelled. A sound's menu then turns its first reflections and its
 tail up or down. Songs made before these rooms keep the old ones until Use the new rooms is tapped, and songs made
-with the earlier car keep it until Use the measured car is.
+with the earlier car keep it until Use the measured car is. Listen on that sheet plays the song, so that each room can be heard as it is tapped.
 
 The controls stand along the top and side, clear of the room. Drag empty space to turn it any way, like a globe, and twist it with two fingers; two taps
 there put the view back. Lock holds the room still while sounds are moved. Pinch, the + and − buttons or a mouse wheel zoom in, up to eight times. Tap
