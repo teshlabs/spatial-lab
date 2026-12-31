@@ -150,7 +150,7 @@
   {#if sound}
     <div class="who">
       <div>
-        <h2 title={sound.name}>{brief(sound.name, 24)}</h2>
+        <h2 title={sound.name}>{brief(sound.name, 20)}</h2>
         <p>{isMoving(sound) ? 'Moving' : capital(where)}</p>
       </div>
       <span class="mode" style:background={sound.colour}>{modeName[sound.mode]}</span>
