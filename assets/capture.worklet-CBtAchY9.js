@@ -1,0 +1,1 @@
+var e=class extends AudioWorkletProcessor{process(e){let t=e[0];return t?.length&&this.port.postMessage(t.slice(0,2).map(e=>e.slice())),!0}};registerProcessor(`capture`,e);
